@@ -112,6 +112,7 @@ import app.vanshajpahwa.sonora.extension.hsvToColor
 import app.vanshajpahwa.sonora.extension.toResizedBitmap
 import app.vanshajpahwa.sonora.getPlatform
 import app.vanshajpahwa.sonora.ui.component.SonoraSpinner
+import app.vanshajpahwa.sonora.ui.component.songClickable
 import app.vanshajpahwa.sonora.ui.component.ExplicitBadge
 import app.vanshajpahwa.sonora.ui.component.HeartCheckBox
 import app.vanshajpahwa.sonora.ui.component.PlayPauseButton
@@ -173,6 +174,7 @@ fun MiniPlayer(
     sharedViewModel: SharedViewModel = koinInject(),
     onClose: () -> Unit,
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val isLiquidGlassEnabled by sharedViewModel.getEnableLiquidGlass().collectAsStateWithLifecycle(DataStoreManager.FALSE)
     val isTranslucentMiniPlayer by sharedViewModel
@@ -368,8 +370,9 @@ fun MiniPlayer(
                         Modifier
                             .clipToBounds()
                             .offset { IntOffset(0, offsetY.value.roundToInt()) }
-                            .clickable(
+                            .songClickable(
                                 onClick = onClick,
+                                onLongClick = onLongClick,
                             ).pointerInput(Unit) {
                                 detectVerticalDragGestures(
                                     onDragStart = {

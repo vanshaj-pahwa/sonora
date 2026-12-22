@@ -188,6 +188,7 @@ fun HomeTrackCard(
     isPlaying: Boolean = false,
     onPlay: () -> Unit,
     onOpen: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
 ) {
     Column(modifier = modifier) {
         Box(
@@ -196,7 +197,7 @@ fun HomeTrackCard(
                     .fillMaxWidth()
                     .aspectRatio(1f)
                     .clip(SonoraShapes.Media)
-                    .clickable(onClick = onPlay),
+                    .songClickable(onClick = onPlay, onLongClick = onLongClick),
         ) {
             AsyncImage(
                 model = thumbnail,
@@ -468,6 +469,7 @@ fun SpeedDialTile(
     thumbnail: String?,
     isPlaying: Boolean,
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
 ) {
     Box(
         modifier =
@@ -475,7 +477,7 @@ fun SpeedDialTile(
                 .fillMaxWidth()
                 .aspectRatio(1f)
                 .clip(SonoraShapes.Media)
-                .clickable(onClick = onClick),
+                .songClickable(onClick = onClick, onLongClick = onLongClick),
     ) {
         AsyncImage(
             model = thumbnail,

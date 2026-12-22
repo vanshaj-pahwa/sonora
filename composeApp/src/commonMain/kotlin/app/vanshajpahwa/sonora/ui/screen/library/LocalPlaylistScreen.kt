@@ -1300,6 +1300,7 @@ fun LocalPlaylistScreen(
                             isPlaying = true,
                             showDuration = true,
                             shouldShowDragHandle = changingOrder,
+                            longPressOpensMenu = !changingOrder,
                             songEntity = item,
                             onMoreClickListener = { onItemMoreClick(it) },
                             onClickListener = {
@@ -1319,6 +1320,7 @@ fun LocalPlaylistScreen(
                             isPlaying = false,
                             showDuration = true,
                             shouldShowDragHandle = changingOrder,
+                            longPressOpensMenu = !changingOrder,
                             songEntity = item,
                             onMoreClickListener = { onItemMoreClick(it) },
                             onClickListener = {

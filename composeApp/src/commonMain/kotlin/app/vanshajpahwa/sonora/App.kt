@@ -82,6 +82,7 @@ import app.vanshajpahwa.sonora.expect.ui.layerBackdrop
 import app.vanshajpahwa.sonora.expect.ui.rememberBackdrop
 import app.vanshajpahwa.sonora.extension.copy
 import app.vanshajpahwa.sonora.ui.component.ConnectionBanner
+import app.vanshajpahwa.sonora.ui.component.NowPlayingBottomSheet
 import app.vanshajpahwa.sonora.expect.ui.ObserveNetwork
 import app.vanshajpahwa.sonora.viewModel.ConnectionStatus
 import kotlinx.coroutines.delay
@@ -211,6 +212,8 @@ fun App(
     var shouldShowUpdateDialog by rememberSaveable {
         mutableStateOf(false)
     }
+
+    var showMiniPlayerMenu by remember { mutableStateOf(false) }
 
     val hazeState =
         rememberHazeState(
@@ -419,6 +422,7 @@ fun App(
                                                     onClick = {
                                                         viewModel.setNowPlayingOpen(true)
                                                     },
+                                                    onLongClick = { showMiniPlayerMenu = true },
                                                     onClose = {
                                                         viewModel.stopPlayer()
                                                         viewModel.isServiceRunning = false
@@ -448,6 +452,14 @@ fun App(
                                         Modifier
                                             .padding(horizontal = 12.dp)
                                             .padding(bottom = 4.dp),
+                                )
+                            }
+                            // A null song makes the sheet act on whatever is playing.
+                            if (showMiniPlayerMenu) {
+                                NowPlayingBottomSheet(
+                                    onDismiss = { showMiniPlayerMenu = false },
+                                    navController = navController,
+                                    song = null,
                                 )
                             }
                             // An update is a standing offer, not something to interrupt with. It waits under
@@ -621,6 +633,7 @@ fun App(
                                     onClick = {
                                         viewModel.setNowPlayingOpen(true)
                                     },
+                                    onLongClick = { showMiniPlayerMenu = true },
                                     onClose = {
                                         viewModel.stopPlayer()
                                         viewModel.isServiceRunning = false

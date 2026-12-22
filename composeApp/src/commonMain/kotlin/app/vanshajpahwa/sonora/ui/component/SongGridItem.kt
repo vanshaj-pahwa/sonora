@@ -1,6 +1,5 @@
 package app.vanshajpahwa.sonora.ui.component
 
-import androidx.compose.foundation.clickable
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -44,12 +43,13 @@ fun SongGridItem(
     isPlaying: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
 ) {
     Column(
         modifier =
             modifier
                 .clip(SonoraShapes.Media)
-                .clickable { onClick() },
+                .songClickable(onClick = onClick, onLongClick = onLongClick),
     ) {
         AsyncImage(
             model =

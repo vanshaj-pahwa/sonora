@@ -1188,6 +1188,8 @@ fun QueueBottomSheet(
                                     onMoreClickListener = {
                                         showQueueItemBottomSheet(index)
                                     },
+                                    // Long press on the queue starts the drag to reorder.
+                                    longPressOpensMenu = false,
                                     onAddToQueue = {
                                         sharedViewModel.addListToQueue(
                                             arrayListOf(track),

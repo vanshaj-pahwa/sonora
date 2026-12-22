@@ -57,6 +57,9 @@ import app.vanshajpahwa.sonora.expect.ui.layerBackdrop
 import app.vanshajpahwa.sonora.expect.ui.rememberBackdrop
 import app.vanshajpahwa.sonora.ui.component.ShimmerSearchItem
 import app.vanshajpahwa.sonora.ui.component.SongFullWidthItems
+import app.vanshajpahwa.sonora.ui.component.RippleIconButton
+import app.vanshajpahwa.sonora.ui.component.songClickable
+import app.vanshajpahwa.sonora.ui.icon.MoreVert
 import app.vanshajpahwa.sonora.ui.component.liquidGlass
 import app.vanshajpahwa.sonora.ui.component.rememberHolderPainter
 import app.vanshajpahwa.sonora.ui.icon.ArrowForwardIos
@@ -166,6 +169,7 @@ fun SearchTopResult(
                 thumbnail = result.thumbnails?.lastOrNull()?.url,
                 onPlay = play,
                 onSave = { onSave(track.toSongEntity()) },
+                onMore = { onMoreSong(track) },
                 glass = glass,
                 modifier = modifier,
             )
@@ -180,6 +184,7 @@ fun SearchTopResult(
                 thumbnail = result.thumbnails?.lastOrNull()?.url,
                 onPlay = play,
                 onSave = { onSave(track.toSongEntity()) },
+                onMore = { onMoreSong(track) },
                 glass = glass,
                 modifier = modifier,
             )
@@ -213,10 +218,11 @@ private fun SearchTrackTopResult(
     thumbnail: String?,
     onPlay: () -> Unit,
     onSave: () -> Unit,
+    onMore: () -> Unit,
     glass: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    TopResultContainer(artwork = thumbnail, glass = glass, modifier = modifier.clickable(onClick = onPlay)) {
+    TopResultContainer(artwork = thumbnail, glass = glass, modifier = modifier.songClickable(onClick = onPlay, onLongClick = onMore)) {
         Row(
             modifier = Modifier.padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -247,6 +253,11 @@ private fun SearchTrackTopResult(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            RippleIconButton(
+                imageVector = SonoraIcons.MoreVert,
+                tint = MaterialTheme.colorScheme.onSurface,
+                onClick = onMore,
+            )
         }
         Spacer(Modifier.height(16.dp))
         TopResultActions {

@@ -118,6 +118,9 @@ import app.vanshajpahwa.sonora.ui.component.NowPlayingBottomSheet
 import app.vanshajpahwa.sonora.ui.component.PlaylistFullWidthItems
 import app.vanshajpahwa.sonora.ui.component.ShimmerSearchItem
 import app.vanshajpahwa.sonora.ui.component.SongFullWidthItems
+import app.vanshajpahwa.sonora.ui.component.RippleIconButton
+import app.vanshajpahwa.sonora.ui.component.songClickable
+import app.vanshajpahwa.sonora.ui.icon.MoreVert
 import app.vanshajpahwa.sonora.ui.icon.ArrowOutward
 import app.vanshajpahwa.sonora.ui.icon.Close
 import app.vanshajpahwa.sonora.ui.icon.Mic
@@ -381,6 +384,13 @@ fun SearchScreen(
                         items(searchScreenState.suggestYTItems) { item ->
                             SuggestItemRow(
                                 searchResult = item,
+                                onMoreClick = {
+                                    when (item) {
+                                        is SongsResult -> onMoreClick(item.toTrack().toSongEntity())
+                                        is VideosResult -> onMoreClick(item.toTrack().toSongEntity())
+                                        else -> Unit
+                                    }
+                                },
                                 onItemClick = { item ->
                                     // Record the query here too, not only on submit.
                                     //
@@ -1372,12 +1382,16 @@ fun SearchScreen(
 fun SuggestItemRow(
     searchResult: SearchResultType,
     onItemClick: (SearchResultType) -> Unit,
+    // Songs and videos only; albums, artists and playlists have no item menu.
+    onMoreClick: (() -> Unit)? = null,
 ) {
+    val isTrack = searchResult is SongsResult || searchResult is VideosResult
+    val moreClick = onMoreClick?.takeIf { isTrack }
     Row(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .clickable { onItemClick(searchResult) }
+                .songClickable(onClick = { onItemClick(searchResult) }, onLongClick = moreClick)
                 .padding(vertical = 8.dp, horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1497,6 +1511,13 @@ fun SuggestItemRow(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+        }
+        if (moreClick != null) {
+            RippleIconButton(
+                imageVector = SonoraIcons.MoreVert,
+                tint = MaterialTheme.colorScheme.onSurface,
+                onClick = moreClick,
+            )
         }
     }
 }

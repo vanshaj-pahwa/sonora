@@ -61,6 +61,7 @@ fun HomeResumeCard(
     /** e.g. "1:12 left", or null when the remaining time is unknown. */
     remainingLabel: String? = null,
     onPlay: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val shape = SonoraShapes.Media
     // Glass here and not on the sections further down, because this card is the one surface on Home
@@ -88,7 +89,7 @@ fun HomeResumeCard(
                 .padding(horizontal = HomeGutter)
                 .then(surface)
                 .clip(shape)
-                .clickable(onClick = onPlay)
+                .songClickable(onClick = onPlay, onLongClick = onLongClick)
                 .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

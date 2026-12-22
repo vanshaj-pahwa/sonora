@@ -7,7 +7,6 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.snapping.SnapLayoutInfoProvider
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
@@ -258,6 +257,10 @@ fun HomeItem(
                         ),
                     )
                     homeViewModel.loadMediaItem(first, Config.SONG_CLICK)
+                },
+                onMore = { content ->
+                    track = content.toTrack()
+                    bottomSheetShow = true
                 },
             )
             return@Column
@@ -644,10 +647,7 @@ fun QuickPicksItem(
                 .wrapContentHeight()
                 .width(widthDp - 30.dp)
                 .focusable(true)
-                .combinedClickable(
-                    onClick = onClick,
-                    onLongClick = onLongClick,
-                ),
+                .songClickable(onClick = onClick, onLongClick = onLongClick),
     ) {
         Row(
             modifier =
@@ -752,12 +752,7 @@ fun HomeItemSong(
             Modifier
                 .fillMaxSize()
                 .focusable(true)
-                .clickable {
-                    onClick()
-                }.combinedClickable(
-                    onClick = onClick,
-                    onLongClick = onLongClick,
-                ),
+                .songClickable(onClick = onClick, onLongClick = onLongClick),
     ) {
         Column(
             modifier =
@@ -857,12 +852,7 @@ fun HomeItemVideo(
         Modifier
             .fillMaxSize()
             .focusable(true)
-            .clickable {
-                onClick()
-            }.combinedClickable(
-                onClick = onClick,
-                onLongClick = onLongClick,
-            ),
+            .songClickable(onClick = onClick, onLongClick = onLongClick),
     ) {
         Column(
             modifier =
@@ -1439,6 +1429,7 @@ fun MoodAndGenresContentItem(
 private fun DailyDiscoverPager(
     songs: List<Content>,
     onPlay: (Content) -> Unit,
+    onMore: (Content) -> Unit,
 ) {
     val pagerState = rememberPagerState(pageCount = { songs.size })
     HorizontalPager(
@@ -1453,7 +1444,7 @@ private fun DailyDiscoverPager(
                     .fillMaxWidth()
                     .aspectRatio(1f)
                     .clip(SonoraShapes.Container)
-                    .clickable { onPlay(item) },
+                    .songClickable(onClick = { onPlay(item) }, onLongClick = { onMore(item) }),
         ) {
             AsyncImage(
                 model =
@@ -1535,7 +1526,7 @@ private fun TrendingSongColumns(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
-                                .clickable { onPlay(item) }
+                                .songClickable(onClick = { onPlay(item) }, onLongClick = { onMore(item) })
                                 .padding(vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {

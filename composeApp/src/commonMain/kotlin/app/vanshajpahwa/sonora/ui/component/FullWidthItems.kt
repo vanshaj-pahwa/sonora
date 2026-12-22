@@ -14,7 +14,6 @@ import androidx.compose.foundation.MarqueeAnimationMode
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -133,6 +132,8 @@ fun SongFullWidthItems(
     selectionActive: Boolean = false,
     selected: Boolean = false,
     onLongClick: ((videoId: String) -> Unit)? = null,
+    // Off where a long press already starts a drag to reorder; the three dots still open the menu.
+    longPressOpensMenu: Boolean = true,
 ) {
     val contentColor = if (forceDark) Color.White else MaterialTheme.colorScheme.onSurface
     val subtitleColor = if (forceDark) Color(0xC4FFFFFF) else MaterialTheme.colorScheme.onSurfaceVariant
@@ -205,7 +206,7 @@ fun SongFullWidthItems(
                     // Inside the offset so the wash travels with the row on a swipe-to-queue drag,
                     // rather than staying behind and exposing a seam.
                     .background(rowBackground)
-                    .combinedClickable(
+                    .songClickable(
                         onClick = {
                             // Once any row is selected a tap means "add this one too", not "play".
                             // Playing a track out from under a half finished selection is the kind
@@ -216,11 +217,16 @@ fun SongFullWidthItems(
                                 onClickListener?.invoke(rowVideoId)
                             }
                         },
+                        // A screen's own long press (multi select) wins over the menu.
                         onLongClick =
-                            if (onLongClick != null) {
-                                { onLongClick(rowVideoId) }
-                            } else {
-                                null
+                            when {
+                                onLongClick != null -> {
+                                    { onLongClick(rowVideoId) }
+                                }
+                                longPressOpensMenu && onMoreClickListener != null && rowVideoId.isNotEmpty() -> {
+                                    { onMoreClickListener(rowVideoId) }
+                                }
+                                else -> null
                             },
                     ).animateContentSize()
                     .pointerInput(selectionActive) {
