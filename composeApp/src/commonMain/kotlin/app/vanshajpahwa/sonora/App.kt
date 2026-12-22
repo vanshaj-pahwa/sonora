@@ -1,6 +1,8 @@
 package app.vanshajpahwa.sonora
 
 import app.vanshajpahwa.sonora.resources.update_download_failed
+import app.vanshajpahwa.sonora.resources.update_hide_notes
+import app.vanshajpahwa.sonora.resources.update_release_notes
 import app.vanshajpahwa.sonora.resources.update_allow_installs
 import app.vanshajpahwa.sonora.resources.update_downloading
 import app.vanshajpahwa.sonora.expect.ui.rememberUpdateInstaller
@@ -22,6 +24,8 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.animation.animateContentSize
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -466,13 +470,21 @@ fun App(
                             // the navigation bar until it is taken or dismissed.
                             if (shouldShowUpdateDialog) {
                                 updateData?.let { update ->
-                                    Row(
+                                    val notes = remember(update.body) { releaseNotesText(update.body) }
+                                    var notesExpanded by rememberSaveable(update.tagName) { mutableStateOf(false) }
+                                    Column(
                                         modifier =
                                             Modifier
                                                 .fillMaxWidth()
                                                 .padding(horizontal = 16.dp, vertical = 6.dp)
-                                                .clip(CircleShape)
+                                                .clip(if (notesExpanded) SonoraShapes.Container else CircleShape)
                                                 .background(MaterialTheme.colorScheme.surfaceContainer)
+                                                .animateContentSize(),
+                                    ) {
+                                    Row(
+                                        modifier =
+                                            Modifier
+                                                .fillMaxWidth()
                                                 .padding(start = 16.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
@@ -490,8 +502,21 @@ fun App(
                                                 },
                                             style = typo().bodySmall,
                                             maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.weight(1f),
                                         )
+                                        if (notes.isNotEmpty() && installState !is UpdateInstallState.Downloading) {
+                                            TextButton(onClick = { notesExpanded = !notesExpanded }) {
+                                                Text(
+                                                    text =
+                                                        stringResource(
+                                                            if (notesExpanded) Res.string.update_hide_notes else Res.string.update_release_notes,
+                                                        ),
+                                                    style = typo().bodySmall,
+                                                    color = MaterialTheme.colorScheme.primary,
+                                                )
+                                            }
+                                        }
                                         // Installs in place where the release carries an APK. A failed
                                         // download, or a release without one, falls back to the page.
                                         if (installState !is UpdateInstallState.Downloading) {
@@ -526,6 +551,22 @@ fun App(
                                                 tint = MaterialTheme.colorScheme.onSurface,
                                             )
                                         }
+                                    }
+                                    if (notesExpanded && notes.isNotEmpty()) {
+                                        // Capped and scrolled so a long changelog cannot push the
+                                        // navigation bar off screen.
+                                        Text(
+                                            text = notes,
+                                            style = typo().bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier =
+                                                Modifier
+                                                    .fillMaxWidth()
+                                                    .heightIn(max = 240.dp)
+                                                    .verticalScroll(rememberScrollState())
+                                                    .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                                        )
+                                    }
                                     }
                                 }
                             }
@@ -733,6 +774,27 @@ fun App(
         )
     }
 }
+/**
+ * The GitHub release body as plain text. It is written in Markdown, and the markers that would
+ * otherwise show as literal characters are dropped: heading hashes, bold and code marks, link
+ * targets. List dashes become bullets.
+ */
+private fun releaseNotesText(body: String): String =
+    body
+        .replace("\r\n", "\n")
+        .lines()
+        .joinToString("\n") { line ->
+            line
+                .replace(Regex("^\\s*#{1,6}\\s*"), "")
+                .replace(Regex("^(\\s*)[-*+]\\s+"), "$1• ")
+                .replace(Regex("\\[([^\\]]+)]\\([^)]*\\)"), "$1")
+                .replace("**", "")
+                .replace("__", "")
+                .replace("`", "")
+                .trimEnd()
+        }.replace(Regex("\n{3,}"), "\n\n")
+        .trim()
+
 /**
  * Whether [tagName] names a release later than [current].
  *
