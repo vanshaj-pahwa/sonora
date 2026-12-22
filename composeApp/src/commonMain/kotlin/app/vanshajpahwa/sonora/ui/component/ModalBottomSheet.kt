@@ -1825,13 +1825,17 @@ fun NowPlayingBottomSheet(
                     ) {
                         viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.AddToQueue)
                     }
-                    ActionButton(
-                        icon = SonoraIcons.PeopleAlt,
-                        text = Res.string.artists,
-                    ) {
-                        artist = true
+                    // Hidden rather than disabled when the item carried no artist or album, which
+                    // search suggestions often do: a row that cannot do anything is noise.
+                    if (uiState.songUIState.listArtists.isNotEmpty()) {
+                        ActionButton(
+                            icon = SonoraIcons.PeopleAlt,
+                            text = Res.string.artists,
+                        ) {
+                            artist = true
+                        }
                     }
-                    ActionButton(
+                    if (uiState.songUIState.album != null) ActionButton(
                         icon = SonoraIcons.Album,
                         // Three states, not two. A track can carry an album ID with no title: the
                         // row it was parsed from links an album but never spells its name out.
