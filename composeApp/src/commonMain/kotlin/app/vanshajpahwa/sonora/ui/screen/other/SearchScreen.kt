@@ -142,6 +142,8 @@ import app.vanshajpahwa.sonora.ui.component.HomeSectionHeader
 import app.vanshajpahwa.sonora.resources.see_all
 import app.vanshajpahwa.sonora.viewModel.SearchViewModel
 import app.vanshajpahwa.sonora.viewModel.SharedViewModel
+import app.vanshajpahwa.sonora.viewModel.UIEvent
+import kotlinx.coroutines.flow.map
 import app.vanshajpahwa.sonora.viewModel.toStringRes
 import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.hazeSource
@@ -268,6 +270,7 @@ fun SearchScreen(
     var saveSong by remember { mutableStateOf<SongEntity?>(null) }
     var showVoiceSheet by remember { mutableStateOf(false) }
     val currentVideoId by searchViewModel.nowPlayingVideoId.collectAsStateWithLifecycle()
+    val isPlayerPlaying by remember { sharedViewModel.controllerState.map { it.isPlaying } }.collectAsStateWithLifecycle(false)
     val artistSpotlight by searchViewModel.artistSpotlight.collectAsStateWithLifecycle()
     val liquidGlassSetting by sharedViewModel.getEnableLiquidGlass().collectAsStateWithLifecycle(DataStoreManager.FALSE)
     val useGlass = liquidGlassSetting == DataStoreManager.TRUE && getPlatform() == Platform.Android
@@ -1053,6 +1056,8 @@ fun SearchScreen(
                                                                     spotlight = artistSpotlight,
                                                                     currentVideoId = currentVideoId,
                                                                     onPlay = playFromSearch,
+                                                                    isPlaying = isPlayerPlaying,
+                                                                    onPlayPause = { sharedViewModel.onUIEvent(UIEvent.PlayPause) },
                                                                     onSave = { saveSong = it },
                                                                     onStartRadio = { searchViewModel.startArtistRadio(it) },
                                                                     onShuffle = { searchViewModel.shuffleArtist(it) },

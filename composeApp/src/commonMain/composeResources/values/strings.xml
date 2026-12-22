@@ -288,6 +288,7 @@
     <string name="artist">Artist</string>
     <string name="video">Video</string>
     <string name="play">Play</string>
+    <string name="pause">Pause</string>
     <string name="radio">Radio</string>
     <string name="auto_created_by_youtube_music">Auto created by YouTube Music</string>
     <string name="start_radio">Start radio</string>
