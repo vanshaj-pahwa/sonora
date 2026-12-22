@@ -922,6 +922,7 @@ class LocalPlaylistViewModel(
                                 trackCount = pl.tracks?.size ?: 0,
                             )
                         }
+                        loadHeaderDetails(pl.id)
                         if (refresh) {
                             getTracksPagingState(id, _uiState.value.filterState)
                         }
@@ -929,6 +930,26 @@ class LocalPlaylistViewModel(
                 },
             )
         }
+    }
+
+    private var headerDetailsJob: Job? = null
+
+    private fun loadHeaderDetails(id: Long) {
+        headerDetailsJob?.cancel()
+        headerDetailsJob =
+            viewModelScope.launch {
+                val tracks = localPlaylistRepository.getFullPlaylistTracks(id)
+                _uiState.update {
+                    it.copy(
+                        totalSeconds = tracks.sumOf { song -> song.durationSeconds.coerceAtLeast(0) },
+                        coverThumbnails =
+                            tracks
+                                .mapNotNull { song -> song.thumbnails?.takeIf { url -> url.isNotBlank() } }
+                                .distinct()
+                                .take(4),
+                    )
+                }
+            }
     }
 
     private fun downloadTracks(listJob: List<String>) {
@@ -1060,6 +1081,9 @@ data class LocalPlaylistState(
     val loadState: PlaylistLoadState = PlaylistLoadState.Loading,
     val filterState: FilterState = FilterState.OlderFirst,
     val suggestions: SuggestionSongs? = null,
+    // Read from the whole playlist rather than the loaded page, for the header line and collage.
+    val totalSeconds: Int = 0,
+    val coverThumbnails: List<String> = emptyList(),
 ) {
     sealed class SuggestionState {
         data object Loading : SuggestionState()
