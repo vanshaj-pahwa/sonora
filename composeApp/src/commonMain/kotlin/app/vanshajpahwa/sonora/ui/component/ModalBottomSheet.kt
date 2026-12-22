@@ -1,5 +1,13 @@
 package app.vanshajpahwa.sonora.ui.component
 
+import app.vanshajpahwa.sonora.resources.playlist_name
+import app.vanshajpahwa.sonora.resources.create
+import app.vanshajpahwa.sonora.resources.new_playlist
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.animation.AnimatedVisibility
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import androidx.compose.animation.Crossfade
@@ -1365,23 +1373,26 @@ fun QueueItemBottomSheet(
                             ) {
                                 when (action) {
                                     QueueItemAction.UP -> {
-                                        Image(
+                                        Icon(
                                             imageVector = SonoraIcons.KeyboardDoubleArrowUp,
                                             contentDescription = "Move up",
+                                            tint = rememberSurfaceDarkColors().content,
                                         )
                                     }
 
                                     QueueItemAction.DOWN -> {
-                                        Image(
+                                        Icon(
                                             imageVector = SonoraIcons.KeyboardDoubleArrowDown,
                                             contentDescription = "Move down",
+                                            tint = rememberSurfaceDarkColors().content,
                                         )
                                     }
 
                                     QueueItemAction.DELETE -> {
-                                        Image(
+                                        Icon(
                                             imageVector = SonoraIcons.Delete,
                                             contentDescription = "Delete",
+                                            tint = rememberSurfaceDarkColors().content,
                                         )
                                     }
                                 }
@@ -1458,6 +1469,12 @@ fun NowPlayingBottomSheet(
         viewModel.setSongEntity(song)
     }
 
+    // The playlist lists are read once rather than observed, and this view model outlives the
+    // sheet, so a playlist made since it was created would be missing without a fresh read.
+    LaunchedEffect(addToAPlaylist) {
+        if (addToAPlaylist) viewModel.resetPlaylists()
+    }
+
     if (changePlaybackSpeedPitch) {
         val playbackSpeed by dataStoreManager.playbackSpeed.collectAsState(1f)
         val pitch by dataStoreManager.pitch.collectAsState(0)
@@ -1491,6 +1508,9 @@ fun NowPlayingBottomSheet(
                 viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.AddToYouTubePlaylist(it.browseId))
             },
             videoId = uiState.songUIState.videoId,
+            onCreatePlaylist = {
+                viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.CreatePlaylistAndAdd(it))
+            },
         )
     }
     if (artist) {
@@ -1818,12 +1838,14 @@ fun NowPlayingBottomSheet(
                         text = Res.string.play_next,
                     ) {
                         viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.PlayNext)
+                        hideModalBottomSheet()
                     }
                     ActionButton(
                         icon = SonoraIcons.QueueMusic,
                         text = Res.string.add_to_queue,
                     ) {
                         viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.AddToQueue)
+                        hideModalBottomSheet()
                     }
                     // Hidden rather than disabled when the item carried no artist or album, which
                     // search suggestions often do: a row that cannot do anything is noise.
@@ -2529,6 +2551,7 @@ fun AddToPlaylistModalBottomSheet(
     onClick: (LocalPlaylistEntity) -> Unit,
     onYTPlaylistClick: (PlaylistsResult) -> Unit,
     onDismiss: () -> Unit,
+    onCreatePlaylist: ((String) -> Unit)? = null,
 ) {
     val coroutineScope = rememberCoroutineScope()
     val modelBottomSheetState =
@@ -2561,7 +2584,7 @@ fun AddToPlaylistModalBottomSheet(
             ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.padding(horizontal = 10.dp),
+                    modifier = Modifier.padding(horizontal = 10.dp).imePadding(),
                 ) {
                     Spacer(modifier = Modifier.height(5.dp))
                     Card(
@@ -2573,6 +2596,14 @@ fun AddToPlaylistModalBottomSheet(
 
                     val chipRowState = rememberScrollState()
                     var isYouTubePlaylistClicked by remember { mutableStateOf(false) }
+                    var tabPickedByUser by remember { mutableStateOf(false) }
+                    // Both lists load after the sheet opens. Until the user picks a tab, show
+                    // YouTube playlists when there is nothing local to add to.
+                    LaunchedEffect(listLocalPlaylist.isEmpty(), listYouTubePlaylist.isEmpty()) {
+                        if (!tabPickedByUser) {
+                            isYouTubePlaylistClicked = listLocalPlaylist.isEmpty() && listYouTubePlaylist.isNotEmpty()
+                        }
+                    }
                     if (listYouTubePlaylist.isNotEmpty()) {
                         Row(
                             modifier =
@@ -2587,26 +2618,44 @@ fun AddToPlaylistModalBottomSheet(
                                 isAnimated = false,
                                 isSelected = !isYouTubePlaylistClicked,
                                 text = stringResource(Res.string.your_playlists),
-                                onClick = { isYouTubePlaylistClicked = false },
+                                onClick = {
+                                    tabPickedByUser = true
+                                    isYouTubePlaylistClicked = false
+                                },
                             )
                             Chip(
                                 isAnimated = false,
                                 isSelected = isYouTubePlaylistClicked,
                                 text = stringResource(Res.string.your_youtube_playlists),
-                                onClick = { isYouTubePlaylistClicked = true },
+                                onClick = {
+                                    tabPickedByUser = true
+                                    isYouTubePlaylistClicked = true
+                                },
                             )
                         }
                     }
 
-                    if ((listLocalPlaylist.isEmpty() && !isYouTubePlaylistClicked) ||
-                        (listYouTubePlaylist.isEmpty() && isYouTubePlaylistClicked)
-                    ) {
-                        Text(
-                            text = stringResource(Res.string.no_playlist_found),
-                            style = typo().labelSmall,
-                            modifier = Modifier.padding(20.dp),
-                            color = rememberSurfaceDarkColors().disabled,
+                    if (onCreatePlaylist != null && !isYouTubePlaylistClicked) {
+                        NewPlaylistRow(
+                            onCreate = { title ->
+                                onCreatePlaylist(title)
+                                hideModalBottomSheet()
+                            },
                         )
+                    }
+
+                    val localEmpty = listLocalPlaylist.isEmpty() && !isYouTubePlaylistClicked
+                    val youTubeEmpty = listYouTubePlaylist.isEmpty() && isYouTubePlaylistClicked
+                    if (localEmpty || youTubeEmpty) {
+                        // The New playlist row already offers the way out of an empty local list.
+                        if (!(localEmpty && onCreatePlaylist != null)) {
+                            Text(
+                                text = stringResource(Res.string.no_playlist_found),
+                                style = typo().labelSmall,
+                                modifier = Modifier.padding(20.dp),
+                                color = rememberSurfaceDarkColors().disabled,
+                            )
+                        }
                     } else {
                         Crossfade(isYouTubePlaylistClicked) { clicked ->
                             if (clicked) {
@@ -2626,9 +2675,10 @@ fun AddToPlaylistModalBottomSheet(
                                                 verticalAlignment = Alignment.CenterVertically,
                                                 modifier = Modifier.padding(12.dp).align(Alignment.CenterStart),
                                             ) {
-                                                Image(
+                                                Icon(
                                                     imageVector = SonoraIcons.PlaylistAdd,
-                                                    contentDescription = "",
+                                                    contentDescription = null,
+                                                    tint = rememberSurfaceDarkColors().content,
                                                 )
                                                 Spacer(modifier = Modifier.width(10.dp))
                                                 Text(
@@ -2662,11 +2712,12 @@ fun AddToPlaylistModalBottomSheet(
                                             ) {
                                                 Crossfade(targetState = playlist.tracks?.contains(videoId) == true) {
                                                     if (it) {
-                                                        Image(imageVector = SonoraIcons.Done, contentDescription = "")
+                                                        Icon(imageVector = SonoraIcons.Done, contentDescription = null, tint = rememberSurfaceDarkColors().disabled)
                                                     } else {
-                                                        Image(
+                                                        Icon(
                                                             imageVector = SonoraIcons.PlaylistAdd,
-                                                            contentDescription = "",
+                                                            contentDescription = null,
+                                                            tint = rememberSurfaceDarkColors().content,
                                                         )
                                                     }
                                                 }
@@ -2685,6 +2736,58 @@ fun AddToPlaylistModalBottomSheet(
                     }
                     EndOfModalBottomSheet()
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NewPlaylistRow(onCreate: (String) -> Unit) {
+    var editing by remember { mutableStateOf(false) }
+    var title by remember { mutableStateOf("") }
+    if (!editing) {
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 3.dp)
+                    .clickable { editing = true },
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(12.dp).align(Alignment.CenterStart),
+            ) {
+                Icon(imageVector = SonoraIcons.Add, contentDescription = null, tint = rememberSurfaceDarkColors().content)
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(
+                    text = stringResource(Res.string.new_playlist),
+                    style = typo().labelSmall,
+                    color = rememberSurfaceDarkColors().content,
+                )
+            }
+        }
+    } else {
+        val focusRequester = remember { FocusRequester() }
+        LaunchedEffect(Unit) { focusRequester.requestFocus() }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+        ) {
+            OutlinedTextField(
+                value = title,
+                onValueChange = { title = it },
+                label = { Text(text = stringResource(Res.string.playlist_name)) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { if (title.isNotBlank()) onCreate(title) }),
+                modifier = Modifier.weight(1f).focusRequester(focusRequester),
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            TextButton(
+                onClick = { onCreate(title) },
+                enabled = title.isNotBlank(),
+            ) {
+                Text(text = stringResource(Res.string.create))
             }
         }
     }
@@ -2750,9 +2853,10 @@ fun ArtistModalBottomSheet(
                                     verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier.padding(20.dp).align(Alignment.CenterStart),
                                 ) {
-                                    Image(
+                                    Icon(
                                         imageVector = SonoraIcons.PeopleAlt,
                                         contentDescription = "",
+                                        tint = rememberSurfaceDarkColors().content,
                                     )
                                     Spacer(modifier = Modifier.width(10.dp))
                                     Text(text = artist.name, style = typo().labelSmall)

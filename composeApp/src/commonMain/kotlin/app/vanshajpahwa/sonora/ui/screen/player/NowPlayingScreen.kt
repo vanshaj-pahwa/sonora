@@ -2,6 +2,8 @@
 
 package app.vanshajpahwa.sonora.ui.screen.player
 
+import app.vanshajpahwa.sonora.ui.component.AppSnackbarHost
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.animation.Animatable
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import androidx.compose.animation.AnimatedVisibility
@@ -299,15 +301,18 @@ fun NowPlayingScreen(
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         shape = RectangleShape,
     ) {
-        NowPlayingScreenContent(
-            sharedViewModel = sharedViewModel,
-            navController = navController,
-            isExpanded = sheetState.currentValue == SheetValue.Expanded,
-            dismissIcon = SonoraIcons.KeyboardArrowDown,
-            onDismiss = {
-                hideSheet()
-            },
-        )
+        Box(Modifier.fillMaxSize()) {
+            NowPlayingScreenContent(
+                sharedViewModel = sharedViewModel,
+                navController = navController,
+                isExpanded = sheetState.currentValue == SheetValue.Expanded,
+                dismissIcon = SonoraIcons.KeyboardArrowDown,
+                onDismiss = {
+                    hideSheet()
+                },
+            )
+            AppSnackbarHost(Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
+        }
     }
 }
 
@@ -799,6 +804,10 @@ fun NowPlayingScreenContent(
                 showAddToPlaylistDirectly = false
             },
             videoId = uiState.songUIState.videoId,
+            onCreatePlaylist = { title ->
+                viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.CreatePlaylistAndAdd(title))
+                showAddToPlaylistDirectly = false
+            },
         )
     }
 

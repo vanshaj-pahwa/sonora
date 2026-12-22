@@ -87,6 +87,8 @@ import app.vanshajpahwa.sonora.expect.ui.ObserveNetwork
 import app.vanshajpahwa.sonora.viewModel.ConnectionStatus
 import kotlinx.coroutines.delay
 import app.vanshajpahwa.sonora.ui.component.AppBottomNavigationBar
+import app.vanshajpahwa.sonora.ui.component.AppSnackbar
+import app.vanshajpahwa.sonora.ui.component.AppSnackbarHost
 import app.vanshajpahwa.sonora.ui.component.AppNavigationRail
 import app.vanshajpahwa.sonora.ui.component.LiquidGlassAppBottomNavigationBar
 import app.vanshajpahwa.sonora.ui.icon.ArrowForwardIos
@@ -151,6 +153,7 @@ fun App(
     remoteFeedHealth: RemoteFeedHealth = koinInject(),
 ) {
     val connectionStatus by remoteFeedHealth.status.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { AppSnackbar.collect() }
     // What the bar last said, kept while it animates out. Reading connectionStatus directly would
     // repaint a leaving "Back online" bar as offline for the length of the exit animation.
     var shownConnectionStatus by remember { mutableStateOf(ConnectionStatus.Offline) }
@@ -369,6 +372,7 @@ fun App(
                 if (MaterialTheme.colorScheme.background.luminance() > 0.5f) Color.White else Color.Black,
             )
         Scaffold(
+            snackbarHost = { AppSnackbarHost() },
             bottomBar = {
                 if (!isTablet) {
                     AnimatedVisibility(
