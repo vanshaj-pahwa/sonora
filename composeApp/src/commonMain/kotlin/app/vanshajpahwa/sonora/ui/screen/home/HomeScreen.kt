@@ -103,6 +103,7 @@ import app.vanshajpahwa.domain.data.model.mood.Mood
 import app.vanshajpahwa.domain.extension.now
 import app.vanshajpahwa.domain.mediaservice.handler.PlaylistType
 import app.vanshajpahwa.domain.mediaservice.handler.QueueData
+import app.vanshajpahwa.domain.data.entities.SongEntity
 import app.vanshajpahwa.domain.utils.toSongEntity
 import app.vanshajpahwa.domain.utils.toTrack
 import app.vanshajpahwa.logger.Logger
@@ -332,6 +333,16 @@ fun HomeScreen(
     // remember keyed on the list would reorder the grid under the user mid-listen.
     val speedDial by viewModel.speedDial.collectAsStateWithLifecycle()
     val hasLocalContent = resumeSong != null || speedDial.isNotEmpty() || downloaded.isNotEmpty()
+
+    // The song menu for the local sections above the feed; the feed shelves carry their own.
+    var menuSong by remember { mutableStateOf<SongEntity?>(null) }
+    menuSong?.let { song ->
+        NowPlayingBottomSheet(
+            onDismiss = { menuSong = null },
+            navController = navController,
+            song = song,
+        )
+    }
 
 
     val backgroundColor = MaterialTheme.colorScheme.background
@@ -598,6 +609,7 @@ fun HomeScreen(
                                                             durationSeconds = song.durationSeconds,
                                                         ),
                                                     onPlay = { viewModel.resumePlayback() },
+                                                    onLongClick = { menuSong = song },
                                                 )
                                                 Spacer(Modifier.height(26.dp))
                                             }
@@ -633,6 +645,7 @@ fun HomeScreen(
                                                 onClick = {
                                                     viewModel.playLocal(song.videoId, HomeLocalSection.SpeedDial)
                                                 },
+                                                onLongClick = { menuSong = song },
                                             )
                                         }
                                         Spacer(Modifier.height(26.dp))
@@ -749,6 +762,7 @@ fun HomeScreen(
                                                     onPlay = {
                                                         viewModel.playRecommendation(track.videoId, shelf.tracks)
                                                     },
+                                                    onLongClick = { menuSong = track.toSongEntity() },
                                                 )
                                             }
                                         }

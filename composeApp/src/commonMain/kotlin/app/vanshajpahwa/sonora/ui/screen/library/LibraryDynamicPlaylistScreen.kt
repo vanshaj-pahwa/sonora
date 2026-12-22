@@ -514,6 +514,10 @@ fun LibraryDynamicPlaylistScreen(
                                 song = song,
                                 isPlaying = song.videoId == nowPlayingVideoId,
                                 onClick = { viewModel.playSong(song.videoId, type = type) },
+                                onLongClick = {
+                                    chosenSong = song
+                                    showBottomSheet = true
+                                },
                                 modifier = Modifier.weight(1f),
                             )
                         }
