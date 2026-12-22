@@ -1,5 +1,9 @@
 package app.vanshajpahwa.sonora.ui.screen.other
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import app.vanshajpahwa.domain.manager.DataStoreManager
 import androidx.compose.animation.AnimatedContent
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
@@ -193,10 +197,10 @@ fun SearchScreen(
     val moodAndGenres by searchViewModel.moodAndGenres.collectAsStateWithLifecycle()
     val moodArtwork by searchViewModel.moodArtwork.collectAsStateWithLifecycle()
 
-    var searchUIType by rememberSaveable { mutableStateOf(SearchUIType.EMPTY) }
-    var searchText by rememberSaveable { mutableStateOf("") }
-    var isSearchSubmitted by rememberSaveable { mutableStateOf(false) }
-    var isExpanded by rememberSaveable { mutableStateOf(false) }
+    var searchUIType by searchViewModel.searchUITypeState
+    var searchText by searchViewModel.searchTextState
+    var isSearchSubmitted by searchViewModel.searchSubmittedState
+    var isExpanded by searchViewModel.searchExpandedState
 
     val focusRequester = remember { FocusRequester() }
 
@@ -277,12 +281,29 @@ fun SearchScreen(
     val chipRowState = rememberScrollState()
     val pullToRefreshState = rememberPullToRefreshState()
 
+    // A sheet opened over the keyboard sits underneath it, so anything that leaves the text field
+    // for a result, a menu or a scroll closes the keyboard first.
+    val hideKeyboardOnScroll =
+        remember(focusManager) {
+            object : NestedScrollConnection {
+                override fun onPreScroll(
+                    available: Offset,
+                    source: NestedScrollSource,
+                ): Offset {
+                    if (source == NestedScrollSource.UserInput && available.y != 0f) focusManager.clearFocus()
+                    return Offset.Zero
+                }
+            }
+        }
+
     val onMoreClick: (SongEntity) -> Unit = { song ->
+        focusManager.clearFocus()
         sheetSong = song
         showBottomSheet = true
     }
 
     val playFromSearch: (Track, String) -> Unit = { track, clickType ->
+        focusManager.clearFocus()
         searchViewModel.setQueueData(
             QueueData.Data(
                 listTracks = arrayListOf(track),
@@ -369,6 +390,7 @@ fun SearchScreen(
         modifier =
             Modifier
                 .fillMaxSize()
+                .nestedScroll(hideKeyboardOnScroll)
                 .background(Color.Transparent),
     ) {
         // Content scrolls under the bar (it is the haze source), so it needs top padding
@@ -1058,7 +1080,10 @@ fun SearchScreen(
                                                                     onPlay = playFromSearch,
                                                                     isPlaying = isPlayerPlaying,
                                                                     onPlayPause = { sharedViewModel.onUIEvent(UIEvent.PlayPause) },
-                                                                    onSave = { saveSong = it },
+                                                                    onSave = {
+                                                                        focusManager.clearFocus()
+                                                                        saveSong = it
+                                                                    },
                                                                     onStartRadio = { searchViewModel.startArtistRadio(it) },
                                                                     onShuffle = { searchViewModel.shuffleArtist(it) },
                                                                     onPlaySpotlightSong = { spotlight, index ->

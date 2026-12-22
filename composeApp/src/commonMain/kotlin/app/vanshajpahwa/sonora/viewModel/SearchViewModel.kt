@@ -1,5 +1,7 @@
 package app.vanshajpahwa.sonora.viewModel
 
+import app.vanshajpahwa.sonora.ui.screen.other.SearchUIType
+import androidx.compose.runtime.mutableStateOf
 import app.vanshajpahwa.domain.repository.ArtistRepository
 import app.vanshajpahwa.domain.data.model.browse.album.Track
 import app.vanshajpahwa.domain.utils.toTrack
@@ -119,6 +121,14 @@ class SearchViewModel(
     private val songRepository: SongRepository,
     private val artistRepository: ArtistRepository,
 ) : BaseViewModel() {
+    // The Search screen's query and view. Held here rather than in the screen's saved state,
+    // which does not survive leaving the tab, so coming back shows the same search. This view
+    // model is a single and lives as long as the app.
+    val searchTextState = mutableStateOf("")
+    val searchSubmittedState = mutableStateOf(false)
+    val searchExpandedState = mutableStateOf(false)
+    val searchUITypeState = mutableStateOf(SearchUIType.EMPTY)
+
     /**
      * Matches from the user's own library, shown above the network results.
      *
