@@ -114,6 +114,8 @@ class MainActivity : AppCompatActivity() {
         unloadKoinModules(viewModelModule)
         loadKoinModules(viewModelModule)
         VersionManager.initialize()
+        // A saved state means a rotation or a restore, which is the same launch continuing.
+        if (savedInstanceState == null) viewModel.countAppLaunch()
         checkForUpdate()
         if (viewModel.recreateActivity.value || viewModel.isServiceRunning) {
             viewModel.activityRecreateDone()

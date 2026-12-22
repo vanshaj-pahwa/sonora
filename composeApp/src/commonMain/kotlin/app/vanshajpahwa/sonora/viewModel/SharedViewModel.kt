@@ -67,6 +67,14 @@ import app.vanshajpahwa.sonora.expect.getDownloadFolderPath
 import app.vanshajpahwa.sonora.expect.ui.toByteArray
 import app.vanshajpahwa.sonora.getPlatform
 import app.vanshajpahwa.sonora.utils.VersionManager
+import app.vanshajpahwa.sonora.utils.AvailableUpdate
+import app.vanshajpahwa.sonora.utils.HomeUpdatePrompt
+import app.vanshajpahwa.sonora.utils.UPDATE_BANNER_CLOSED_KEY
+import app.vanshajpahwa.sonora.utils.UPDATE_LAUNCH_COUNT_KEY
+import app.vanshajpahwa.sonora.utils.UPDATE_SKIPPED_KEY
+import app.vanshajpahwa.sonora.utils.UpdateLaunch
+import app.vanshajpahwa.sonora.utils.availableUpdate
+import app.vanshajpahwa.sonora.utils.isNewerVersion
 import app.vanshajpahwa.sonora.viewModel.base.BaseViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -124,7 +132,6 @@ class SharedViewModel(
     var isFirstLiked: Boolean = false
     var isFirstMiniplayer: Boolean = false
     var isFirstSuggestions: Boolean = false
-    var showedUpdateDialog: Boolean = false
 
     private val _isCheckingUpdate = MutableStateFlow(false)
     val isCheckingUpdate: StateFlow<Boolean> = _isCheckingUpdate
@@ -993,6 +1000,69 @@ class SharedViewModel(
     private var _updateResponse = MutableStateFlow<UpdateData?>(null)
     val updateResponse: StateFlow<UpdateData?> = _updateResponse
 
+    /** The newer release, if any. Settings offers it until the user updates, whatever Home shows. */
+    val availableUpdate: StateFlow<AvailableUpdate?> =
+        _updateResponse
+            .map { availableUpdate(it, VersionManager.getVersionName()) }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** Which design Home shows for [availableUpdate], or null after Not now on this version. */
+    val homeUpdatePrompt: StateFlow<HomeUpdatePrompt?> =
+        combine(
+            availableUpdate,
+            dataStoreManager.getString(UPDATE_SKIPPED_KEY),
+            dataStoreManager.getString(UPDATE_BANNER_CLOSED_KEY),
+        ) { update, skipped, bannerClosed ->
+            when {
+                update == null -> null
+                skipped != null && !isNewerVersion(update.data.tagName, skipped) -> null
+                update.isFeature && bannerClosed != update.data.tagName -> HomeUpdatePrompt.Banner
+                else -> HomeUpdatePrompt.Strip
+            }
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    private val _updateStripMessage = MutableStateFlow(UpdateLaunch.count?.let(::stripMessageFor) ?: 0)
+
+    // Launch 1 shows the first message, launch 2 the second, and so on.
+    private fun stripMessageFor(launch: Int) = (launch + 1) % 2
+
+    /** 0 or 1: which strip message this launch shows. */
+    val updateStripMessage: StateFlow<Int> = _updateStripMessage
+
+    init {
+        // Restored after process death, or created before the activity has counted its launch:
+        // show what the last count chose without moving it.
+        if (UpdateLaunch.count == null) {
+            viewModelScope.launch {
+                val stored = dataStoreManager.getString(UPDATE_LAUNCH_COUNT_KEY).first()?.toIntOrNull() ?: 0
+                if (UpdateLaunch.count == null) _updateStripMessage.value = stripMessageFor(stored)
+            }
+        }
+    }
+
+    /**
+     * Called once per fresh activity start, never on rotation or a return from the background, so
+     * the strip alternates between launches and holds still within one.
+     */
+    fun countAppLaunch() {
+        viewModelScope.launch {
+            val next = (dataStoreManager.getString(UPDATE_LAUNCH_COUNT_KEY).first()?.toIntOrNull() ?: 0) + 1
+            dataStoreManager.putString(UPDATE_LAUNCH_COUNT_KEY, next.toString())
+            UpdateLaunch.count = next
+            _updateStripMessage.value = stripMessageFor(next)
+        }
+    }
+
+    /** The banner steps down to the strip for this version. */
+    fun closeUpdateBanner(tagName: String) {
+        viewModelScope.launch { dataStoreManager.putString(UPDATE_BANNER_CLOSED_KEY, tagName) }
+    }
+
+    /** Hides Home's update prompt until a release newer than [tagName] appears. */
+    fun skipUpdate(tagName: String) {
+        viewModelScope.launch { dataStoreManager.putString(UPDATE_SKIPPED_KEY, tagName) }
+    }
+
     /**
      * Update checking is disabled in this build.
      *
@@ -1016,7 +1086,6 @@ class SharedViewModel(
                     when (response) {
                         is Resource.Success if (data != null) -> {
                             _updateResponse.value = data
-                            showedUpdateDialog = true
                         }
 
                         else -> {
@@ -1031,7 +1100,6 @@ class SharedViewModel(
                     when (response) {
                         is Resource.Success if (data != null) -> {
                             _updateResponse.value = data
-                            showedUpdateDialog = true
                         }
 
                         else -> {

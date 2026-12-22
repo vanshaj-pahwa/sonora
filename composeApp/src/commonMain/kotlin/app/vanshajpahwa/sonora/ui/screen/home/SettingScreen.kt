@@ -161,6 +161,12 @@ import app.vanshajpahwa.sonora.viewModel.SettingAlertState
 import app.vanshajpahwa.sonora.viewModel.SettingBasicAlertState
 import app.vanshajpahwa.sonora.viewModel.SettingsViewModel
 import app.vanshajpahwa.sonora.viewModel.SharedViewModel
+import app.vanshajpahwa.sonora.expect.ui.UpdateInstallState
+import app.vanshajpahwa.sonora.resources.update_banner_version
+import app.vanshajpahwa.sonora.resources.update_strip_title_latest
+import app.vanshajpahwa.sonora.ui.component.LocalUpdateInstaller
+import app.vanshajpahwa.sonora.ui.component.UpdateNotesSheet
+import app.vanshajpahwa.sonora.ui.component.startUpdate
 import com.mikepenz.aboutlibraries.entity.Library
 import com.mikepenz.aboutlibraries.ui.compose.ChipColors
 import com.mikepenz.aboutlibraries.ui.compose.LibraryDefaults
@@ -540,6 +546,8 @@ fun SettingScreen(
     val autoBackupLastTime by viewModel.autoBackupLastTime.collectAsStateWithLifecycle()
     val updateChannel by viewModel.updateChannel.collectAsStateWithLifecycle()
     val enableLiquidGlass by viewModel.enableLiquidGlass.collectAsStateWithLifecycle()
+    val availableUpdate by sharedViewModel.availableUpdate.collectAsStateWithLifecycle()
+    var showUpdateNotes by rememberSaveable { mutableStateOf(false) }
     val themeMode by sharedViewModel.getThemeMode().collectAsStateWithLifecycle(DataStoreManager.THEME_MODE_DARK)
     val themeColorSource by sharedViewModel.getThemeColorSource().collectAsStateWithLifecycle(DataStoreManager.THEME_COLOR_DEFAULT)
     val fontChoice by sharedViewModel.getFontFamilyChoice().collectAsStateWithLifecycle(DataStoreManager.FONT_MANROPE)
@@ -648,6 +656,32 @@ fun SettingScreen(
                 query = settingsQuery,
                 onQueryChange = { settingsQuery = it },
             )
+        }
+        // Stays until the user is on the new version, even after Not now hides it from Home.
+        availableUpdate?.let { update ->
+            item(key = "update_available") {
+                Column(SettingsSectionModifier(sectionBackdrop)) {
+                    SettingItem(
+                        title = stringResource(Res.string.update_strip_title_latest),
+                        subtitle = stringResource(Res.string.update_banner_version, update.version),
+                        onClick = { showUpdateNotes = true },
+                    )
+                }
+                if (showUpdateNotes) {
+                    val installer = LocalUpdateInstaller.current
+                    UpdateNotesSheet(
+                        version = update.version,
+                        notes = update.notes,
+                        installState = installer?.state ?: UpdateInstallState.Idle,
+                        onUpdate = { startUpdate(installer, update.data) },
+                        onNotNow = {
+                            sharedViewModel.skipUpdate(update.data.tagName)
+                            showUpdateNotes = false
+                        },
+                        onDismiss = { showUpdateNotes = false },
+                    )
+                }
+            }
         }
         item(key = "user_interface") {
             Column(SettingsSectionModifier(sectionBackdrop)) {

@@ -177,6 +177,20 @@ import app.vanshajpahwa.sonora.viewModel.HomeViewModel.Companion.HOME_PARAMS_SLE
 import app.vanshajpahwa.sonora.viewModel.HomeViewModel.Companion.HOME_PARAMS_WORKOUT
 import app.vanshajpahwa.sonora.viewModel.ListState
 import app.vanshajpahwa.sonora.viewModel.SharedViewModel
+import app.vanshajpahwa.sonora.expect.ui.UpdateInstallState
+import app.vanshajpahwa.sonora.resources.update_banner_new_in
+import app.vanshajpahwa.sonora.resources.update_banner_title
+import app.vanshajpahwa.sonora.resources.update_banner_version
+import app.vanshajpahwa.sonora.resources.update_strip_body_latest
+import app.vanshajpahwa.sonora.resources.update_strip_body_older
+import app.vanshajpahwa.sonora.resources.update_strip_title_latest
+import app.vanshajpahwa.sonora.resources.update_strip_title_older
+import app.vanshajpahwa.sonora.ui.component.LocalUpdateInstaller
+import app.vanshajpahwa.sonora.ui.component.UpdateBanner
+import app.vanshajpahwa.sonora.ui.component.UpdateNotesSheet
+import app.vanshajpahwa.sonora.ui.component.UpdateStrip
+import app.vanshajpahwa.sonora.ui.component.startUpdate
+import app.vanshajpahwa.sonora.utils.HomeUpdatePrompt
 import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
@@ -573,6 +587,7 @@ fun HomeScreen(
                                         ),
                                     )
                                     Spacer(Modifier.height(8.dp))
+                                    HomeUpdateSlot(sharedViewModel)
                                     if (shouldShowLogInAlert && !logInNoteDismissed) {
                                         Box(Modifier.padding(horizontal = HomeGutter)) {
                                             LogInRequiredNote(
@@ -1604,4 +1619,76 @@ private fun remainingTimeLabel(
     val minutes = remainingSeconds / 60
     val seconds = remainingSeconds % 60
     return "$minutes:${seconds.toString().padStart(2, '0')} left"
+}
+
+/**
+ * The update offer, inline at the top of Home so it scrolls with the page and never sits over the
+ * navigation bar or the mini player. Draws nothing when there is no newer release, when the check
+ * failed or was offline, or after Not now.
+ */
+@Composable
+private fun HomeUpdateSlot(sharedViewModel: SharedViewModel) {
+    val update by sharedViewModel.availableUpdate.collectAsStateWithLifecycle()
+    val prompt by sharedViewModel.homeUpdatePrompt.collectAsStateWithLifecycle()
+    val stripMessage by sharedViewModel.updateStripMessage.collectAsStateWithLifecycle()
+    val installer = LocalUpdateInstaller.current
+    val installState = installer?.state ?: UpdateInstallState.Idle
+    var showNotes by rememberSaveable { mutableStateOf(false) }
+    val current = update ?: return
+
+    if (showNotes) {
+        UpdateNotesSheet(
+            version = current.version,
+            notes = current.notes,
+            installState = installState,
+            onUpdate = { startUpdate(installer, current.data) },
+            onNotNow = {
+                sharedViewModel.skipUpdate(current.data.tagName)
+                showNotes = false
+            },
+            onDismiss = { showNotes = false },
+        )
+    }
+
+    val modifier = Modifier.padding(horizontal = HomeGutter)
+    when (prompt) {
+        HomeUpdatePrompt.Banner -> {
+            val headline = current.headline
+            UpdateBanner(
+                headline = headline ?: stringResource(Res.string.update_banner_title),
+                supporting =
+                    if (headline != null) {
+                        stringResource(Res.string.update_banner_new_in, current.version)
+                    } else {
+                        stringResource(Res.string.update_banner_version, current.version)
+                    },
+                installState = installState,
+                onUpdate = { startUpdate(installer, current.data) },
+                onClose = { sharedViewModel.closeUpdateBanner(current.data.tagName) },
+                onOpen = { showNotes = true },
+                modifier = modifier,
+            )
+        }
+
+        HomeUpdatePrompt.Strip -> {
+            val older = stripMessage == 1
+            UpdateStrip(
+                title =
+                    stringResource(
+                        if (older) Res.string.update_strip_title_older else Res.string.update_strip_title_latest,
+                    ),
+                supporting =
+                    stringResource(
+                        if (older) Res.string.update_strip_body_older else Res.string.update_strip_body_latest,
+                    ),
+                installState = installState,
+                onUpdate = { startUpdate(installer, current.data) },
+                onOpen = { showNotes = true },
+                modifier = modifier,
+            )
+        }
+
+        null -> return
+    }
+    Spacer(Modifier.height(16.dp))
 }
