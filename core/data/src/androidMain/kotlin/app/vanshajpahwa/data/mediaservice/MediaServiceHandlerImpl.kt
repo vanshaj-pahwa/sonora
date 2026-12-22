@@ -1066,6 +1066,7 @@ internal class MediaServiceHandlerImpl(
 
     override fun resetSongAndQueue() {
         player.clearMediaItems()
+        clearUserQueue()
         _queueData.value = QueueData()
     }
 
@@ -1116,6 +1117,7 @@ internal class MediaServiceHandlerImpl(
     }
 
     override fun removeMediaItem(position: Int) {
+        adjustUserQueueForRemoval(position)
         player.removeMediaItem(position)
         val temp =
             _queueData.value.data.listTracks
@@ -1137,6 +1139,7 @@ internal class MediaServiceHandlerImpl(
         playWhenReady: Boolean,
     ) {
         player.clearMediaItems()
+        clearUserQueue()
         player.setMediaItem(mediaItem)
         player.prepare()
         player.playWhenReady = playWhenReady
@@ -1144,6 +1147,7 @@ internal class MediaServiceHandlerImpl(
 
     override fun clearMediaItems() {
         player.clearMediaItems()
+        clearUserQueue()
     }
 
     override fun addMediaItemList(mediaItemList: List<GenericMediaItem>) {
@@ -1174,6 +1178,7 @@ internal class MediaServiceHandlerImpl(
 //                moveItemUp(i)
 //            }
 //        }
+        adjustUserQueueForMove(from, to)
         moveMediaItem(from, to)
     }
 
@@ -1741,6 +1746,7 @@ internal class MediaServiceHandlerImpl(
                     queueState = QueueData.StateSource.STATE_INITIALIZED,
                 ).addTrackList(catalogMetadata)
         }
+        if (isAddToQueue) moveAppendedIntoUserQueue(catalogMetadata.size)
         reorderShuffledQueue(player.getCurrentMediaTimeLine())
     }
 
@@ -1748,6 +1754,7 @@ internal class MediaServiceHandlerImpl(
         downloaded: Int,
         index: Int?,
     ): Boolean {
+        clearUserQueue()
         _queueData.update {
             it.copy(
                 queueState = QueueData.StateSource.STATE_INITIALIZING,
@@ -1988,6 +1995,116 @@ internal class MediaServiceHandlerImpl(
         _currentSongIndex.value = index
     }
 
+    // Songs the user queues sit straight after the current one, ahead of the radio or the rest of
+    // the album, and play in the order they were added: Play next songs first, then Add to queue
+    // songs. These count that run and the index it follows, so later additions join its end.
+    // Shuffle orders by its own timeline, where "after the current index" means nothing, so
+    // there the old placement stands.
+    private var playNextAhead = 0
+    private var queuedAhead = 0
+    private var userQueueAnchor = -1
+
+    private fun syncUserQueue() {
+        val now = player.currentMediaItemIndex
+        if (now == userQueueAnchor) return
+        if (now == userQueueAnchor + 1 && queuedAhead > 0) {
+            queuedAhead--
+            playNextAhead = (playNextAhead - 1).coerceAtLeast(0)
+        } else {
+            queuedAhead = 0
+            playNextAhead = 0
+        }
+        userQueueAnchor = now
+    }
+
+    private fun clearUserQueue() {
+        queuedAhead = 0
+        playNextAhead = 0
+        userQueueAnchor = -1
+    }
+
+    private fun userQueueInsertIndex(playNext: Boolean): Int {
+        syncUserQueue()
+        val current = player.currentMediaItemIndex
+        if (player.shuffleModeEnabled) return current + 1
+        val offset = if (playNext) playNextAhead else queuedAhead
+        return (current + 1 + offset).coerceAtMost(player.mediaItemCount)
+    }
+
+    private fun onUserQueued(
+        count: Int,
+        playNext: Boolean,
+    ) {
+        if (player.shuffleModeEnabled) return
+        queuedAhead += count
+        if (playNext) playNextAhead += count
+    }
+
+    override fun userQueuedAhead(): Int {
+        syncUserQueue()
+        return queuedAhead
+    }
+
+    private fun adjustUserQueueForRemoval(position: Int) {
+        syncUserQueue()
+        val anchor = userQueueAnchor
+        when {
+            position < anchor -> userQueueAnchor--
+            // Removing the current song promotes the next one into its index.
+            position == anchor -> {
+                if (queuedAhead > 0) {
+                    queuedAhead--
+                    playNextAhead = (playNextAhead - 1).coerceAtLeast(0)
+                }
+            }
+            position <= anchor + queuedAhead -> {
+                if (position <= anchor + playNextAhead) playNextAhead--
+                queuedAhead--
+            }
+        }
+    }
+
+    private fun adjustUserQueueForMove(
+        from: Int,
+        to: Int,
+    ) {
+        syncUserQueue()
+        val anchor = userQueueAnchor
+        if (from == anchor || to == anchor) {
+            clearUserQueue()
+            return
+        }
+        val segment = (anchor + 1)..(anchor + queuedAhead)
+        if (from in segment && to !in segment) queuedAhead--
+        if (from !in segment && to in segment) queuedAhead++
+        playNextAhead = playNextAhead.coerceAtMost(queuedAhead)
+        if (from < anchor && to > anchor) userQueueAnchor--
+        if (from > anchor && to < anchor) userQueueAnchor++
+    }
+
+    // Add to queue appends, then lifts the new block to the end of the user-queued run.
+    private fun moveAppendedIntoUserQueue(count: Int) {
+        if (count <= 0 || player.shuffleModeEnabled) return
+        val target = userQueueInsertIndex(playNext = false)
+        val firstAppended = player.mediaItemCount - count
+        if (firstAppended < 0 || target >= firstAppended) {
+            onUserQueued(count, playNext = false)
+            return
+        }
+        val tracks = _queueData.value.data.listTracks.toMutableList()
+        val canMirror = tracks.size == player.mediaItemCount
+        for (i in 0 until count) {
+            player.moveMediaItem(firstAppended + i, target + i)
+            if (canMirror) tracks.add(target + i, tracks.removeAt(firstAppended + i))
+        }
+        if (canMirror) {
+            _queueData.update { it.copy(data = it.data.copy(listTracks = tracks)) }
+        }
+        _currentSongIndex.value = player.currentMediaItemIndex
+        onUserQueued(count, playNext = false)
+        updateNextPreviousTrackAvailability()
+    }
+
     override suspend fun playNext(track: Track) {
         _queueData.update {
             it.copy(
@@ -1997,6 +2114,7 @@ internal class MediaServiceHandlerImpl(
         val catalogMetadata: ArrayList<Track> =
             queueData.value.data.listTracks
                 .toCollection(arrayListOf())
+        val insertAt = userQueueInsertIndex(playNext = true)
         var thumbUrl =
             track.thumbnails?.lastOrNull()?.url
                 ?: "http://i.ytimg.com/vi/${track.videoId}/maxresdefault.jpg"
@@ -2015,12 +2133,12 @@ internal class MediaServiceHandlerImpl(
                             .contains("maxresdefault") &&
                         !thumbUrl.contains("sddefault")
                 )
-        if ((player.currentMediaItemIndex + 1 in 0..queueData.value.data.listTracks.size)) {
+        if ((insertAt in 0..queueData.value.data.listTracks.size)) {
             if (track.artists.isNullOrEmpty()) {
                 songRepository.getSongInfo(track.videoId).cancellable().lastOrNull().let { songInfo ->
                     if (songInfo != null) {
                         catalogMetadata.add(
-                            player.currentMediaItemIndex + 1,
+                            insertAt,
                             track.copy(
                                 artists =
                                     listOf(
@@ -2045,7 +2163,7 @@ internal class MediaServiceHandlerImpl(
                                     ),
                                 customCacheKey = track.videoId,
                             ),
-                            player.currentMediaItemIndex + 1,
+                            insertAt,
                         )
                     } else {
                         val mediaItem =
@@ -2062,9 +2180,9 @@ internal class MediaServiceHandlerImpl(
                                     ),
                                 customCacheKey = track.videoId,
                             )
-                        addMediaItemNotSet(mediaItem, player.currentMediaItemIndex + 1)
+                        addMediaItemNotSet(mediaItem, insertAt)
                         catalogMetadata.add(
-                            player.currentMediaItemIndex + 1,
+                            insertAt,
                             track.copy(
                                 artists = listOf(Artist("", "Various Artists")),
                             ),
@@ -2086,15 +2204,16 @@ internal class MediaServiceHandlerImpl(
                             ),
                         customCacheKey = track.videoId,
                     ),
-                    player.currentMediaItemIndex + 1,
+                    insertAt,
                 )
-                catalogMetadata.add(player.currentMediaItemIndex + 1, track)
+                catalogMetadata.add(insertAt, track)
             }
             Logger.d(
                 "MusicSource",
                 "updateCatalog: ${track.title}, ${catalogMetadata.size}",
             )
             Logger.d("MusicSource", "updateCatalog: ${track.title}")
+            onUserQueued(count = 1, playNext = true)
         }
         _queueData.update {
             it
@@ -2509,6 +2628,7 @@ internal class MediaServiceHandlerImpl(
         Logger.w(TAG, "Smooth Switching Transition Current Position: ${player.currentPosition}")
         mayBeNormalizeVolume()
         Logger.w(TAG, "REASON onMediaItemTransition: $reason")
+        syncUserQueue()
         Logger.d(TAG, "Media Item Transition Media Item: ${mediaItem?.metadata?.title}")
         if (mediaItem?.mediaId != _nowPlaying.value?.mediaId) {
             _nowPlaying.value = mediaItem

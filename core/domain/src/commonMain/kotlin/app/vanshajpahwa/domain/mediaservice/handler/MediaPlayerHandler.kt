@@ -123,6 +123,9 @@ interface MediaPlayerHandler {
 
     suspend fun playNext(track: Track)
 
+    // How many songs the user queued directly after the current one, ahead of the radio.
+    fun userQueuedAhead(): Int = 0
+
     suspend fun <T> loadMediaItem(
         anyTrack: T,
         type: String,
