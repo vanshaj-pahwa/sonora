@@ -522,12 +522,12 @@ fun SpeedDialTile(
 }
 
 /**
- * A local collection as a square of its own artwork: four covers in a 2x2 collage, with the label
- * and count laid over the bottom like the Speed dial tiles.
+ * A local collection as a square of its own artwork, with the label and count laid over the bottom
+ * like the Speed dial tiles.
  *
- * With fewer than four distinct covers the ones there are repeat to fill the grid, so the card never
- * shows an empty quarter. [wide] lays the four covers in one row for a card that has the row to
- * itself, which fills the width without a full width square towering over the page.
+ * The layout follows the number of distinct covers (one fills the card, two split it, three put one
+ * beside a stacked pair, four make a 2x2) so a cover is never repeated to fill space. [wide] lays
+ * the covers in one row for a card that has the row to itself.
  *
  * With [glass] the label sits on a liquid glass pill sampling the collage, in place of the dark
  * gradient. The collage is the glass source and a sibling of the pill, never its parent.
@@ -545,8 +545,6 @@ fun HomeCollageCard(
 ) {
     val covers = thumbnails.filterNotNull().distinct().take(4)
     val backdrop = rememberBackdrop(Color.Black)
-    val rows = if (wide) 1 else 2
-    val columns = if (wide) 4 else 2
     Box(
         modifier =
             modifier
@@ -556,18 +554,34 @@ fun HomeCollageCard(
                 .clickable(onClick = onClick),
     ) {
         if (covers.isNotEmpty()) {
-            Column(modifier = Modifier.fillMaxSize().then(if (glass) Modifier.layerBackdrop(backdrop) else Modifier)) {
-                repeat(rows) { row ->
-                    Row(modifier = Modifier.weight(1f)) {
-                        repeat(columns) { column ->
-                            AsyncImage(
-                                model = covers[(row * columns + column) % covers.size],
-                                contentDescription = null,
-                                contentScale = ContentScale.Crop,
-                                placeholder = rememberHolderPainter(),
-                                error = rememberHolderPainter(),
-                                modifier = Modifier.weight(1f).fillMaxSize(),
-                            )
+            val cover: @Composable (String, Modifier) -> Unit = { url, m ->
+                AsyncImage(
+                    model = url,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    placeholder = rememberHolderPainter(),
+                    error = rememberHolderPainter(),
+                    modifier = m.fillMaxSize(),
+                )
+            }
+            val source = Modifier.fillMaxSize().then(if (glass) Modifier.layerBackdrop(backdrop) else Modifier)
+            if (wide || covers.size < 3) {
+                Row(modifier = source) {
+                    covers.forEach { cover(it, Modifier.weight(1f)) }
+                }
+            } else if (covers.size == 3) {
+                Row(modifier = source) {
+                    cover(covers[0], Modifier.weight(1f))
+                    Column(modifier = Modifier.weight(1f)) {
+                        cover(covers[1], Modifier.weight(1f))
+                        cover(covers[2], Modifier.weight(1f))
+                    }
+                }
+            } else {
+                Column(modifier = source) {
+                    repeat(2) { row ->
+                        Row(modifier = Modifier.weight(1f)) {
+                            repeat(2) { column -> cover(covers[row * 2 + column], Modifier.weight(1f)) }
                         }
                     }
                 }

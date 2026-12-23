@@ -289,8 +289,19 @@ class SearchViewModel(
         }
     }
 
+    // YouTube's spelling correction for the last All search, shown as "Did you mean".
+    private val _correction = MutableStateFlow<String?>(null)
+    val correction: StateFlow<String?> get() = _correction.asStateFlow()
+    private var correctionJob: Job? = null
+
     fun searchAll(query: String) {
         _searchScreenUIState.value = SearchScreenUIState.Loading
+        _correction.value = null
+        correctionJob?.cancel()
+        correctionJob =
+            viewModelScope.launch {
+                searchRepository.getSearchCorrection(query).collect { _correction.value = it }
+            }
         viewModelScope.launch {
             var song = ArrayList<SongsResult>()
             val video = ArrayList<VideosResult>()
@@ -300,13 +311,14 @@ class SearchViewModel(
             var featuredPlaylist = ArrayList<PlaylistsResult>()
             var podcast = ArrayList<PlaylistsResult>()
             val temp: ArrayList<SearchResultType> = ArrayList()
+            var failures = 0
 
             val job1 =
                 launch {
                     searchRepository.getSearchDataSong(query).collect { values ->
                         when (values) {
                             is Resource.Success -> values.data?.let { song = it }
-                            is Resource.Error -> {}
+                            is Resource.Error -> failures++
                         }
                     }
                 }
@@ -315,7 +327,7 @@ class SearchViewModel(
                     searchRepository.getSearchDataArtist(query).collect { values ->
                         when (values) {
                             is Resource.Success -> values.data?.let { artist = it }
-                            is Resource.Error -> {}
+                            is Resource.Error -> failures++
                         }
                     }
                 }
@@ -326,7 +338,7 @@ class SearchViewModel(
                         .collect { values ->
                             when (values) {
                                 is Resource.Success -> values.data?.let { album = it }
-                                is Resource.Error -> {}
+                                is Resource.Error -> failures++
                             }
                         }
                 }
@@ -335,7 +347,7 @@ class SearchViewModel(
                     searchRepository.getSearchDataPlaylist(query).collect { values ->
                         when (values) {
                             is Resource.Success -> values.data?.let { playlist = it }
-                            is Resource.Error -> {}
+                            is Resource.Error -> failures++
                         }
                     }
                 }
@@ -344,7 +356,7 @@ class SearchViewModel(
                     searchRepository.getSearchDataVideo(query).collect { values ->
                         when (values) {
                             is Resource.Success -> values.data?.let { video.addAll(it) }
-                            is Resource.Error -> {}
+                            is Resource.Error -> failures++
                         }
                     }
                 }
@@ -353,7 +365,7 @@ class SearchViewModel(
                     searchRepository.getSearchDataFeaturedPlaylist(query).collect { values ->
                         when (values) {
                             is Resource.Success -> values.data?.let { featuredPlaylist = it }
-                            is Resource.Error -> {}
+                            is Resource.Error -> failures++
                         }
                     }
                 }
@@ -362,7 +374,7 @@ class SearchViewModel(
                     searchRepository.getSearchDataPodcast(query).collect { values ->
                         when (values) {
                             is Resource.Success -> values.data?.let { podcast = it }
-                            is Resource.Error -> {}
+                            is Resource.Error -> failures++
                         }
                     }
                 }
@@ -373,6 +385,11 @@ class SearchViewModel(
             job5.join()
             job6.join()
             job7.join()
+            // Every category failing means no connection, not an empty result.
+            if (failures == 7) {
+                _searchScreenUIState.value = SearchScreenUIState.Error
+                return@launch
+            }
 
             try {
                 if (artist.size >= 3) {
@@ -416,24 +433,32 @@ class SearchViewModel(
         }
     }
 
+    private var suggestJob: Job? = null
+
     fun suggestQuery(query: String) {
-        viewModelScope.launch {
+        // One request per pause in typing; a slow reply to an older prefix must not overwrite newer suggestions.
+        suggestJob?.cancel()
+        suggestJob = viewModelScope.launch {
+            delay(150)
             searchRepository.getSuggestQuery(query).collect { values ->
                 when (values) {
+                    // An empty or failed reply clears the list, so suggestions for an earlier
+                    // query never stay on screen under a new one.
                     is Resource.Success -> {
-                        values.data?.let { suggestData ->
-                            _searchScreenState.update { state ->
-                                state.copy(
-                                    suggestQueries = suggestData.queries,
-                                    suggestYTItems = suggestData.recommendedItems,
-                                )
-                            }
+                        val suggestData = values.data
+                        _searchScreenState.update { state ->
+                            state.copy(
+                                suggestQueries = suggestData?.queries.orEmpty(),
+                                suggestYTItems = suggestData?.recommendedItems.orEmpty(),
+                            )
                         }
                     }
 
                     is Resource.Error -> {
-                        // Không cần xử lý lỗi đặc biệt cho gợi ý
                         log("Error fetching suggest queries: ${values.message}", LogLevel.ERROR)
+                        _searchScreenState.update { state ->
+                            state.copy(suggestQueries = emptyList(), suggestYTItems = emptyList())
+                        }
                     }
                 }
             }
@@ -693,6 +718,18 @@ class SearchViewModel(
             state.copy(searchType = searchType)
         }
     }
+
+    // Each type keeps its own result list, so a chip must know which query its list was fetched for.
+    private val searchedQueries = mutableMapOf<SearchType, String>()
+
+    fun markSearched(
+        type: SearchType,
+        query: String,
+    ) {
+        searchedQueries[type] = query
+    }
+
+    fun searchedQuery(type: SearchType): String? = searchedQueries[type]
 }
 
 /** Long enough to skip most keystrokes, short enough that results feel immediate. */

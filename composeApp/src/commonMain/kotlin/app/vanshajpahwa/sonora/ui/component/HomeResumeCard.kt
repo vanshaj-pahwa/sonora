@@ -308,40 +308,67 @@ fun HomeFolderTile(
 }
 
 /**
- * Circular artist portrait for the Home artists row.
+ * Large circular portrait for the Home top artists row, sized so two fit and a third peeks in.
  *
- * Circular on purpose: it is the convention that separates a person from a record everywhere else in
- * music software, so the shape alone says "artist" before the name is read. Fixed 72.dp so the row
- * keeps a steady rhythm however long the names are, with the label allowed two lines beneath.
+ * Circular because the shape alone says "artist" rather than "record". With no photo the circle
+ * shows the artist's initial; a song cover in its place would read as a release.
  */
 @Composable
 fun HomeArtistBubble(
     name: String,
     thumbnail: String?,
     modifier: Modifier = Modifier,
+    subtitle: String? = null,
     onClick: () -> Unit,
 ) {
     Column(
-        modifier = modifier.width(72.dp).clickable(onClick = onClick),
+        modifier = modifier.width(ArtistCircleSize).clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        AsyncImage(
-            model = thumbnail,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            placeholder = rememberHolderPainter(),
-            error = rememberHolderPainter(),
-            modifier = Modifier.size(72.dp).clip(CircleShape),
-        )
-        Spacer(Modifier.height(7.dp))
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier =
+                Modifier
+                    .size(ArtistCircleSize)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+        ) {
+            Text(
+                text = name.trim().take(1).uppercase(),
+                style = typo().displaySmall.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (!thumbnail.isNullOrBlank()) {
+                AsyncImage(
+                    model = thumbnail,
+                    contentDescription = name,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+        Spacer(Modifier.height(10.dp))
         Text(
             text = name,
-            style = typo().bodySmall.copy(fontWeight = FontWeight.Medium),
+            style = typo().titleSmall.copy(fontWeight = FontWeight.SemiBold),
             color = MaterialTheme.colorScheme.onBackground,
-            maxLines = 2,
-            minLines = 2,
+            maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
         )
+        if (subtitle != null) {
+            Text(
+                text = subtitle,
+                style = typo().bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
     }
 }
+
+private val ArtistCircleSize = 144.dp

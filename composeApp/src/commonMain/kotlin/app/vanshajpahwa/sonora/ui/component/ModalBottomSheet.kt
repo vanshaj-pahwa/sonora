@@ -1,5 +1,14 @@
 package app.vanshajpahwa.sonora.ui.component
 
+import app.vanshajpahwa.sonora.resources.clear
+import app.vanshajpahwa.sonora.resources.save_as_playlist
+import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
 import app.vanshajpahwa.sonora.resources.playlist_name
 import app.vanshajpahwa.sonora.resources.create
 import app.vanshajpahwa.sonora.resources.new_playlist
@@ -176,6 +185,8 @@ import app.vanshajpahwa.sonora.ui.icon.Speed
 import app.vanshajpahwa.sonora.ui.icon.Sync
 import app.vanshajpahwa.sonora.ui.icon.SyncDisabled
 import app.vanshajpahwa.sonora.ui.icon.Tune
+import app.vanshajpahwa.sonora.expect.ui.openEqResult
+import app.vanshajpahwa.sonora.resources.open_system_equalizer
 import app.vanshajpahwa.sonora.ui.icon.Update
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.AlbumDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.ArtistDestination
@@ -204,6 +215,8 @@ import app.vanshajpahwa.sonora.resources.add_to_a_playlist
 import app.vanshajpahwa.sonora.resources.add_to_queue
 import app.vanshajpahwa.sonora.resources.album
 import app.vanshajpahwa.sonora.resources.artists
+import app.vanshajpahwa.sonora.resources.go_to_album
+import app.vanshajpahwa.sonora.resources.go_to_artist
 import app.vanshajpahwa.sonora.resources.baseline_downloaded
 import app.vanshajpahwa.sonora.resources.baseline_favorite_24
 import app.vanshajpahwa.sonora.resources.better_lyrics
@@ -927,6 +940,8 @@ fun QueueBottomSheet(
             skipPartiallyExpanded = true,
         )
     val lazyListState = rememberLazyListState()
+    // True while the row handle owns the drag, so the long-press drag on the same touch stands aside.
+    val handleDrag = remember { booleanArrayOf(false) }
     val dragDropState =
         rememberDragDropState(lazyListState) { from, to ->
             coroutineScope.launch {
@@ -935,6 +950,7 @@ fun QueueBottomSheet(
         }
     var overscrollJob by remember { mutableStateOf<Job?>(null) }
     var shouldShowQueueItemBottomSheet by rememberSaveable { mutableStateOf(false) }
+    var showSaveQueueDialog by rememberSaveable { mutableStateOf(false) }
     var clickMoreIndex by rememberSaveable { mutableIntStateOf(0) }
     val screenDataState by sharedViewModel.nowPlayingScreenData.collectAsStateWithLifecycle()
     val songEntity by sharedViewModel.nowPlayingState.map { it?.songEntity }.collectAsState(null)
@@ -998,6 +1014,34 @@ fun QueueBottomSheet(
             onDismiss = { shouldShowQueueItemBottomSheet = false },
             index = clickMoreIndex,
             musicServiceHandler = musicServiceHandler,
+        )
+    }
+
+    if (showSaveQueueDialog) {
+        var name by remember { mutableStateOf(screenDataState.playlistName) }
+        AlertDialog(
+            onDismissRequest = { showSaveQueueDialog = false },
+            title = { Text(stringResource(Res.string.save_as_playlist)) },
+            text = {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    singleLine = true,
+                    label = { Text(stringResource(Res.string.playlist_name)) },
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = name.isNotBlank(),
+                    onClick = {
+                        sharedViewModel.saveQueueAsPlaylist(name)
+                        showSaveQueueDialog = false
+                    },
+                ) { Text(stringResource(Res.string.save)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSaveQueueDialog = false }) { Text(stringResource(Res.string.cancel)) }
+            },
         )
     }
 
@@ -1094,11 +1138,22 @@ fun QueueBottomSheet(
                 // Removing the row from the list instead would have cost the ability to jump back to
                 // something already played, which is a real thing a queue is for.
                 Spacer(modifier = Modifier.height(12.dp))
-                Text(
-                    text = stringResource(Res.string.queue),
-                    style = typo().titleMedium,
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(Res.string.queue),
+                        style = typo().titleMedium,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = { showSaveQueueDialog = true }, enabled = queue.isNotEmpty()) {
+                        Text(stringResource(Res.string.save_as_playlist), color = rememberSurfaceDarkColors().content)
+                    }
+                    TextButton(onClick = { sharedViewModel.clearUpcoming() }, enabled = queue.size > 1) {
+                        Text(stringResource(Res.string.clear), color = rememberSurfaceDarkColors().content)
+                    }
+                }
                 // Its own row rather than pressed against the Queue heading, where it shared a
                 // baseline with a title and read as part of it.
                 Row(
@@ -1130,8 +1185,48 @@ fun QueueBottomSheet(
                     modifier =
                         Modifier
                             .pointerInput(Unit) {
+                                // The handle at the end of each row drags straight away. It claims
+                                // the gesture in the Initial pass, before the list can turn it into
+                                // a scroll.
+                                val handleZone = 48.dp.toPx()
+                                awaitEachGesture {
+                                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                    if (down.position.x < size.width - handleZone) return@awaitEachGesture
+                                    dragDropState.onDragStart(down.position)
+                                    if (dragDropState.currentIndexOfDraggedItem == null) return@awaitEachGesture
+                                    down.consume()
+                                    handleDrag[0] = true
+                                    while (true) {
+                                        val change =
+                                            awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id }
+                                                ?: break
+                                        if (!change.pressed) break
+                                        val delta = change.positionChange()
+                                        change.consume()
+                                        dragDropState.onDrag(delta)
+                                        if (overscrollJob?.isActive != true) {
+                                            dragDropState
+                                                .checkForOverScroll()
+                                                .takeIf { it != 0f }
+                                                ?.let {
+                                                    overscrollJob =
+                                                        coroutineScope.launch {
+                                                            dragDropState.state.animateScrollBy(
+                                                                it * 1.3f,
+                                                                tween(easing = FastOutLinearInEasing),
+                                                            )
+                                                        }
+                                                }
+                                        }
+                                    }
+                                    dragDropState.onDragInterrupted(true)
+                                    overscrollJob?.cancel()
+                                    handleDrag[0] = false
+                                }
+                            }.pointerInput(Unit) {
                                 detectDragGesturesAfterLongPress(
                                     onDrag = { change, offset ->
+                                        if (handleDrag[0]) return@detectDragGesturesAfterLongPress
                                         Logger.d("QueueBottomSheet", "onDrag $offset")
                                         change.consume()
                                         dragDropState.onDrag(offset = offset)
@@ -1155,15 +1250,18 @@ fun QueueBottomSheet(
                                             ?: run { overscrollJob?.cancel() }
                                     },
                                     onDragStart = { offset ->
+                                        if (handleDrag[0]) return@detectDragGesturesAfterLongPress
                                         Logger.d("QueueBottomSheet", "onDragStart $offset")
                                         dragDropState.onDragStart(offset)
                                     },
                                     onDragEnd = {
+                                        if (handleDrag[0]) return@detectDragGesturesAfterLongPress
                                         Logger.d("QueueBottomSheet", "onDragEnd")
                                         dragDropState.onDragInterrupted(true)
                                         overscrollJob?.cancel()
                                     },
                                     onDragCancel = {
+                                        if (handleDrag[0]) return@detectDragGesturesAfterLongPress
                                         Logger.d("QueueBottomSheet", "onDragCancel")
                                         dragDropState.onDragInterrupted()
                                         overscrollJob?.cancel()
@@ -1181,29 +1279,68 @@ fun QueueBottomSheet(
                                 index = index,
                                 modifier = Modifier,
                             ) { _ ->
-                                SongFullWidthItems(
-                                    track = track,
-                                    isPlaying = track.videoId == songEntity?.videoId,
-                                    showDuration = true,
-                                    modifier =
-                                        Modifier
-                                            .fillMaxWidth(),
-                                    onClickListener = { videoId ->
-                                        if (videoId == track.videoId) {
-                                            musicServiceHandler.playMediaItemInMediaSource(index)
+                                val isCurrent = track.videoId == songEntity?.videoId
+                                val dismissState =
+                                    rememberSwipeToDismissBoxState(
+                                        confirmValueChange = { value ->
+                                            if (value == SwipeToDismissBoxValue.EndToStart) {
+                                                sharedViewModel.removeFromQueue(index)
+                                                true
+                                            } else {
+                                                false
+                                            }
+                                        },
+                                    )
+                                // The list restores saved state by key, so a row brought back by Undo
+                                // would otherwise reappear still swiped away.
+                                LaunchedEffect(Unit) {
+                                    if (dismissState.currentValue != SwipeToDismissBoxValue.Settled) {
+                                        dismissState.snapTo(SwipeToDismissBoxValue.Settled)
+                                    }
+                                }
+                                // Swipe left removes, as in most players. The playing song stays put.
+                                SwipeToDismissBox(
+                                    state = dismissState,
+                                    enableDismissFromStartToEnd = false,
+                                    enableDismissFromEndToStart = !isCurrent,
+                                    backgroundContent = {
+                                        Box(
+                                            modifier =
+                                                Modifier
+                                                    .fillMaxSize()
+                                                    .background(MaterialTheme.colorScheme.errorContainer)
+                                                    .padding(horizontal = 24.dp),
+                                            contentAlignment = Alignment.CenterEnd,
+                                        ) {
+                                            Icon(
+                                                imageVector = SonoraIcons.Delete,
+                                                contentDescription = stringResource(Res.string.delete),
+                                                tint = MaterialTheme.colorScheme.onErrorContainer,
+                                            )
                                         }
                                     },
-                                    onMoreClickListener = {
-                                        showQueueItemBottomSheet(index)
-                                    },
-                                    // Long press on the queue starts the drag to reorder.
-                                    longPressOpensMenu = false,
-                                    onAddToQueue = {
-                                        sharedViewModel.addListToQueue(
-                                            arrayListOf(track),
-                                        )
-                                    },
-                                )
+                                ) {
+                                    SongFullWidthItems(
+                                        track = track,
+                                        isPlaying = isCurrent,
+                                        showDuration = true,
+                                        shouldShowDragHandle = true,
+                                        modifier =
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .background(rememberSurfaceDarkColors().container),
+                                        onClickListener = { videoId ->
+                                            if (videoId == track.videoId) {
+                                                musicServiceHandler.playMediaItemInMediaSource(index)
+                                            }
+                                        },
+                                        onMoreClickListener = {
+                                            showQueueItemBottomSheet(index)
+                                        },
+                                        // Long press on the queue starts the drag to reorder.
+                                        longPressOpensMenu = false,
+                                    )
+                                }
                             }
                         }
                     }
@@ -1244,6 +1381,14 @@ fun QueueBottomSheet(
                     sharedViewModel.stopPlayer()
                     onDismiss()
                 },
+            )
+            // The sheet is its own window, so Undo has to be shown in it, above the mini player.
+            AppSnackbarHost(
+                modifier =
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(bottom = 72.dp),
             )
             }
         }
@@ -1457,6 +1602,8 @@ fun NowPlayingBottomSheet(
     var sleepTimerWarning by remember { mutableStateOf(false) }
     var isBottomSheetVisible by rememberSaveable { mutableStateOf(false) }
     var changePlaybackSpeedPitch by remember { mutableStateOf(false) }
+    val mediaPlayerHandler = koinInject<MediaPlayerHandler>()
+    val equalizerLauncher = openEqResult(mediaPlayerHandler.player.audioSessionId)
     val crossfadeEnabled by dataStoreManager.crossfadeEnabled.collectAsState(DataStoreManager.FALSE)
 
     LaunchedEffect(uiState) {
@@ -1499,7 +1646,7 @@ fun NowPlayingBottomSheet(
             listYouTubePlaylist = uiState.listYouTubePlaylist,
             onDismiss = {
                 addToAPlaylist = false
-                if (startInAddToPlaylist) onDismiss()
+                onDismiss()
             },
             onClick = {
                 viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.AddToPlaylist(it.id))
@@ -1519,7 +1666,10 @@ fun NowPlayingBottomSheet(
             artists = uiState.songUIState.listArtists,
             navController = navController,
             onNavigateToOtherScreen = onNavigateToOtherScreen,
-            onDismiss = { artist = false },
+            onDismiss = {
+                artist = false
+                onDismiss()
+            },
         )
     }
 
@@ -1668,7 +1818,8 @@ fun NowPlayingBottomSheet(
         )
     }
 
-    if (isBottomSheetVisible && !startInAddToPlaylist) {
+    // A picker replaces the menu rather than stacking on it, so it gets the height it needs.
+    if (isBottomSheetVisible && !startInAddToPlaylist && !addToAPlaylist && !artist) {
         ModalBottomSheet(
             onDismissRequest = onDismiss,
             sheetState = modelBottomSheetState,
@@ -1849,31 +2000,27 @@ fun NowPlayingBottomSheet(
                     }
                     // Hidden rather than disabled when the item carried no artist or album, which
                     // search suggestions often do: a row that cannot do anything is noise.
-                    if (uiState.songUIState.listArtists.isNotEmpty()) {
+                    val artists = uiState.songUIState.listArtists
+                    val onlyArtistId = artists.singleOrNull()?.id?.takeIf { it.isNotBlank() }
+                    if (artists.isNotEmpty()) {
                         ActionButton(
                             icon = SonoraIcons.PeopleAlt,
-                            text = Res.string.artists,
+                            text = if (onlyArtistId != null) Res.string.go_to_artist else Res.string.artists,
                         ) {
-                            artist = true
+                            // A picker with one row is a wasted tap.
+                            if (onlyArtistId != null) {
+                                onNavigateToOtherScreen()
+                                navController.navigate(ArtistDestination(onlyArtistId))
+                            } else {
+                                artist = true
+                            }
                         }
                     }
                     if (uiState.songUIState.album != null) ActionButton(
                         icon = SonoraIcons.Album,
-                        // Three states, not two. A track can carry an album ID with no title: the
-                        // row it was parsed from links an album but never spells its name out.
-                        // That case still navigates, so it must not read "No album" — but the name
-                        // is genuinely unknown, so fall back to the generic label rather than
-                        // showing a blank row. The parser deliberately leaves the name empty
-                        // instead of inventing one, because a made-up title would travel out to
-                        // MediaSession and into external scrobblers.
-                        text =
-                            when {
-                                uiState.songUIState.album == null -> Res.string.no_album
-                                uiState.songUIState.album?.name.isNullOrBlank() -> Res.string.album
-                                else -> null
-                            },
-                        textString = uiState.songUIState.album?.name?.takeIf { it.isNotBlank() },
-                        enable = uiState.songUIState.album != null,
+                        // An action label, not the album's name: a single usually shares its
+                        // title with the song, so the bare name read as a second copy of it.
+                        text = Res.string.go_to_album,
                     ) {
                         uiState.songUIState.album?.id?.let { id ->
                             onNavigateToOtherScreen()
@@ -1936,7 +2083,7 @@ fun NowPlayingBottomSheet(
                         }
                     }
                     Crossfade(targetState = setSleepTimerEnable) {
-                        if (it) {
+                        if (it) Column {
                             val isDesktop = getPlatform() == Platform.Desktop
                             ActionButton(
                                 icon = SonoraIcons.Speed,
@@ -1949,6 +2096,14 @@ fun NowPlayingBottomSheet(
                                 enable = crossfadeEnabled != DataStoreManager.TRUE,
                             ) {
                                 changePlaybackSpeedPitch = true
+                            }
+                            if (!isDesktop) {
+                                ActionButton(
+                                    icon = SonoraIcons.Tune,
+                                    text = Res.string.open_system_equalizer,
+                                ) {
+                                    equalizerLauncher.launch()
+                                }
                             }
                         }
                     }
@@ -2040,9 +2195,9 @@ fun CheckBoxActionButton(
                     .padding(horizontal = 16.dp)
                     .fillMaxWidth(),
         ) {
-            Box(Modifier.padding(10.dp)) {
+            Box(Modifier.padding(12.dp)) {
                 if (isHeartIcon) {
-                    HeartCheckBox(checked = stateChecked, size = 30)
+                    HeartCheckBox(checked = stateChecked, size = 24)
                 } else {
                     Crossfade(stateChecked) {
                         if (it) {
@@ -2555,7 +2710,7 @@ fun AddToPlaylistModalBottomSheet(
 ) {
     val coroutineScope = rememberCoroutineScope()
     val modelBottomSheetState =
-        rememberModalBottomSheetState(skipPartiallyExpanded = false)
+        rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val hideModalBottomSheet: () -> Unit =
         {
             coroutineScope.launch {

@@ -216,6 +216,8 @@ import app.vanshajpahwa.sonora.resources.focus
 import app.vanshajpahwa.sonora.resources.go_to_log_in_page
 import app.vanshajpahwa.sonora.resources.hide
 import app.vanshajpahwa.sonora.resources.your_top_artists
+import app.vanshajpahwa.sonora.resources.n_play
+import org.jetbrains.compose.resources.pluralStringResource
 import app.vanshajpahwa.sonora.resources.while_youre_offline
 import app.vanshajpahwa.sonora.resources.local_files_subtitle
 import app.vanshajpahwa.sonora.resources.log_out
@@ -339,6 +341,7 @@ fun HomeScreen(
             homeData.filterNot { isQuickPicks(it.title) }
         }
     val topArtists by viewModel.topArtists.collectAsStateWithLifecycle()
+    val topArtistPlays by viewModel.topArtistPlays.collectAsStateWithLifecycle()
     val nowPlayingVideoId by viewModel.nowPlayingVideoId.collectAsStateWithLifecycle()
     val visibleShelf by viewModel.visibleShelf.collectAsStateWithLifecycle()
     val recent by viewModel.recent.collectAsStateWithLifecycle()
@@ -665,7 +668,8 @@ fun HomeScreen(
                                         }
                                         Spacer(Modifier.height(26.dp))
                                     }
-                                    if (topArtists.isNotEmpty()) {
+                                    // Fewer than three is not yet a ranking, so the section waits until there is one.
+                                    if (topArtists.size >= 3) {
                                         HomeSectionHeader(title = stringResource(Res.string.your_top_artists))
                                         Spacer(Modifier.height(12.dp))
                                         Row(
@@ -674,16 +678,16 @@ fun HomeScreen(
                                                     .fillMaxWidth()
                                                     .horizontalScroll(rememberScrollState())
                                                     .padding(horizontal = HomeGutter),
-                                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(16.dp),
                                         ) {
-                                            // Scrolls sideways rather than showing a fixed three, which
-                                            // is the one place a carousel earns its keep: circular
-                                            // artist portraits are narrow, so several fit on screen at
-                                            // once and nothing ends up sliced in half at the edge.
-                                            topArtists.take(12).forEach { artist ->
+                                            topArtists.take(10).forEach { artist ->
                                                 HomeArtistBubble(
                                                     name = artist.name,
                                                     thumbnail = artist.thumbnails,
+                                                    subtitle =
+                                                        topArtistPlays[artist.channelId]
+                                                            ?.takeIf { it > 0 }
+                                                            ?.let { pluralStringResource(Res.plurals.n_play, it, it) },
                                                     onClick = {
                                                         navController.navigate(
                                                             ArtistDestination(channelId = artist.channelId),

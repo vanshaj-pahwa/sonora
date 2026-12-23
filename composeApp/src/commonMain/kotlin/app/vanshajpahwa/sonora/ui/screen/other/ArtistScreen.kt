@@ -139,6 +139,7 @@ import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
+import app.vanshajpahwa.sonora.viewModel.UIEvent
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
@@ -176,6 +177,10 @@ fun ArtistScreen(
     val playingTrack by remember {
         sharedViewModel.nowPlayingState.map { it?.track?.videoId }
     }.collectAsState(null)
+    val playingArtistIds by remember {
+        sharedViewModel.nowPlayingState.map { s -> s?.track?.artists?.mapNotNull { it.id }.orEmpty() }
+    }.collectAsState(emptyList())
+    val isPlayerPlaying by remember { sharedViewModel.controllerState.map { it.isPlaying } }.collectAsState(false)
 
     // Choosing song to show Bottom sheet
     var choosingTrack by remember {
@@ -442,10 +447,21 @@ fun ArtistScreen(
                                     // circular secondaries. Playing an artist means shuffling them,
                                     // so Shuffle is the pill here rather than Play. Follow keeps its
                                     // filled state, which is information, while sharing the shape.
+                                    val isThisArtist =
+                                        playingTrack != null &&
+                                            (state.data.channelId in playingArtistIds ||
+                                                state.data.popularSongs.any { it.videoId == playingTrack })
+                                    val showPause = isThisArtist && isPlayerPlaying
                                     DetailActionRow(
-                                        isPlaying = false,
-                                        playLabel = "Play",
-                                        onPlayPause = { viewModel.onPlayPopularClick() },
+                                        isPlaying = showPause,
+                                        playLabel = if (showPause) "Pause" else "Play",
+                                        onPlayPause = {
+                                            if (isThisArtist) {
+                                                sharedViewModel.onUIEvent(UIEvent.PlayPause)
+                                            } else {
+                                                viewModel.onPlayPopularClick()
+                                            }
+                                        },
                                         leading = {
                                             DetailCircleButton(
                                                 icon = SonoraIcons.Sensors,

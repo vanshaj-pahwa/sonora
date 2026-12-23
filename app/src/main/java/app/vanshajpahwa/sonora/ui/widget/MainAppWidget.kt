@@ -22,7 +22,6 @@ import androidx.glance.LocalSize
 import androidx.glance.ImageProvider
 import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
-import androidx.glance.appwidget.CircularProgressIndicator
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.components.CircleIconButton
@@ -197,9 +196,13 @@ class MainAppWidget :
                                     contentScale = ContentScale.FillBounds,
                                     modifier = GlanceModifier.fillMaxSize().cornerRadius(10.dp),
                                 )
-                            } ?: CircularProgressIndicator(
-                                GlanceModifier.size(20.dp),
-                                color = ColorProvider(Color.White),
+                            } ?: Image(
+                                // Nothing loaded yet, or nothing has played: a still placeholder, never a spinner
+                                // that runs forever.
+                                provider = ImageProvider(R.drawable.holder),
+                                contentDescription = "",
+                                contentScale = ContentScale.FillBounds,
+                                modifier = GlanceModifier.fillMaxSize().cornerRadius(10.dp),
                             )
                         }
                         Column(
@@ -207,7 +210,7 @@ class MainAppWidget :
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = title,
+                                text = title.ifBlank { "Sonora" },
                                 style =
                                     TextStyle(
                                         color = ColorProvider(Color.White),

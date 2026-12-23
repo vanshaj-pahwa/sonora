@@ -59,6 +59,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -426,7 +427,20 @@ fun AlbumScreen(
                                                     Modifier
                                                         .align(Alignment.TopStart)
                                                         .fillMaxWidth()
-                                                        .padding(horizontal = 12.dp, vertical = 4.dp)
+                                                        .then(
+                                                            // One shared floor for Back and the actions, so
+                                                            // white glyphs stay legible on bright artwork
+                                                            // without boxing some buttons and not others.
+                                                            if (glassOn) {
+                                                                Modifier
+                                                            } else {
+                                                                Modifier.background(
+                                                                    Brush.verticalGradient(
+                                                                        listOf(Color.Black.copy(alpha = 0.45f), Color.Transparent),
+                                                                    ),
+                                                                )
+                                                            },
+                                                        ).padding(horizontal = 12.dp, vertical = 4.dp)
                                                         .windowInsetsPadding(WindowInsets.statusBars),
                                                 verticalAlignment = Alignment.CenterVertically,
                                             ) {
@@ -457,15 +471,10 @@ fun AlbumScreen(
                                                         Modifier
                                                             .height(48.dp)
                                                             .then(
-                                                                // White glyphs on album art need a floor under
-                                                                // them, so the non-glass fallback is a scrim
-                                                                // rather than nothing.
                                                                 if (glassOn) {
                                                                     Modifier.liquidGlass(artworkBackdrop, SonoraShapes.Media)
                                                                 } else {
                                                                     Modifier
-                                                                        .clip(SonoraShapes.Media)
-                                                                        .background(Color.Black.copy(alpha = 0.35f))
                                                                 },
                                                             ),
                                                     verticalAlignment = Alignment.CenterVertically,
@@ -784,7 +793,7 @@ fun AlbumScreen(
                                 )
                                 if (isMobilePortrait && index < filteredTrack.size - 1) {
                                     HorizontalDivider(
-                                        modifier = Modifier.padding(start = 72.dp, end = 16.dp),
+                                        modifier = Modifier.padding(start = 56.dp, end = 16.dp),
                                         thickness = 0.5.dp,
                                         color = Color.White.copy(alpha = 0.12f),
                                     )

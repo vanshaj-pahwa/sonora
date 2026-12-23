@@ -102,6 +102,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
+import app.vanshajpahwa.sonora.resources.added_local_playlist
+import app.vanshajpahwa.sonora.resources.queue_cleared
+import app.vanshajpahwa.sonora.resources.removed_from_queue
+import app.vanshajpahwa.sonora.resources.saved_as_playlist
+import app.vanshajpahwa.sonora.resources.undo
+import app.vanshajpahwa.sonora.ui.component.AppSnackbar
+import app.vanshajpahwa.sonora.ui.component.AppSnackbarMessage
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.recommended_songs
 import app.vanshajpahwa.sonora.resources.added_to_queue
@@ -347,7 +354,7 @@ class SharedViewModel(
         viewModelScope.launch {
             mediaPlayerHandler.nowPlayingState
                 .distinctUntilChangedBy {
-                    it.songEntity?.videoId
+                    it.mediaItem.mediaId to it.songEntity?.videoId
                 }.collectLatest { state ->
                     Logger.w(tag, "NowPlayingState is $state")
                     canvasJob?.cancel()
@@ -1819,6 +1826,77 @@ class SharedViewModel(
 
     fun activityRecreateDone() {
         _recreateActivity.value = false
+    }
+
+    /** Removes one song from the queue and offers Undo, which puts it back at the same place. */
+    fun removeFromQueue(index: Int) {
+        val track = mediaPlayerHandler.queueData.value?.data?.listTracks?.getOrNull(index) ?: return
+        if (index == mediaPlayerHandler.currentSongIndex()) return
+        mediaPlayerHandler.removeMediaItem(index)
+        viewModelScope.launch {
+            AppSnackbar.show(
+                AppSnackbarMessage(getString(Res.string.removed_from_queue), getString(Res.string.undo)) {
+                    viewModelScope.launch {
+                        // There is no insert-at-index, so it goes in as Play next and moves back.
+                        mediaPlayerHandler.playNext(track)
+                        val tracks = mediaPlayerHandler.queueData.value?.data?.listTracks.orEmpty()
+                        val current = mediaPlayerHandler.currentSongIndex()
+                        val inserted = tracks.indices.firstOrNull { it > current && tracks[it].videoId == track.videoId }
+                        if (inserted != null && inserted != index && index in tracks.indices) {
+                            mediaPlayerHandler.swap(inserted, index)
+                        }
+                    }
+                },
+            )
+        }
+    }
+
+    /** Drops every song after the current one; Undo appends them again in the same order. */
+    fun clearUpcoming() {
+        val tracks = mediaPlayerHandler.queueData.value?.data?.listTracks ?: return
+        val current = mediaPlayerHandler.currentSongIndex()
+        if (current < 0 || current >= tracks.lastIndex) return
+        val removed = ArrayList(tracks.subList(current + 1, tracks.size))
+        for (i in tracks.lastIndex downTo current + 1) mediaPlayerHandler.removeMediaItem(i)
+        viewModelScope.launch {
+            AppSnackbar.show(
+                AppSnackbarMessage(getString(Res.string.queue_cleared), getString(Res.string.undo)) {
+                    viewModelScope.launch { mediaPlayerHandler.loadMoreCatalog(removed) }
+                },
+            )
+        }
+    }
+
+    /** Saves the whole queue, in order, as a new local playlist. */
+    fun saveQueueAsPlaylist(title: String) {
+        val name = title.trim()
+        val tracks = mediaPlayerHandler.queueData.value?.data?.listTracks?.toList() ?: return
+        if (name.isEmpty() || tracks.isEmpty()) return
+        viewModelScope.launch {
+            localPlaylistRepository
+                .insertLocalPlaylist(LocalPlaylistEntity(title = name), getString(Res.string.added_local_playlist))
+                .lastOrNull()
+            // The insert reports a message rather than the new id, so find it again by title.
+            val playlist =
+                localPlaylistRepository
+                    .getAllLocalPlaylists()
+                    .first()
+                    .filter { it.title == name }
+                    .maxByOrNull { it.id } ?: return@launch
+            tracks.distinctBy { it.videoId }.forEach { track ->
+                val song = track.toSongEntity()
+                songRepository.insertSong(song).lastOrNull()
+                localPlaylistRepository
+                    .addTrackToLocalPlaylist(
+                        id = playlist.id,
+                        song = song,
+                        successMessage = "",
+                        updatedYtMessage = "",
+                        errorMessage = "",
+                    ).lastOrNull()
+            }
+            AppSnackbar.show(AppSnackbarMessage(getString(Res.string.saved_as_playlist, name)))
+        }
     }
 
     fun addListToQueue(listTrack: ArrayList<Track>) {

@@ -949,6 +949,13 @@ class LocalPlaylistViewModel(
                                 .take(4),
                     )
                 }
+                // Playlists made before covers were set on first add have none, which leaves a
+                // blank tile in Library. Store the first song's cover, as adding a song does.
+                val firstCover = _uiState.value.coverThumbnails.firstOrNull()
+                if (_uiState.value.thumbnail.isNullOrBlank() && firstCover != null) {
+                    localPlaylistRepository.updateThumbnailLocalPlaylist(id, firstCover, "").collect { }
+                    _uiState.update { it.copy(thumbnail = firstCover) }
+                }
             }
     }
 

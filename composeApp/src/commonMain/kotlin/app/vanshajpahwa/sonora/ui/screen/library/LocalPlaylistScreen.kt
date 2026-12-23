@@ -634,7 +634,16 @@ fun LocalPlaylistScreen(
                                         Modifier
                                             .align(Alignment.TopCenter)
                                             .fillMaxWidth()
-                                            .padding(horizontal = 12.dp, vertical = 4.dp)
+                                            // Without glass the bare icons need a scrim to stay legible on bright artwork.
+                                            .then(
+                                                if (!glassOn) {
+                                                    Modifier.background(
+                                                        Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.45f), Color.Transparent)),
+                                                    )
+                                                } else {
+                                                    Modifier
+                                                },
+                                            ).padding(horizontal = 12.dp, vertical = 4.dp)
                                             .windowInsetsPadding(WindowInsets.statusBars),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {

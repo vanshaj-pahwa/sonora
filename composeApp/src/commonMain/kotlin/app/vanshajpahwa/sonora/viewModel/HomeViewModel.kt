@@ -7,8 +7,8 @@ import app.vanshajpahwa.common.SUPPORTED_LANGUAGE
 import app.vanshajpahwa.domain.data.entities.ArtistEntity
 import app.vanshajpahwa.domain.data.entities.SongEntity
 import app.vanshajpahwa.domain.data.player.GenericMediaItem
-import app.vanshajpahwa.domain.data.model.home.HomeDataCombine
 import app.vanshajpahwa.domain.data.model.browse.album.Track
+import app.vanshajpahwa.domain.extension.now
 import app.vanshajpahwa.domain.data.model.home.HomeItem
 import app.vanshajpahwa.domain.data.model.home.chart.Chart
 import app.vanshajpahwa.domain.data.model.mood.Mood
@@ -32,6 +32,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.lastOrNull
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -69,6 +71,11 @@ private const val SHELF_ROTATION_MS = 10_000L
 /** Three pages of the 3x3 Speed dial grid. */
 private const val SPEED_DIAL_COUNT = 27
 
+private const val TOP_ARTIST_LIMIT = 10
+
+// Share of a play credited to a featured (not first listed) artist.
+private const val FEATURED_ARTIST_WEIGHT = 0.25
+
 class HomeViewModel(
     private val dataStoreManager: DataStoreManager,
     private val homeRepository: HomeRepository,
@@ -88,6 +95,10 @@ class HomeViewModel(
      */
     private val _topArtists: MutableStateFlow<List<ArtistEntity>> = MutableStateFlow(emptyList())
     val topArtists: StateFlow<List<ArtistEntity>> = _topArtists
+
+    // Plays per top artist, keyed by channel id, for the line under each name.
+    private val _topArtistPlays = MutableStateFlow<Map<String, Int>>(emptyMap())
+    val topArtistPlays: StateFlow<Map<String, Int>> = _topArtistPlays
     // Local listening data. All three queries already existed end to end and were only ever read by
     // a Library sub page, so Home showed nothing the user had actually listened to. These are what
     // let the first screen render instantly and work with no network.
@@ -470,34 +481,99 @@ class HomeViewModel(
                 }
         }
         viewModelScope.launch {
-            combine(
-                artistRepository.getFollowedArtists(),
-                artistRepository.getAllArtists(30),
-            ) { followed, all ->
-                // Two passes, because an artist has two different identities here.
-                //
-                // channelId is the row's primary key, so distinctBy on it can never collapse
-                // anything the database already stores separately. YouTube publishes an artist
-                // channel AND an auto generated "Topic" channel for the same person, and this
-                // library held both for Karan Aujla: same name, same picture, two ids. To a
-                // listener that is one artist appearing twice.
-                //
-                // So dedupe by name as well, and keep the best row of each group: a followed
-                // artist first, then one that actually has a picture. groupBy preserves insertion
-                // order, so followed artists stay at the front of the row.
-                (followed + all)
-                    .distinctBy { it.channelId }
-                    .groupBy { it.name.trim().lowercase() }
-                    .values
-                    .mapNotNull { sameName ->
-                        sameName.firstOrNull { it.followed }
-                            ?: sameName.firstOrNull { !it.thumbnails.isNullOrBlank() }
-                            ?: sameName.firstOrNull()
-                    }
-            }.collectLatest { artists ->
-                _topArtists.value = artists
+            combine(_mostPlayed, artistRepository.getFollowedArtists()) { played, followed -> played to followed }
+                .debounce(500)
+                .collectLatest { (played, followed) ->
+                    val ranked = rankTopArtists(played, followed)
+                    _topArtists.value = ranked.map { it.first }
+                    _topArtistPlays.value = ranked.associate { it.first.channelId to it.second }
+                }
+        }
+    }
+
+    /**
+     * Artists ranked by what was actually played, up to [TOP_ARTIST_LIMIT].
+     *
+     * Each play credits the song's main (first listed) artist in full and featured artists at a
+     * quarter, so a guest verse or a composer credit cannot outrank the artist the song belongs to.
+     * YouTube publishes an artist channel and an auto generated "Topic" channel for the same person,
+     * so credits are merged by name. Followed artists only fill the row when plays name too few.
+     *
+     * Returns each artist with the number of plays of songs they lead.
+     */
+    private suspend fun rankTopArtists(
+        played: List<SongEntity>,
+        followed: List<ArtistEntity>,
+    ): List<Pair<ArtistEntity, Int>> {
+        class Tally(
+            val name: String,
+            val ids: MutableList<String>,
+            var score: Double,
+            var leadPlays: Int,
+        )
+        val tallies = LinkedHashMap<String, Tally>()
+        played.filter { it.totalPlayTime > 0 }.forEach { song ->
+            val names = song.artistName.orEmpty()
+            val ids = song.artistId.orEmpty()
+            names.forEachIndexed { index, rawName ->
+                val name = rawName.trim()
+                val id = ids.getOrNull(index)?.takeIf { it.isNotBlank() } ?: return@forEachIndexed
+                if (name.isEmpty()) return@forEachIndexed
+                val tally = tallies.getOrPut(name.lowercase()) { Tally(name, mutableListOf(), 0.0, 0) }
+                if (id !in tally.ids) tally.ids += id
+                val plays = song.totalPlayTime.toInt()
+                if (index == 0) {
+                    tally.score += plays
+                    tally.leadPlays += plays
+                } else {
+                    tally.score += plays * FEATURED_ARTIST_WEIGHT
+                }
             }
         }
+        val ranked =
+            tallies.values
+                .filter { it.leadPlays > 0 }
+                .sortedByDescending { it.score }
+                .take(TOP_ARTIST_LIMIT)
+                .map { tally -> resolveArtist(tally.name, tally.ids) to tally.leadPlays }
+        if (ranked.size >= TOP_ARTIST_LIMIT) return ranked
+        val names = ranked.map { it.first.name.trim().lowercase() }.toMutableSet()
+        val fill =
+            followed
+                .filter { names.add(it.name.trim().lowercase()) }
+                .take(TOP_ARTIST_LIMIT - ranked.size)
+                .map { it to 0 }
+        return ranked + fill
+    }
+
+    /**
+     * The stored row for one of [ids] with a photo, else the artist page fetched once and stored, so
+     * later launches read the photo from the database and the row does not change after it appears.
+     */
+    private suspend fun resolveArtist(
+        name: String,
+        ids: List<String>,
+    ): ArtistEntity {
+        val stored = ids.mapNotNull { artistRepository.getArtistById(it).lastOrNull() }
+        stored.firstOrNull { !it.thumbnails.isNullOrBlank() }?.let { return it }
+        val id = stored.firstOrNull()?.channelId ?: ids.first()
+        val fetched =
+            artistRepository
+                .getArtistData(id)
+                .lastOrNull()
+                ?.takeIf { it is Resource.Success }
+                ?.data
+        val entity =
+            ArtistEntity(
+                channelId = id,
+                name = name,
+                thumbnails = fetched?.thumbnails?.lastOrNull()?.url,
+                followed = stored.firstOrNull()?.followed ?: false,
+                followedAt = stored.firstOrNull()?.followedAt,
+                inLibrary = stored.firstOrNull()?.inLibrary ?: now(),
+            )
+        if (fetched != null) artistRepository.insertArtist(entity)
+        return entity
     }
 
     /**
@@ -572,6 +648,8 @@ class HomeViewModel(
     val accountInfo: StateFlow<Pair<String?, String?>?> = _accountInfo
 
     private var homeJob: Job? = null
+    private var chartJob: Job? = null
+    @Volatile private var chartOk = false
 
     val showSnackBarErrorState = MutableSharedFlow<String>()
 
@@ -711,6 +789,19 @@ class HomeViewModel(
                     ?: SUPPORTED_LANGUAGE.codes.first()
             }
         regionCode = runBlocking { dataStoreManager.location.first() }
+        // The chart loads on its own: inside the combine below it waited for the whole feed.
+        chartJob?.cancel()
+        chartOk = false
+        chartJob =
+            viewModelScope.launch {
+                homeRepository.getChartData(dataStoreManager.chartKey.first()).collect { chart ->
+                    if (chart is Resource.Success) {
+                        chartOk = true
+                        _chart.value = chart.data
+                    }
+                    loadingChart.value = false
+                }
+            }
         homeJob?.cancel()
         homeJob =
             viewModelScope.launch {
@@ -721,19 +812,17 @@ class HomeViewModel(
                         getString(Res.string.song),
                     ),
                     homeRepository.getMoodAndMomentsData(),
-                    homeRepository.getChartData(dataStoreManager.chartKey.first()),
                     homeRepository.getNewRelease(
                         getString(Res.string.new_release),
                         getString(Res.string.music_video),
                     ),
-                ) { home, exploreMood, exploreChart, newRelease ->
-                    HomeDataCombine(home, exploreMood, exploreChart, newRelease)
+                ) { home, exploreMood, newRelease ->
+                    Triple(home, exploreMood, newRelease)
                 }.collect { result ->
-                    val home = result.home
+                    val home = result.first
                     Logger.d("home size", "${home.data?.second?.size}")
-                    val exploreMoodItem = result.mood
-                    val chart = result.chart
-                    val newRelease = result.newRelease
+                    val exploreMoodItem = result.second
+                    val newRelease = result.third
                     when (home) {
                         is Resource.Success -> {
                             _continuation.value = home.data?.first
@@ -757,15 +846,6 @@ class HomeViewModel(
                         _homeListState.value = ListState.PAGINATION_EXHAUST
                     } else {
                         _homeListState.value = ListState.IDLE
-                    }
-                    when (chart) {
-                        is Resource.Success -> {
-                            _chart.value = chart.data
-                        }
-
-                        else -> {
-                            // Keep the last good chart, as above.
-                        }
                     }
                     when (newRelease) {
                         is Resource.Success -> {
@@ -795,7 +875,7 @@ class HomeViewModel(
                     // when a request actually returned.
                     remoteFeedHealth.report(
                         home !is Resource.Success &&
-                            chart !is Resource.Success &&
+                            !chartOk &&
                             newRelease !is Resource.Success,
                     )
                     regionCodeChart.value = dataStoreManager.chartKey.first()
@@ -813,13 +893,11 @@ class HomeViewModel(
                     when {
                         home is Resource.Error -> home.message
                         exploreMoodItem is Resource.Error -> exploreMoodItem.message
-                        chart is Resource.Error -> chart.message
                         else -> null
                     }?.let {
                         showSnackBarErrorState.emit(it)
                         Logger.w("Error", "getHomeItemList: ${home.message}")
                         Logger.w("Error", "getHomeItemList: ${exploreMoodItem.message}")
-                        Logger.w("Error", "getHomeItemList: ${chart.message}")
                     }
                     loading.value = false
                 }

@@ -49,6 +49,9 @@ internal class SearchRepositoryImpl(
             localDataSource.deleteSearchHistoryItem(query)
         }
 
+    override fun getSearchCorrection(query: String): Flow<String?> =
+        flow { emit(youTube.searchCorrection(query).getOrNull()) }.flowOn(Dispatchers.IO)
+
     override fun getSearchDataSong(query: String): Flow<Resource<ArrayList<SongsResult>>> =
         flow {
             runCatching {

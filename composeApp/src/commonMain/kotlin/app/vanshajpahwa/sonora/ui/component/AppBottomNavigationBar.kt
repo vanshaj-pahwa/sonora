@@ -114,13 +114,10 @@ fun AppBottomNavigationBar(
         )
     }
 
-    // Collapse behaviour, ported from the glass variant so it is a Sonora behaviour rather than a
-    // glass only quirk. Two triggers, matching that variant exactly:
-    //   - on Search the bar is always collapsed, because that screen is a list you scan and the bar
-    //     is buying back vertical space it does not need
-    //   - anywhere else it follows the scroll, expanded at the top and collapsed once you move
-    // The collapsed button offers somewhere to GO rather than the screen already on display, which
-    // is why it shows Search everywhere except on Search itself, where it shows Home as the way back.
+    // The bar follows the scroll on every tab, Search included: expanded at the top and collapsed
+    // once you move, so the tabs never change shape between screens. The collapsed button offers
+    // somewhere to GO rather than the screen already on display, which is why it shows Search
+    // everywhere except on Search itself, where it shows Home as the way back.
     var isInSearchDestination by remember { mutableStateOf(false) }
     LaunchedEffect(currentBackStackEntry) {
         currentBackStackEntry?.destination?.let { current ->
@@ -128,10 +125,7 @@ fun AppBottomNavigationBar(
         }
     }
     var isExpanded by remember { mutableStateOf(true) }
-    LaunchedEffect(isInSearchDestination) { isExpanded = !isInSearchDestination }
-    LaunchedEffect(isScrolledToTop) {
-        if (!isInSearchDestination) isExpanded = isScrolledToTop
-    }
+    LaunchedEffect(isScrolledToTop) { isExpanded = isScrolledToTop }
 
     // Moved between the two layouts rather than rebuilt in each. Collapsed and expanded are
     // different subtrees, so the player would otherwise be disposed and recomposed every time the
