@@ -2,6 +2,8 @@
 
 package app.vanshajpahwa.sonora.ui.screen.player
 
+import app.vanshajpahwa.sonora.ui.component.AppSnackbarHost
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.animation.Animatable
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import androidx.compose.animation.AnimatedVisibility
@@ -161,6 +163,7 @@ import app.vanshajpahwa.sonora.ui.component.ExplicitBadge
 import app.vanshajpahwa.sonora.ui.component.FullscreenLyricsSheet
 import app.vanshajpahwa.sonora.ui.component.HeartCheckBox
 import app.vanshajpahwa.sonora.ui.component.OutputDeviceButton
+import app.vanshajpahwa.sonora.ui.component.OutputDeviceCaption
 import app.vanshajpahwa.sonora.resources.song_radio_format
 import app.vanshajpahwa.sonora.resources.switch_to_audio
 import app.vanshajpahwa.sonora.resources.switch_to_video
@@ -299,15 +302,18 @@ fun NowPlayingScreen(
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         shape = RectangleShape,
     ) {
-        NowPlayingScreenContent(
-            sharedViewModel = sharedViewModel,
-            navController = navController,
-            isExpanded = sheetState.currentValue == SheetValue.Expanded,
-            dismissIcon = SonoraIcons.KeyboardArrowDown,
-            onDismiss = {
-                hideSheet()
-            },
-        )
+        Box(Modifier.fillMaxSize()) {
+            NowPlayingScreenContent(
+                sharedViewModel = sharedViewModel,
+                navController = navController,
+                isExpanded = sheetState.currentValue == SheetValue.Expanded,
+                dismissIcon = SonoraIcons.KeyboardArrowDown,
+                onDismiss = {
+                    hideSheet()
+                },
+            )
+            AppSnackbarHost(Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
+        }
     }
 }
 
@@ -355,6 +361,7 @@ fun NowPlayingScreenContent(
     // they can all read from it. Same arrangement as the Album/Playlist/Artist headers.
     val playerBackdrop = rememberBackdrop(PlayerBackdropColor)
     val timelineState by sharedViewModel.timeline.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { sharedViewModel.refreshTimeline() }
     val likeStatus by sharedViewModel.likeStatus.collectAsStateWithLifecycle()
 
     val shouldShowVideo by sharedViewModel.getVideo.collectAsStateWithLifecycle()
@@ -799,6 +806,10 @@ fun NowPlayingScreenContent(
                 showAddToPlaylistDirectly = false
             },
             videoId = uiState.songUIState.videoId,
+            onCreatePlaylist = { title ->
+                viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.CreatePlaylistAndAdd(title))
+                showAddToPlaylistDirectly = false
+            },
         )
     }
 
@@ -1937,6 +1948,7 @@ fun NowPlayingScreenContent(
                                         Spacer(modifier = Modifier.size(8.dp))
                                         OutputDeviceButton(size = 24, box = 32)
                                     }
+                                    OutputDeviceCaption(Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp))
                                     if (getPlatform() == Platform.Android) {
                                         Spacer(modifier = Modifier.height(if (useGlass) 20.dp else 14.dp))
                                         // Waves between the two timestamps, replacing the linear bar. The Slider is kept

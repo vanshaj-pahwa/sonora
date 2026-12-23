@@ -1,5 +1,7 @@
 package app.vanshajpahwa.sonora.ui.screen
 
+import app.vanshajpahwa.common.MERGING_DATA_TYPE
+import app.vanshajpahwa.domain.utils.toSongEntity
 import androidx.compose.animation.Animatable
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import androidx.compose.animation.AnimatedContent
@@ -301,7 +303,14 @@ fun MiniPlayer(
             launch {
                 sharedViewModel.nowPlayingState.collect { item ->
                     if (item != null) {
-                        setSongEntity(item.songEntity)
+                        // The entity is looked up separately from the media item and can lag behind
+                        // it after a skip, so the item actually playing decides which song is shown.
+                        val playingId = item.mediaItem.mediaId.removePrefix(MERGING_DATA_TYPE.VIDEO)
+                        val entity =
+                            item.songEntity?.takeIf { playingId.isEmpty() || it.videoId == playingId }
+                                ?: item.track?.takeIf { it.videoId == playingId }?.toSongEntity()
+                                ?: item.songEntity
+                        setSongEntity(entity)
                     }
                 }
             }

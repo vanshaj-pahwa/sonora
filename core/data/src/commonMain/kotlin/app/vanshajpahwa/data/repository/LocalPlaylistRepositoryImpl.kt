@@ -307,6 +307,11 @@ internal class LocalPlaylistRepositoryImpl(
                     localPlaylist.tracks?.plus(song.videoId) ?: mutableListOf(song.videoId),
                     id,
                 )
+                // A playlist with no cover of its own takes the first song's, so its tile is not blank.
+                val cover = song.thumbnails
+                if (localPlaylist.thumbnail.isNullOrBlank() && !cover.isNullOrBlank()) {
+                    localDataSource.updateLocalPlaylistThumbnail(cover, id)
+                }
             }
             // Emit success message
             emit(LocalResource.Success(successMessage))

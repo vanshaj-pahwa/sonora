@@ -1,6 +1,10 @@
 package app.vanshajpahwa.sonora.ui.component
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.graphics.Color
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -59,7 +63,6 @@ fun ListControlsRow(
     artistLabel: String,
     modifier: Modifier = Modifier,
 ) {
-    var menuOpen by remember { mutableStateOf(false) }
     val contentColor = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.8f)
 
     Row(
@@ -70,11 +73,56 @@ fun ListControlsRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
+        SortCapsule(
+            selected = sort,
+            options =
+                listOf(
+                    ListSort.Default to defaultSortLabel,
+                    ListSort.Title to titleLabel,
+                    ListSort.Artist to artistLabel,
+                ),
+            onSelect = onSortChange,
+            contentColor = contentColor,
+        )
+
+        RippleIconButton(
+            imageVector = if (isGrid) SonoraIcons.ViewList else SonoraIcons.GridView,
+            fillMaxSize = false,
+            tint = contentColor,
+            onClick = onToggleLayout,
+        )
+    }
+}
+
+/**
+ * A capsule naming the current sort, opening a menu of the others. Shared by the library lists
+ * and the playlist pages so every sort control looks and behaves the same.
+ *
+ * The touch target is at least 48dp tall even when the visible capsule is shorter.
+ */
+@Composable
+fun <T> SortCapsule(
+    selected: T,
+    options: List<Pair<T, String>>,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+    contentColor: Color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.8f),
+    containerColor: Color = Color.Transparent,
+) {
+    var menuOpen by remember { mutableStateOf(false) }
+    Box(
+        modifier =
+            modifier
+                .heightIn(min = 48.dp)
+                .clip(SonoraShapes.Capsule)
+                .clickable { menuOpen = true },
+        contentAlignment = Alignment.Center,
+    ) {
         Row(
             modifier =
                 Modifier
                     .clip(SonoraShapes.Capsule)
-                    .clickable { menuOpen = true }
+                    .background(containerColor)
                     .padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -86,53 +134,37 @@ fun ListControlsRow(
             )
             Spacer(Modifier.width(8.dp))
             Text(
-                text =
-                    when (sort) {
-                        ListSort.Default -> defaultSortLabel
-                        ListSort.Title -> titleLabel
-                        ListSort.Artist -> artistLabel
-                    },
+                text = options.firstOrNull { it.first == selected }?.second.orEmpty(),
                 style = typo().bodySmall,
                 color = contentColor,
             )
-            DropdownMenu(
-                expanded = menuOpen,
-                onDismissRequest = { menuOpen = false },
-            ) {
-                listOf(
-                    ListSort.Default to defaultSortLabel,
-                    ListSort.Title to titleLabel,
-                    ListSort.Artist to artistLabel,
-                ).forEach { (option, label) ->
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                text = label,
-                                style = typo().bodyMedium,
-                                // The active option takes the accent rather than a tick, which
-                                // keeps the row heights uniform and matches the now-playing cue.
-                                color =
-                                    if (option == sort) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurface
-                                    },
-                            )
-                        },
-                        onClick = {
-                            onSortChange(option)
-                            menuOpen = false
-                        },
-                    )
-                }
+        }
+        DropdownMenu(
+            expanded = menuOpen,
+            onDismissRequest = { menuOpen = false },
+        ) {
+            options.forEach { (option, label) ->
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = label,
+                            style = typo().bodyMedium,
+                            // The active option takes the accent rather than a tick, which
+                            // keeps the row heights uniform and matches the now-playing cue.
+                            color =
+                                if (option == selected) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                        )
+                    },
+                    onClick = {
+                        onSelect(option)
+                        menuOpen = false
+                    },
+                )
             }
         }
-
-        RippleIconButton(
-            imageVector = if (isGrid) SonoraIcons.ViewList else SonoraIcons.GridView,
-            fillMaxSize = false,
-            tint = contentColor,
-            onClick = onToggleLayout,
-        )
     }
 }

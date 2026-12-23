@@ -922,6 +922,7 @@ class LocalPlaylistViewModel(
                                 trackCount = pl.tracks?.size ?: 0,
                             )
                         }
+                        loadHeaderDetails(pl.id)
                         if (refresh) {
                             getTracksPagingState(id, _uiState.value.filterState)
                         }
@@ -929,6 +930,33 @@ class LocalPlaylistViewModel(
                 },
             )
         }
+    }
+
+    private var headerDetailsJob: Job? = null
+
+    private fun loadHeaderDetails(id: Long) {
+        headerDetailsJob?.cancel()
+        headerDetailsJob =
+            viewModelScope.launch {
+                val tracks = localPlaylistRepository.getFullPlaylistTracks(id)
+                _uiState.update {
+                    it.copy(
+                        totalSeconds = tracks.sumOf { song -> song.durationSeconds.coerceAtLeast(0) },
+                        coverThumbnails =
+                            tracks
+                                .mapNotNull { song -> song.thumbnails?.takeIf { url -> url.isNotBlank() } }
+                                .distinct()
+                                .take(4),
+                    )
+                }
+                // Playlists made before covers were set on first add have none, which leaves a
+                // blank tile in Library. Store the first song's cover, as adding a song does.
+                val firstCover = _uiState.value.coverThumbnails.firstOrNull()
+                if (_uiState.value.thumbnail.isNullOrBlank() && firstCover != null) {
+                    localPlaylistRepository.updateThumbnailLocalPlaylist(id, firstCover, "").collect { }
+                    _uiState.update { it.copy(thumbnail = firstCover) }
+                }
+            }
     }
 
     private fun downloadTracks(listJob: List<String>) {
@@ -1060,6 +1088,9 @@ data class LocalPlaylistState(
     val loadState: PlaylistLoadState = PlaylistLoadState.Loading,
     val filterState: FilterState = FilterState.OlderFirst,
     val suggestions: SuggestionSongs? = null,
+    // Read from the whole playlist rather than the loaded page, for the header line and collage.
+    val totalSeconds: Int = 0,
+    val coverThumbnails: List<String> = emptyList(),
 ) {
     sealed class SuggestionState {
         data object Loading : SuggestionState()

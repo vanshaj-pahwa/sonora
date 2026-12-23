@@ -6,11 +6,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import app.vanshajpahwa.sonora.resources.Res
+import app.vanshajpahwa.sonora.resources.playing_on_device
+import app.vanshajpahwa.sonora.ui.theme.typo
+import org.jetbrains.compose.resources.stringResource
 import app.vanshajpahwa.sonora.expect.OutputKind
 import app.vanshajpahwa.sonora.expect.openOutputSwitcher
 import app.vanshajpahwa.sonora.expect.rememberOutputDevice
@@ -68,4 +73,18 @@ fun OutputDeviceButton(
             modifier = Modifier.size(size.dp),
         )
     }
+}
+
+/** Names the output when it is not the phone itself, since an icon alone does not say which device. */
+@Composable
+fun OutputDeviceCaption(modifier: Modifier = Modifier) {
+    val device = rememberOutputDevice()
+    if (device.kind == OutputKind.Phone || device.name.isBlank()) return
+    Text(
+        text = stringResource(Res.string.playing_on_device, device.name),
+        style = typo().bodySmall,
+        color = MaterialTheme.colorScheme.primary,
+        maxLines = 1,
+        modifier = modifier.clickable { openOutputSwitcher() },
+    )
 }

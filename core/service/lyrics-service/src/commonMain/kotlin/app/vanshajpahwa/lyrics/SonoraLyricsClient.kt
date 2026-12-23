@@ -5,6 +5,8 @@ import app.vanshajpahwa.ktorext.crypto.HmacUri
 import app.vanshajpahwa.logger.Logger
 import io.ktor.client.call.body
 import io.ktor.client.statement.HttpResponse
+import io.ktor.http.ContentType
+import io.ktor.http.contentType
 import app.vanshajpahwa.lyrics.am.AMArtistResource
 import app.vanshajpahwa.lyrics.am.AMSearchResponse
 import app.vanshajpahwa.lyrics.models.request.LyricsBody
@@ -196,6 +198,11 @@ class SonoraLyricsClient {
             Logger.e(TAG, "Too many requests: ${this.status.value}")
         } else {
             tooManyRequest = false
+        }
+        // For a song it does not have, the server can answer with a non-JSON page. Decoding that
+        // fails with an opaque transformation error, so report it as plain "no lyrics" instead.
+        if (contentType()?.match(ContentType.Application.Json) != true) {
+            throw Exception("No lyrics: HTTP ${status.value} without a JSON body")
         }
         try {
             val data = body<BaseResponse<T>>()

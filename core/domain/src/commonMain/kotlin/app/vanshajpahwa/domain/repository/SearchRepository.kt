@@ -20,6 +20,9 @@ interface SearchRepository {
     /** Removes a single past query, for the delete control on its row. */
     suspend fun deleteSearchHistoryItem(query: String)
 
+    /** YouTube's "Did you mean" correction for [query], or null. */
+    fun getSearchCorrection(query: String): Flow<String?>
+
     fun getSearchDataSong(query: String): Flow<Resource<ArrayList<SongsResult>>>
 
     fun getSearchDataVideo(query: String): Flow<Resource<ArrayList<VideosResult>>>

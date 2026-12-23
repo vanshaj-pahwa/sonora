@@ -67,6 +67,14 @@ import app.vanshajpahwa.sonora.expect.getDownloadFolderPath
 import app.vanshajpahwa.sonora.expect.ui.toByteArray
 import app.vanshajpahwa.sonora.getPlatform
 import app.vanshajpahwa.sonora.utils.VersionManager
+import app.vanshajpahwa.sonora.utils.AvailableUpdate
+import app.vanshajpahwa.sonora.utils.HomeUpdatePrompt
+import app.vanshajpahwa.sonora.utils.UPDATE_BANNER_CLOSED_KEY
+import app.vanshajpahwa.sonora.utils.UPDATE_LAUNCH_COUNT_KEY
+import app.vanshajpahwa.sonora.utils.UPDATE_SKIPPED_KEY
+import app.vanshajpahwa.sonora.utils.UpdateLaunch
+import app.vanshajpahwa.sonora.utils.availableUpdate
+import app.vanshajpahwa.sonora.utils.isNewerVersion
 import app.vanshajpahwa.sonora.viewModel.base.BaseViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -94,6 +102,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
+import app.vanshajpahwa.sonora.resources.added_local_playlist
+import app.vanshajpahwa.sonora.resources.queue_cleared
+import app.vanshajpahwa.sonora.resources.removed_from_queue
+import app.vanshajpahwa.sonora.resources.saved_as_playlist
+import app.vanshajpahwa.sonora.resources.undo
+import app.vanshajpahwa.sonora.ui.component.AppSnackbar
+import app.vanshajpahwa.sonora.ui.component.AppSnackbarMessage
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.recommended_songs
 import app.vanshajpahwa.sonora.resources.added_to_queue
@@ -124,7 +139,6 @@ class SharedViewModel(
     var isFirstLiked: Boolean = false
     var isFirstMiniplayer: Boolean = false
     var isFirstSuggestions: Boolean = false
-    var showedUpdateDialog: Boolean = false
 
     private val _isCheckingUpdate = MutableStateFlow(false)
     val isCheckingUpdate: StateFlow<Boolean> = _isCheckingUpdate
@@ -213,6 +227,29 @@ class SharedViewModel(
             ),
         )
     val timeline: StateFlow<TimeLine> = _timeline
+
+    // A restored, unprepared player reports an unset (negative) duration. Keep the last good
+    // value, else the track's own length, so the player never shows NA:NA for a paused song.
+    private fun knownDuration(
+        reported: Long,
+        previous: Long,
+    ): Long =
+        when {
+            reported > 0L -> reported
+            previous > 0L -> previous
+            else -> (_nowPlayingState.value?.songEntity?.durationSeconds ?: 0) * 1000L
+        }
+
+    /** Reads position and duration straight from the player, for when the UI attaches while paused. */
+    fun refreshTimeline() {
+        val position = mediaPlayerHandler.getProgress()
+        _timeline.update {
+            it.copy(
+                current = if (position >= 0L) position else it.current,
+                total = knownDuration(mediaPlayerHandler.getPlayerDuration(), it.total),
+            )
+        }
+    }
 
     private var _nowPlayingScreenData =
         MutableStateFlow<NowPlayingScreenData>(
@@ -317,7 +354,7 @@ class SharedViewModel(
         viewModelScope.launch {
             mediaPlayerHandler.nowPlayingState
                 .distinctUntilChangedBy {
-                    it.songEntity?.videoId
+                    it.mediaItem.mediaId to it.songEntity?.videoId
                 }.collectLatest { state ->
                     Logger.w(tag, "NowPlayingState is $state")
                     canvasJob?.cancel()
@@ -403,7 +440,7 @@ class SharedViewModel(
                                     if (_timeline.value.total > 0L) {
                                         _timeline.update {
                                             it.copy(
-                                                total = mediaPlayerHandler.getPlayerDuration(),
+                                                total = knownDuration(mediaPlayerHandler.getPlayerDuration(), it.total),
                                                 current = mediaState.progress,
                                                 loading = false,
                                             )
@@ -413,7 +450,7 @@ class SharedViewModel(
                                             it.copy(
                                                 current = mediaState.progress,
                                                 loading = true,
-                                                total = mediaPlayerHandler.getPlayerDuration(),
+                                                total = knownDuration(mediaPlayerHandler.getPlayerDuration(), it.total),
                                             )
                                         }
                                     }
@@ -430,7 +467,7 @@ class SharedViewModel(
                                 _timeline.update {
                                     it.copy(
                                         bufferedPercent = mediaState.bufferedPercentage,
-                                        total = mediaState.duration,
+                                        total = knownDuration(mediaState.duration, it.total),
                                         loading = true,
                                     )
                                 }
@@ -441,7 +478,7 @@ class SharedViewModel(
                                     it.copy(
                                         current = mediaPlayerHandler.getProgress(),
                                         loading = false,
-                                        total = mediaState.duration,
+                                        total = knownDuration(mediaState.duration, it.total),
                                     )
                                 }
                             }
@@ -993,6 +1030,69 @@ class SharedViewModel(
     private var _updateResponse = MutableStateFlow<UpdateData?>(null)
     val updateResponse: StateFlow<UpdateData?> = _updateResponse
 
+    /** The newer release, if any. Settings offers it until the user updates, whatever Home shows. */
+    val availableUpdate: StateFlow<AvailableUpdate?> =
+        _updateResponse
+            .map { availableUpdate(it, VersionManager.getVersionName()) }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** Which design Home shows for [availableUpdate], or null after Not now on this version. */
+    val homeUpdatePrompt: StateFlow<HomeUpdatePrompt?> =
+        combine(
+            availableUpdate,
+            dataStoreManager.getString(UPDATE_SKIPPED_KEY),
+            dataStoreManager.getString(UPDATE_BANNER_CLOSED_KEY),
+        ) { update, skipped, bannerClosed ->
+            when {
+                update == null -> null
+                skipped != null && !isNewerVersion(update.data.tagName, skipped) -> null
+                update.isFeature && bannerClosed != update.data.tagName -> HomeUpdatePrompt.Banner
+                else -> HomeUpdatePrompt.Strip
+            }
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    private val _updateStripMessage = MutableStateFlow(UpdateLaunch.count?.let(::stripMessageFor) ?: 0)
+
+    // Launch 1 shows the first message, launch 2 the second, and so on.
+    private fun stripMessageFor(launch: Int) = (launch + 1) % 2
+
+    /** 0 or 1: which strip message this launch shows. */
+    val updateStripMessage: StateFlow<Int> = _updateStripMessage
+
+    init {
+        // Restored after process death, or created before the activity has counted its launch:
+        // show what the last count chose without moving it.
+        if (UpdateLaunch.count == null) {
+            viewModelScope.launch {
+                val stored = dataStoreManager.getString(UPDATE_LAUNCH_COUNT_KEY).first()?.toIntOrNull() ?: 0
+                if (UpdateLaunch.count == null) _updateStripMessage.value = stripMessageFor(stored)
+            }
+        }
+    }
+
+    /**
+     * Called once per fresh activity start, never on rotation or a return from the background, so
+     * the strip alternates between launches and holds still within one.
+     */
+    fun countAppLaunch() {
+        viewModelScope.launch {
+            val next = (dataStoreManager.getString(UPDATE_LAUNCH_COUNT_KEY).first()?.toIntOrNull() ?: 0) + 1
+            dataStoreManager.putString(UPDATE_LAUNCH_COUNT_KEY, next.toString())
+            UpdateLaunch.count = next
+            _updateStripMessage.value = stripMessageFor(next)
+        }
+    }
+
+    /** The banner steps down to the strip for this version. */
+    fun closeUpdateBanner(tagName: String) {
+        viewModelScope.launch { dataStoreManager.putString(UPDATE_BANNER_CLOSED_KEY, tagName) }
+    }
+
+    /** Hides Home's update prompt until a release newer than [tagName] appears. */
+    fun skipUpdate(tagName: String) {
+        viewModelScope.launch { dataStoreManager.putString(UPDATE_SKIPPED_KEY, tagName) }
+    }
+
     /**
      * Update checking is disabled in this build.
      *
@@ -1016,7 +1116,6 @@ class SharedViewModel(
                     when (response) {
                         is Resource.Success if (data != null) -> {
                             _updateResponse.value = data
-                            showedUpdateDialog = true
                         }
 
                         else -> {
@@ -1031,7 +1130,6 @@ class SharedViewModel(
                     when (response) {
                         is Resource.Success if (data != null) -> {
                             _updateResponse.value = data
-                            showedUpdateDialog = true
                         }
 
                         else -> {
@@ -1728,6 +1826,77 @@ class SharedViewModel(
 
     fun activityRecreateDone() {
         _recreateActivity.value = false
+    }
+
+    /** Removes one song from the queue and offers Undo, which puts it back at the same place. */
+    fun removeFromQueue(index: Int) {
+        val track = mediaPlayerHandler.queueData.value?.data?.listTracks?.getOrNull(index) ?: return
+        if (index == mediaPlayerHandler.currentSongIndex()) return
+        mediaPlayerHandler.removeMediaItem(index)
+        viewModelScope.launch {
+            AppSnackbar.show(
+                AppSnackbarMessage(getString(Res.string.removed_from_queue), getString(Res.string.undo)) {
+                    viewModelScope.launch {
+                        // There is no insert-at-index, so it goes in as Play next and moves back.
+                        mediaPlayerHandler.playNext(track)
+                        val tracks = mediaPlayerHandler.queueData.value?.data?.listTracks.orEmpty()
+                        val current = mediaPlayerHandler.currentSongIndex()
+                        val inserted = tracks.indices.firstOrNull { it > current && tracks[it].videoId == track.videoId }
+                        if (inserted != null && inserted != index && index in tracks.indices) {
+                            mediaPlayerHandler.swap(inserted, index)
+                        }
+                    }
+                },
+            )
+        }
+    }
+
+    /** Drops every song after the current one; Undo appends them again in the same order. */
+    fun clearUpcoming() {
+        val tracks = mediaPlayerHandler.queueData.value?.data?.listTracks ?: return
+        val current = mediaPlayerHandler.currentSongIndex()
+        if (current < 0 || current >= tracks.lastIndex) return
+        val removed = ArrayList(tracks.subList(current + 1, tracks.size))
+        for (i in tracks.lastIndex downTo current + 1) mediaPlayerHandler.removeMediaItem(i)
+        viewModelScope.launch {
+            AppSnackbar.show(
+                AppSnackbarMessage(getString(Res.string.queue_cleared), getString(Res.string.undo)) {
+                    viewModelScope.launch { mediaPlayerHandler.loadMoreCatalog(removed) }
+                },
+            )
+        }
+    }
+
+    /** Saves the whole queue, in order, as a new local playlist. */
+    fun saveQueueAsPlaylist(title: String) {
+        val name = title.trim()
+        val tracks = mediaPlayerHandler.queueData.value?.data?.listTracks?.toList() ?: return
+        if (name.isEmpty() || tracks.isEmpty()) return
+        viewModelScope.launch {
+            localPlaylistRepository
+                .insertLocalPlaylist(LocalPlaylistEntity(title = name), getString(Res.string.added_local_playlist))
+                .lastOrNull()
+            // The insert reports a message rather than the new id, so find it again by title.
+            val playlist =
+                localPlaylistRepository
+                    .getAllLocalPlaylists()
+                    .first()
+                    .filter { it.title == name }
+                    .maxByOrNull { it.id } ?: return@launch
+            tracks.distinctBy { it.videoId }.forEach { track ->
+                val song = track.toSongEntity()
+                songRepository.insertSong(song).lastOrNull()
+                localPlaylistRepository
+                    .addTrackToLocalPlaylist(
+                        id = playlist.id,
+                        song = song,
+                        successMessage = "",
+                        updatedYtMessage = "",
+                        errorMessage = "",
+                    ).lastOrNull()
+            }
+            AppSnackbar.show(AppSnackbarMessage(getString(Res.string.saved_as_playlist, name)))
+        }
     }
 
     fun addListToQueue(listTrack: ArrayList<Track>) {

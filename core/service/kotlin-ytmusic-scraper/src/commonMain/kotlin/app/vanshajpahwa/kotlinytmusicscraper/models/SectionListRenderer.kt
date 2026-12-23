@@ -47,7 +47,25 @@ data class SectionListRenderer(
         val musicResponsiveHeaderRenderer: MusicResponsiveHeaderRenderer?,
         val musicEditablePlaylistDetailHeaderRenderer: BrowseResponse.Header.MusicEditablePlaylistDetailHeaderRenderer?,
         val gridRenderer: GridRenderer?,
+        val itemSectionRenderer: ItemSectionRenderer? = null,
     ) {
+        // Holds the spelling correction a search response opens with, when there is one.
+        @Serializable
+        data class ItemSectionRenderer(
+            val contents: List<Item>? = null,
+        ) {
+            @Serializable
+            data class Item(
+                val didYouMeanRenderer: Correction? = null,
+                val showingResultsForRenderer: Correction? = null,
+            )
+
+            @Serializable
+            data class Correction(
+                val correctedQuery: Runs? = null,
+            )
+        }
+
         @Serializable
         data class MusicResponsiveHeaderRenderer(
             val description: Description?,

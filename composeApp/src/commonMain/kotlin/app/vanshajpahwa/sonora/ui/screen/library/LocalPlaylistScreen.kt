@@ -1,5 +1,23 @@
 package app.vanshajpahwa.sonora.ui.screen.library
 
+import app.vanshajpahwa.sonora.ui.component.titleMarquee
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.MarqueeAnimationMode
+import app.vanshajpahwa.sonora.resources.songs
+import app.vanshajpahwa.sonora.ui.component.SortCapsule
+import app.vanshajpahwa.sonora.resources.duration_minutes
+import app.vanshajpahwa.sonora.resources.duration_hours_minutes
+import app.vanshajpahwa.sonora.resources.add_songs
+import app.vanshajpahwa.sonora.resources.no_songs_yet
+import androidx.compose.material3.MaterialTheme
+import app.vanshajpahwa.sonora.ui.icon.Add
+import app.vanshajpahwa.sonora.ui.icon.QueueMusic
+import androidx.compose.foundation.layout.fillMaxHeight
+import app.vanshajpahwa.sonora.ui.component.rememberHolderPainter
+import app.vanshajpahwa.sonora.ui.component.DetailCircleButton
+import app.vanshajpahwa.sonora.ui.component.DetailActionRow
+import app.vanshajpahwa.sonora.ui.navigation.destination.search.SearchDestination
+import app.vanshajpahwa.domain.manager.DataStoreManager
 import androidx.compose.animation.AnimatedVisibility
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import androidx.compose.animation.Crossfade
@@ -84,7 +102,6 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -135,7 +152,6 @@ import app.vanshajpahwa.sonora.ui.component.SortPlaylistBottomSheet
 import app.vanshajpahwa.sonora.ui.component.SuggestItems
 import app.vanshajpahwa.sonora.ui.component.liquidGlass
 import app.vanshajpahwa.sonora.ui.component.painterPlaylistThumbnail
-import app.vanshajpahwa.sonora.ui.component.playlistTitleGradient
 import app.vanshajpahwa.sonora.ui.component.rememberDragDropState
 import app.vanshajpahwa.sonora.ui.icon.ArrowBackIosNew
 import app.vanshajpahwa.sonora.ui.icon.DownloadForOffline
@@ -260,6 +276,10 @@ fun LocalPlaylistScreen(
     var shouldHideTopBar by rememberSaveable { mutableStateOf(false) }
     var shouldShowSuggestions by rememberSaveable { mutableStateOf(false) }
     var shouldShowSuggestButton by rememberSaveable { mutableStateOf(false) }
+    val isLiquidGlassEnabled by sharedViewModel
+        .getEnableLiquidGlass()
+        .collectAsStateWithLifecycle(DataStoreManager.FALSE)
+    val glassOn = isLiquidGlassEnabled == DataStoreManager.TRUE
 
     val playingTrack by sharedViewModel.nowPlayingState
         .mapLatest {
@@ -369,7 +389,7 @@ fun LocalPlaylistScreen(
     var paletteGeneratedFor by remember {
         mutableStateOf<String?>(null)
     }
-    val currentThumbnail = uiState.thumbnail
+    val currentThumbnail = uiState.thumbnail ?: uiState.coverThumbnails.firstOrNull()
 
     LaunchedEffect(bitmap) {
         val bm = bitmap
@@ -391,27 +411,10 @@ fun LocalPlaylistScreen(
     // landscape orientation, and Desktop keep the existing layout.
     val screenInfo = getScreenSizeInfo()
     val isMobilePortrait = getPlatform() == Platform.Android && screenInfo.wDP < screenInfo.hDP
-    // Apple Music-style page background. When the playlist has real artwork we pick a vivid
-    // swatch from its palette (getColorFromPalette). Many local playlists have NO artwork —
-    // AsyncImage shows the title placeholder and onSuccess never fires, so the palette stays
-    // null; in that case we fall back to the SAME deterministic title gradient the placeholder
-    // draws, so the background still matches the thumbnail. Darkened slightly for readability.
-    val mutedPaletteBg =
-        run {
-            val palette = paletteState.palette
-            if (palette != null) {
-                palette.toImmersiveBackground()
-            } else {
-                val titleColors = playlistTitleGradient(uiState.title)
-                val base =
-                    if (titleColors.size >= 2) {
-                        lerp(titleColors[0], titleColors[1], 0.5f)
-                    } else {
-                        titleColors.firstOrNull() ?: Color.Black
-                    }
-                lerp(base, Color.Black, 0.3f)
-            }
-        }
+    // Same as the album page: a tone from the artwork's palette, or black when there is none.
+    val mutedPaletteBg = paletteState.palette.toImmersiveBackground()
+    // uiState.id matches once this playlist has loaded, so a fresh page does not flash empty.
+    val isEmptyPlaylist = uiState.id == id && uiState.trackCount == 0
 
     // Loading dialog
     val showLoadingDialog by viewModel.showLoadingDialog.collectAsStateWithLifecycle()
@@ -560,29 +563,32 @@ fun LocalPlaylistScreen(
                                 modifier =
                                     Modifier
                                         .fillMaxWidth()
-                                        .height((screenInfo.hDP / 2).dp),
+                                        .then(
+                                            if (isEmptyPlaylist) {
+                                                Modifier.wrapContentHeight()
+                                            } else {
+                                                Modifier.height((screenInfo.hDP / 2).dp)
+                                            },
+                                        ),
                             ) {
+                                if (isEmptyPlaylist) {
+                                    EmptyPlaylistHeader(
+                                        title = uiState.title,
+                                        onAddSongs = {
+                                            navController.navigate(SearchDestination) {
+                                                popUpTo(navController.graph.startDestinationId) { saveState = true }
+                                                launchSingleTop = true
+                                                restoreState = true
+                                            }
+                                        },
+                                    )
+                                } else {
                                 // Inner Box — backdrop SOURCE (artwork + overlays only, NO glass)
                                 Box(modifier = Modifier.fillMaxSize().layerBackdrop(artworkBackdrop)) {
-                                    AsyncImage(
-                                        model =
-                                            ImageRequest
-                                                .Builder(LocalPlatformContext.current)
-                                                .data(uiState.thumbnail)
-                                                .diskCachePolicy(CachePolicy.ENABLED)
-                                                .memoryCachePolicy(CachePolicy.ENABLED)
-                                                .diskCacheKey(uiState.thumbnail)
-                                                .memoryCacheKey(uiState.thumbnail)
-                                                .crossfade(false)
-                                                .build(),
-                                        placeholder = painterPlaylistThumbnail(uiState.title, style = typo().labelMedium, 250.dp to 250.dp),
-                                        error = painterPlaylistThumbnail(uiState.title, style = typo().labelMedium, 250.dp to 250.dp),
-                                        fallback = painterPlaylistThumbnail(uiState.title, style = typo().labelMedium, 250.dp to 250.dp),
-                                        contentDescription = null,
-                                        contentScale = ContentScale.Crop,
-                                        onSuccess = {
-                                            bitmap = it.result.image.toImageBitmap()
-                                        },
+                                    PlaylistHeaderArtwork(
+                                        customCover = uiState.thumbnail,
+                                        covers = uiState.coverThumbnails,
+                                        onArtworkLoaded = { bitmap = it },
                                         modifier = Modifier.fillMaxSize(),
                                     )
                                     // Scrim spans 70% of the artwork (not a fixed 200dp): the shorter the
@@ -614,37 +620,13 @@ fun LocalPlaylistScreen(
                                         )
                                         Spacer(modifier = Modifier.height(4.dp))
                                         Text(
-                                            text = stringResource(Res.string.your_playlist),
-                                            style = typo().titleSmall,
-                                            color = Color.White,
-                                            textAlign = TextAlign.Center,
-                                        )
-                                        Spacer(modifier = Modifier.height(2.dp))
-                                        Text(
-                                            text =
-                                                stringResource(
-                                                    Res.string.created_at,
-                                                    uiState.inLibrary?.format(
-                                                        LocalDateTime.Format {
-                                                            hour()
-                                                            char(':')
-                                                            minute()
-                                                            chars(" - ")
-                                                            day()
-                                                            char(' ')
-                                                            monthName(
-                                                                MonthNames.ENGLISH_FULL,
-                                                            )
-                                                            char(' ')
-                                                            year()
-                                                        },
-                                                    ) ?: "",
-                                                ),
+                                            text = playlistSummary(uiState.trackCount, uiState.totalSeconds),
                                             style = typo().bodyMedium,
                                             color = Color(0xC4FFFFFF),
                                             textAlign = TextAlign.Center,
                                         )
                                     }
+                                }
                                 }
                                 // Back button + right pill (More only) overlays — liquid glass, siblings of source
                                 Row(
@@ -652,25 +634,54 @@ fun LocalPlaylistScreen(
                                         Modifier
                                             .align(Alignment.TopCenter)
                                             .fillMaxWidth()
-                                            .padding(horizontal = 12.dp, vertical = 4.dp)
+                                            // Without glass the bare icons need a scrim to stay legible on bright artwork.
+                                            .then(
+                                                if (!glassOn) {
+                                                    Modifier.background(
+                                                        Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.45f), Color.Transparent)),
+                                                    )
+                                                } else {
+                                                    Modifier
+                                                },
+                                            ).padding(horizontal = 12.dp, vertical = 4.dp)
                                             .windowInsetsPadding(WindowInsets.statusBars),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    LiquidGlassIconButton(
-                                        backdrop = artworkBackdrop,
-                                        imageVector = SonoraIcons.ArrowBackIosNew,
-                                        modifier =
-                                            Modifier
-                                                .size(48.dp),
-                                    ) {
-                                        navController.navigateUp()
+                                    if (glassOn && !isEmptyPlaylist) {
+                                        LiquidGlassIconButton(
+                                            backdrop = artworkBackdrop,
+                                            imageVector = SonoraIcons.ArrowBackIosNew,
+                                            modifier =
+                                                Modifier
+                                                    .size(48.dp),
+                                        ) {
+                                            navController.navigateUp()
+                                        }
+                                    } else {
+                                        IconButton(
+                                            onClick = { navController.navigateUp() },
+                                            modifier = Modifier.size(48.dp),
+                                        ) {
+                                            Icon(
+                                                imageVector = SonoraIcons.ArrowBackIosNew,
+                                                contentDescription = "Back",
+                                                tint = Color.White,
+                                                modifier = Modifier.size(20.dp),
+                                            )
+                                        }
                                     }
                                     Spacer(Modifier.weight(1f))
                                     Row(
                                         modifier =
                                             Modifier
                                                 .height(48.dp)
-                                                .liquidGlass(artworkBackdrop, SonoraShapes.Media),
+                                                .then(
+                                                    if (glassOn && !isEmptyPlaylist) {
+                                                        Modifier.liquidGlass(artworkBackdrop, SonoraShapes.Media)
+                                                    } else {
+                                                        Modifier
+                                                    },
+                                                ),
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
                                         // AI Suggest — only when synced with YouTube
@@ -761,7 +772,7 @@ fun LocalPlaylistScreen(
                                     .fillMaxWidth()
                                     .wrapContentHeight(),
                         ) {
-                            Column(Modifier.padding(horizontal = 32.dp)) {
+                            Column(Modifier.padding(horizontal = if (isMobilePortrait) 16.dp else 32.dp)) {
                                 if (!isMobilePortrait) {
                                     Spacer(modifier = Modifier.size(25.dp))
                                     Text(
@@ -804,76 +815,28 @@ fun LocalPlaylistScreen(
                                     }
                                 }
                                 if (isMobilePortrait) {
-                                    // Apple Music-style action row: [Shuffle][Play pill][Download][Suggest]
-                                    // centered cluster. Suggest (AI) only shows when synced with YouTube.
+                                    if (!isEmptyPlaylist) {
+                                    // The album page's action row, so the detail pages share one control.
                                     val isThisPlaying =
                                         isPlaying && playingPlaylistId == LOCAL_PLAYLIST_ID + uiState.id
-                                    Row(
-                                        modifier =
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .padding(vertical = 8.dp),
-                                        horizontalArrangement =
-                                            Arrangement.spacedBy(
-                                                12.dp,
-                                                Alignment.CenterHorizontally,
-                                            ),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Box(
-                                            modifier =
-                                                Modifier
-                                                    .size(48.dp)
-                                                    .clip(CircleShape)
-                                                    .background(Color.White.copy(alpha = 0.12f))
-                                                    .clickable {
-                                                        viewModel.onUIEvent(LocalPlaylistUIEvent.ShuffleClick)
-                                                    },
-                                            contentAlignment = Alignment.Center,
-                                        ) {
-                                            Icon(
-                                                imageVector = SonoraIcons.Shuffle,
-                                                contentDescription = "Shuffle",
-                                                tint = Color.White,
-                                                modifier = Modifier.size(22.dp),
-                                            )
-                                        }
-                                        Box(
-                                            modifier =
-                                                Modifier
-                                                    .height(48.dp)
-                                                    .widthIn(min = 110.dp)
-                                                    .clip(CircleShape)
-                                                    .background(Color.White)
-                                                    .clickable {
-                                                        if (isThisPlaying) {
-                                                            sharedViewModel.onUIEvent(UIEvent.PlayPause)
-                                                        } else {
-                                                            viewModel.onUIEvent(LocalPlaylistUIEvent.PlayClick)
-                                                        }
-                                                    }.padding(horizontal = 16.dp),
-                                            contentAlignment = Alignment.Center,
-                                        ) {
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                Icon(
-                                                    imageVector =
-                                                        if (isThisPlaying) {
-                                                            SonoraIcons.Pause
-                                                        } else {
-                                                            SonoraIcons.PlayArrow
-                                                        },
-                                                    contentDescription = null,
-                                                    tint = Color.Black,
-                                                    modifier = Modifier.size(22.dp),
-                                                )
-                                                Spacer(modifier = Modifier.width(4.dp))
-                                                Text(
-                                                    text = if (isThisPlaying) "Pause" else "Play",
-                                                    color = Color.Black,
-                                                    style = typo().labelLarge,
-                                                )
+                                    DetailActionRow(
+                                        isPlaying = isThisPlaying,
+                                        playLabel = if (isThisPlaying) "Pause" else "Play",
+                                        onPlayPause = {
+                                            if (isThisPlaying) {
+                                                sharedViewModel.onUIEvent(UIEvent.PlayPause)
+                                            } else {
+                                                viewModel.onUIEvent(LocalPlaylistUIEvent.PlayClick)
                                             }
-                                        }
+                                        },
+                                        leading = {
+                                            DetailCircleButton(
+                                                icon = SonoraIcons.Shuffle,
+                                                contentDescription = "Shuffle",
+                                                onClick = { viewModel.onUIEvent(LocalPlaylistUIEvent.ShuffleClick) },
+                                            )
+                                        },
+                                        trailing = {
                                         Box(
                                             modifier =
                                                 Modifier
@@ -951,6 +914,8 @@ fun LocalPlaylistScreen(
                                                 }
                                             }
                                         }
+                                        },
+                                    )
                                     }
                                 } else {
                                     Row(
@@ -1110,7 +1075,7 @@ fun LocalPlaylistScreen(
                                         }
                                     }
                                 }
-                                Text(
+                                if (!isMobilePortrait) Text(
                                     text =
                                         pluralStringResource(
                                             Res.plurals.n_song,
@@ -1194,7 +1159,17 @@ fun LocalPlaylistScreen(
                                         Spacer(modifier = Modifier.size(8.dp))
                                     }
                                 }
-                                Column {
+                                if (isMobilePortrait) {
+                                    if (!isEmptyPlaylist) {
+                                        PlaylistSongsHeader(
+                                            filterState = uiState.filterState,
+                                            showSort = uiState.trackCount >= 2,
+                                            changingOrder = changingOrder,
+                                            onChangeOrder = { changingOrder = !changingOrder },
+                                            onSortChange = { viewModel.onUIEvent(LocalPlaylistUIEvent.ChangeFilter(it)) },
+                                        )
+                                    }
+                                } else Column {
                                     Row(horizontalArrangement = Arrangement.SpaceBetween) {
                                         if (isMobilePortrait) {
                                             // Match the Apple Music action buttons: flat white@12% pill, white content.
@@ -1493,6 +1468,15 @@ fun LocalPlaylistScreen(
                 Text(
                     text = uiState.title,
                     style = typo().titleMedium,
+                    maxLines = 1,
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .wrapContentHeight(align = Alignment.CenterVertically)
+                            .titleMarquee(
+                                iterations = Int.MAX_VALUE,
+                                animationMode = MarqueeAnimationMode.Immediately,
+                            ).focusable(),
                 )
             },
             navigationIcon = {
@@ -1523,5 +1507,197 @@ fun LocalPlaylistScreen(
                     Modifier.angledGradientBackground(uiState.colors, 90f)
                 },
         )
+    }
+}
+/**
+ * The header artwork: the playlist's own cover when it has one, otherwise a 2x2 collage of the
+ * first four different song covers, otherwise the first song's cover. The palette for the page
+ * background comes from the first image shown.
+ */
+@Composable
+private fun PlaylistHeaderArtwork(
+    customCover: String?,
+    covers: List<String>,
+    onArtworkLoaded: (ImageBitmap) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    @Composable
+    fun Cover(
+        url: String?,
+        reportsPalette: Boolean,
+        coverModifier: Modifier,
+    ) {
+        AsyncImage(
+            model =
+                ImageRequest
+                    .Builder(LocalPlatformContext.current)
+                    .data(url)
+                    .diskCachePolicy(CachePolicy.ENABLED)
+                    .memoryCachePolicy(CachePolicy.ENABLED)
+                    .diskCacheKey(url)
+                    .memoryCacheKey(url)
+                    .crossfade(false)
+                    .build(),
+            placeholder = rememberHolderPainter(),
+            error = rememberHolderPainter(),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            onSuccess = {
+                if (reportsPalette) onArtworkLoaded(it.result.image.toImageBitmap())
+            },
+            modifier = coverModifier,
+        )
+    }
+
+    when {
+        customCover != null -> Cover(customCover, true, modifier)
+        covers.size >= 4 ->
+            Column(modifier) {
+                for (row in 0 until 2) {
+                    Row(Modifier.weight(1f).fillMaxWidth()) {
+                        for (col in 0 until 2) {
+                            val index = row * 2 + col
+                            Cover(covers[index], index == 0, Modifier.weight(1f).fillMaxHeight())
+                        }
+                    }
+                }
+            }
+        else -> Cover(covers.firstOrNull(), true, modifier)
+    }
+}
+
+/** A short header for a playlist with no songs, pointing at the one useful next step. */
+@Composable
+private fun EmptyPlaylistHeader(
+    title: String,
+    onAddSongs: () -> Unit,
+) {
+    Column(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.statusBars)
+                .padding(top = 56.dp, bottom = 24.dp, start = 16.dp, end = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            modifier =
+                Modifier
+                    .size(120.dp)
+                    .clip(SonoraShapes.Container)
+                    .background(Color.White.copy(alpha = 0.08f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = SonoraIcons.QueueMusic,
+                contentDescription = null,
+                tint = Color.White.copy(alpha = 0.7f),
+                modifier = Modifier.size(40.dp),
+            )
+        }
+        Spacer(Modifier.height(16.dp))
+        Text(
+            text = title,
+            style = typo().titleLarge,
+            color = Color.White,
+            maxLines = 2,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = stringResource(Res.string.no_songs_yet),
+            style = typo().bodyMedium,
+            color = Color(0xC4FFFFFF),
+        )
+        Spacer(Modifier.height(16.dp))
+        Box(
+            modifier =
+                Modifier
+                    .height(48.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary)
+                    .clickable { onAddSongs() }
+                    .padding(horizontal = 20.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = SonoraIcons.Add,
+                    contentDescription = null,
+                    tint = Color.Black,
+                    modifier = Modifier.size(22.dp),
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = stringResource(Res.string.add_songs),
+                    color = Color.Black,
+                    style = typo().labelLarge,
+                )
+            }
+        }
+    }
+}
+
+/** "4 songs, 15 min", or "1 song, 3 min"; the length is left off until it is known. */
+@Composable
+private fun playlistSummary(
+    trackCount: Int,
+    totalSeconds: Int,
+): String {
+    val count = pluralStringResource(Res.plurals.n_song, trackCount, trackCount)
+    if (totalSeconds <= 0) return count
+    val totalMinutes = (totalSeconds + 30) / 60
+    val length =
+        if (totalMinutes >= 60) {
+            stringResource(Res.string.duration_hours_minutes, totalMinutes / 60, totalMinutes % 60)
+        } else {
+            stringResource(Res.string.duration_minutes, totalMinutes.coerceAtLeast(1))
+        }
+    return "$count, $length"
+}
+
+/** "Songs" on the left, the sort capsule on the right, both on the page gutter. */
+@Composable
+private fun PlaylistSongsHeader(
+    filterState: FilterState,
+    showSort: Boolean,
+    changingOrder: Boolean,
+    onChangeOrder: () -> Unit,
+    onSortChange: (FilterState) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(Res.string.songs),
+            style = typo().titleMedium,
+            color = Color.White,
+            modifier = Modifier.weight(1f),
+        )
+        if (showSort) {
+            if (filterState == FilterState.CustomOrder) {
+                TextButton(onClick = onChangeOrder) {
+                    Text(
+                        text = if (changingOrder) "Done" else "Change order",
+                        style = typo().bodySmall,
+                        color = Color.White,
+                    )
+                }
+            }
+            SortCapsule(
+                selected = filterState,
+                options =
+                    listOf(
+                        FilterState.OlderFirst,
+                        FilterState.NewerFirst,
+                        FilterState.Title,
+                        FilterState.CustomOrder,
+                    ).map { it to stringResource(it.displayNameRes()) },
+                onSelect = onSortChange,
+                contentColor = Color.White,
+                containerColor = Color.White.copy(alpha = 0.12f),
+            )
+        }
     }
 }

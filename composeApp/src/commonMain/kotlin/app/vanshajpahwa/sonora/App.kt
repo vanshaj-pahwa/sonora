@@ -1,12 +1,6 @@
 package app.vanshajpahwa.sonora
 
-import app.vanshajpahwa.sonora.resources.update_download_failed
-import app.vanshajpahwa.sonora.resources.update_hide_notes
-import app.vanshajpahwa.sonora.resources.update_release_notes
-import app.vanshajpahwa.sonora.resources.update_allow_installs
-import app.vanshajpahwa.sonora.resources.update_downloading
 import app.vanshajpahwa.sonora.expect.ui.rememberUpdateInstaller
-import app.vanshajpahwa.sonora.expect.ui.UpdateInstallState
 import androidx.compose.animation.AnimatedVisibility
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import androidx.compose.animation.expandHorizontally
@@ -87,10 +81,14 @@ import app.vanshajpahwa.sonora.expect.ui.rememberBackdrop
 import app.vanshajpahwa.sonora.extension.copy
 import app.vanshajpahwa.sonora.ui.component.ConnectionBanner
 import app.vanshajpahwa.sonora.ui.component.NowPlayingBottomSheet
+import app.vanshajpahwa.sonora.ui.component.LocalUpdateInstaller
+import androidx.compose.runtime.CompositionLocalProvider
 import app.vanshajpahwa.sonora.expect.ui.ObserveNetwork
 import app.vanshajpahwa.sonora.viewModel.ConnectionStatus
 import kotlinx.coroutines.delay
 import app.vanshajpahwa.sonora.ui.component.AppBottomNavigationBar
+import app.vanshajpahwa.sonora.ui.component.AppSnackbar
+import app.vanshajpahwa.sonora.ui.component.AppSnackbarHost
 import app.vanshajpahwa.sonora.ui.component.AppNavigationRail
 import app.vanshajpahwa.sonora.ui.component.LiquidGlassAppBottomNavigationBar
 import app.vanshajpahwa.sonora.ui.icon.ArrowForwardIos
@@ -138,7 +136,6 @@ import app.vanshajpahwa.sonora.resources.sleep_timer_off
 import app.vanshajpahwa.sonora.resources.this_app_needs_to_access_your_notification
 import app.vanshajpahwa.sonora.resources.this_link_is_not_supported
 import app.vanshajpahwa.sonora.resources.unknown
-import app.vanshajpahwa.sonora.resources.update_available
 import app.vanshajpahwa.sonora.resources.update_message
 import app.vanshajpahwa.sonora.resources.version_format
 import app.vanshajpahwa.sonora.resources.yes
@@ -156,6 +153,7 @@ fun App(
     remoteFeedHealth: RemoteFeedHealth = koinInject(),
 ) {
     val connectionStatus by remoteFeedHealth.status.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { AppSnackbar.collect() }
     // What the bar last said, kept while it animates out. Reading connectionStatus directly would
     // repaint a leaving "Back online" bar as offline for the length of the exit animation.
     var shownConnectionStatus by remember { mutableStateOf(ConnectionStatus.Offline) }
@@ -175,7 +173,6 @@ fun App(
 
     val sleepTimerState by viewModel.sleepTimerState.collectAsStateWithLifecycle()
     val nowPlayingData by viewModel.nowPlayingState.collectAsStateWithLifecycle()
-    val updateData by viewModel.updateResponse.collectAsStateWithLifecycle()
     val intent by viewModel.intent.collectAsStateWithLifecycle()
     val showNotificationPermissionDialog by viewModel.showNotificationPermissionDialog.collectAsStateWithLifecycle()
 
@@ -212,10 +209,6 @@ fun App(
     }
 
     val updateInstaller = rememberUpdateInstaller()
-
-    var shouldShowUpdateDialog by rememberSaveable {
-        mutableStateOf(false)
-    }
 
     var showMiniPlayerMenu by remember { mutableStateOf(false) }
 
@@ -347,15 +340,6 @@ fun App(
         }
     }
 
-    LaunchedEffect(updateData) {
-        val response = updateData ?: return@LaunchedEffect
-        // Compared part by part, not for inequality. A plain "differs" offered any tag that was
-        // not this one, including older ones.
-        if (viewModel.showedUpdateDialog && isNewerVersion(response.tagName, VersionManager.getVersionName())) {
-            shouldShowUpdateDialog = true
-        }
-    }
-
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     LaunchedEffect(navBackStackEntry) {
         Logger.d("MainActivity", "Current destination: ${navBackStackEntry?.destination?.route}")
@@ -373,6 +357,7 @@ fun App(
     val isTablet = windowSize.isWidthAtLeastBreakpoint(WIDTH_DP_MEDIUM_LOWER_BOUND)
     val isTabletLandscape = isTablet && currentOrientation() == Orientation.LANDSCAPE
 
+    CompositionLocalProvider(LocalUpdateInstaller provides updateInstaller) {
     AppTheme(
         themeMode = themeMode,
         themeColorSource = themeColorSource,
@@ -387,6 +372,7 @@ fun App(
                 if (MaterialTheme.colorScheme.background.luminance() > 0.5f) Color.White else Color.Black,
             )
         Scaffold(
+            snackbarHost = { AppSnackbarHost() },
             bottomBar = {
                 if (!isTablet) {
                     AnimatedVisibility(
@@ -465,110 +451,6 @@ fun App(
                                     navController = navController,
                                     song = null,
                                 )
-                            }
-                            // An update is a standing offer, not something to interrupt with. It waits under
-                            // the navigation bar until it is taken or dismissed.
-                            if (shouldShowUpdateDialog) {
-                                updateData?.let { update ->
-                                    val notes = remember(update.body) { releaseNotesText(update.body) }
-                                    var notesExpanded by rememberSaveable(update.tagName) { mutableStateOf(false) }
-                                    Column(
-                                        modifier =
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .padding(horizontal = 16.dp, vertical = 6.dp)
-                                                .clip(if (notesExpanded) SonoraShapes.Container else CircleShape)
-                                                .background(MaterialTheme.colorScheme.surfaceContainer)
-                                                .animateContentSize(),
-                                    ) {
-                                    Row(
-                                        modifier =
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .padding(start = 16.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        val installState = updateInstaller?.state ?: UpdateInstallState.Idle
-                                        Text(
-                                            text =
-                                                when (installState) {
-                                                    is UpdateInstallState.Downloading ->
-                                                        stringResource(Res.string.update_downloading) +
-                                                            (installState.progress?.let { "  ${(it * 100).toInt()}%" } ?: "")
-                                                    UpdateInstallState.NeedsPermission -> stringResource(Res.string.update_allow_installs)
-                                                    UpdateInstallState.Failed -> stringResource(Res.string.update_download_failed)
-                                                    UpdateInstallState.Idle ->
-                                                        stringResource(Res.string.update_available) + "  " + update.tagName
-                                                },
-                                            style = typo().bodySmall,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f),
-                                        )
-                                        if (notes.isNotEmpty() && installState !is UpdateInstallState.Downloading) {
-                                            TextButton(onClick = { notesExpanded = !notesExpanded }) {
-                                                Text(
-                                                    text =
-                                                        stringResource(
-                                                            if (notesExpanded) Res.string.update_hide_notes else Res.string.update_release_notes,
-                                                        ),
-                                                    style = typo().bodySmall,
-                                                    color = MaterialTheme.colorScheme.primary,
-                                                )
-                                            }
-                                        }
-                                        // Installs in place where the release carries an APK. A failed
-                                        // download, or a release without one, falls back to the page.
-                                        if (installState !is UpdateInstallState.Downloading) {
-                                            TextButton(
-                                                onClick = {
-                                                    val apkUrl = update.apkUrl
-                                                    if (updateInstaller != null && apkUrl != null && installState != UpdateInstallState.Failed) {
-                                                        updateInstaller.install(apkUrl, update.tagName)
-                                                    } else {
-                                                        shouldShowUpdateDialog = false
-                                                        viewModel.showedUpdateDialog = false
-                                                        openUrl("https://github.com/vanshaj-pahwa/sonora/releases/latest")
-                                                    }
-                                                },
-                                            ) {
-                                                Text(
-                                                    text = stringResource(Res.string.update),
-                                                    style = typo().bodySmall,
-                                                    color = MaterialTheme.colorScheme.primary,
-                                                )
-                                            }
-                                        }
-                                        IconButton(
-                                            onClick = {
-                                                shouldShowUpdateDialog = false
-                                                viewModel.showedUpdateDialog = false
-                                            },
-                                        ) {
-                                            Icon(
-                                                imageVector = SonoraIcons.Close,
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.onSurface,
-                                            )
-                                        }
-                                    }
-                                    if (notesExpanded && notes.isNotEmpty()) {
-                                        // Capped and scrolled so a long changelog cannot push the
-                                        // navigation bar off screen.
-                                        Text(
-                                            text = notes,
-                                            style = typo().bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier =
-                                                Modifier
-                                                    .fillMaxWidth()
-                                                    .heightIn(max = 240.dp)
-                                                    .verticalScroll(rememberScrollState())
-                                                    .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
-                                        )
-                                    }
-                                    }
-                                }
                             }
                         }
                     }
@@ -773,52 +655,5 @@ fun App(
             },
         )
     }
-}
-/**
- * The GitHub release body as plain text. It is written in Markdown, and the markers that would
- * otherwise show as literal characters are dropped: heading hashes, bold and code marks, link
- * targets. List dashes become bullets.
- */
-private fun releaseNotesText(body: String): String =
-    body
-        .replace("\r\n", "\n")
-        .lines()
-        .joinToString("\n") { line ->
-            line
-                .replace(Regex("^\\s*#{1,6}\\s*"), "")
-                .replace(Regex("^(\\s*)[-*+]\\s+"), "$1• ")
-                .replace(Regex("\\[([^\\]]+)]\\([^)]*\\)"), "$1")
-                .replace("**", "")
-                .replace("__", "")
-                .replace("`", "")
-                .trimEnd()
-        }.replace(Regex("\n{3,}"), "\n\n")
-        .trim()
-
-/**
- * Whether [tagName] names a release later than [current].
- *
- * Tags arrive as "v1.2.0" and the running version as "1.2.0". Anything that does not parse as
- * numbers is treated as not newer, so a malformed tag cannot nag every launch.
- */
-private fun isNewerVersion(
-    tagName: String?,
-    current: String,
-): Boolean {
-    val candidate = versionParts(tagName) ?: return false
-    val running = versionParts(current) ?: return false
-    for (i in 0 until maxOf(candidate.size, running.size)) {
-        val a = candidate.getOrElse(i) { 0 }
-        val b = running.getOrElse(i) { 0 }
-        if (a != b) return a > b
     }
-    return false
-}
-
-/** "v1.2.0" and "1.2.0" both become [1, 2, 0]. Null when any part is not a number. */
-private fun versionParts(value: String?): List<Int>? {
-    val cleaned = value?.trim()?.removePrefix("v") ?: return null
-    if (cleaned.isEmpty()) return null
-    val parts = cleaned.split(".").map { it.takeWhile(Char::isDigit).toIntOrNull() }
-    return if (parts.any { it == null }) null else parts.filterNotNull()
 }

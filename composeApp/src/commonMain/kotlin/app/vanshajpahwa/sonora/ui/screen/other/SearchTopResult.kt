@@ -48,6 +48,7 @@ import app.vanshajpahwa.sonora.extension.toShortViewCount
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.artist
 import app.vanshajpahwa.sonora.resources.play
+import app.vanshajpahwa.sonora.resources.pause
 import app.vanshajpahwa.sonora.resources.save
 import app.vanshajpahwa.sonora.resources.shuffle
 import app.vanshajpahwa.sonora.resources.song
@@ -64,6 +65,7 @@ import app.vanshajpahwa.sonora.ui.component.liquidGlass
 import app.vanshajpahwa.sonora.ui.component.rememberHolderPainter
 import app.vanshajpahwa.sonora.ui.icon.ArrowForwardIos
 import app.vanshajpahwa.sonora.ui.icon.PlayArrow
+import app.vanshajpahwa.sonora.ui.icon.Pause
 import app.vanshajpahwa.sonora.ui.icon.PlaylistAdd
 import app.vanshajpahwa.sonora.ui.icon.Shuffle
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
@@ -150,6 +152,8 @@ fun SearchTopResult(
     spotlight: ArtistSpotlight?,
     currentVideoId: String?,
     onPlay: (Track, String) -> Unit,
+    isPlaying: Boolean,
+    onPlayPause: () -> Unit,
     onSave: (SongEntity) -> Unit,
     onStartRadio: (ArtistsResult) -> Unit,
     onShuffle: (ArtistSpotlight) -> Unit,
@@ -168,6 +172,9 @@ fun SearchTopResult(
                 subtitle = details(stringResource(Res.string.song), result.artists.orEmpty().map { it.name }, result.duration),
                 thumbnail = result.thumbnails?.lastOrNull()?.url,
                 onPlay = play,
+                isCurrent = result.videoId == currentVideoId,
+                isPlaying = isPlaying,
+                onPlayPause = onPlayPause,
                 onSave = { onSave(track.toSongEntity()) },
                 onMore = { onMoreSong(track) },
                 glass = glass,
@@ -183,6 +190,9 @@ fun SearchTopResult(
                 subtitle = details(stringResource(Res.string.video), result.artists.orEmpty().map { it.name }, result.duration),
                 thumbnail = result.thumbnails?.lastOrNull()?.url,
                 onPlay = play,
+                isCurrent = result.videoId == currentVideoId,
+                isPlaying = isPlaying,
+                onPlayPause = onPlayPause,
                 onSave = { onSave(track.toSongEntity()) },
                 onMore = { onMoreSong(track) },
                 glass = glass,
@@ -217,6 +227,9 @@ private fun SearchTrackTopResult(
     subtitle: String,
     thumbnail: String?,
     onPlay: () -> Unit,
+    isCurrent: Boolean,
+    isPlaying: Boolean,
+    onPlayPause: () -> Unit,
     onSave: () -> Unit,
     onMore: () -> Unit,
     glass: Boolean,
@@ -261,7 +274,16 @@ private fun SearchTrackTopResult(
         }
         Spacer(Modifier.height(16.dp))
         TopResultActions {
-            PrimaryAction(stringResource(Res.string.play), SonoraIcons.PlayArrow, onPlay)
+            // On the song already loaded the button controls the player rather than restarting it.
+            if (isCurrent) {
+                PrimaryAction(
+                    stringResource(if (isPlaying) Res.string.pause else Res.string.play),
+                    if (isPlaying) SonoraIcons.Pause else SonoraIcons.PlayArrow,
+                    onPlayPause,
+                )
+            } else {
+                PrimaryAction(stringResource(Res.string.play), SonoraIcons.PlayArrow, onPlay)
+            }
             SecondaryAction(stringResource(Res.string.save), SonoraIcons.PlaylistAdd, onSave)
         }
     }

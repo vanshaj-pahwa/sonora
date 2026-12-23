@@ -84,6 +84,7 @@
     <string name="add">Add</string>
     <string name="playlist_name">Playlist Name</string>
     <string name="create">Create</string>
+    <string name="new_playlist">New playlist</string>
     <string name="edit">Edit</string>
     <string name="edit_title">Edit title</string>
     <string name="edit_thumbnail">Edit thumbnail</string>
@@ -212,12 +213,20 @@
     <string name="time_out_check_internet_connection_or_change_piped_instance_in_settings">Time out, check internet connection (%1$s)</string>
     <string name="save_last_played">Save last played</string>
     <string name="save_last_played_track_and_queue">Save last played track and queue</string>
-    <string name="update_available">New update available</string>
     <string name="update_downloading">Downloading update</string>
     <string name="update_allow_installs">Allow installs from Sonora to continue</string>
     <string name="update_download_failed">Download failed</string>
-    <string name="update_release_notes">Release notes</string>
-    <string name="update_hide_notes">Hide notes</string>
+    <string name="update_banner_title">There's a new Sonora</string>
+    <string name="update_banner_version">Version %1$s is out now</string>
+    <string name="update_banner_new_in">New in Sonora %1$s</string>
+    <string name="update_strip_title_latest">Update available</string>
+    <string name="update_strip_body_latest">Get the latest fixes and features</string>
+    <string name="update_strip_title_older">You're on an older version</string>
+    <string name="update_strip_body_older">Update Sonora for the latest fixes</string>
+    <string name="update_sheet_title">What's new in %1$s</string>
+    <string name="update_sheet_no_notes">Bug fixes and improvements</string>
+    <string name="update_not_now">Not now</string>
+    <string name="update_close">Close</string>
     <string name="update_message">Version %1$s available\nRelease: %2$s\n</string>
     <string name="check_for_update">Check for update</string>
     <string name="last_checked_at">Last checked at %1$s</string>
@@ -280,6 +289,7 @@
     <string name="artist">Artist</string>
     <string name="video">Video</string>
     <string name="play">Play</string>
+    <string name="pause">Pause</string>
     <string name="radio">Radio</string>
     <string name="auto_created_by_youtube_music">Auto created by YouTube Music</string>
     <string name="start_radio">Start radio</string>
@@ -319,8 +329,8 @@
     <string name="reload">Reload</string>
     <string name="sort_by">Sort by</string>
     <string name="sort">Sort</string>
-    <string name="older_first">Older First</string>
-    <string name="newer_first">Newer First</string>
+    <string name="older_first">Oldest first</string>
+    <string name="newer_first">Newest first</string>
     <string name="added_date">Added date</string>
     <string name="credit_app">A simple music app using YouTube Music for backend \n\nSonora is an open source project to stream music from YouTube and YouTube Music without ads and tracking. Sonora provides many features:\n\n - Streaming music \n - Synced lyrics\n - Personalize data\n - etc… \n\nSonora is always free and no ads\n\nBuilt with ❤️ by Vanshaj Pahwa</string>
     <string name="issue_tracker">Issue Tracker</string>
@@ -342,6 +352,14 @@
         <item quantity="one">%1$d song</item>
         <item quantity="other">%1$d songs</item>
     </plurals>
+    <plurals name="n_play">
+        <item quantity="one">%1$d play</item>
+        <item quantity="other">%1$d plays</item>
+    </plurals>
+    <string name="duration_minutes">%1$d min</string>
+    <string name="duration_hours_minutes">%1$d hr %2$d min</string>
+    <string name="no_songs_yet">No songs yet</string>
+    <string name="add_songs">Add songs</string>
     <string name="dummy_button">Dummy Button</string>
     <string name="dummy_content">DUMMY\nCONTENT</string>
     <string name="play_video_instead_of_audio_warning">This action will delete player cache. Continue?</string>
@@ -359,6 +377,14 @@
     <string name="guest">Guest</string>
     <string name="log_out_warning">Log out from all account?</string>
     <string name="play_next">Play next</string>
+    <string name="playing_next">Playing next</string>
+    <string name="undo">Undo</string>
+    <string name="go_to_album">Go to album</string>
+    <string name="go_to_artist">Go to artist</string>
+    <string name="removed_from_queue">Removed from queue</string>
+    <string name="queue_cleared">Cleared up next</string>
+    <string name="save_as_playlist">Save as playlist</string>
+    <string name="saved_as_playlist">Saved as %1$s</string>
     <string name="skip_next">Next track</string>
     <string name="codec">Codec</string>
     <string name="plays">Play/View Count</string>
@@ -468,6 +494,8 @@
     <string name="pitch">Pitch</string>
     <string name="merging_audio_and_video">Merging audio and video</string>
     <string name="error_occurred">Error occurred</string>
+    <string name="search_failed">Couldn't load results. Check your connection.</string>
+    <string name="did_you_mean">Did you mean</string>
     <string name="downloading_audio">Downloading audio: %1$s </string>
     <string name="downloading_video">Downloading video: %1$s </string>
     <string name="ok">OK</string>

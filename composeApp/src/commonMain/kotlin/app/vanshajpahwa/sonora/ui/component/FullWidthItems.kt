@@ -94,7 +94,7 @@ import org.koin.compose.koinInject
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.add_to_queue
 import app.vanshajpahwa.sonora.resources.album
-import app.vanshajpahwa.sonora.resources.artists
+import app.vanshajpahwa.sonora.resources.artist
 import app.vanshajpahwa.sonora.resources.playlist
 import app.vanshajpahwa.sonora.resources.podcasts
 import app.vanshajpahwa.sonora.resources.radio
@@ -271,7 +271,8 @@ fun SongFullWidthItems(
             ) {
                 Spacer(modifier = Modifier.width(8.dp))
                 Box(
-                    modifier = Modifier.size(48.dp),
+                    // A numbered row is an album track: every cover would be the same one.
+                    modifier = if (index != null) Modifier.width(32.dp).height(48.dp) else Modifier.size(48.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Crossfade(isPlaying) {
@@ -335,43 +336,11 @@ fun SongFullWidthItems(
                                         .clip(SonoraShapes.Media),
                             )
                         } else {
-                            // Number over the artwork, not instead of it.
-                            //
-                            // The slot is artwork sized whatever goes in it, so a bare number left a
-                            // column of empty squares down the page. Drawing the cover underneath
-                            // fills the box it was always going to occupy, and the scrim is what
-                            // keeps the digit readable on a pale sleeve.
-                            val thumb = track?.thumbnails?.lastOrNull()?.url ?: songEntity?.thumbnails
-                            AsyncImage(
-                                model =
-                                    ImageRequest
-                                        .Builder(LocalPlatformContext.current)
-                                        .data(thumb)
-                                        .diskCachePolicy(CachePolicy.ENABLED)
-                                        .diskCacheKey(thumb)
-                                        .crossfade(true)
-                                        .build(),
-                                placeholder = rememberHolderPainter(),
-                                error = rememberHolderPainter(),
-                                contentDescription = null,
-                                contentScale = ContentScale.Crop,
-                                modifier =
-                                    Modifier
-                                        .fillMaxSize()
-                                        .clip(SonoraShapes.Media),
-                            )
-                            Box(
-                                modifier =
-                                    Modifier
-                                        .fillMaxSize()
-                                        .clip(SonoraShapes.Media)
-                                        .background(Color.Black.copy(alpha = 0.45f)),
-                                contentAlignment = Alignment.Center,
-                            ) {
+                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                 Text(
                                     text = (index + 1).toString(),
-                                    color = Color.White,
-                                    style = typo().titleMedium,
+                                    color = subtitleColor,
+                                    style = typo().titleSmall,
                                 )
                             }
                         }
@@ -866,7 +835,7 @@ fun ArtistFullWidthItems(
                 )
 
                 Text(
-                    text = stringResource(Res.string.artists),
+                    text = stringResource(Res.string.artist),
                     style = typo().bodySmall,
                     maxLines = 1,
                     color = subtitleColor,

@@ -306,6 +306,30 @@ class YouTube {
             )
         }
 
+    /** YouTube's spelling correction for [query] ("Did you mean"), or null when it offers none. */
+    suspend fun searchCorrection(query: String): Result<String?> =
+        runCatching {
+            val response = ytMusic.search(WEB_REMIX, query, SearchFilter.FILTER_SONG.value).body<SearchResponse>()
+            response.contents
+                ?.tabbedSearchResultsRenderer
+                ?.tabs
+                ?.firstOrNull()
+                ?.tabRenderer
+                ?.content
+                ?.sectionListRenderer
+                ?.contents
+                ?.firstNotNullOfOrNull { section ->
+                    section.itemSectionRenderer?.contents?.firstNotNullOfOrNull { item ->
+                        (item.didYouMeanRenderer ?: item.showingResultsForRenderer)
+                            ?.correctedQuery
+                            ?.runs
+                            ?.joinToString("") { it.text }
+                            ?.trim()
+                            ?.takeIf { it.isNotEmpty() && !it.equals(query.trim(), ignoreCase = true) }
+                    }
+                }
+        }
+
     /**
      * Every search request response a limited data. Use this function to get the next data
      * @param continuation continuation token from [SearchResult.continuation]

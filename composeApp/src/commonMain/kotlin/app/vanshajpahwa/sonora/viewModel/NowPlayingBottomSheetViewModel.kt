@@ -1,5 +1,9 @@
 package app.vanshajpahwa.sonora.viewModel
 
+import app.vanshajpahwa.sonora.resources.playing_next
+import app.vanshajpahwa.sonora.resources.undo
+import app.vanshajpahwa.sonora.ui.component.AppSnackbarMessage
+import app.vanshajpahwa.sonora.ui.component.AppSnackbar
 import androidx.lifecycle.viewModelScope
 import app.vanshajpahwa.common.Config
 import app.vanshajpahwa.domain.data.entities.DownloadState
@@ -33,12 +37,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.lastOrNull
 import kotlinx.coroutines.flow.singleOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.koin.core.component.inject
 import app.vanshajpahwa.sonora.resources.Res
+import app.vanshajpahwa.sonora.resources.added_local_playlist
 import app.vanshajpahwa.sonora.resources.added_to_playlist
 import app.vanshajpahwa.sonora.resources.added_to_queue
 import app.vanshajpahwa.sonora.resources.added_to_youtube_playlist
@@ -46,7 +52,6 @@ import app.vanshajpahwa.sonora.resources.delete_song_from_playlist
 import app.vanshajpahwa.sonora.resources.downloading
 import app.vanshajpahwa.sonora.resources.error
 import app.vanshajpahwa.sonora.resources.error_occurred
-import app.vanshajpahwa.sonora.resources.play_next
 import app.vanshajpahwa.sonora.resources.removed_download
 import app.vanshajpahwa.sonora.resources.removed_from_YouTube_playlist
 import app.vanshajpahwa.sonora.resources.share_url
@@ -300,39 +305,36 @@ class NowPlayingBottomSheetViewModel(
 
                 is NowPlayingBottomSheetUIEvent.AddToPlaylist -> {
                     val targetPlaylist = uiState.value.listLocalPlaylist.find { it.id == ev.playlistId } ?: return@launch
-                    val newList = (targetPlaylist.tracks ?: emptyList<String>()).toMutableList()
-                    if (newList.contains(songUIState.videoId)) {
-                        return@launch
-                    } else {
-                        val songEntity = songRepository.getSongById(songUIState.videoId).singleOrNull() ?: return@launch
+                    addSongToLocalPlaylist(targetPlaylist, songUIState.videoId)
+                }
+
+                is NowPlayingBottomSheetUIEvent.CreatePlaylistAndAdd -> {
+                    val title = ev.title.trim()
+                    if (title.isEmpty()) return@launch
+                    localPlaylistRepository
+                        .insertLocalPlaylist(LocalPlaylistEntity(title = title), getString(Res.string.added_local_playlist))
+                        .lastOrNull()
+                    // The insert reports a message rather than the new row id, so the playlist is
+                    // found again by title; the highest id is the one just created.
+                    val created =
                         localPlaylistRepository
-                            .addTrackToLocalPlaylist(
-                                id = ev.playlistId,
-                                song = songEntity,
-                                successMessage = getString(Res.string.added_to_playlist),
-                                updatedYtMessage = getString(Res.string.added_to_youtube_playlist),
-                                errorMessage = getString(Res.string.error),
-                            ).collectLatestResource(
-                                onSuccess = {
-                                    makeToast(it ?: getString(Res.string.added_to_playlist))
-                                },
-                                onError = {
-                                    makeToast(it)
-                                },
-                            )
-                    }
+                            .getAllLocalPlaylists()
+                            .first()
+                            .filter { it.title == title }
+                            .maxByOrNull { it.id } ?: return@launch
+                    addSongToLocalPlaylist(created, songUIState.videoId)
                 }
 
                 is NowPlayingBottomSheetUIEvent.PlayNext -> {
                     val songEntity = songRepository.getSongById(songUIState.videoId).singleOrNull() ?: return@launch
                     mediaPlayerHandler.playNext(songEntity.toTrack())
-                    makeToast(getString(Res.string.play_next))
+                    offerQueueUndo(getString(Res.string.playing_next), songEntity.videoId, insertedAtEnd = false)
                 }
 
                 is NowPlayingBottomSheetUIEvent.AddToQueue -> {
                     val songEntity = songRepository.getSongById(songUIState.videoId).singleOrNull() ?: return@launch
                     mediaPlayerHandler.loadMoreCatalog(arrayListOf(songEntity.toTrack()), isAddToQueue = true)
-                    makeToast(getString(Res.string.added_to_queue))
+                    offerQueueUndo(getString(Res.string.added_to_queue), songEntity.videoId, insertedAtEnd = true)
                 }
 
                 is NowPlayingBottomSheetUIEvent.ChangeLyricsProvider -> {
@@ -402,6 +404,57 @@ class NowPlayingBottomSheetViewModel(
             }
         }
     }
+
+    /**
+     * Undo looks the song up again when tapped rather than remembering an index, because the
+     * queue can grow or the current song can change while the snackbar is showing. The current
+     * song is never removed.
+     */
+    private fun offerQueueUndo(
+        message: String,
+        videoId: String,
+        insertedAtEnd: Boolean,
+    ) {
+        AppSnackbar.show(
+            AppSnackbarMessage(message = message, actionLabel = getString(Res.string.undo)) {
+                val tracks = mediaPlayerHandler.queueData.value?.data?.listTracks ?: return@AppSnackbarMessage
+                val current = mediaPlayerHandler.currentSongIndex()
+                val ahead = (current + 1)..(current + mediaPlayerHandler.userQueuedAhead()).coerceAtMost(tracks.lastIndex)
+                val index =
+                    if (insertedAtEnd) {
+                        // Add to queue joins the end of the user-queued run, ahead of the radio.
+                        ahead.lastOrNull { tracks[it].videoId == videoId }
+                            ?: tracks.indexOfLast { it.videoId == videoId }
+                    } else {
+                        tracks.indices.firstOrNull { it > current && tracks[it].videoId == videoId } ?: -1
+                    }
+                if (index > current) mediaPlayerHandler.removeMediaItem(index)
+            },
+        )
+    }
+
+    private suspend fun addSongToLocalPlaylist(
+        playlist: LocalPlaylistEntity,
+        videoId: String,
+    ) {
+        if (playlist.tracks?.contains(videoId) == true) return
+        val songEntity = songRepository.getSongById(videoId).singleOrNull() ?: return
+        localPlaylistRepository
+            .addTrackToLocalPlaylist(
+                id = playlist.id,
+                song = songEntity,
+                successMessage = getString(Res.string.added_to_playlist),
+                updatedYtMessage = getString(Res.string.added_to_youtube_playlist),
+                errorMessage = getString(Res.string.error),
+            ).collectLatestResource(
+                onSuccess = {
+                    makeToast(it ?: getString(Res.string.added_to_playlist))
+                },
+                onError = {
+                    makeToast(it)
+                },
+            )
+    }
 }
 
 data class NowPlayingBottomSheetUIState(
@@ -435,6 +488,10 @@ sealed class NowPlayingBottomSheetUIEvent {
 
     data class AddToPlaylist(
         val playlistId: Long,
+    ) : NowPlayingBottomSheetUIEvent()
+
+    data class CreatePlaylistAndAdd(
+        val title: String,
     ) : NowPlayingBottomSheetUIEvent()
 
     data class AddToYouTubePlaylist(
