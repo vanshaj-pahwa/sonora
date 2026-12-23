@@ -72,11 +72,18 @@ private class AndroidUpdateInstaller(
         val connection = URL(url).openConnection() as HttpURLConnection
         try {
             connection.instanceFollowRedirects = true
+            // Without limits a stalled connection waits forever and the prompt never fails over
+            // to the release page. The read limit applies per read, not to the whole download.
+            connection.connectTimeout = 20_000
+            connection.readTimeout = 30_000
+            // Android asks for gzip by default, and a compressed reply reports no length.
+            connection.setRequestProperty("Accept-Encoding", "identity")
             connection.connect()
             check(connection.responseCode in 200..299) { "HTTP ${connection.responseCode}" }
             val total = connection.contentLengthLong
             var read = 0L
             var reported = -1
+            var reportedMb = -1L
             connection.inputStream.use { input ->
                 partial.outputStream().use { output ->
                     val buffer = ByteArray(64 * 1024)
@@ -90,8 +97,13 @@ private class AndroidUpdateInstaller(
                             if (percent != reported) {
                                 reported = percent
                                 withContext(Dispatchers.Main) {
-                                    state = UpdateInstallState.Downloading(percent / 100f)
+                                    state = UpdateInstallState.Downloading(percent / 100f, read)
                                 }
+                            }
+                        } else if (read / MEGABYTE != reportedMb) {
+                            reportedMb = read / MEGABYTE
+                            withContext(Dispatchers.Main) {
+                                state = UpdateInstallState.Downloading(null, read)
                             }
                         }
                     }
@@ -126,6 +138,8 @@ private class AndroidUpdateInstaller(
         state = UpdateInstallState.Idle
     }
 }
+
+private const val MEGABYTE = 1024L * 1024L
 
 @Composable
 actual fun rememberUpdateInstaller(): UpdateInstaller? {
