@@ -1,5 +1,9 @@
 package app.vanshajpahwa.sonora.ui.screen.other
 
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.fadeIn
@@ -209,10 +213,14 @@ fun AlbumScreen(
     }
 
     val lazyState = rememberLazyListState()
-    val firstItemVisible by remember {
-        derivedStateOf {
-            lazyState.firstVisibleItemIndex == 0
-        }
+    // The header counts as visible only while the title above its action row is still clear of
+    // where the top bar sits. Waiting for the whole header to leave let the title and buttons slide
+    // under the clock first.
+    val density = LocalDensity.current
+    val topBarPx = WindowInsets.statusBars.getTop(density) + with(density) { 112.dp.toPx() }
+    var actionsTopPx by remember { mutableFloatStateOf(Float.MAX_VALUE) }
+    val firstItemVisible by remember(topBarPx) {
+        derivedStateOf { lazyState.firstVisibleItemIndex == 0 && actionsTopPx > topBarPx }
     }
     var shouldHideTopBar by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(key1 = firstItemVisible) {
@@ -428,18 +436,14 @@ fun AlbumScreen(
                                                         .align(Alignment.TopStart)
                                                         .fillMaxWidth()
                                                         .then(
-                                                            // One shared floor for Back and the actions, so
-                                                            // white glyphs stay legible on bright artwork
-                                                            // without boxing some buttons and not others.
-                                                            if (glassOn) {
-                                                                Modifier
-                                                            } else {
-                                                                Modifier.background(
-                                                                    Brush.verticalGradient(
-                                                                        listOf(Color.Black.copy(alpha = 0.45f), Color.Transparent),
-                                                                    ),
-                                                                )
-                                                            },
+                                                            // One shared floor for Back, the actions and the
+                                                            // status bar, so white glyphs and the clock stay
+                                                            // legible on bright artwork, glass or not.
+                                                            Modifier.background(
+                                                                Brush.verticalGradient(
+                                                                    listOf(Color.Black.copy(alpha = 0.45f), Color.Transparent),
+                                                                ),
+                                                            ),
                                                         ).padding(horizontal = 12.dp, vertical = 4.dp)
                                                         .windowInsetsPadding(WindowInsets.statusBars),
                                                 verticalAlignment = Alignment.CenterVertically,
@@ -472,7 +476,7 @@ fun AlbumScreen(
                                                             .height(48.dp)
                                                             .then(
                                                                 if (glassOn) {
-                                                                    Modifier.liquidGlass(artworkBackdrop, SonoraShapes.Media)
+                                                                    Modifier.liquidGlass(artworkBackdrop, SonoraShapes.Capsule)
                                                                 } else {
                                                                     Modifier
                                                                 },
@@ -509,6 +513,7 @@ fun AlbumScreen(
                                                 playingVideoId.isNotEmpty() &&
                                                     playingPlaylistId == browseId.replaceFirst("VL", "")
                                             DetailActionRow(
+                                                modifier = Modifier.onGloballyPositioned { actionsTopPx = it.boundsInWindow().top },
                                                 isPlaying = isThisPlaying,
                                                 playLabel = if (isThisPlaying) "Pause" else "Play",
                                                 onPlayPause = {

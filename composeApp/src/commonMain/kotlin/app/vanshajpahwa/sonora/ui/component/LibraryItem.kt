@@ -1,10 +1,9 @@
 package app.vanshajpahwa.sonora.ui.component
 
 import androidx.compose.animation.Crossfade
+import androidx.compose.ui.text.style.TextOverflow
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
-import androidx.compose.foundation.MarqueeAnimationMode
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -125,16 +124,13 @@ fun LibraryItem(
                     style = typo().headlineMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     modifier =
                         Modifier
                             .fillMaxWidth()
                             .height(35.dp)
                             .wrapContentHeight(align = Alignment.CenterVertically)
-                            .weight(1f)
-                            .titleMarquee(
-                                iterations = Int.MAX_VALUE,
-                                animationMode = MarqueeAnimationMode.Immediately,
-                            ).focusable(),
+                            .weight(1f),
                 )
             }
             Crossfade(targetState = state.isLoading, label = "Loading") { isLoading ->
@@ -291,15 +287,13 @@ fun LibraryItem(
                                             style = typo().labelSmall,
                                             color = Color.White,
                                             maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
                                             modifier =
                                                 Modifier
                                                     .fillMaxWidth()
                                                     .wrapContentHeight(
                                                         align = Alignment.CenterVertically,
-                                                    ).titleMarquee(
-                                                        iterations = Int.MAX_VALUE,
-                                                        animationMode = MarqueeAnimationMode.Immediately,
-                                                    ).focusable(),
+                                                    ),
                                         )
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             androidx.compose.animation.AnimatedVisibility(visible = song.isExplicit) {
@@ -315,15 +309,13 @@ fun LibraryItem(
                                                 text = (song.artistName?.connectArtists() ?: ""),
                                                 style = typo().bodySmall,
                                                 maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
                                                 modifier =
                                                     Modifier
                                                         .weight(1f)
                                                         .wrapContentHeight(
                                                             align = Alignment.CenterVertically,
-                                                        ).titleMarquee(
-                                                            iterations = Int.MAX_VALUE,
-                                                            animationMode = MarqueeAnimationMode.Immediately,
-                                                        ).focusable(),
+                                                        ),
                                             )
                                         }
                                         Spacer(Modifier.height(8.dp))

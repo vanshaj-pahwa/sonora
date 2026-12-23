@@ -12,6 +12,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.vanshajpahwa.sonora.ui.theme.typo
+import androidx.compose.ui.unit.Dp
 import app.vanshajpahwa.sonora.utils.VersionManager
 import org.jetbrains.compose.resources.stringResource
 import app.vanshajpahwa.sonora.resources.Res
@@ -20,12 +21,17 @@ import app.vanshajpahwa.sonora.resources.copyright
 import app.vanshajpahwa.sonora.resources.version_format
 
 @Composable
-fun EndOfPage(withoutCredit: Boolean = false) {
+fun EndOfPage(
+    withoutCredit: Boolean = false,
+    // Most lists rely on this height to clear the mini player and bar. Screens that already pad
+    // for them pass a smaller one.
+    height: Dp = 280.dp,
+) {
     Box(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .height(280.dp),
+                .height(height),
         contentAlignment = Alignment.TopCenter,
     ) {
         if (!withoutCredit) {

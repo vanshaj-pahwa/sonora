@@ -33,7 +33,7 @@ internal fun parseAlbumData(data: AlbumPage): AlbumBrowse {
                     },
                 duration =
                     if (songItem.duration != null) {
-                        "%02d:%02d".format(
+                        "%d:%02d".format(
                             (songItem.duration ?: 0) / 60,
                             (songItem.duration ?: 0) % 60,
                         )

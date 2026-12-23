@@ -241,8 +241,14 @@ object SUPPORTED_LANGUAGE {
 }
 
 object QUALITY {
+    // These strings are the saved preference values, so they stay as they are. Show [labels].
     val items: Array<CharSequence> = arrayOf("Low - 66kps", "Medium - 129kps", "High - 256kps (YT Premium)")
+    val labels: Array<String> = arrayOf("Low, 66 kbps", "Medium, 129 kbps", "High, 256 kbps (YouTube Premium)")
     val itags: Array<Int> = arrayOf(250, 251, 774)
+
+    fun labelOf(item: String?): String = items.indexOfFirst { it.toString() == item }.let { labels.getOrNull(it) } ?: item.orEmpty()
+
+    fun itemOf(label: String?): String? = labels.indexOf(label).let { items.getOrNull(it)?.toString() }
 }
 
 object VIDEO_QUALITY {

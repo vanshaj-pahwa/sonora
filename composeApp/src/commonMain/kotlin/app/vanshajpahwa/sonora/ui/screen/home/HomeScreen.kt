@@ -1,5 +1,17 @@
 package app.vanshajpahwa.sonora.ui.screen.home
 
+import app.vanshajpahwa.sonora.expect.ui.PlatformBackdrop
+import app.vanshajpahwa.sonora.resources.glass_back_off
+import app.vanshajpahwa.sonora.resources.glass_back_title
+import app.vanshajpahwa.sonora.resources.glass_promo_title
+import app.vanshajpahwa.sonora.resources.undo
+import app.vanshajpahwa.sonora.resources.glass_promo_on
+import app.vanshajpahwa.sonora.ui.component.AppSnackbarMessage
+import app.vanshajpahwa.sonora.ui.component.AppSnackbar
+import app.vanshajpahwa.sonora.ui.component.GlassPromoStrip
+import app.vanshajpahwa.sonora.ui.component.ConnectionBanner
+import app.vanshajpahwa.sonora.viewModel.RemoteFeedHealth
+import app.vanshajpahwa.sonora.viewModel.ConnectionStatus
 import androidx.compose.animation.AnimatedContent
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import androidx.compose.animation.AnimatedVisibility
@@ -248,7 +260,6 @@ import app.vanshajpahwa.sonora.resources.sad
 import app.vanshajpahwa.sonora.resources.sleep
 import app.vanshajpahwa.sonora.resources.top_artists
 import app.vanshajpahwa.sonora.resources.welcome_back
-import app.vanshajpahwa.sonora.resources.what_is_best_choice_today
 import app.vanshajpahwa.sonora.resources.workout
 
 // DataStore key for blog-promo one-shot dialog. Bump the suffix (v2, v3, …) to re-promote.
@@ -591,6 +602,8 @@ fun HomeScreen(
                                     )
                                     Spacer(Modifier.height(8.dp))
                                     HomeUpdateSlot(sharedViewModel)
+                                    HomeGlassSlot(sharedViewModel, glassBackdrop)
+                                    HomeConnectionSlot()
                                     if (shouldShowLogInAlert && !logInNoteDismissed) {
                                         Box(Modifier.padding(horizontal = HomeGutter)) {
                                             LogInRequiredNote(
@@ -830,11 +843,7 @@ fun HomeScreen(
                         itemsIndexed(feedWithoutQuickPicks, key = { _, item ->
                             item.hashCode().toString() + (mainHomeThumbnail ?: "nothumb")
                         }) { _, item ->
-                            Column(
-                                modifier =
-                                    Modifier
-                                        .padding(horizontal = 16.dp),
-                            ) {
+                            Column {
                                 // Non blank name, not merely non null. Logging out clears the stored
                                 // account strings but still emits a Pair, so a null check passes with
                                 // ("", "") and "Welcome back" rendered over an empty name for a user
@@ -843,10 +852,12 @@ fun HomeScreen(
                                     accountShow &&
                                     item == feedWithoutQuickPicks.firstOrNull()
                                 ) {
-                                    AccountLayout(
-                                        accountName = accountInfo?.first ?: "",
-                                        url = accountInfo?.second ?: "",
-                                    )
+                                    Box(Modifier.padding(horizontal = HomeGutter)) {
+                                        AccountLayout(
+                                            accountName = accountInfo?.first ?: "",
+                                            url = accountInfo?.second ?: "",
+                                        )
+                                    }
                                     Spacer(Modifier.height(8.dp))
                                 }
                                 HomeItem(
@@ -897,27 +908,17 @@ fun HomeScreen(
                                 AnimatedVisibility(
                                     visible = newRelease.isNotEmpty(),
                                 ) {
-                                    Box(
-                                        modifier =
-                                            Modifier
-                                                .padding(horizontal = 16.dp),
-                                    ) {
-                                        HomeItem(
-                                            navController = navController,
-                                            data = it,
-                                        )
-                                    }
+                                    HomeItem(
+                                        navController = navController,
+                                        data = it,
+                                    )
                                 }
                             }
                             item {
                                 AnimatedVisibility(
                                     visible = moodMomentAndGenre != null,
                                 ) {
-                                    Box(
-                                        modifier =
-                                            Modifier
-                                                .padding(horizontal = 16.dp),
-                                    ) {
+                                    Box {
                                         moodMomentAndGenre?.let {
                                             MoodMomentAndGenre(
                                                 mood = it,
@@ -936,11 +937,12 @@ fun HomeScreen(
                                         .padding(horizontal = 16.dp),
                                     verticalArrangement = Arrangement.SpaceBetween,
                                 ) {
-                                    ChartTitle()
-                                    Spacer(modifier = Modifier.height(5.dp))
-                                    Crossfade(targetState = regionChart) {
-                                        Logger.w("HomeScreen", "regionChart: $it")
-                                        if (it != null) {
+                                    Row(
+                                        Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        ChartTitle(Modifier.weight(1f))
+                                        regionChart?.let {
                                             DropdownButton(
                                                 items = CHART_SUPPORTED_COUNTRY.itemsData.toList(),
                                                 defaultSelected =
@@ -959,7 +961,7 @@ fun HomeScreen(
                                             }
                                         }
                                     }
-                                    Spacer(modifier = Modifier.height(5.dp))
+                                    Spacer(modifier = Modifier.height(8.dp))
                                     Crossfade(
                                         targetState = chartLoading,
                                         label = "Chart",
@@ -984,7 +986,7 @@ fun HomeScreen(
                             }
                         }
                         item {
-                            EndOfPage()
+                            EndOfPage(height = 72.dp)
                         }
                     }
                 } else {
@@ -1392,6 +1394,7 @@ fun MoodMomentAndGenre(
         Text(
             text = stringResource(Res.string.let_s_pick_a_playlist_for_you),
             style = typo().bodyMedium,
+            modifier = Modifier.padding(horizontal = HomeGutter),
         )
         // One block per section YouTube returned, headed by ITS OWN title. Hard-coding
         // "Moods & moment" / "Genre" here (and reading mood.moodsMoments / mood.genres by
@@ -1408,7 +1411,7 @@ fun MoodMomentAndGenre(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 5.dp),
+                        .padding(horizontal = HomeGutter, vertical = 5.dp),
             )
             LazyHorizontalGrid(
                 // 3 rows of the shared 2:1 tile at 158.dp wide, so 79.dp tall plus its padding.
@@ -1416,6 +1419,8 @@ fun MoodMomentAndGenre(
                 // so the two screens show the same size card rather than merely the same design.
                 rows = GridCells.Fixed(3),
                 modifier = Modifier.height(273.dp),
+                // Edge to edge, with each tile's own 6dp bringing the first column to the gutter.
+                contentPadding = PaddingValues(horizontal = HomeGutter - 6.dp),
                 state = gridState,
                 flingBehavior = flingBehavior,
             ) {
@@ -1444,23 +1449,14 @@ fun MoodMomentAndGenre(
 }
 
 @Composable
-fun ChartTitle() {
-    Column {
-        Text(
-            text = stringResource(Res.string.what_is_best_choice_today),
-            style = typo().bodyMedium,
-        )
-        Text(
-            text = stringResource(Res.string.chart),
-            style = typo().headlineMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-            maxLines = 1,
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 5.dp),
-        )
-    }
+fun ChartTitle(modifier: Modifier = Modifier) {
+    Text(
+        text = stringResource(Res.string.chart),
+        style = typo().headlineMedium,
+        color = MaterialTheme.colorScheme.onBackground,
+        maxLines = 1,
+        modifier = modifier.padding(vertical = 5.dp),
+    )
 }
 
 @Composable
@@ -1623,6 +1619,85 @@ private fun remainingTimeLabel(
     val minutes = remainingSeconds / 60
     val seconds = remainingSeconds % 60
     return "$minutes:${seconds.toString().padStart(2, '0')} left"
+}
+
+/**
+ * The liquid glass offer. Gives way to the update prompt, so Home never shows both strips.
+ */
+@Composable
+private fun HomeGlassSlot(
+    sharedViewModel: SharedViewModel,
+    backdrop: PlatformBackdrop?,
+) {
+    val offerGlass by sharedViewModel.glassPromoVisible.collectAsStateWithLifecycle()
+    val offerClassic by sharedViewModel.glassBackVisible.collectAsStateWithLifecycle()
+    val update by sharedViewModel.availableUpdate.collectAsStateWithLifecycle()
+    val prompt by sharedViewModel.homeUpdatePrompt.collectAsStateWithLifecycle()
+    val updateShowing = update != null && prompt != null
+    val showGlass = offerGlass && !updateShowing
+    val showClassic = offerClassic && !updateShowing && !showGlass
+    LaunchedEffect(showGlass) { if (showGlass) sharedViewModel.noteGlassPromoShown() }
+    LaunchedEffect(showClassic) { if (showClassic) sharedViewModel.noteGlassBackShown() }
+    val glassOnMessage = stringResource(Res.string.glass_promo_on)
+    val glassOffMessage = stringResource(Res.string.glass_back_off)
+    val undoLabel = stringResource(Res.string.undo)
+    val exit = fadeOut(tween(200)) + shrinkVertically(tween(250))
+    AnimatedVisibility(visible = showGlass, enter = fadeIn(), exit = exit) {
+        Column {
+            GlassPromoStrip(
+                title = stringResource(Res.string.glass_promo_title),
+                onTry = {
+                    sharedViewModel.tryLiquidGlass()
+                    AppSnackbar.show(AppSnackbarMessage(glassOnMessage, undoLabel) { sharedViewModel.undoLiquidGlass() })
+                },
+                onDismiss = { sharedViewModel.dismissGlassPromo() },
+                modifier = Modifier.padding(horizontal = HomeGutter),
+            )
+            Spacer(Modifier.height(16.dp))
+        }
+    }
+    AnimatedVisibility(visible = showClassic, enter = fadeIn(), exit = exit) {
+        Column {
+            GlassPromoStrip(
+                title = stringResource(Res.string.glass_back_title),
+                onTry = {
+                    sharedViewModel.switchToClassicLook()
+                    AppSnackbar.show(AppSnackbarMessage(glassOffMessage, undoLabel) { sharedViewModel.undoClassicLook() })
+                },
+                onDismiss = { sharedViewModel.dismissGlassBack() },
+                modifier = Modifier.padding(horizontal = HomeGutter),
+                backdrop = backdrop,
+            )
+            Spacer(Modifier.height(16.dp))
+        }
+    }
+}
+
+/**
+ * Offline or back online, as one strip under the header. It scrolls with the page rather than
+ * floating at the bottom, where it stacked a third bar on the mini player and the navigation bar.
+ */
+@Composable
+private fun HomeConnectionSlot(remoteFeedHealth: RemoteFeedHealth = koinInject()) {
+    val status by remoteFeedHealth.status.collectAsStateWithLifecycle()
+    // What the strip last said, kept while it animates out, so a leaving "Back online" strip is not
+    // repainted as offline for the length of the exit animation.
+    var shown by remember { mutableStateOf(ConnectionStatus.Offline) }
+    if (status != ConnectionStatus.Online) shown = status
+    AnimatedVisibility(
+        visible = status != ConnectionStatus.Online,
+        enter = expandVertically() + fadeIn(),
+        exit = shrinkVertically() + fadeOut(),
+    ) {
+        Column {
+            ConnectionBanner(
+                backOnline = shown == ConnectionStatus.BackOnline,
+                onRetry = { remoteFeedHealth.requestRetry() },
+                modifier = Modifier.padding(horizontal = HomeGutter),
+            )
+            Spacer(Modifier.height(16.dp))
+        }
+    }
 }
 
 /**

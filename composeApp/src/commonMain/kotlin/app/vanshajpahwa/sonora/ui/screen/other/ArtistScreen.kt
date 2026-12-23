@@ -812,7 +812,7 @@ private fun ArtistSections(
                             ButtonDefaults
                                 .textButtonColors()
                                 .copy(
-                                    contentColor = Color.White,
+                                    contentColor = MaterialTheme.colorScheme.primary,
                                 ),
                     ) {
                         Text(stringResource(Res.string.see_all), style = typo().bodySmall)
@@ -892,7 +892,7 @@ private fun ArtistSections(
                             ButtonDefaults
                                 .textButtonColors()
                                 .copy(
-                                    contentColor = Color.White,
+                                    contentColor = MaterialTheme.colorScheme.primary,
                                 ),
                     ) {
                         Text(stringResource(Res.string.see_all), style = typo().bodySmall)
@@ -963,7 +963,7 @@ private fun ArtistSections(
                             ButtonDefaults
                                 .textButtonColors()
                                 .copy(
-                                    contentColor = Color.White,
+                                    contentColor = MaterialTheme.colorScheme.primary,
                                 ),
                     ) {
                         Text(stringResource(Res.string.see_all), style = typo().bodySmall)
@@ -1033,7 +1033,7 @@ private fun ArtistSections(
                             ButtonDefaults
                                 .textButtonColors()
                                 .copy(
-                                    contentColor = Color.White,
+                                    contentColor = MaterialTheme.colorScheme.primary,
                                 ),
                     ) {
                         Text(stringResource(Res.string.see_all), style = typo().bodySmall)

@@ -1,6 +1,7 @@
 package app.vanshajpahwa.sonora.ui.component
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.ui.text.style.TextOverflow
 import app.vanshajpahwa.sonora.extension.toShortViewCount
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import androidx.compose.animation.Crossfade
@@ -45,7 +46,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
@@ -165,11 +165,15 @@ fun HomeItem(
         }
     }
 
+    // Callers place this edge to edge. The header is inset by the home gutter, and the carousels
+    // pad their content instead, so they scroll to the screen edge while the first card still
+    // starts on the same 16dp line as every title.
     Column {
         Row(
             modifier =
                 if (channelId != null) {
                     Modifier
+                        .padding(horizontal = HomeGutter)
                         .focusable(true)
                         .clickable {
                             navController.navigate(
@@ -179,7 +183,7 @@ fun HomeItem(
                             )
                         }
                 } else {
-                    Modifier
+                    Modifier.padding(horizontal = HomeGutter)
                 },
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -209,7 +213,7 @@ fun HomeItem(
             }
             Column(
                 Modifier
-                    .padding(start = 10.dp)
+                    .padding(start = if (data.thumbnail?.lastOrNull() != null) 10.dp else 0.dp)
                     .weight(1f),
             ) {
                 AnimatedVisibility(visible = (data.subtitle != null && data.subtitle != "")) {
@@ -292,6 +296,8 @@ fun HomeItem(
         LazyRow(
             state = lazyListState,
             flingBehavior = snapperFlingBehavior,
+            // Each card carries 8dp of its own, which brings the first one to the gutter.
+            contentPadding = PaddingValues(horizontal = HomeGutter - 8.dp),
         ) {
             items(data.contents) { temp ->
                 if (temp != null) {
@@ -621,12 +627,7 @@ fun HomeItemContentPlaylist(
                 modifier =
                     Modifier
                         .width(thumbSize)
-                        .wrapContentHeight(align = Alignment.CenterVertically)
-                        .titleMarquee(
-                            initialDelayMillis = 2000,
-                            repeatDelayMillis = 2000,
-                            velocity = 25.dp,
-                        ),
+                        .wrapContentHeight(align = Alignment.CenterVertically),
             )
         }
     }
@@ -697,11 +698,6 @@ fun QuickPicksItem(
                             .wrapContentHeight(align = Alignment.CenterVertically)
                             .padding(
                                 bottom = 3.dp,
-                            ).titleMarquee(
-                                iterations = Int.MAX_VALUE,
-                                initialDelayMillis = 2000,
-                                repeatDelayMillis = 2000,
-                                velocity = 25.dp,
                             ),
                 )
                 LazyRow(verticalAlignment = Alignment.CenterVertically) {
@@ -726,12 +722,7 @@ fun QuickPicksItem(
                             modifier =
                                 Modifier
                                     .fillMaxWidth()
-                                    .wrapContentHeight(align = Alignment.CenterVertically)
-                                    .titleMarquee(
-                                        initialDelayMillis = 2000,
-                                        repeatDelayMillis = 2000,
-                                        velocity = 25.dp,
-                                    ),
+                                    .wrapContentHeight(align = Alignment.CenterVertically),
                         )
                     }
                 }
@@ -827,11 +818,6 @@ fun HomeItemSong(
                         Modifier
                             .width(160.dp)
                             .wrapContentHeight(align = Alignment.CenterVertically)
-                            .titleMarquee(
-                                initialDelayMillis = 2000,
-                                repeatDelayMillis = 2000,
-                                velocity = 25.dp,
-                            )
                             .padding(vertical = 3.dp),
                 )
             }
@@ -911,11 +897,6 @@ fun HomeItemVideo(
                     Modifier
                         .width(284.5.dp)
                         .wrapContentHeight(align = Alignment.CenterVertically)
-                        .titleMarquee(
-                            initialDelayMillis = 2000,
-                            repeatDelayMillis = 2000,
-                            velocity = 25.dp,
-                        )
                         .padding(vertical = 2.dp),
             )
         }
@@ -991,12 +972,7 @@ fun HomeItemArtist(
                 modifier =
                     Modifier
                         .width(160.dp)
-                        .wrapContentHeight(align = Alignment.CenterVertically)
-                        .titleMarquee(
-                            initialDelayMillis = 2000,
-                            repeatDelayMillis = 2000,
-                            velocity = 25.dp,
-                        ),
+                        .wrapContentHeight(align = Alignment.CenterVertically),
             )
         }
     }
@@ -1085,11 +1061,6 @@ fun ItemVideoChart(
                             Modifier
                                 .width(210.dp)
                                 .wrapContentHeight(align = Alignment.CenterVertically)
-                                .titleMarquee(
-                                    initialDelayMillis = 2000,
-                                    repeatDelayMillis = 2000,
-                                    velocity = 25.dp,
-                                )
                                 .padding(vertical = 3.dp),
                     )
                 }
@@ -1122,14 +1093,15 @@ fun ItemArtistChart(
             Text(
                 text = data.rank,
                 style = typo().titleLarge,
-                textAlign = TextAlign.Center,
+                // A fixed column keeps every avatar on one edge whether the rank is 1 or 10.
+                textAlign = TextAlign.End,
                 maxLines = 1,
                 modifier =
                     Modifier
-                        .wrapContentSize(Alignment.Center)
-                        .align(Alignment.CenterVertically)
-                        .padding(end = 20.dp),
+                        .width(28.dp)
+                        .align(Alignment.CenterVertically),
             )
+            Spacer(Modifier.width(16.dp))
             val thumb = data.thumbnails.lastOrNull()?.url
             Logger.w("AsyncImage", "HomeItemSong: $thumb")
             AsyncImage(
@@ -1187,12 +1159,7 @@ fun ItemArtistChart(
                     overflow = TextOverflow.Ellipsis,
                     modifier =
                         Modifier
-                            .wrapContentHeight(align = Alignment.CenterVertically)
-                            .titleMarquee(
-                                initialDelayMillis = 2000,
-                                repeatDelayMillis = 2000,
-                                velocity = 25.dp,
-                            ),
+                            .wrapContentHeight(align = Alignment.CenterVertically),
                 )
             }
         }
@@ -1294,12 +1261,7 @@ fun ItemTrackChart(
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .wrapContentHeight(align = Alignment.CenterVertically)
-                            .titleMarquee(
-                                initialDelayMillis = 2000,
-                                repeatDelayMillis = 2000,
-                                velocity = 25.dp,
-                            ),
+                            .wrapContentHeight(align = Alignment.CenterVertically),
                 )
             }
         }

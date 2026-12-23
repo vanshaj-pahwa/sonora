@@ -1,5 +1,8 @@
 package app.vanshajpahwa.sonora.ui.screen.other
 
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.animation.AnimatedVisibility
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import androidx.compose.animation.Crossfade
@@ -221,10 +224,14 @@ fun PlaylistScreen(
     val selection = rememberSelectionState()
 
     val lazyState = rememberLazyListState()
-    val firstItemVisible by remember {
-        derivedStateOf {
-            lazyState.firstVisibleItemIndex == 0
-        }
+    // The header counts as visible only while the title above its action row is still clear of
+    // where the top bar sits. Waiting for the whole header to leave let the title and buttons slide
+    // under the clock first.
+    val density = LocalDensity.current
+    val topBarPx = WindowInsets.statusBars.getTop(density) + with(density) { 112.dp.toPx() }
+    var actionsTopPx by remember { mutableFloatStateOf(Float.MAX_VALUE) }
+    val firstItemVisible by remember(topBarPx) {
+        derivedStateOf { lazyState.firstVisibleItemIndex == 0 && actionsTopPx > topBarPx }
     }
     var shouldHideTopBar by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -565,7 +572,10 @@ fun PlaylistScreen(
                                                         Modifier
                                                             .align(Alignment.TopCenter)
                                                             .fillMaxWidth()
-                                                            .padding(horizontal = 12.dp, vertical = 4.dp)
+                                                            // Keeps the clock and the buttons legible on bright artwork.
+                                                            .background(
+                                                                Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.45f), Color.Transparent)),
+                                                            ).padding(horizontal = 12.dp, vertical = 4.dp)
                                                             .windowInsetsPadding(WindowInsets.statusBars),
                                                     verticalAlignment = Alignment.CenterVertically,
                                                 ) {
@@ -605,10 +615,10 @@ fun PlaylistScreen(
                                                                     // cover they vanish without a floor under them. Same
                                                                     // reasoning as the badge scrim on the home cards.
                                                                     if (glassOn) {
-                                                                        Modifier.liquidGlass(artworkBackdrop, SonoraShapes.Media)
+                                                                        Modifier.liquidGlass(artworkBackdrop, SonoraShapes.Capsule)
                                                                     } else {
                                                                         Modifier
-                                                                            .clip(SonoraShapes.Media)
+                                                                            .clip(SonoraShapes.Capsule)
                                                                             .background(Color.Black.copy(alpha = 0.35f))
                                                                     },
                                                                 ),
@@ -721,6 +731,7 @@ fun PlaylistScreen(
                                                     // [Shuffle][Play pill][Download/More] (cluster centered, all 48dp matching size)
                                                     val isThisPlaying = isPlaying && playingPlaylistId == data.id
                                                     DetailActionRow(
+                                                        modifier = Modifier.onGloballyPositioned { actionsTopPx = it.boundsInWindow().top },
                                                         isPlaying = isThisPlaying,
                                                         playLabel = if (isThisPlaying) "Pause" else "Play",
                                                         onPlayPause = {
