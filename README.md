@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/readme/banner.jpg" alt="Sonora. Music, minus the ads. Free and open source for Android. No account needed." width="100%">
+<img src="docs/readme/banner.jpg" alt="Sonora. Play anything. Skip the ads. Free and open source for Android. No account needed." width="100%">
 
 <br>
 

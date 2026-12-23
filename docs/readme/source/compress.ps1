@@ -13,7 +13,7 @@ $params = New-Object System.Drawing.Imaging.EncoderParameters(1)
 $params.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter([System.Drawing.Imaging.Encoder]::Quality, 86L)
 
 Get-ChildItem $out -Filter "*.png" | ForEach-Object {
-    if ($_.Name -eq "download-button.png") {
+    if ($_.Name -eq "download-button.png" -or $_.Name -eq "social-preview.png") {
         Copy-Item $_.FullName (Join-Path $dest $_.Name) -Force
     } else {
         $img = [System.Drawing.Image]::FromFile($_.FullName)
@@ -21,5 +21,4 @@ Get-ChildItem $out -Filter "*.png" | ForEach-Object {
         $img.Dispose()
     }
 }
-Copy-Item (Join-Path $out "banner.png") (Join-Path $dest "social-preview.png") -Force
 Get-ChildItem $dest -File | Select-Object Name, @{ n = "KB"; e = { [math]::Round($_.Length / 1KB) } } | Format-Table -AutoSize

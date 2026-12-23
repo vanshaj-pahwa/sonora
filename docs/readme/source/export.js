@@ -25,6 +25,7 @@ const url = (file, query = "") => "file:///" + path.join(here, file).replace(/\\
 
 const jobs = [
   ["banner.png", url("banner.html"), 1280, 640],
+  ["social-preview.png", url("banner.html", "?v=social"), 1280, 640],
   ["download-button.png", url("button.html"), 520, 128, true],
   ...["home", "player", "artist", "lyrics", "downloads", "glass"].map((id) => [
     `panel-${id}.png`,
