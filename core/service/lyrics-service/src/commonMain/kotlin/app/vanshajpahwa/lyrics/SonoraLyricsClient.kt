@@ -14,11 +14,11 @@ import app.vanshajpahwa.lyrics.models.request.TranslatedLyricsBody
 import app.vanshajpahwa.lyrics.models.response.BaseResponse
 import app.vanshajpahwa.lyrics.models.response.BetterLyricsResponse
 import app.vanshajpahwa.lyrics.models.response.LrclibObject
+import app.vanshajpahwa.lyrics.models.response.pickMatch
 import app.vanshajpahwa.lyrics.models.response.LyricsResponse
 import app.vanshajpahwa.lyrics.models.response.TranslatedLyricsResponse
 import app.vanshajpahwa.lyrics.parser.parseSyncedLyrics
 import app.vanshajpahwa.lyrics.parser.parseUnsyncedLyrics
-import kotlin.math.abs
 
 private const val TAG = "SonoraLyricsClient"
 
@@ -120,12 +120,7 @@ class SonoraLyricsClient {
                     q_track = q_track,
                     q_artist = q_artist,
                 ).body<List<LrclibObject>>()
-        val lrclibObject: LrclibObject? =
-            if (duration != null) {
-                rs.find { abs(it.duration.toInt() - duration) <= 10 }
-            } else {
-                rs.firstOrNull()
-            }
+        val lrclibObject: LrclibObject? = rs.pickMatch(duration)
         if (lrclibObject != null) {
             val syncedLyrics = lrclibObject.syncedLyrics
             val plainLyrics = lrclibObject.plainLyrics
