@@ -374,9 +374,8 @@ class HomeViewModel(
      *
      * Two paths, because the handler's restore is not always available. `mayBeRestoreQueue()` is the
      * better one when it works: it rebuilds the saved queue and seeks to the stored position. But its
-     * entire body sits behind `if (saveRecentSongAndQueue == TRUE)`, and that setting is off by
-     * default, so calling it on a default install silently did nothing at all. That is why tapping
-     * the card played no music.
+     * entire body sits behind `if (saveRecentSongAndQueue == TRUE)`, and with that setting switched
+     * off it silently does nothing at all.
      *
      * With the setting off there is no stored position to honour anyway, so the fallback simply plays
      * the track from the start.
