@@ -325,6 +325,13 @@ internal class MediaServiceHandlerImpl(
         getFormatJob = Job()
         jobWatchtime = Job()
         skipSilent = runBlocking { dataStoreManager.skipSilent.first() == TRUE }
+        // The setting was only ever read into this field; the player itself was never told.
+        coroutineScope.launch {
+            dataStoreManager.skipSilent.collect {
+                skipSilent = it == TRUE
+                withContext(Dispatchers.Main) { player.skipSilenceEnabled = skipSilent }
+            }
+        }
         // Mirrored rather than read on demand.
         //
         // The three places that consult this sit in player listener callbacks, which ExoPlayer
