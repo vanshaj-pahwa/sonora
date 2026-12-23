@@ -5,9 +5,10 @@ on:
   # No push trigger for main. Everything reaches main through a pull request, which is already
   # built here before it merges, and the tag build produces the artifact. Building the merge
   # commit as well was the same code a third time.
+  # No paths-ignore here: "Build and test" is a required check on main, and a pull request the
+  # workflow never starts can never merge. Docs-only changes run the job and skip the build below.
   pull_request:
     branches: [ main ]
-    paths-ignore: [ 'README.md', 'docs/**', '.github/**/*.md' ]
 
 jobs:
   build:
@@ -16,8 +17,27 @@ jobs:
     steps:
       # core/ is committed as ordinary directories, not a submodule, so a plain checkout is enough.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check for code changes
+        id: changes
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "code=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          code=false
+          for f in $(git diff --name-only "${{ github.event.pull_request.base.sha }}" HEAD); do
+            case "$f" in
+              README.md|docs/*|.github/*.md) ;;
+              *) code=true ;;
+            esac
+          done
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "Code changed: $code"
 
       - name: Set up JDK 21
+        if: steps.changes.outputs.code == 'true'
         uses: actions/setup-java@v4
         with:
           java-version: '21'
@@ -25,15 +45,18 @@ jobs:
           cache: gradle
 
       - name: Unit tests
+        if: steps.changes.outputs.code == 'true'
         run: ./gradlew :media3:testDebugUnitTest
 
       - name: Assemble debug
+        if: steps.changes.outputs.code == 'true'
         run: ./gradlew :app:assembleDebug
 
       # Every green run leaves an installable APK behind. Grab it from the run page under
       # Artifacts; arm64-v8a covers essentially every phone from the last several years, and the
       # universal build is there for anything older.
       - name: Upload debug APKs
+        if: steps.changes.outputs.code == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: sonora-debug
