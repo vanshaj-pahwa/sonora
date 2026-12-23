@@ -1,5 +1,6 @@
 package app.vanshajpahwa.sonora.ui.component
 
+import app.vanshajpahwa.sonora.ui.icon.ArrowForwardIos
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.ui.text.style.TextOverflow
 import app.vanshajpahwa.sonora.extension.toShortViewCount
@@ -145,7 +146,7 @@ fun HomeItem(
     // response carries no other mark distinguishing a recommendation shelf from a popularity one.
     val songs = data.contents.filterNotNull().filter { !it.videoId.isNullOrEmpty() }
     val allSongs = songs.size == data.contents.size && songs.isNotEmpty()
-    val isDiscover = allSongs && data.title.contains("daily discover", ignoreCase = true)
+    val isDiscover = isDailyDiscoverShelf(data.title)
     val isTrending = allSongs && !isDiscover
 
     val playAll: () -> Unit = {
@@ -247,7 +248,15 @@ fun HomeItem(
         Spacer(modifier = Modifier.height(12.dp))
         if (isDiscover) {
             DailyDiscoverPager(
-                songs = songs,
+                items = data.contents.filterNotNull(),
+                onOpen = { content ->
+                    when (val target = discoverTarget(content)) {
+                        is DiscoverTarget.Playlist -> navController.navigate(PlaylistDestination(playlistId = target.playlistId))
+                        is DiscoverTarget.Artist -> navController.navigate(ArtistDestination(channelId = target.channelId))
+                        is DiscoverTarget.Album -> navController.navigate(AlbumDestination(browseId = target.browseId))
+                        null -> Unit
+                    }
+                },
                 onPlay = { content ->
                     val first = content.toTrack()
                     homeViewModel.setQueueData(
@@ -1389,24 +1398,31 @@ fun MoodAndGenresContentItem(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun DailyDiscoverPager(
-    songs: List<Content>,
+    items: List<Content>,
+    onOpen: (Content) -> Unit,
     onPlay: (Content) -> Unit,
     onMore: (Content) -> Unit,
 ) {
-    val pagerState = rememberPagerState(pageCount = { songs.size })
+    val pagerState = rememberPagerState(pageCount = { items.size })
     HorizontalPager(
         state = pagerState,
         contentPadding = PaddingValues(horizontal = 16.dp),
         pageSpacing = 10.dp,
     ) { page ->
-        val item = songs[page]
+        val item = items[page]
         Box(
             modifier =
                 Modifier
                     .fillMaxWidth()
                     .aspectRatio(1f)
                     .clip(SonoraShapes.Container)
-                    .songClickable(onClick = { onPlay(item) }, onLongClick = { onMore(item) }),
+                    .then(
+                        if (item.videoId.isNullOrEmpty()) {
+                            Modifier.clickable { onOpen(item) }
+                        } else {
+                            Modifier.songClickable(onClick = { onPlay(item) }, onLongClick = { onMore(item) })
+                        },
+                    ),
         ) {
             AsyncImage(
                 model =
@@ -1439,12 +1455,25 @@ private fun DailyDiscoverPager(
                         ),
             )
             Column(modifier = Modifier.align(Alignment.TopStart).padding(16.dp)) {
-                Text(
-                    text = item.title,
-                    style = typo().titleMedium,
-                    color = Color.White,
-                    maxLines = 1,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = item.title,
+                        style = typo().titleMedium,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (item.videoId.isNullOrEmpty()) {
+                        Spacer(Modifier.width(8.dp))
+                        Icon(
+                            SonoraIcons.ArrowForwardIos,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(14.dp),
+                        )
+                    }
+                }
                 Text(
                     text = item.artists?.joinToString(", ") { it.name }.orEmpty(),
                     style = typo().bodyMedium,

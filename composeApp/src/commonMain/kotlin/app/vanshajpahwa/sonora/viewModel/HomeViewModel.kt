@@ -14,6 +14,7 @@ import app.vanshajpahwa.domain.data.model.home.chart.Chart
 import app.vanshajpahwa.domain.data.model.mood.Mood
 import app.vanshajpahwa.domain.manager.DataStoreManager
 import app.vanshajpahwa.domain.manager.DataStoreManager.Values.TRUE
+import app.vanshajpahwa.domain.mediaservice.handler.PlayerEvent
 import app.vanshajpahwa.domain.mediaservice.handler.PlaylistType
 import app.vanshajpahwa.domain.mediaservice.handler.QueueData
 import app.vanshajpahwa.domain.repository.ArtistRepository
@@ -383,21 +384,23 @@ class HomeViewModel(
     /**
      * Resumes the card's track.
      *
-     * Two paths, because the handler's restore is not always available. `mayBeRestoreQueue()` is the
-     * better one when it works: it rebuilds the saved queue and seeks to the stored position. But its
-     * entire body sits behind `if (saveRecentSongAndQueue == TRUE)`, and with that setting switched
-     * off it silently does nothing at all.
-     *
-     * With the setting off there is no stored position to honour anyway, so the fallback simply plays
-     * the track from the start.
+     * Starts it directly rather than through `mayBeRestoreQueue()`. That restore loads the song
+     * paused, and does nothing at all when the saved song is missing from the database, so a tap on a
+     * card whose whole job is to start music could leave the app silent.
      */
     fun resumePlayback() {
         viewModelScope.launch {
             val song = resumeSong.value ?: return@launch
-            if (dataStoreManager.saveRecentSongAndQueue.first() == DataStoreManager.Values.TRUE) {
-                mediaPlayerHandler.mayBeRestoreQueue()
-            } else {
-                playLocal(song.videoId, HomeLocalSection.Resume)
+            when (
+                resumeAction(
+                    resumeVideoId = song.videoId,
+                    loadedMediaId = mediaPlayerHandler.nowPlaying.value?.mediaId,
+                    isPlaying = mediaPlayerHandler.controlState.value.isPlaying,
+                )
+            ) {
+                ResumeAction.Play -> mediaPlayerHandler.onPlayerEvent(PlayerEvent.PlayPause)
+                ResumeAction.Nothing -> Unit
+                ResumeAction.Load -> playLocal(song.videoId, HomeLocalSection.Resume)
             }
         }
     }
