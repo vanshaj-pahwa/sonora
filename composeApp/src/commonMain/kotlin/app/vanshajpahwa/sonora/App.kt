@@ -4,9 +4,7 @@ import app.vanshajpahwa.sonora.expect.ui.rememberUpdateInstaller
 import androidx.compose.animation.AnimatedVisibility
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInHorizontally
@@ -79,7 +77,6 @@ import app.vanshajpahwa.sonora.expect.openUrl
 import app.vanshajpahwa.sonora.expect.ui.layerBackdrop
 import app.vanshajpahwa.sonora.expect.ui.rememberBackdrop
 import app.vanshajpahwa.sonora.extension.copy
-import app.vanshajpahwa.sonora.ui.component.ConnectionBanner
 import app.vanshajpahwa.sonora.ui.component.NowPlayingBottomSheet
 import app.vanshajpahwa.sonora.ui.component.LocalUpdateInstaller
 import androidx.compose.runtime.CompositionLocalProvider
@@ -154,10 +151,6 @@ fun App(
 ) {
     val connectionStatus by remoteFeedHealth.status.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { AppSnackbar.collect() }
-    // What the bar last said, kept while it animates out. Reading connectionStatus directly would
-    // repaint a leaving "Back online" bar as offline for the length of the exit animation.
-    var shownConnectionStatus by remember { mutableStateOf(ConnectionStatus.Offline) }
-    if (connectionStatus != ConnectionStatus.Online) shownConnectionStatus = connectionStatus
     ObserveNetwork(
         onAvailable = { remoteFeedHealth.onNetworkAvailable() },
         onLost = { remoteFeedHealth.onNetworkLost() },
@@ -425,24 +418,6 @@ fun App(
                                 ) { klass ->
                                     viewModel.reloadDestination(klass)
                                 }
-                            }
-                            // Under both, so it never displaces the controls. Animated rather than
-                            // popped in: the bar appears while the user is mid scroll and a sudden
-                            // layout jump under the thumb reads as a glitch.
-                            AnimatedVisibility(
-                                visible = connectionStatus != ConnectionStatus.Online,
-                                enter = expandVertically() + fadeIn(),
-                                exit = shrinkVertically() + fadeOut(),
-                            ) {
-                                ConnectionBanner(
-                                    backOnline = shownConnectionStatus == ConnectionStatus.BackOnline,
-                                    onRetry = { remoteFeedHealth.requestRetry() },
-                                    backdrop = backdrop.takeIf { isLiquidGlassEnabled == TRUE && getPlatform() == Platform.Android },
-                                    modifier =
-                                        Modifier
-                                            .padding(horizontal = 12.dp)
-                                            .padding(bottom = 4.dp),
-                                )
                             }
                             // A null song makes the sheet act on whatever is playing.
                             if (showMiniPlayerMenu) {

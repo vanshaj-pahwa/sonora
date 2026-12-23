@@ -155,11 +155,14 @@ actual fun LiquidGlassAppBottomNavigationBar(
         currentBackStackEntry?.destination?.let { current ->
             Logger.d(TAG, "LiquidGlassAppBottomNavigationBar: current route: ${current.route}")
             isInSearchDestination = current.hasRoute(SearchDestination::class)
+            // Back from one tab can land on another without a tap, so the highlight follows the
+            // destination. Screens opened inside a tab keep that tab highlighted.
+            when {
+                current.hasRoute(HomeDestination::class) -> selectedIndex = BottomNavScreen.Home.ordinal
+                current.hasRoute(SearchDestination::class) -> selectedIndex = BottomNavScreen.Search.ordinal
+                current.hasRoute(LibraryDestination::class) -> selectedIndex = BottomNavScreen.Library.ordinal
+            }
         }
-    }
-
-    LaunchedEffect(isInSearchDestination) {
-        isExpanded = !isInSearchDestination
     }
 
     var updateConstraints by remember {
@@ -186,9 +189,8 @@ actual fun LiquidGlassAppBottomNavigationBar(
 
     LaunchedEffect(isScrolledToTop) {
         Logger.d(TAG, "isScrolledToTop: $isScrolledToTop")
-        if (!isInSearchDestination) {
-            isExpanded = isScrolledToTop
-        }
+        // Search follows the scroll like every other tab, matching the plain bar.
+        isExpanded = isScrolledToTop
     }
 
     fun selectTab(index: Int) {

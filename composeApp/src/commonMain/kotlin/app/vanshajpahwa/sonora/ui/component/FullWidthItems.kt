@@ -1,6 +1,9 @@
 package app.vanshajpahwa.sonora.ui.component
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.ui.text.style.TextOverflow
+import app.vanshajpahwa.sonora.extension.formatSecondsLabel
+import app.vanshajpahwa.sonora.extension.normalizeDurationLabel
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
@@ -10,11 +13,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.MarqueeAnimationMode
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -357,15 +358,12 @@ fun SongFullWidthItems(
                         text = track?.title ?: songEntity?.title ?: "",
                         style = typo().titleSmall,
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         color = titleColor,
                         modifier =
                             Modifier
                                 .fillMaxWidth()
-                                .wrapContentHeight(align = Alignment.CenterVertically)
-                                .titleMarquee(
-                                    iterations = Int.MAX_VALUE,
-                                    animationMode = MarqueeAnimationMode.Immediately,
-                                ).focusable(),
+                                .wrapContentHeight(align = Alignment.CenterVertically),
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         AnimatedVisibility(
@@ -406,15 +404,12 @@ fun SongFullWidthItems(
                                 ) ?: "",
                             style = typo().bodySmall,
                             maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             color = subtitleColor,
                             modifier =
                                 Modifier
                                     .fillMaxWidth()
-                                    .wrapContentHeight(align = Alignment.CenterVertically)
-                                    .titleMarquee(
-                                        iterations = Int.MAX_VALUE,
-                                        animationMode = MarqueeAnimationMode.Immediately,
-                                    ).focusable(),
+                                    .wrapContentHeight(align = Alignment.CenterVertically),
                         )
                     }
                 }
@@ -424,7 +419,8 @@ fun SongFullWidthItems(
                     // Only trust the display string when it actually looks like one. Radio and
                     // related tracks arrive with duration set to a bare count of seconds, which was
                     // shown verbatim, so a queue read 160 where every other list read 2:40.
-                    val displayDuration = track?.duration?.takeIf { it.isNotBlank() && it.contains(':') }
+                    val displayDuration =
+                        track?.duration?.takeIf { it.isNotBlank() && it.contains(':') }?.let(::normalizeDurationLabel)
                     val totalSeconds =
                         (track?.durationSeconds ?: songEntity?.durationSeconds)?.takeIf { it > 0 }
                             ?: track
@@ -435,11 +431,7 @@ fun SongFullWidthItems(
                                 ?.takeIf { it > 0 }
                     val durationLabel =
                         displayDuration
-                            ?: totalSeconds?.let { total ->
-                                val mm = total / 60
-                                val ss = (total % 60).toString().padStart(2, '0')
-                                "$mm:$ss"
-                            }
+                            ?: totalSeconds?.let { formatSecondsLabel(it.toLong()) }
                     // Ask for the ones nobody stored a duration for.
                     //
                     // This sits inside the row on purpose: a lazy list composes only what is on
@@ -549,15 +541,12 @@ fun SuggestItems(
                     text = track.title,
                     style = typo().titleSmall,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     color = contentColor,
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .wrapContentHeight(align = Alignment.CenterVertically)
-                            .titleMarquee(
-                                iterations = Int.MAX_VALUE,
-                                animationMode = MarqueeAnimationMode.Immediately,
-                            ).focusable(),
+                            .wrapContentHeight(align = Alignment.CenterVertically),
                 )
                 Text(
                     text =
@@ -566,15 +555,12 @@ fun SuggestItems(
                         ) ?: "",
                     style = typo().bodySmall,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     color = subtitleColor,
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .wrapContentHeight(align = Alignment.CenterVertically)
-                            .titleMarquee(
-                                iterations = Int.MAX_VALUE,
-                                animationMode = MarqueeAnimationMode.Immediately,
-                            ).focusable(),
+                            .wrapContentHeight(align = Alignment.CenterVertically),
                 )
             }
             RippleIconButton(
@@ -701,15 +687,12 @@ fun PlaylistFullWidthItems(
                     text = title,
                     style = typo().titleSmall,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     color = contentColor,
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .wrapContentHeight(align = Alignment.CenterVertically)
-                            .titleMarquee(
-                                iterations = Int.MAX_VALUE,
-                                animationMode = MarqueeAnimationMode.Immediately,
-                            ).focusable(),
+                            .wrapContentHeight(align = Alignment.CenterVertically),
                 )
 
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -728,15 +711,12 @@ fun PlaylistFullWidthItems(
                         text = "$firstSubtitle ${if (secondSubtitle.isNotEmpty()) " • $secondSubtitle" else ""}",
                         style = typo().bodySmall,
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         color = subtitleColor,
                         modifier =
                             Modifier
                                 .fillMaxWidth()
-                                .wrapContentHeight(align = Alignment.CenterVertically)
-                                .titleMarquee(
-                                    iterations = Int.MAX_VALUE,
-                                    animationMode = MarqueeAnimationMode.Immediately,
-                                ).focusable(),
+                                .wrapContentHeight(align = Alignment.CenterVertically),
                     )
                 }
 
@@ -745,15 +725,12 @@ fun PlaylistFullWidthItems(
                         text = thirdRowSubtitle,
                         style = typo().bodySmall,
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         color = subtitleColor,
                         modifier =
                             Modifier
                                 .fillMaxWidth()
-                                .wrapContentHeight(align = Alignment.CenterVertically)
-                                .titleMarquee(
-                                    iterations = Int.MAX_VALUE,
-                                    animationMode = MarqueeAnimationMode.Immediately,
-                                ).focusable(),
+                                .wrapContentHeight(align = Alignment.CenterVertically),
                     )
                 }
             }
@@ -823,30 +800,24 @@ fun ArtistFullWidthItems(
                     text = name,
                     style = typo().titleSmall,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     color = contentColor,
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .wrapContentHeight(align = Alignment.CenterVertically)
-                            .titleMarquee(
-                                iterations = Int.MAX_VALUE,
-                                animationMode = MarqueeAnimationMode.Immediately,
-                            ).focusable(),
+                            .wrapContentHeight(align = Alignment.CenterVertically),
                 )
 
                 Text(
                     text = stringResource(Res.string.artist),
                     style = typo().bodySmall,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     color = subtitleColor,
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .wrapContentHeight(align = Alignment.CenterVertically)
-                            .titleMarquee(
-                                iterations = Int.MAX_VALUE,
-                                animationMode = MarqueeAnimationMode.Immediately,
-                            ).focusable(),
+                            .wrapContentHeight(align = Alignment.CenterVertically),
                 )
             }
             if (rightView != null) {

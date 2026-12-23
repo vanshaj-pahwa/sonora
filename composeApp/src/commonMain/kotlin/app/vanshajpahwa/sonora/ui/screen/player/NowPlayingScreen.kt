@@ -2,6 +2,7 @@
 
 package app.vanshajpahwa.sonora.ui.screen.player
 
+import app.vanshajpahwa.sonora.extension.toCompactCount
 import app.vanshajpahwa.sonora.ui.component.AppSnackbarHost
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.animation.Animatable
@@ -568,6 +569,14 @@ fun NowPlayingScreenContent(
         mutableIntStateOf(
             30,
         )
+    }
+    // The compact toolbar takes over once the artwork has scrolled away. Without it the title, heart
+    // and output icon scroll up into the status bar and sit on the clock.
+    LaunchedEffect(mainScrollState, middleLayoutHeightDp, middleLayoutPaddingDp) {
+        snapshotFlow {
+            middleLayoutHeightDp > 0 &&
+                mainScrollState.value > with(localDensity) { (middleLayoutHeightDp + middleLayoutPaddingDp).dp.toPx() }
+        }.collect { shouldShowToolbar = it }
     }
     LaunchedEffect(
         topAppBarHeightDp,
@@ -2612,7 +2621,7 @@ fun NowPlayingScreenContent(
                                         text =
                                             stringResource(
                                                 Res.string.view_count,
-                                                "%,d".format(screenDataState.songInfoData?.viewCount),
+                                                (screenDataState.songInfoData?.viewCount ?: 0).toCompactCount(),
                                             ),
                                         style = typo().labelMedium,
                                         color = Color.White,
@@ -2622,8 +2631,8 @@ fun NowPlayingScreenContent(
                                         text =
                                             stringResource(
                                                 Res.string.like_and_dislike,
-                                                screenDataState.songInfoData?.like ?: 0,
-                                                screenDataState.songInfoData?.dislike ?: 0,
+                                                (screenDataState.songInfoData?.like ?: 0).toCompactCount(),
+                                                (screenDataState.songInfoData?.dislike ?: 0).toCompactCount(),
                                             ),
                                         style = typo().bodyMedium,
                                     )

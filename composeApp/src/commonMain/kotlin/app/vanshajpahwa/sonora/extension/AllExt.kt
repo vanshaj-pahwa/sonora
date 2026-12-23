@@ -93,12 +93,29 @@ fun LocalDateTime.formatTimeAgo(): String {
 @Composable
 fun formatDuration(duration: Long): String {
     if (duration < 0L) return stringResource(Res.string.na_na)
-    val minutes: Long = TimeUnit.MINUTES.convert(duration, TimeUnit.MILLISECONDS)
-    val seconds: Long = (
-        TimeUnit.SECONDS.convert(duration, TimeUnit.MILLISECONDS) -
-            minutes * TimeUnit.SECONDS.convert(1, TimeUnit.MINUTES)
-    )
-    return String.format(Locale.ENGLISH, "%02d:%02d", minutes, seconds)
+    return formatSecondsLabel(TimeUnit.SECONDS.convert(duration, TimeUnit.MILLISECONDS))
+}
+
+/** The one duration format in the app: m:ss, or h:mm:ss from an hour up. */
+fun formatSecondsLabel(totalSeconds: Long): String {
+    val hours = totalSeconds / 3600
+    val minutes = (totalSeconds % 3600) / 60
+    val seconds = totalSeconds % 60
+    return if (hours > 0) {
+        String.format(Locale.ENGLISH, "%d:%02d:%02d", hours, minutes, seconds)
+    } else {
+        String.format(Locale.ENGLISH, "%d:%02d", minutes, seconds)
+    }
+}
+
+/**
+ * Rewrites a stored "mm:ss" or "h:mm:ss" label into [formatSecondsLabel]'s format. Durations saved
+ * before the format was unified read "04:22", and long ones "65:09".
+ */
+fun normalizeDurationLabel(label: String): String {
+    val parts = label.trim().split(':').map { it.toLongOrNull() ?: return label }
+    val total = parts.fold(0L) { acc, part -> acc * 60 + part }
+    return formatSecondsLabel(total)
 }
 
 fun parseTimestampToMilliseconds(timestamp: String): Double {
@@ -267,6 +284,8 @@ fun SponsorBlockType.displayString(): String =
  * a unit letter sitting directly against the digits as in "3.9M subscribers": those arrive that way
  * from YouTube, localised, and rebuilding them would replace the user's language with English.
  */
+fun Number.toCompactCount(): String = toLong().toString().toShortViewCount()
+
 fun String.toShortViewCount(): String {
     val trimmed = trim()
     if (trimmed.isEmpty()) return this

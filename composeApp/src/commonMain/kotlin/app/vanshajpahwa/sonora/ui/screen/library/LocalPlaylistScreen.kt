@@ -1,5 +1,9 @@
 package app.vanshajpahwa.sonora.ui.screen.library
 
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import app.vanshajpahwa.sonora.ui.component.titleMarquee
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.MarqueeAnimationMode
@@ -265,10 +269,14 @@ fun LocalPlaylistScreen(
     )
 
     val lazyState = rememberLazyListState()
-    val firstItemVisible by remember {
-        derivedStateOf {
-            lazyState.firstVisibleItemIndex == 0
-        }
+    // The header counts as visible only while the title above its action row is still clear of
+    // where the top bar sits. Waiting for the whole header to leave let the title and buttons slide
+    // under the clock first.
+    val density = LocalDensity.current
+    val topBarPx = WindowInsets.statusBars.getTop(density) + with(density) { 112.dp.toPx() }
+    var actionsTopPx by remember { mutableFloatStateOf(Float.MAX_VALUE) }
+    val firstItemVisible by remember(topBarPx) {
+        derivedStateOf { lazyState.firstVisibleItemIndex == 0 && actionsTopPx > topBarPx }
     }
     val downloadState by viewModel.uiState.map { it.downloadState }.collectAsState(
         initial = DownloadState.STATE_NOT_DOWNLOADED,
@@ -634,15 +642,10 @@ fun LocalPlaylistScreen(
                                         Modifier
                                             .align(Alignment.TopCenter)
                                             .fillMaxWidth()
-                                            // Without glass the bare icons need a scrim to stay legible on bright artwork.
-                                            .then(
-                                                if (!glassOn) {
-                                                    Modifier.background(
-                                                        Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.45f), Color.Transparent)),
-                                                    )
-                                                } else {
-                                                    Modifier
-                                                },
+                                            // A scrim under the clock and the buttons keeps both legible on bright
+                                            // artwork, glass or not.
+                                            .background(
+                                                Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.45f), Color.Transparent)),
                                             ).padding(horizontal = 12.dp, vertical = 4.dp)
                                             .windowInsetsPadding(WindowInsets.statusBars),
                                     verticalAlignment = Alignment.CenterVertically,
@@ -677,7 +680,7 @@ fun LocalPlaylistScreen(
                                                 .height(48.dp)
                                                 .then(
                                                     if (glassOn && !isEmptyPlaylist) {
-                                                        Modifier.liquidGlass(artworkBackdrop, SonoraShapes.Media)
+                                                        Modifier.liquidGlass(artworkBackdrop, SonoraShapes.Capsule)
                                                     } else {
                                                         Modifier
                                                     },
@@ -820,6 +823,7 @@ fun LocalPlaylistScreen(
                                     val isThisPlaying =
                                         isPlaying && playingPlaylistId == LOCAL_PLAYLIST_ID + uiState.id
                                     DetailActionRow(
+                                        modifier = Modifier.onGloballyPositioned { actionsTopPx = it.boundsInWindow().top },
                                         isPlaying = isThisPlaying,
                                         playLabel = if (isThisPlaying) "Pause" else "Play",
                                         onPlayPause = {

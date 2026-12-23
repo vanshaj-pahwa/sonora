@@ -1,5 +1,11 @@
 package app.vanshajpahwa.sonora.ui.screen.library
 
+import androidx.compose.material3.LocalContentColor
+import app.vanshajpahwa.sonora.resources.cancel
+import app.vanshajpahwa.sonora.resources.new_playlist
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.material3.Button
 import androidx.compose.animation.AnimatedVisibility
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import androidx.compose.animation.Crossfade
@@ -448,13 +454,14 @@ fun LibraryScreen(
                 colors = CardDefaults.cardColors().copy(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
             ) {
                 Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.padding(horizontal = 24.dp).navigationBarsPadding().imePadding(),
                 ) {
-                    Spacer(modifier = Modifier.height(5.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
                     Card(
                         modifier =
                             Modifier
-                                .width(60.dp)
+                                .align(Alignment.CenterHorizontally)
+                                .width(36.dp)
                                 .height(4.dp),
                         colors =
                             CardDefaults.cardColors().copy(
@@ -462,34 +469,38 @@ fun LibraryScreen(
                             ),
                         shape = SonoraShapes.Capsule,
                     ) {}
-                    Spacer(modifier = Modifier.height(5.dp))
+                    Text(
+                        text = stringResource(Res.string.new_playlist),
+                        style = typo().titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(top = 16.dp, bottom = 16.dp),
+                    )
                     OutlinedTextField(
                         value = newTitle,
                         onValueChange = { s -> newTitle = s },
                         label = {
                             Text(text = stringResource(Res.string.playlist_name))
                         },
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 8.dp),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
                     )
-                    Spacer(modifier = Modifier.height(5.dp))
-                    TextButton(
-                        onClick = {
-                            if (newTitle.isBlank()) {
-                                viewModel.makeToast(runBlocking { getString(Res.string.playlist_name_cannot_be_empty) })
-                            } else {
-                                viewModel.createPlaylist(newTitle)
-                                hideEditTitleBottomSheet()
-                            }
-                        },
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .align(Alignment.CenterHorizontally),
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                     ) {
-                        Text(text = stringResource(Res.string.create))
+                        // The app typography carries its own colour, so labels take the button colour explicitly.
+                        TextButton(onClick = hideEditTitleBottomSheet) {
+                            Text(text = stringResource(Res.string.cancel), color = LocalContentColor.current)
+                        }
+                        Button(
+                            enabled = newTitle.isNotBlank(),
+                            onClick = {
+                                viewModel.createPlaylist(newTitle.trim())
+                                hideEditTitleBottomSheet()
+                            },
+                        ) {
+                            Text(text = stringResource(Res.string.create), color = LocalContentColor.current)
+                        }
                     }
                 }
             }

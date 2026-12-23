@@ -1,10 +1,11 @@
 package app.vanshajpahwa.sonora.ui.component
 
+import app.vanshajpahwa.sonora.resources.new_playlist
+import androidx.compose.foundation.background
 import androidx.compose.animation.Crossfade
+import androidx.compose.ui.text.style.TextOverflow
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
-import androidx.compose.foundation.MarqueeAnimationMode
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -128,50 +129,41 @@ internal inline fun <reified T> GridLibraryPlaylist(
                                         createNewPlaylist()
                                     },
                             ) {
+                                // Same padding as the playlist cards beside it, so the tops line up.
                                 Column(
                                     modifier =
                                         Modifier
-                                            .padding(10.dp),
+                                            .padding(horizontal = 8.dp, vertical = 4.dp),
                                 ) {
                                     Box(
                                         Modifier
                                             .size(132.dp)
                                             .aspectRatio(1f)
                                             .clip(SonoraShapes.Container)
-                                            .angledGradientBackground(
-                                                colors =
-                                                    listOf(
-                                                        seed,
-                                                        Color.White.copy(alpha = 0.8f),
-                                                    ),
-                                                degrees = 45f,
-                                            ),
+                                            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                                         Alignment.Center,
                                     ) {
                                         Icon(
-                                            modifier = Modifier.size(84.dp),
+                                            modifier = Modifier.size(40.dp),
                                             imageVector = SonoraIcons.Add,
-                                            tint = Color.White,
+                                            tint = MaterialTheme.colorScheme.primary,
                                             contentDescription = null,
                                         )
                                     }
                                     Text(
-                                        text = stringResource(Res.string.create),
+                                        text = stringResource(Res.string.new_playlist),
                                         style = typo().titleSmall,
                                         // Sits on the page background, not on the tile, so it has
                                         // to follow the theme — hard-coded white vanished in light
                                         // theme while every other tile label stayed readable.
                                         color = MaterialTheme.colorScheme.onBackground,
                                         maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                         modifier =
                                             Modifier
                                                 .width(132.dp)
                                                 .wrapContentHeight(align = Alignment.CenterVertically)
-                                                .padding(top = 8.dp)
-                                                .titleMarquee(
-                                                    iterations = Int.MAX_VALUE,
-                                                    animationMode = MarqueeAnimationMode.Immediately,
-                                                ).focusable(),
+                                                .padding(top = 8.dp),
                                     )
                                 }
                             }

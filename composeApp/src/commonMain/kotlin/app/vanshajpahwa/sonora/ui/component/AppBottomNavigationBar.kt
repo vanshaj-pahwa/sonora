@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -62,12 +63,28 @@ import app.vanshajpahwa.sonora.resources.*
 /**
  * Opacity of the capsule when the translucent setting is on, which it is by default.
  *
- * Kept low on purpose: seeing content through the bar is the effect, so this trades some label
- * legibility for it and text scrolling behind can still compete with the tab labels. Raising this
- * is the wrong fix for that, since sharpness rather than brightness is what competes; a blur or a
- * gradient behind the labels is, and the liquid glass variant already blurs.
+ * Kept below opaque on purpose: seeing content through the bar is the effect. Sharpness rather
+ * than brightness is what competes with the labels, so the fix for legibility is [translucentFade]
+ * behind the bar, not a higher value here.
  */
 private const val TRANSLUCENT_BAR_ALPHA = 0.85f
+
+/**
+ * A fade from clear to the page colour behind the bar and mini player, so artwork and text
+ * scrolling underneath are dimmed before they reach the labels.
+ */
+@Composable
+private fun translucentFade(enabled: Boolean): Modifier {
+    if (!enabled) return Modifier
+    val bg = MaterialTheme.colorScheme.background
+    return Modifier.background(
+        Brush.verticalGradient(
+            0f to Color.Transparent,
+            0.3f to bg.copy(alpha = 0.85f),
+            1f to bg.copy(alpha = 0.95f),
+        ),
+    )
+}
 
 /**
  * The floating capsule nav bar.
@@ -122,6 +139,13 @@ fun AppBottomNavigationBar(
     LaunchedEffect(currentBackStackEntry) {
         currentBackStackEntry?.destination?.let { current ->
             isInSearchDestination = current.hasRoute(SearchDestination::class)
+            // Back from one tab can land on another without a tap, so the highlight follows the
+            // destination. Screens opened inside a tab keep that tab highlighted.
+            when {
+                current.hasRoute(HomeDestination::class) -> selectedIndex = BottomNavScreen.Home.ordinal
+                current.hasRoute(SearchDestination::class) -> selectedIndex = BottomNavScreen.Search.ordinal
+                current.hasRoute(LibraryDestination::class) -> selectedIndex = BottomNavScreen.Library.ordinal
+            }
         }
     }
     var isExpanded by remember { mutableStateOf(true) }
@@ -150,8 +174,9 @@ fun AppBottomNavigationBar(
             modifier =
                 Modifier
                     .fillMaxWidth()
+                    .then(translucentFade(isTranslucentBackground))
                     .navigationBarsPadding()
-                    .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                    .padding(start = 16.dp, top = 24.dp, end = 16.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
@@ -164,7 +189,7 @@ fun AppBottomNavigationBar(
                         .clip(CircleShape)
                         .background(
                             if (isTranslucentBackground) {
-                                MaterialTheme.colorScheme.surface.copy(alpha = TRANSLUCENT_BAR_ALPHA)
+                                MaterialTheme.colorScheme.surfaceContainer.copy(alpha = TRANSLUCENT_BAR_ALPHA)
                             } else {
                                 MaterialTheme.colorScheme.surfaceContainer
                             },
@@ -202,8 +227,9 @@ fun AppBottomNavigationBar(
         modifier =
             Modifier
                 .fillMaxWidth()
+                .then(translucentFade(isTranslucentBackground))
                 .navigationBarsPadding()
-                .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                .padding(start = 16.dp, top = 24.dp, end = 16.dp, bottom = 12.dp),
     ) {
         if (miniPlayer != null) movableMiniPlayer(Modifier.fillMaxWidth())
         BoxWithConstraints(
@@ -217,7 +243,7 @@ fun AppBottomNavigationBar(
                         // behind a fully transparent capsule made the labels unreadable on light
                         // covers, which is the "looks like a bug" case rather than a glass effect.
                         if (isTranslucentBackground) {
-                            MaterialTheme.colorScheme.surface.copy(alpha = TRANSLUCENT_BAR_ALPHA)
+                            MaterialTheme.colorScheme.surfaceContainer.copy(alpha = TRANSLUCENT_BAR_ALPHA)
                         } else {
                             MaterialTheme.colorScheme.surfaceContainer
                         },

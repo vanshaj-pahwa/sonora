@@ -1041,7 +1041,7 @@ fun SettingScreen(
                 SettingSectionHeader(stringResource(Res.string.settings_section_streaming_downloads))
                 SettingItem(
                     title = stringResource(Res.string.quality),
-                    subtitle = quality ?: "",
+                    subtitle = QUALITY.labelOf(quality),
                     onClick = {
                         viewModel.setAlertData(
                             SettingAlertState(
@@ -1049,13 +1049,13 @@ fun SettingScreen(
                                 selectOne =
                                     SettingAlertState.SelectData(
                                         listSelect =
-                                            QUALITY.items.map { item ->
-                                                (item.toString() == quality) to item.toString()
+                                            QUALITY.items.mapIndexed { i, item ->
+                                                (item.toString() == quality) to QUALITY.labels[i]
                                             },
                                     ),
                                 confirm =
                                     runBlocking { getString(Res.string.change) } to { state ->
-                                        viewModel.changeQuality(state.selectOne?.getSelected())
+                                        viewModel.changeQuality(QUALITY.itemOf(state.selectOne?.getSelected()))
                                     },
                                 dismiss = runBlocking { getString(Res.string.cancel) },
                             ),
@@ -1064,7 +1064,7 @@ fun SettingScreen(
                 )
                 SettingItem(
                     title = stringResource(Res.string.download_quality),
-                    subtitle = downloadQuality ?: "",
+                    subtitle = QUALITY.labelOf(downloadQuality),
                     onClick = {
                         viewModel.setAlertData(
                             SettingAlertState(
@@ -1072,13 +1072,13 @@ fun SettingScreen(
                                 selectOne =
                                     SettingAlertState.SelectData(
                                         listSelect =
-                                            QUALITY.items.map { item ->
-                                                (item.toString() == downloadQuality) to item.toString()
+                                            QUALITY.items.mapIndexed { i, item ->
+                                                (item.toString() == downloadQuality) to QUALITY.labels[i]
                                             },
                                     ),
                                 confirm =
                                     runBlocking { getString(Res.string.change) } to { state ->
-                                        state.selectOne?.getSelected()?.let { viewModel.setDownloadQuality(it) }
+                                        QUALITY.itemOf(state.selectOne?.getSelected())?.let { viewModel.setDownloadQuality(it) }
                                     },
                                 dismiss = runBlocking { getString(Res.string.cancel) },
                             ),
@@ -1885,24 +1885,27 @@ fun SettingScreen(
                     },
                     isEnable = enableSponsorBlock,
                 )
-                val beforeUrl = stringResource(Res.string.sponsor_block_intro).substringBefore("https://sponsor.ajay.app/")
-                val afterUrl = stringResource(Res.string.sponsor_block_intro).substringAfter("https://sponsor.ajay.app/")
-                Text(
-                    buildAnnotatedString {
-                        append(beforeUrl)
-                        withLink(
-                            LinkAnnotation.Url(
-                                "https://sponsor.ajay.app/",
-                                TextLinkStyles(style = SpanStyle(color = MaterialTheme.colorScheme.primary)),
-                            ),
-                        ) {
-                            append("https://sponsor.ajay.app/")
-                        }
-                        append(afterUrl)
-                    },
-                    style = typo().bodySmall,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
-                )
+                // Not a setting, so it has nothing to match a search against.
+                if (LocalSettingsSearchQuery.current.isBlank()) {
+                    val beforeUrl = stringResource(Res.string.sponsor_block_intro).substringBefore("https://sponsor.ajay.app/")
+                    val afterUrl = stringResource(Res.string.sponsor_block_intro).substringAfter("https://sponsor.ajay.app/")
+                    Text(
+                        buildAnnotatedString {
+                            append(beforeUrl)
+                            withLink(
+                                LinkAnnotation.Url(
+                                    "https://sponsor.ajay.app/",
+                                    TextLinkStyles(style = SpanStyle(color = MaterialTheme.colorScheme.primary)),
+                                ),
+                            ) {
+                                append("https://sponsor.ajay.app/")
+                            }
+                            append(afterUrl)
+                        },
+                        style = typo().bodySmall,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
+                    )
+                }
             }
         }
         if (getPlatform() == Platform.Android) {
@@ -2007,212 +2010,215 @@ fun SettingScreen(
                             )
                         },
                     )
-                    Box(
-                        Modifier.padding(
-                            horizontal = 16.dp,
-                            vertical = 16.dp,
-                        ),
-                    ) {
-                        LazyRow(
-                            horizontalArrangement = Arrangement.spacedBy(0.dp),
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .height(8.dp)
-                                    .clip(SonoraShapes.Container)
-                                    .onGloballyPositioned { layoutCoordinates ->
-                                        with(localDensity) {
-                                            width =
-                                                layoutCoordinates.size.width
-                                                    .toDp()
-                                                    .value
-                                                    .toInt()
-                                        }
-                                    },
+                    // Not a setting, so it has nothing to match a search against.
+                    if (LocalSettingsSearchQuery.current.isBlank()) {
+                        Box(
+                            Modifier.padding(
+                                horizontal = 16.dp,
+                                vertical = 16.dp,
+                            ),
                         ) {
-                            item {
-                                Box(
-                                    modifier =
-                                        Modifier
-                                            .width(
-                                                (fraction.otherApp * width).dp,
-                                            ).background(
-                                                md_theme_dark_primary,
-                                            ).fillMaxHeight(),
-                                )
-                            }
-                            item {
-                                Box(
-                                    modifier =
-                                        Modifier
-                                            .width(
-                                                (fraction.downloadCache * width).dp,
-                                            ).background(
-                                                Color(0xD540FF17),
-                                            ).fillMaxHeight(),
-                                )
-                            }
-                            item {
-                                Box(
-                                    modifier =
-                                        Modifier
-                                            .width(
-                                                (fraction.playerCache * width).dp,
-                                            ).background(
-                                                Color(0xD5FFFF00),
-                                            ).fillMaxHeight(),
-                                )
-                            }
-                            item {
-                                Box(
-                                    modifier =
-                                        Modifier
-                                            .width(
-                                                (fraction.canvasCache * width).dp,
-                                            ).background(
-                                                Color.Cyan,
-                                            ).fillMaxHeight(),
-                                )
-                            }
-                            item {
-                                Box(
-                                    modifier =
-                                        Modifier
-                                            .width(
-                                                (fraction.thumbCache * width).dp,
-                                            ).background(
-                                                Color.Magenta,
-                                            ).fillMaxHeight(),
-                                )
-                            }
-                            item {
-                                Box(
-                                    modifier =
-                                        Modifier
-                                            .width(
-                                                (fraction.appDatabase * width).dp,
-                                            ).background(
-                                                Color.White,
-                                            ),
-                                )
-                            }
-                            item {
-                                Box(
-                                    modifier =
-                                        Modifier
-                                            .width(
-                                                (fraction.freeSpace * width).dp,
-                                            ).background(
-                                                Color.DarkGray,
-                                            ).fillMaxHeight(),
-                                )
+                            LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(0.dp),
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .height(8.dp)
+                                        .clip(SonoraShapes.Container)
+                                        .onGloballyPositioned { layoutCoordinates ->
+                                            with(localDensity) {
+                                                width =
+                                                    layoutCoordinates.size.width
+                                                        .toDp()
+                                                        .value
+                                                        .toInt()
+                                            }
+                                        },
+                            ) {
+                                item {
+                                    Box(
+                                        modifier =
+                                            Modifier
+                                                .width(
+                                                    (fraction.otherApp * width).dp,
+                                                ).background(
+                                                    md_theme_dark_primary,
+                                                ).fillMaxHeight(),
+                                    )
+                                }
+                                item {
+                                    Box(
+                                        modifier =
+                                            Modifier
+                                                .width(
+                                                    (fraction.downloadCache * width).dp,
+                                                ).background(
+                                                    Color(0xD540FF17),
+                                                ).fillMaxHeight(),
+                                    )
+                                }
+                                item {
+                                    Box(
+                                        modifier =
+                                            Modifier
+                                                .width(
+                                                    (fraction.playerCache * width).dp,
+                                                ).background(
+                                                    Color(0xD5FFFF00),
+                                                ).fillMaxHeight(),
+                                    )
+                                }
+                                item {
+                                    Box(
+                                        modifier =
+                                            Modifier
+                                                .width(
+                                                    (fraction.canvasCache * width).dp,
+                                                ).background(
+                                                    Color.Cyan,
+                                                ).fillMaxHeight(),
+                                    )
+                                }
+                                item {
+                                    Box(
+                                        modifier =
+                                            Modifier
+                                                .width(
+                                                    (fraction.thumbCache * width).dp,
+                                                ).background(
+                                                    Color.Magenta,
+                                                ).fillMaxHeight(),
+                                    )
+                                }
+                                item {
+                                    Box(
+                                        modifier =
+                                            Modifier
+                                                .width(
+                                                    (fraction.appDatabase * width).dp,
+                                                ).background(
+                                                    Color.White,
+                                                ),
+                                    )
+                                }
+                                item {
+                                    Box(
+                                        modifier =
+                                            Modifier
+                                                .width(
+                                                    (fraction.freeSpace * width).dp,
+                                                ).background(
+                                                    Color.DarkGray,
+                                                ).fillMaxHeight(),
+                                    )
+                                }
                             }
                         }
-                    }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                    ) {
-                        Box(
-                            Modifier
-                                .size(12.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    md_theme_dark_primary,
-                                ),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(text = stringResource(Res.string.other_app), style = typo().bodySmall)
-                    }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                    ) {
-                        Box(
-                            Modifier
-                                .size(12.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    Color.Green,
-                                ),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(text = stringResource(Res.string.downloaded_cache), style = typo().bodySmall)
-                    }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                    ) {
-                        Box(
-                            Modifier
-                                .size(12.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    Color.Yellow,
-                                ),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(text = stringResource(Res.string.player_cache), style = typo().bodySmall)
-                    }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                    ) {
-                        Box(
-                            Modifier
-                                .size(12.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    Color.Cyan,
-                                ),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(text = stringResource(Res.string.spotify_canvas_cache), style = typo().bodySmall)
-                    }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                    ) {
-                        Box(
-                            Modifier
-                                .size(12.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    Color.Magenta,
-                                ),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(text = stringResource(Res.string.thumbnail_cache), style = typo().bodySmall)
-                    }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                    ) {
-                        Box(
-                            Modifier
-                                .size(12.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    Color.White,
-                                ),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(text = stringResource(Res.string.database), style = typo().bodySmall)
-                    }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                    ) {
-                        Box(
-                            Modifier
-                                .size(12.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    Color.LightGray,
-                                ),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(text = stringResource(Res.string.free_space), style = typo().bodySmall)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                        ) {
+                            Box(
+                                Modifier
+                                    .size(12.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        md_theme_dark_primary,
+                                    ),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(text = stringResource(Res.string.other_app), style = typo().bodySmall)
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                        ) {
+                            Box(
+                                Modifier
+                                    .size(12.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        Color.Green,
+                                    ),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(text = stringResource(Res.string.downloaded_cache), style = typo().bodySmall)
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                        ) {
+                            Box(
+                                Modifier
+                                    .size(12.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        Color.Yellow,
+                                    ),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(text = stringResource(Res.string.player_cache), style = typo().bodySmall)
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                        ) {
+                            Box(
+                                Modifier
+                                    .size(12.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        Color.Cyan,
+                                    ),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(text = stringResource(Res.string.spotify_canvas_cache), style = typo().bodySmall)
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                        ) {
+                            Box(
+                                Modifier
+                                    .size(12.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        Color.Magenta,
+                                    ),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(text = stringResource(Res.string.thumbnail_cache), style = typo().bodySmall)
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                        ) {
+                            Box(
+                                Modifier
+                                    .size(12.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        Color.White,
+                                    ),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(text = stringResource(Res.string.database), style = typo().bodySmall)
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                        ) {
+                            Box(
+                                Modifier
+                                    .size(12.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        Color.LightGray,
+                                    ),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(text = stringResource(Res.string.free_space), style = typo().bodySmall)
+                        }
                     }
                 }
             }

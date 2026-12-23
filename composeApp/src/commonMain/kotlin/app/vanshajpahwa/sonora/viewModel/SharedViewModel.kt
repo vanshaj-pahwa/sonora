@@ -1,5 +1,13 @@
 package app.vanshajpahwa.sonora.viewModel
 
+import app.vanshajpahwa.sonora.utils.GlassBackLaunch
+import app.vanshajpahwa.sonora.utils.GLASS_BACK_LAUNCHES_KEY
+import app.vanshajpahwa.sonora.utils.GLASS_BACK_DONE_KEY
+import app.vanshajpahwa.sonora.expect.ui.isLiquidGlassSupported
+import app.vanshajpahwa.sonora.utils.GlassPromoLaunch
+import app.vanshajpahwa.sonora.utils.GLASS_PROMO_MAX_LAUNCHES
+import app.vanshajpahwa.sonora.utils.GLASS_PROMO_LAUNCHES_KEY
+import app.vanshajpahwa.sonora.utils.GLASS_PROMO_DONE_KEY
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.lifecycle.viewModelScope
 import app.vanshajpahwa.common.Config.ALBUM_CLICK
@@ -1083,6 +1091,113 @@ class SharedViewModel(
         }
     }
 
+    /**
+     * Whether Home offers the liquid glass strip: the device can draw glass, it is off, the user
+     * has never had it on, and the strip has not used up its launches or been tapped or dismissed.
+     */
+    private val updateCheckReturned = MutableStateFlow(false)
+
+    // The look strips wait for the launch update check, so one never flashes up and is then
+    // replaced by an update offer that arrives a moment later.
+    private val updateCheckSettled =
+        combine(dataStoreManager.autoCheckForUpdates, updateCheckReturned) { auto, returned ->
+            auto != TRUE || returned
+        }
+
+    val glassPromoVisible: StateFlow<Boolean> =
+        combine(
+            dataStoreManager.enableLiquidGlass,
+            dataStoreManager.getString(GLASS_PROMO_DONE_KEY),
+            dataStoreManager.getString(GLASS_PROMO_LAUNCHES_KEY),
+            GlassPromoLaunch.counted,
+            updateCheckSettled,
+        ) { glass, done, launches, countedThisLaunch, settled ->
+            settled &&
+                isLiquidGlassSupported() &&
+                glass != DataStoreManager.TRUE &&
+                done != "true" &&
+                ((launches?.toIntOrNull() ?: 0) < GLASS_PROMO_MAX_LAUNCHES || countedThisLaunch)
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    init {
+        // Turning glass on from anywhere, Settings included, means the strip has nothing to offer.
+        viewModelScope.launch {
+            dataStoreManager.enableLiquidGlass.first { it == DataStoreManager.TRUE }
+            dataStoreManager.putString(GLASS_PROMO_DONE_KEY, "true")
+        }
+    }
+
+    /** Counts this launch as one the strip was shown on, once per process. */
+    fun noteGlassPromoShown() {
+        if (GlassPromoLaunch.counted.value) return
+        GlassPromoLaunch.counted.value = true
+        viewModelScope.launch {
+            val shown = dataStoreManager.getString(GLASS_PROMO_LAUNCHES_KEY).first()?.toIntOrNull() ?: 0
+            dataStoreManager.putString(GLASS_PROMO_LAUNCHES_KEY, (shown + 1).toString())
+        }
+    }
+
+    /** The strip was tapped: glass goes on, and the strip is retired. */
+    fun tryLiquidGlass() {
+        viewModelScope.launch {
+            dataStoreManager.putString(GLASS_PROMO_DONE_KEY, "true")
+            dataStoreManager.setEnableLiquidGlass(true)
+        }
+    }
+
+    /** Undo from the confirmation. The strip stays retired; Settings can still turn glass on. */
+    fun undoLiquidGlass() {
+        viewModelScope.launch { dataStoreManager.setEnableLiquidGlass(false) }
+    }
+
+    fun dismissGlassPromo() {
+        viewModelScope.launch { dataStoreManager.putString(GLASS_PROMO_DONE_KEY, "true") }
+    }
+
+    /**
+     * The reverse offer, shown while glass is on: a way back to the classic look on Home, with the
+     * same limits as the glass strip.
+     */
+    val glassBackVisible: StateFlow<Boolean> =
+        combine(
+            dataStoreManager.enableLiquidGlass,
+            dataStoreManager.getString(GLASS_BACK_DONE_KEY),
+            dataStoreManager.getString(GLASS_BACK_LAUNCHES_KEY),
+            GlassBackLaunch.counted,
+            updateCheckSettled,
+        ) { glass, done, launches, countedThisLaunch, settled ->
+            settled &&
+                glass == DataStoreManager.TRUE &&
+                done != "true" &&
+                ((launches?.toIntOrNull() ?: 0) < GLASS_PROMO_MAX_LAUNCHES || countedThisLaunch)
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    fun noteGlassBackShown() {
+        if (GlassBackLaunch.counted.value) return
+        GlassBackLaunch.counted.value = true
+        viewModelScope.launch {
+            val shown = dataStoreManager.getString(GLASS_BACK_LAUNCHES_KEY).first()?.toIntOrNull() ?: 0
+            dataStoreManager.putString(GLASS_BACK_LAUNCHES_KEY, (shown + 1).toString())
+        }
+    }
+
+    /** The reverse strip was tapped: glass goes off, and that strip is retired. */
+    fun switchToClassicLook() {
+        viewModelScope.launch {
+            dataStoreManager.putString(GLASS_BACK_DONE_KEY, "true")
+            dataStoreManager.setEnableLiquidGlass(false)
+        }
+    }
+
+    /** Undo from the confirmation after switching back. */
+    fun undoClassicLook() {
+        viewModelScope.launch { dataStoreManager.setEnableLiquidGlass(true) }
+    }
+
+    fun dismissGlassBack() {
+        viewModelScope.launch { dataStoreManager.putString(GLASS_BACK_DONE_KEY, "true") }
+    }
+
     /** The banner steps down to the strip for this version. */
     fun closeUpdateBanner(tagName: String) {
         viewModelScope.launch { dataStoreManager.putString(UPDATE_BANNER_CLOSED_KEY, tagName) }
@@ -1123,6 +1238,7 @@ class SharedViewModel(
                         }
                     }
                     _isCheckingUpdate.value = false
+                    updateCheckReturned.value = true
                 }
             } else if (updateChannel == DataStoreManager.FDROID) {
                 updateRepository.checkForFdroidUpdate().collectLatest { response ->
@@ -1137,7 +1253,11 @@ class SharedViewModel(
                         }
                     }
                     _isCheckingUpdate.value = false
+                    updateCheckReturned.value = true
                 }
+            } else {
+                _isCheckingUpdate.value = false
+                updateCheckReturned.value = true
             }
         }
     }

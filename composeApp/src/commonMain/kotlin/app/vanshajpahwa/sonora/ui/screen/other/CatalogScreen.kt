@@ -200,9 +200,7 @@ fun CatalogScreen(
                         }
                     }
                     items(shelves, key = { it.hashCode() }) { shelf ->
-                        Box(modifier = Modifier.padding(horizontal = 16.dp)) {
-                            HomeItem(navController = navController, data = shelf)
-                        }
+                        HomeItem(navController = navController, data = shelf)
                         Spacer(Modifier.padding(vertical = 8.dp))
                     }
                     item { EndOfPage() }

@@ -660,7 +660,7 @@ fun SearchScreen(
                                             RecentEntityRow(
                                                 title = entity.title,
                                                 subtitle = entity.artistName?.firstOrNull().orEmpty(),
-                                                typeLabel = stringResource(Res.string.albums),
+                                                typeLabel = stringResource(Res.string.album),
                                                 thumbnail = entity.thumbnails,
                                                 isCircular = false,
                                                 onClick = {
@@ -672,7 +672,7 @@ fun SearchScreen(
                                             RecentEntityRow(
                                                 title = entity.title,
                                                 subtitle = entity.author.orEmpty(),
-                                                typeLabel = stringResource(Res.string.playlists),
+                                                typeLabel = stringResource(Res.string.playlist),
                                                 thumbnail = entity.thumbnails,
                                                 isCircular = false,
                                                 onClick = {
@@ -684,7 +684,7 @@ fun SearchScreen(
                                             RecentEntityRow(
                                                 title = entity.title,
                                                 subtitle = entity.artistName?.firstOrNull().orEmpty(),
-                                                typeLabel = stringResource(Res.string.songs),
+                                                typeLabel = stringResource(Res.string.song),
                                                 thumbnail = entity.thumbnails,
                                                 isCircular = false,
                                                 onClick = {
@@ -855,9 +855,9 @@ fun SearchScreen(
                                     item(key = "local_header") {
                                         Text(
                                             text = stringResource(Res.string.in_your_library),
-                                            style = typo().labelMedium,
-                                            color = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.padding(start = 12.dp, top = 8.dp, bottom = 4.dp),
+                                            style = typo().titleMedium,
+                                            color = MaterialTheme.colorScheme.onBackground,
+                                            modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp),
                                         )
                                     }
                                     items(localResults, key = { "local_" + it.videoId }) { song ->

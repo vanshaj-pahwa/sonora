@@ -1,5 +1,12 @@
 package app.vanshajpahwa.sonora.ui.component
 
+import app.vanshajpahwa.sonora.extension.toCompactCount
+import app.vanshajpahwa.sonora.resources.menu_equalizer
+import app.vanshajpahwa.sonora.resources.menu_speed
+import app.vanshajpahwa.sonora.resources.menu_timer
+import app.vanshajpahwa.sonora.resources.sleep_timer_short
+import app.vanshajpahwa.sonora.resources.sleep_timer_end_short
+import app.vanshajpahwa.sonora.resources.lyrics
 import app.vanshajpahwa.sonora.resources.clear
 import app.vanshajpahwa.sonora.resources.save_as_playlist
 import androidx.compose.material3.rememberSwipeToDismissBoxState
@@ -123,6 +130,7 @@ import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
@@ -800,7 +808,7 @@ fun InfoPlayerBottomSheet(
                     color = rememberSurfaceDarkColors().content,
                 )
                 Text(
-                    text = screenDataState.songInfoData?.viewCount?.toString() ?: stringResource(Res.string.unknown),
+                    text = screenDataState.songInfoData?.viewCount?.toCompactCount() ?: stringResource(Res.string.unknown),
                     modifier =
                         Modifier
                             .fillMaxWidth()
@@ -828,8 +836,8 @@ fun InfoPlayerBottomSheet(
                     text =
                         stringResource(
                             Res.string.like_and_dislike,
-                            screenDataState.songInfoData?.like ?: 0,
-                            screenDataState.songInfoData?.dislike ?: 0,
+                            (screenDataState.songInfoData?.like ?: 0).toCompactCount(),
+                            (screenDataState.songInfoData?.dislike ?: 0).toCompactCount(),
                         ),
                     modifier =
                         Modifier
@@ -2039,79 +2047,54 @@ fun NowPlayingBottomSheet(
                         )
                         hideModalBottomSheet()
                     }
-                    Crossfade(targetState = changeMainLyricsProviderEnable) {
-                        if (it) {
-                            ActionButton(
-                                icon = SonoraIcons.Lyrics,
-                                text = Res.string.main_lyrics_provider,
-                            ) {
+                    // Song actions above, player tools below as one row, so the sheet no longer
+                    // runs to thirteen full-width rows.
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                        color = rememberSurfaceDarkColors().content.copy(alpha = 0.12f),
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                    ) {
+                        if (changeMainLyricsProviderEnable) {
+                            ToolButton(icon = SonoraIcons.Lyrics, label = stringResource(Res.string.lyrics)) {
                                 mainLyricsProvider = true
                             }
                         }
-                    }
-                    Crossfade(targetState = setSleepTimerEnable) {
-                        val sleepTimerState = uiState.sleepTimer
-                        if (it) {
-                            // timeRemaining > 0 → countdown mode, -1 → end-of-song mode, 0 → off
+                        if (setSleepTimerEnable) {
+                            val sleepTimerState = uiState.sleepTimer
+                            // timeRemaining > 0 is a countdown, -1 is end of song, 0 is off
                             val isEndOfSong = sleepTimerState.timeRemaining == -1
                             val isRunning = sleepTimerState.timeRemaining > 0 || isEndOfSong
-                            Crossfade(targetState = isRunning) { running ->
-                                if (running) {
-                                    ActionButton(
-                                        icon = SonoraIcons.AccessAlarm,
-                                        textString =
-                                            if (isEndOfSong) {
-                                                stringResource(Res.string.sleep_timer_end_of_song)
-                                            } else {
-                                                stringResource(Res.string.sleep_timer, sleepTimerState.timeRemaining.toString())
-                                            },
-                                        text = null,
-                                        textColor = seed,
-                                        iconColor = seed,
-                                    ) {
-                                        sleepTimerWarning = true
-                                    }
-                                } else {
-                                    ActionButton(
-                                        icon = SonoraIcons.AccessAlarm,
-                                        text = Res.string.sleep_timer_off,
-                                    ) {
-                                        sleepTimer = true
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    Crossfade(targetState = setSleepTimerEnable) {
-                        if (it) Column {
-                            val isDesktop = getPlatform() == Platform.Desktop
-                            ActionButton(
-                                icon = SonoraIcons.Speed,
-                                text =
-                                    if (crossfadeEnabled != DataStoreManager.TRUE) {
-                                        if (isDesktop) Res.string.playback_speed else Res.string.playback_speed_pitch
-                                    } else {
-                                        Res.string.playback_speed_pitch_disabled
+                            ToolButton(
+                                icon = SonoraIcons.AccessAlarm,
+                                label =
+                                    when {
+                                        isEndOfSong -> stringResource(Res.string.sleep_timer_end_short)
+                                        isRunning -> stringResource(Res.string.sleep_timer_short, sleepTimerState.timeRemaining.toString())
+                                        else -> stringResource(Res.string.menu_timer)
                                     },
+                                tint = if (isRunning) seed else null,
+                            ) {
+                                if (isRunning) sleepTimerWarning = true else sleepTimer = true
+                            }
+                            ToolButton(
+                                icon = SonoraIcons.Speed,
+                                label = stringResource(Res.string.menu_speed),
                                 enable = crossfadeEnabled != DataStoreManager.TRUE,
                             ) {
                                 changePlaybackSpeedPitch = true
                             }
-                            if (!isDesktop) {
-                                ActionButton(
-                                    icon = SonoraIcons.Tune,
-                                    text = Res.string.open_system_equalizer,
-                                ) {
+                            if (getPlatform() != Platform.Desktop) {
+                                ToolButton(icon = SonoraIcons.Tune, label = stringResource(Res.string.menu_equalizer)) {
                                     equalizerLauncher.launch()
                                 }
                             }
                         }
-                    }
-                    ActionButton(
-                        icon = SonoraIcons.Share,
-                        text = Res.string.share,
-                    ) {
-                        viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.Share)
+                        ToolButton(icon = SonoraIcons.Share, label = stringResource(Res.string.share)) {
+                            viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.Share)
+                        }
                     }
                     EndOfModalBottomSheet()
                 }
@@ -2172,6 +2155,43 @@ fun ActionButton(
     }
 }
 
+/** A round 48dp tool with a short label under it, for the row at the foot of the song menu. */
+@Composable
+private fun ToolButton(
+    icon: ImageVector,
+    label: String,
+    tint: Color? = null,
+    enable: Boolean = true,
+    onClick: () -> Unit,
+) {
+    val c = rememberSurfaceDarkColors()
+    val color = if (!enable) c.disabled else tint ?: c.content
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier =
+            Modifier
+                .width(68.dp)
+                .clip(SonoraShapes.Container)
+                .then(if (enable) Modifier.clickable { onClick() } else Modifier)
+                .padding(vertical = 6.dp),
+    ) {
+        Box(
+            modifier = Modifier.size(48.dp).clip(CircleShape).background(c.content.copy(alpha = 0.08f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(22.dp))
+        }
+        Text(
+            text = label,
+            style = typo().labelSmall,
+            color = color,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 6.dp),
+        )
+    }
+}
+
 @Composable
 fun CheckBoxActionButton(
     defaultChecked: Boolean,
@@ -2182,7 +2202,7 @@ fun CheckBoxActionButton(
     Box(
         modifier =
             Modifier
-                .wrapContentSize(align = Alignment.Center)
+                .fillMaxWidth()
                 .clickable {
                     stateChecked = !stateChecked
                     onChangeListener(stateChecked)
@@ -2195,9 +2215,11 @@ fun CheckBoxActionButton(
                     .padding(horizontal = 16.dp)
                     .fillMaxWidth(),
         ) {
-            Box(Modifier.padding(12.dp)) {
+            // HeartCheckBox insets its glyph by 4dp, so a 32dp box with 8dp around it draws the
+            // same 24dp glyph in the same 48dp slot as every ActionButton icon.
+            Box(Modifier.padding(if (isHeartIcon) 8.dp else 12.dp)) {
                 if (isHeartIcon) {
-                    HeartCheckBox(checked = stateChecked, size = 24)
+                    HeartCheckBox(checked = stateChecked, size = 32)
                 } else {
                     Crossfade(stateChecked) {
                         if (it) {
