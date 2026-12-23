@@ -1,0 +1,83 @@
+@font-face {
+  font-family: "Manrope";
+  src: url("fonts/manrope_variable.ttf") format("truetype");
+  font-weight: 200 800;
+}
+
+:root {
+  --blue: #00a4ff;
+  --ink: #04121f;
+  --white: #ffffff;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body { overflow: hidden; }
+
+body {
+  font-family: "Manrope", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: geometricPrecision;
+}
+
+.canvas {
+  position: relative;
+  overflow: hidden;
+}
+
+.blue { background: var(--blue); color: var(--ink); }
+.dark { background: var(--ink); color: var(--white); }
+
+/* The Sonora mark: five rounded bars, as in the app's mono.xml. */
+.logo { display: flex; align-items: center; gap: 0.32em; font-weight: 800; letter-spacing: -0.02em; }
+.logo svg { height: 1.35em; width: auto; }
+.blue .logo .bar { stroke: var(--ink); }
+.dark .logo .bar { stroke: var(--blue); }
+
+.headline {
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 0.98;
+}
+
+/* A flat Android phone: thin uniform black edges, small corner radius, side keys on the right. */
+.phone {
+  position: absolute;
+  background: #000;
+  border-radius: calc(var(--w) * 0.085);
+  padding: calc(var(--w) * 0.018);
+  width: var(--w);
+}
+.blue .phone {
+  box-shadow:
+    0 0 0 2px rgba(4, 18, 31, 0.55),
+    0 calc(var(--w) * 0.05) calc(var(--w) * 0.12) rgba(4, 18, 31, 0.35);
+}
+.dark .phone {
+  box-shadow:
+    0 0 0 2px rgba(255, 255, 255, 0.16),
+    0 calc(var(--w) * 0.05) calc(var(--w) * 0.12) rgba(0, 0, 0, 0.5);
+}
+.phone::before, .phone::after {
+  content: "";
+  position: absolute;
+  right: calc(var(--w) * -0.012);
+  width: calc(var(--w) * 0.012);
+  border-radius: 0 3px 3px 0;
+  background: #111;
+}
+.blue .phone::before, .blue .phone::after { background: #0b2236; }
+.dark .phone::before, .dark .phone::after { background: #2a3440; }
+.phone::before { top: calc(var(--w) * 0.36); height: calc(var(--w) * 0.2); }
+.phone::after { top: calc(var(--w) * 0.62); height: calc(var(--w) * 0.11); }
+.phone img {
+  display: block;
+  width: 100%;
+  border-radius: calc(var(--w) * 0.068);
+}
+
+/* Large rounded bars from the logo, drawn behind the phones. */
+.bars { position: absolute; inset: 0; pointer-events: none; }
+.bars span { position: absolute; border-radius: 999px; }
+.blue .bars span { background: rgba(4, 18, 31, 0.13); }
+.dark .bars span { background: rgba(0, 164, 255, 0.22); }

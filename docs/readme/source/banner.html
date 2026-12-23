@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sonora banner</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .canvas { width: 1280px; height: 640px; }
+  .logo { position: absolute; left: 88px; top: 76px; font-size: 40px; }
+  .headline { position: absolute; left: 84px; top: 160px; font-size: 100px; }
+  .sub { position: absolute; left: 88px; top: 478px; font-size: 27px; font-weight: 600; line-height: 1.35; letter-spacing: -0.01em; opacity: 0.82; }
+  .phone { --w: 360px; transform-origin: 50% 100%; }
+  .front { left: 730px; top: 92px; transform: rotate(-6deg); z-index: 2; }
+  .back { left: 990px; top: 40px; transform: rotate(8deg); z-index: 1; }
+</style>
+</head>
+<body>
+<div class="canvas blue">
+  <div class="bars" data-heights="300,520,700,820,640,760,560,380" data-w="52" data-y="330" data-x0="700" data-x1="1300"></div>
+  <div class="logo">
+    <svg viewBox="22 29 64 50" aria-hidden="true">
+      <g fill="none" stroke-width="9" stroke-linecap="round">
+        <path class="bar" d="M28,46 L28,62"/>
+        <path class="bar" d="M41,38.7 L41,69.3"/>
+        <path class="bar" d="M54,34 L54,74"/>
+        <path class="bar" d="M67,38.7 L67,69.3"/>
+        <path class="bar" d="M80,46 L80,62"/>
+      </g>
+    </svg>
+    <span>Sonora</span>
+  </div>
+  <h1 class="headline">Music,<br>minus the<br>ads</h1>
+  <p class="sub">Free and open source for Android.<br>No account needed.</p>
+  <div class="phone back"><img src="shots/player.jpg" alt=""></div>
+  <div class="phone front"><img src="shots/home.jpg" alt=""></div>
+</div>
+<script src="bars.js"></script>
+</body>
+</html>

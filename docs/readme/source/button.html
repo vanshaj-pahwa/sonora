@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Download button</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  /* Drawn at twice its README size so it stays sharp on high density screens. */
+  html, body { background: transparent; }
+  .canvas { width: 520px; height: 128px; display: flex; align-items: center; justify-content: center; }
+  .button {
+    display: flex; align-items: center; gap: 18px;
+    height: 112px; padding: 0 48px 0 40px; border-radius: 56px;
+    background: var(--blue); color: var(--ink);
+    font-size: 40px; font-weight: 800; letter-spacing: -0.02em;
+  }
+  .button svg { width: 44px; height: 44px; }
+</style>
+</head>
+<body>
+<div class="canvas">
+  <div class="button">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path fill="none" stroke="#04121f" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19.5h14"/>
+    </svg>
+    <span>Download APK</span>
+  </div>
+</div>
+</body>
+</html>
