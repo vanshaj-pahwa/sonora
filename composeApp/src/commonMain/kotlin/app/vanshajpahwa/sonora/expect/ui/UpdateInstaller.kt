@@ -5,9 +5,13 @@ import androidx.compose.runtime.Composable
 sealed interface UpdateInstallState {
     data object Idle : UpdateInstallState
 
-    /** [progress] runs from 0 to 1, or is null while the size is still unknown. */
+    /**
+     * [progress] runs from 0 to 1, or is null when the server sends no size. [downloadedBytes]
+     * still moves in that case, so a working download never looks the same as a stalled one.
+     */
     data class Downloading(
         val progress: Float?,
+        val downloadedBytes: Long = 0,
     ) : UpdateInstallState
 
     /** Waiting on the system's "install unknown apps" permission for this app. */

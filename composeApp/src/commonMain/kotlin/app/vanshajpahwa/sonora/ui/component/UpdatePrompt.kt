@@ -137,7 +137,13 @@ private fun supportingText(
     when (installState) {
         is UpdateInstallState.Downloading ->
             stringResource(Res.string.update_downloading) +
-                (installState.progress?.let { "  ${(it * 100).toInt()}%" } ?: "")
+                (
+                    installState.progress?.let { "  ${(it * 100).toInt()}%" }
+                        ?: installState.downloadedBytes
+                            .takeIf { it > 0 }
+                            ?.let { "  ${it / (1024L * 1024L)} MB" }
+                        ?: ""
+                )
         UpdateInstallState.NeedsPermission -> stringResource(Res.string.update_allow_installs)
         UpdateInstallState.Failed -> stringResource(Res.string.update_download_failed)
         UpdateInstallState.Idle -> idle
