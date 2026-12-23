@@ -7,8 +7,8 @@
 <style>
   .canvas { width: 1280px; height: 640px; }
   .logo { position: absolute; left: 88px; top: 76px; font-size: 40px; }
-  .headline { position: absolute; left: 84px; top: 160px; font-size: 100px; }
-  .sub { position: absolute; left: 88px; top: 478px; font-size: 27px; font-weight: 600; line-height: 1.35; letter-spacing: -0.01em; opacity: 0.82; }
+  .headline { position: absolute; left: 84px; top: 196px; font-size: 76px; }
+  .sub { position: absolute; left: 88px; top: 408px; font-size: 27px; font-weight: 600; line-height: 1.35; letter-spacing: -0.01em; opacity: 0.82; }
   .phone { --w: 360px; transform-origin: 50% 100%; }
   .front { left: 730px; top: 92px; transform: rotate(-6deg); z-index: 2; }
   .back { left: 990px; top: 40px; transform: rotate(8deg); z-index: 1; }
@@ -29,11 +29,17 @@
     </svg>
     <span>Sonora</span>
   </div>
-  <h1 class="headline">Music,<br>minus the<br>ads</h1>
+  <h1 class="headline" id="headline">Play anything.<br>Skip the ads.</h1>
   <p class="sub">Free and open source for Android.<br>No account needed.</p>
   <div class="phone back"><img src="shots/player.jpg" alt=""></div>
   <div class="phone front"><img src="shots/home.jpg" alt=""></div>
 </div>
+<script>
+  // banner.html?v=social renders the social preview, which carries its own headline.
+  if (new URLSearchParams(location.search).get("v") === "social") {
+    document.getElementById("headline").innerHTML = "Your music,<br>uninterrupted.";
+  }
+</script>
 <script src="bars.js"></script>
 </body>
 </html>
