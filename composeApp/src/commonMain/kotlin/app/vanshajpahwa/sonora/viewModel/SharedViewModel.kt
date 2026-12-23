@@ -221,6 +221,29 @@ class SharedViewModel(
         )
     val timeline: StateFlow<TimeLine> = _timeline
 
+    // A restored, unprepared player reports an unset (negative) duration. Keep the last good
+    // value, else the track's own length, so the player never shows NA:NA for a paused song.
+    private fun knownDuration(
+        reported: Long,
+        previous: Long,
+    ): Long =
+        when {
+            reported > 0L -> reported
+            previous > 0L -> previous
+            else -> (_nowPlayingState.value?.songEntity?.durationSeconds ?: 0) * 1000L
+        }
+
+    /** Reads position and duration straight from the player, for when the UI attaches while paused. */
+    fun refreshTimeline() {
+        val position = mediaPlayerHandler.getProgress()
+        _timeline.update {
+            it.copy(
+                current = if (position >= 0L) position else it.current,
+                total = knownDuration(mediaPlayerHandler.getPlayerDuration(), it.total),
+            )
+        }
+    }
+
     private var _nowPlayingScreenData =
         MutableStateFlow<NowPlayingScreenData>(
             NowPlayingScreenData.initial(),
@@ -410,7 +433,7 @@ class SharedViewModel(
                                     if (_timeline.value.total > 0L) {
                                         _timeline.update {
                                             it.copy(
-                                                total = mediaPlayerHandler.getPlayerDuration(),
+                                                total = knownDuration(mediaPlayerHandler.getPlayerDuration(), it.total),
                                                 current = mediaState.progress,
                                                 loading = false,
                                             )
@@ -420,7 +443,7 @@ class SharedViewModel(
                                             it.copy(
                                                 current = mediaState.progress,
                                                 loading = true,
-                                                total = mediaPlayerHandler.getPlayerDuration(),
+                                                total = knownDuration(mediaPlayerHandler.getPlayerDuration(), it.total),
                                             )
                                         }
                                     }
@@ -437,7 +460,7 @@ class SharedViewModel(
                                 _timeline.update {
                                     it.copy(
                                         bufferedPercent = mediaState.bufferedPercentage,
-                                        total = mediaState.duration,
+                                        total = knownDuration(mediaState.duration, it.total),
                                         loading = true,
                                     )
                                 }
@@ -448,7 +471,7 @@ class SharedViewModel(
                                     it.copy(
                                         current = mediaPlayerHandler.getProgress(),
                                         loading = false,
-                                        total = mediaState.duration,
+                                        total = knownDuration(mediaState.duration, it.total),
                                     )
                                 }
                             }

@@ -360,6 +360,7 @@ fun NowPlayingScreenContent(
     // they can all read from it. Same arrangement as the Album/Playlist/Artist headers.
     val playerBackdrop = rememberBackdrop(PlayerBackdropColor)
     val timelineState by sharedViewModel.timeline.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { sharedViewModel.refreshTimeline() }
     val likeStatus by sharedViewModel.likeStatus.collectAsStateWithLifecycle()
 
     val shouldShowVideo by sharedViewModel.getVideo.collectAsStateWithLifecycle()
