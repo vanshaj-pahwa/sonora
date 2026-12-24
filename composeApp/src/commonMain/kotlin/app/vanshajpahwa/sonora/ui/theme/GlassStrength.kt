@@ -37,13 +37,17 @@ data class GlassStrength(
         lerp(tintAlpha, brightTintAlpha, ((luminance - 0.3f) / 0.5f).coerceIn(0f, 1f))
 
     companion object {
+        // Clear has to read as a different material at a glance, not as a slightly weaker
+        // Balanced: over the app's dark screens a small change in veil is invisible, so the
+        // difference is carried by the blur. At 4dp shapes and colours behind the glass stay
+        // recognisable, which is the point of the setting and the price the user chose.
         val Clear =
             GlassStrength(
-                blurRadius = 14.dp,
-                tintAlpha = 0.04f,
-                brightTintAlpha = 0.34f,
-                surfaceOpacity = 0.30f,
-                highlightAlpha = 0.70f,
+                blurRadius = 4.dp,
+                tintAlpha = 0f,
+                brightTintAlpha = 0.22f,
+                surfaceOpacity = 0.20f,
+                highlightAlpha = 0.85f,
             )
 
         val Balanced =
@@ -58,10 +62,10 @@ data class GlassStrength(
         val Tinted =
             GlassStrength(
                 blurRadius = 32.dp,
-                tintAlpha = 0.32f,
-                brightTintAlpha = 0.66f,
-                surfaceOpacity = 0.62f,
-                highlightAlpha = 0.50f,
+                tintAlpha = 0.42f,
+                brightTintAlpha = 0.72f,
+                surfaceOpacity = 0.70f,
+                highlightAlpha = 0.45f,
             )
 
         /** Maps a stored `GLASS_STRENGTH_` value to its preset. Anything unknown is [Balanced]. */

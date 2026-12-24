@@ -30,7 +30,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.vanshajpahwa.common.LIMIT_CACHE_SIZE
-import app.vanshajpahwa.sonora.expect.ui.PlatformBackdrop
 import app.vanshajpahwa.sonora.extension.bytesToMB
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.cancel
@@ -67,7 +66,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun SettingsStorageSection(
     viewModel: SettingsViewModel,
-    sectionBackdrop: PlatformBackdrop?,
+    translucentCards: Boolean,
 ) {
     val platformContext = LocalPlatformContext.current
     val localDensity = LocalDensity.current
@@ -80,7 +79,7 @@ internal fun SettingsStorageSection(
     val limitPlayerCache by viewModel.playerCacheLimit.collectAsStateWithLifecycle()
     val fraction by viewModel.fraction.collectAsStateWithLifecycle()
 
-    Column(SettingsSectionModifier(sectionBackdrop)) {
+    Column(SettingsSectionModifier(translucentCards)) {
         SettingSectionHeader(stringResource(Res.string.storage))
         SettingItem(
             title = stringResource(Res.string.player_cache),

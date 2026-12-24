@@ -9,7 +9,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.vanshajpahwa.domain.manager.DataStoreManager
 import app.vanshajpahwa.domain.manager.DataStoreManager.Values.TRUE
 import app.vanshajpahwa.sonora.Platform
-import app.vanshajpahwa.sonora.expect.ui.PlatformBackdrop
 import app.vanshajpahwa.sonora.getPlatform
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.cancel
@@ -41,14 +40,14 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun SettingsPlaybackSection(
     viewModel: SettingsViewModel,
-    sectionBackdrop: PlatformBackdrop?,
+    translucentCards: Boolean,
 ) {
     val savePlaybackState by remember { viewModel.savedPlaybackState.map { it == TRUE } }.collectAsStateWithLifecycle(initialValue = false)
     val saveLastPlayed by remember { viewModel.saveRecentSongAndQueue.map { it == TRUE } }.collectAsStateWithLifecycle(initialValue = false)
     val killServiceOnExit by remember { viewModel.killServiceOnExit.map { it == TRUE } }.collectAsStateWithLifecycle(initialValue = true)
     val keepServiceAlive by viewModel.keepServiceAlive.collectAsStateWithLifecycle()
 
-    Column(SettingsSectionModifier(sectionBackdrop)) {
+    Column(SettingsSectionModifier(translucentCards)) {
         SettingSectionHeader(stringResource(Res.string.playback))
         SettingItem(
             title = stringResource(Res.string.save_playback_state),
@@ -78,14 +77,14 @@ internal fun SettingsPlaybackSection(
 @Composable
 internal fun SettingsCrossfadeSection(
     viewModel: SettingsViewModel,
-    sectionBackdrop: PlatformBackdrop?,
+    translucentCards: Boolean,
 ) {
     val crossfadeEnabled by viewModel.crossfadeEnabled.collectAsStateWithLifecycle()
     val crossfadeDuration by viewModel.crossfadeDuration.collectAsStateWithLifecycle()
     val crossfadeDjMode by viewModel.crossfadeDjMode.collectAsStateWithLifecycle()
     val castState by viewModel.castState.collectAsStateWithLifecycle()
 
-    Column(SettingsSectionModifier(sectionBackdrop)) {
+    Column(SettingsSectionModifier(translucentCards)) {
         SettingItem(
             title = stringResource(Res.string.crossfade),
             subtitle =

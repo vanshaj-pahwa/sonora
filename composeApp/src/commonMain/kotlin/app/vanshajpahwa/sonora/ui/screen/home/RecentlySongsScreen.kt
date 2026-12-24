@@ -4,9 +4,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -31,9 +34,13 @@ import app.vanshajpahwa.domain.data.entities.SongEntity
 import app.vanshajpahwa.domain.mediaservice.handler.PlaylistType
 import app.vanshajpahwa.domain.mediaservice.handler.QueueData
 import app.vanshajpahwa.domain.utils.toTrack
+import app.vanshajpahwa.sonora.expect.ui.rememberBackdrop
 import app.vanshajpahwa.sonora.ui.component.ArtistFullWidthItems
 import app.vanshajpahwa.sonora.ui.component.CenterLoadingBox
 import app.vanshajpahwa.sonora.ui.component.EndOfPage
+import app.vanshajpahwa.sonora.ui.component.GlassPageBody
+import app.vanshajpahwa.sonora.ui.component.GlassPinnedBar
+import app.vanshajpahwa.sonora.ui.component.rememberGlassTheme
 import app.vanshajpahwa.sonora.resources.empty_recently_added
 import app.vanshajpahwa.sonora.ui.component.LibraryEmptyState
 import app.vanshajpahwa.sonora.ui.component.PlaylistFullWidthItems
@@ -74,6 +81,9 @@ fun RecentlySongsScreen(
     sharedViewModel: SharedViewModel = koinInject(),
 ) {
     val hazeState = rememberHazeState()
+    val glassTheme = rememberGlassTheme(sharedViewModel)
+    val pageBackdrop = rememberBackdrop(MaterialTheme.colorScheme.background)
+    val listState = rememberLazyListState()
 
     val recentlyItems = viewModel.recentlySongs.collectAsLazyPagingItems()
     val playingTrack by sharedViewModel.nowPlayingState.map { it?.songEntity }.collectAsState(initial = null)
@@ -84,169 +94,187 @@ fun RecentlySongsScreen(
     val isPlaying by sharedViewModel.controllerState.map { it.isPlaying }.collectAsState(initial = false)
 
     Box(modifier = Modifier.fillMaxSize()) {
-        LazyColumn(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .hazeSource(state = hazeState),
-        ) {
-            item {
-                Spacer(
-                    Modifier.size(
-                        innerPadding.calculateTopPadding() + 64.dp,
-                    ),
-                )
-            }
-
-            // itemCount is 0 both before the first page loads and when there is genuinely nothing.
-            // Gating on loadState keeps a spinner-less blank from being labelled "empty" while the
-            // first page is still in flight.
-            if (recentlyItems.itemCount == 0 &&
-                recentlyItems.loadState.refresh !is androidx.paging.LoadState.Loading
+        GlassPageBody(glassTheme, pageBackdrop, Modifier.fillMaxSize()) {
+            LazyColumn(
+                state = listState,
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .hazeSource(state = hazeState),
             ) {
                 item {
-                    LibraryEmptyState(
-                        message = stringResource(Res.string.empty_recently_added),
+                    Spacer(
+                        Modifier.size(
+                            innerPadding.calculateTopPadding() + 64.dp,
+                        ),
                     )
                 }
-            }
-            items(
-                count = recentlyItems.itemCount,
-                key = { index ->
-                    val item = recentlyItems[index]
-                    when (item) {
-                        is SongEntity -> "song_${item.videoId}_$index"
-                        is AlbumEntity -> "album_${item.browseId}_$index"
-                        is PlaylistEntity -> "playlist_${item.id}_$index"
-                        is ArtistEntity -> "artist_${item.channelId}_$index"
-                        else -> index.toString()
-                    }
-                },
-            ) { index ->
-                val item = recentlyItems[index]
-                when (item) {
-                    is SongEntity -> {
-                        val recentlyAddedString = stringResource(Res.string.recently_played)
-                        SongFullWidthItems(
-                            songEntity = item,
-                            showDuration = true,
-                            onMoreClickListener = {
-                                chosenSong = item
-                                showBottomSheet = true
-                            },
-                            isPlaying = playingTrack?.videoId == item.videoId && isPlaying,
-                            onClickListener = { videoId ->
-                                val firstQueue = item.toTrack()
-                                viewModel.setQueueData(
-                                    QueueData.Data(
-                                        listTracks = arrayListOf(firstQueue),
-                                        firstPlayedTrack = firstQueue,
-                                        playlistId = "RDAMVM$videoId",
-                                        playlistName = recentlyAddedString,
-                                        playlistType = PlaylistType.RADIO,
-                                        continuation = null,
-                                    ),
-                                )
-                                viewModel.loadMediaItem(
-                                    firstQueue,
-                                    Config.SONG_CLICK,
-                                    0,
-                                )
-                            },
-                            onAddToQueue = {
-                                sharedViewModel.addListToQueue(
-                                    arrayListOf(item.toTrack()),
-                                )
-                            },
-                            modifier = Modifier.animateItem(),
-                        )
-                    }
 
-                    is AlbumEntity -> {
-                        PlaylistFullWidthItems(
-                            data = item,
-                            onClickListener = {
-                                navController.navigate(
-                                    AlbumDestination(
-                                        item.browseId,
-                                    ),
-                                )
-                            },
-                            modifier = Modifier.animateItem(),
-                        )
-                    }
-
-                    is PlaylistEntity -> {
-                        PlaylistFullWidthItems(
-                            data = item,
-                            onClickListener = {
-                                navController.navigate(
-                                    PlaylistDestination(
-                                        item.id,
-                                    ),
-                                )
-                            },
-                            modifier = Modifier.animateItem(),
-                        )
-                    }
-
-                    is ArtistEntity -> {
-                        ArtistFullWidthItems(
-                            data = item,
-                            onClickListener = {
-                                navController.navigate(
-                                    ArtistDestination(
-                                        item.channelId,
-                                    ),
-                                )
-                            },
-                            modifier = Modifier.animateItem(),
+                // itemCount is 0 both before the first page loads and when there is genuinely nothing.
+                // Gating on loadState keeps a spinner-less blank from being labelled "empty" while the
+                // first page is still in flight.
+                if (recentlyItems.itemCount == 0 &&
+                    recentlyItems.loadState.refresh !is androidx.paging.LoadState.Loading
+                ) {
+                    item {
+                        LibraryEmptyState(
+                            message = stringResource(Res.string.empty_recently_added),
                         )
                     }
                 }
-            }
+                items(
+                    count = recentlyItems.itemCount,
+                    key = { index ->
+                        val item = recentlyItems[index]
+                        when (item) {
+                            is SongEntity -> "song_${item.videoId}_$index"
+                            is AlbumEntity -> "album_${item.browseId}_$index"
+                            is PlaylistEntity -> "playlist_${item.id}_$index"
+                            is ArtistEntity -> "artist_${item.channelId}_$index"
+                            else -> index.toString()
+                        }
+                    },
+                ) { index ->
+                    val item = recentlyItems[index]
+                    when (item) {
+                        is SongEntity -> {
+                            val recentlyAddedString = stringResource(Res.string.recently_played)
+                            SongFullWidthItems(
+                                songEntity = item,
+                                showDuration = true,
+                                onMoreClickListener = {
+                                    chosenSong = item
+                                    showBottomSheet = true
+                                },
+                                isPlaying = playingTrack?.videoId == item.videoId && isPlaying,
+                                onClickListener = { videoId ->
+                                    val firstQueue = item.toTrack()
+                                    viewModel.setQueueData(
+                                        QueueData.Data(
+                                            listTracks = arrayListOf(firstQueue),
+                                            firstPlayedTrack = firstQueue,
+                                            playlistId = "RDAMVM$videoId",
+                                            playlistName = recentlyAddedString,
+                                            playlistType = PlaylistType.RADIO,
+                                            continuation = null,
+                                        ),
+                                    )
+                                    viewModel.loadMediaItem(
+                                        firstQueue,
+                                        Config.SONG_CLICK,
+                                        0,
+                                    )
+                                },
+                                onAddToQueue = {
+                                    sharedViewModel.addListToQueue(
+                                        arrayListOf(item.toTrack()),
+                                    )
+                                },
+                                modifier = Modifier.animateItem(),
+                            )
+                        }
 
-            // Loading state
-            recentlyItems.apply {
-                when {
-                    loadState.refresh is LoadState.Loading || loadState.append is LoadState.Loading -> {
-                        item {
-                            CenterLoadingBox(
-                                modifier =
-                                    Modifier
-                                        .fillMaxSize()
-                                        .padding(16.dp),
+                        is AlbumEntity -> {
+                            PlaylistFullWidthItems(
+                                data = item,
+                                onClickListener = {
+                                    navController.navigate(
+                                        AlbumDestination(
+                                            item.browseId,
+                                        ),
+                                    )
+                                },
+                                modifier = Modifier.animateItem(),
+                            )
+                        }
+
+                        is PlaylistEntity -> {
+                            PlaylistFullWidthItems(
+                                data = item,
+                                onClickListener = {
+                                    navController.navigate(
+                                        PlaylistDestination(
+                                            item.id,
+                                        ),
+                                    )
+                                },
+                                modifier = Modifier.animateItem(),
+                            )
+                        }
+
+                        is ArtistEntity -> {
+                            ArtistFullWidthItems(
+                                data = item,
+                                onClickListener = {
+                                    navController.navigate(
+                                        ArtistDestination(
+                                            item.channelId,
+                                        ),
+                                    )
+                                },
+                                modifier = Modifier.animateItem(),
                             )
                         }
                     }
+                }
 
-                    loadState.refresh is LoadState.Error || loadState.append is LoadState.Error -> {
-                        item {
-                            val error =
-                                (loadState.refresh as? LoadState.Error)?.error?.message
-                                    ?: (loadState.append as? LoadState.Error)?.error?.message
-                                    ?: stringResource(Res.string.error)
-                            LaunchedEffect(error) {
-                                viewModel.makeToast(error)
+                // Loading state
+                recentlyItems.apply {
+                    when {
+                        loadState.refresh is LoadState.Loading || loadState.append is LoadState.Loading -> {
+                            item {
+                                CenterLoadingBox(
+                                    modifier =
+                                        Modifier
+                                            .fillMaxSize()
+                                            .padding(16.dp),
+                                )
+                            }
+                        }
+
+                        loadState.refresh is LoadState.Error || loadState.append is LoadState.Error -> {
+                            item {
+                                val error =
+                                    (loadState.refresh as? LoadState.Error)?.error?.message
+                                        ?: (loadState.append as? LoadState.Error)?.error?.message
+                                        ?: stringResource(Res.string.error)
+                                LaunchedEffect(error) {
+                                    viewModel.makeToast(error)
+                                }
                             }
                         }
                     }
                 }
-            }
 
-            item {
-                EndOfPage()
+                item {
+                    EndOfPage()
+                }
             }
         }
 
+        GlassPinnedBar(
+            backdrop = pageBackdrop.takeIf { glassTheme },
+            visible = { listState.canScrollBackward },
+            modifier =
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .height(innerPadding.calculateTopPadding() + 64.dp),
+        )
         // Top App Bar with haze effect
         TopAppBar(
             modifier =
                 Modifier
                     .align(Alignment.TopCenter)
-                    .hazeEffect(state = hazeState, style = HazeMaterials.ultraThin()) {
-                        blurEnabled = true
-                    },
+                    .then(
+                        if (glassTheme) {
+                            Modifier
+                        } else {
+                            Modifier.hazeEffect(state = hazeState, style = HazeMaterials.ultraThin()) {
+                                blurEnabled = true
+                            }
+                        },
+                    ),
             title = {
                 Text(
                     text = stringResource(Res.string.recently_played),

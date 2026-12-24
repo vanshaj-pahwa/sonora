@@ -25,7 +25,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.vanshajpahwa.domain.manager.DataStoreManager
 import app.vanshajpahwa.domain.manager.DataStoreManager.Values.TRUE
 import app.vanshajpahwa.sonora.Platform
-import app.vanshajpahwa.sonora.expect.ui.PlatformBackdrop
 import app.vanshajpahwa.sonora.expect.ui.isWallpaperDynamicColorSupported
 import app.vanshajpahwa.sonora.getPlatform
 import app.vanshajpahwa.sonora.resources.Res
@@ -81,7 +80,7 @@ import org.jetbrains.compose.resources.stringResource
 internal fun SettingsAppearanceSection(
     viewModel: SettingsViewModel,
     sharedViewModel: SharedViewModel,
-    sectionBackdrop: PlatformBackdrop?,
+    translucentCards: Boolean,
     onPickCustomColor: () -> Unit,
 ) {
     val enableTranslucentNavBar by remember { viewModel.translucentBottomBar.map { it == TRUE } }.collectAsStateWithLifecycle(initialValue = false)
@@ -100,7 +99,7 @@ internal fun SettingsAppearanceSection(
             .collectAsStateWithLifecycle(DataStoreManager.ARTWORK_STYLE_RING)
     val customThemeColorHex by sharedViewModel.getCustomThemeColor().collectAsStateWithLifecycle(DataStoreManager.DEFAULT_THEME_COLOR_HEX)
 
-    Column(SettingsSectionModifier(sectionBackdrop)) {
+    Column(SettingsSectionModifier(translucentCards)) {
         SettingSectionHeader(stringResource(Res.string.user_interface))
         val themeModeLabels =
             listOf(

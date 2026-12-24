@@ -24,7 +24,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.vanshajpahwa.common.SUPPORTED_LANGUAGE
 import app.vanshajpahwa.domain.utils.LocalResource
 import app.vanshajpahwa.sonora.Platform
-import app.vanshajpahwa.sonora.expect.ui.PlatformBackdrop
 import app.vanshajpahwa.sonora.extension.bytesToMB
 import app.vanshajpahwa.sonora.getPlatform
 import app.vanshajpahwa.sonora.resources.Res
@@ -136,7 +135,7 @@ private val CATEGORY_GROUPS =
 @Composable
 internal fun SettingsCategoryList(
     viewModel: SettingsViewModel,
-    sectionBackdrop: PlatformBackdrop?,
+    translucentCards: Boolean,
     onOpen: (SettingsCategory) -> Unit,
 ) {
     val language by viewModel.language.collectAsStateWithLifecycle()
@@ -169,7 +168,7 @@ internal fun SettingsCategoryList(
 
     Column {
         CATEGORY_GROUPS.forEach { group ->
-            Column(SettingsSectionModifier(sectionBackdrop)) {
+            Column(SettingsSectionModifier(translucentCards)) {
                 // The storage page only exists on Android, so its row does too.
                 group
                     .filter { it != SettingsCategory.Storage || getPlatform() == Platform.Android }

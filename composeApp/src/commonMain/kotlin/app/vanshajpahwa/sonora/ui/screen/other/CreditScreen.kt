@@ -39,7 +39,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import app.vanshajpahwa.sonora.expect.openUrl
+import app.vanshajpahwa.sonora.ui.component.ArtworkGlow
+import app.vanshajpahwa.sonora.ui.component.ArtworkGlowBackground
 import app.vanshajpahwa.sonora.ui.component.RippleIconButton
+import app.vanshajpahwa.sonora.ui.component.rememberGlassTheme
 import app.vanshajpahwa.sonora.ui.icon.ArrowBackIosNew
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
 import app.vanshajpahwa.sonora.ui.theme.typo
@@ -60,6 +63,10 @@ fun CreditScreen(
     navController: NavController,
 ) {
     val hazeState = rememberHazeState()
+    val glassTheme = rememberGlassTheme()
+    if (glassTheme) {
+        ArtworkGlowBackground(ArtworkGlow.color, Modifier.fillMaxSize())
+    }
     Column(
         modifier =
             Modifier
@@ -203,11 +210,17 @@ fun CreditScreen(
         Spacer(modifier = Modifier.height(200.dp))
     }
     TopAppBar(
+        // The page scrolls below the bar, never under it, and the bar's blur would paint an opaque
+        // band over the glow.
         modifier =
-            Modifier
-                .hazeEffect(state = hazeState, style = HazeMaterials.ultraThin()) {
-                    blurEnabled = true
-                },
+            if (glassTheme) {
+                Modifier
+            } else {
+                Modifier
+                    .hazeEffect(state = hazeState, style = HazeMaterials.ultraThin()) {
+                        blurEnabled = true
+                    }
+            },
         title = {
             Text(
                 text = stringResource(Res.string.app_name),

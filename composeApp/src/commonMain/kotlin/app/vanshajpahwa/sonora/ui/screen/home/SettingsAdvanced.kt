@@ -20,7 +20,6 @@ import app.vanshajpahwa.common.SponsorBlockType
 import app.vanshajpahwa.domain.manager.DataStoreManager
 import app.vanshajpahwa.domain.manager.DataStoreManager.Values.TRUE
 import app.vanshajpahwa.logger.Logger
-import app.vanshajpahwa.sonora.expect.ui.PlatformBackdrop
 import app.vanshajpahwa.sonora.extension.displayString
 import app.vanshajpahwa.sonora.extension.isValidProxyHost
 import app.vanshajpahwa.sonora.resources.Res
@@ -82,13 +81,13 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun SettingsNetworkSection(
     viewModel: SettingsViewModel,
-    sectionBackdrop: PlatformBackdrop?,
+    translucentCards: Boolean,
 ) {
     val usingProxy by viewModel.usingProxy.collectAsStateWithLifecycle()
     val songStatsLookupEnabled by viewModel.songStatsLookupEnabled.collectAsStateWithLifecycle()
     val artistLogoLookupEnabled by viewModel.artistLogoLookupEnabled.collectAsStateWithLifecycle()
 
-    Column(SettingsSectionModifier(sectionBackdrop)) {
+    Column(SettingsSectionModifier(translucentCards)) {
         SettingSectionHeader(stringResource(Res.string.settings_section_network))
         SettingItem(
             title = stringResource(Res.string.proxy),
@@ -285,7 +284,7 @@ internal fun SettingsProxySection(
 @Composable
 internal fun SettingsAiSection(
     viewModel: SettingsViewModel,
-    sectionBackdrop: PlatformBackdrop?,
+    translucentCards: Boolean,
 ) {
     val mainLyricsProvider by viewModel.mainLyricsProvider.collectAsStateWithLifecycle()
     val aiProvider by viewModel.aiProvider.collectAsStateWithLifecycle()
@@ -295,7 +294,7 @@ internal fun SettingsAiSection(
     val customOpenAIBaseUrl by viewModel.customOpenAIBaseUrl.collectAsStateWithLifecycle()
     val customOpenAIHeaders by viewModel.customOpenAIHeaders.collectAsStateWithLifecycle()
 
-    Column(SettingsSectionModifier(sectionBackdrop)) {
+    Column(SettingsSectionModifier(translucentCards)) {
         SettingSectionHeader(stringResource(Res.string.settings_section_ai))
         SettingItem(
             title = stringResource(Res.string.ai_provider),
@@ -474,12 +473,12 @@ internal fun SettingsAiSection(
 @Composable
 internal fun SettingsSponsorBlockSection(
     viewModel: SettingsViewModel,
-    sectionBackdrop: PlatformBackdrop?,
+    translucentCards: Boolean,
 ) {
     val enableSponsorBlock by remember { viewModel.sponsorBlockEnabled.map { it == TRUE } }.collectAsStateWithLifecycle(initialValue = false)
     val skipSegments by viewModel.sponsorBlockCategories.collectAsStateWithLifecycle()
 
-    Column(SettingsSectionModifier(sectionBackdrop)) {
+    Column(SettingsSectionModifier(translucentCards)) {
         SettingSectionHeader(stringResource(Res.string.sponsorBlock))
         SettingItem(
             title = stringResource(Res.string.enable_sponsor_block),

@@ -5,7 +5,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.vanshajpahwa.domain.manager.DataStoreManager
-import app.vanshajpahwa.sonora.expect.ui.PlatformBackdrop
 import app.vanshajpahwa.sonora.extension.isTwoLetterCode
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.anonymous
@@ -39,7 +38,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun SettingsLyricsSection(
     viewModel: SettingsViewModel,
-    sectionBackdrop: PlatformBackdrop?,
+    translucentCards: Boolean,
 ) {
     val mainLyricsProvider by viewModel.mainLyricsProvider.collectAsStateWithLifecycle()
     val youtubeSubtitleLanguage by viewModel.youtubeSubtitleLanguage.collectAsStateWithLifecycle()
@@ -47,7 +46,7 @@ internal fun SettingsLyricsSection(
     val helpBuildLyricsDatabase by viewModel.helpBuildLyricsDatabase.collectAsStateWithLifecycle()
     val contributor by viewModel.contributor.collectAsStateWithLifecycle()
 
-    Column(SettingsSectionModifier(sectionBackdrop)) {
+    Column(SettingsSectionModifier(translucentCards)) {
         SettingSectionHeader(stringResource(Res.string.lyrics))
         SettingItem(
             title = stringResource(Res.string.main_lyrics_provider),

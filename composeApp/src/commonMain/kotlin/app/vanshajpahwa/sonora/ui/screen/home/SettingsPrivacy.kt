@@ -6,7 +6,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.vanshajpahwa.domain.manager.DataStoreManager.Values.TRUE
-import app.vanshajpahwa.sonora.expect.ui.PlatformBackdrop
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.keep_your_youtube_playlist_offline
 import app.vanshajpahwa.sonora.resources.keep_your_youtube_playlist_offline_description
@@ -25,14 +24,14 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun SettingsPrivacySection(
     viewModel: SettingsViewModel,
-    sectionBackdrop: PlatformBackdrop?,
+    translucentCards: Boolean,
 ) {
     val keepYoutubePlaylistOffline by viewModel.keepYouTubePlaylistOffline.collectAsStateWithLifecycle()
     val localTrackingEnabled by viewModel.localTrackingEnabled.collectAsStateWithLifecycle(initialValue = false)
     val sendData by remember { viewModel.sendBackToGoogle.map { it == TRUE } }.collectAsStateWithLifecycle(initialValue = false)
     val explicitContentEnabled by viewModel.explicitContentEnabled.collectAsStateWithLifecycle()
 
-    Column(SettingsSectionModifier(sectionBackdrop)) {
+    Column(SettingsSectionModifier(translucentCards)) {
         SettingSectionHeader(stringResource(Res.string.settings_section_privacy_preferences))
         SettingItem(
             title = stringResource(Res.string.send_back_listening_data_to_google),

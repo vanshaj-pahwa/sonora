@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,7 +36,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import app.vanshajpahwa.domain.data.entities.SongEntity
-import app.vanshajpahwa.sonora.expect.ui.PlatformBackdrop
 import app.vanshajpahwa.sonora.ui.icon.Album
 import app.vanshajpahwa.sonora.ui.icon.Downloading
 import app.vanshajpahwa.sonora.ui.icon.Favorite
@@ -63,6 +63,9 @@ private const val STACK_COVERS = 3
  * Downloaded and Most Played lead because Library is their only entry point in the app. Favorite is
  * deliberately not among them: it already has a permanent home in the Home header, so a second
  * oversized entrance here would spend space without adding a way in.
+ *
+ * With [translucent] the card fill is the page card veil, so a glow behind the page tints the
+ * cards instead of stopping at their edges.
  */
 @Composable
 fun LibraryShortcuts(
@@ -76,8 +79,9 @@ fun LibraryShortcuts(
     onFollowed: () -> Unit,
     onAlbums: () -> Unit,
     onPodcasts: () -> Unit,
-    backdrop: PlatformBackdrop? = null,
+    translucent: Boolean = false,
 ) {
+    val fill = if (translucent) glassPageCardFill() else sonoraCardFill()
     // One accented entry and five neutral ones. The icons tell the categories apart, so colour is
     // left to mark a single card instead of competing across all six.
     val brand = MaterialTheme.colorScheme.primary
@@ -91,7 +95,8 @@ fun LibraryShortcuts(
             icon = SonoraIcons.Downloading,
             accent = brand,
             songs = downloaded,
-            backdrop = backdrop,
+            fill = fill,
+            glass = translucent,
             showCount = true,
             onClick = onDownloaded,
         )
@@ -100,7 +105,8 @@ fun LibraryShortcuts(
             icon = SonoraIcons.TrendingUp,
             accent = neutral,
             songs = mostPlayed,
-            backdrop = backdrop,
+            fill = fill,
+            glass = translucent,
             showCount = false,
             onClick = onMostPlayed,
         )
@@ -111,8 +117,9 @@ fun LibraryShortcuts(
                 accent = neutral,
                 trailing = favoriteCount.takeIf { it > 0 }?.toString(),
                 modifier = Modifier.weight(1f),
-                backdrop = backdrop,
-                onClick = onFavorite,
+                fill = fill,
+                glass = translucent,
+                onClick =onFavorite,
             )
             LibraryCompactCard(
                 label = stringResource(Res.string.followed),
@@ -120,8 +127,9 @@ fun LibraryShortcuts(
                 accent = neutral,
                 trailing = followedCount.takeIf { it > 0 }?.toString(),
                 modifier = Modifier.weight(1f),
-                backdrop = backdrop,
-                onClick = onFollowed,
+                fill = fill,
+                glass = translucent,
+                onClick =onFollowed,
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -131,8 +139,9 @@ fun LibraryShortcuts(
                 accent = neutral,
                 trailing = null,
                 modifier = Modifier.weight(1f),
-                backdrop = backdrop,
-                onClick = onAlbums,
+                fill = fill,
+                glass = translucent,
+                onClick =onAlbums,
             )
             LibraryCompactCard(
                 label = stringResource(Res.string.podcasts),
@@ -140,8 +149,9 @@ fun LibraryShortcuts(
                 accent = neutral,
                 trailing = null,
                 modifier = Modifier.weight(1f),
-                backdrop = backdrop,
-                onClick = onPodcasts,
+                fill = fill,
+                glass = translucent,
+                onClick =onPodcasts,
             )
         }
     }
@@ -165,11 +175,12 @@ private fun LibraryPrimaryCard(
     icon: ImageVector,
     accent: Color,
     songs: List<SongEntity>,
-    backdrop: PlatformBackdrop?,
+    fill: Color,
+    glass: Boolean,
     showCount: Boolean,
     onClick: () -> Unit,
 ) {
-    val fill = sonoraCardFill()
+    val interactionSource = remember { MutableInteractionSource() }
     val covers =
         remember(songs) {
             songs.mapNotNull { it.thumbnails?.takeIf { url -> url.isNotBlank() } }.take(STACK_COVERS)
@@ -181,14 +192,14 @@ private fun LibraryPrimaryCard(
             Modifier
                 .fillMaxWidth()
                 .height(68.dp)
+                .clip(CardShape)
                 .then(
-                    if (backdrop != null) {
-                        Modifier.liquidGlass(backdrop, CardShape, interactive = false)
-                    } else {
-                        Modifier.clip(CardShape).background(fill)
-                    },
-                ).clip(CardShape)
-                .clickable(onClick = onClick)
+                    if (glass) Modifier.glassPageCardBackground(interactionSource) else Modifier.background(fill),
+                ).clickable(
+                    interactionSource = interactionSource,
+                    indication = pageCardIndication(glass),
+                    onClick = onClick,
+                )
                 .padding(start = 14.dp, end = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -296,21 +307,23 @@ private fun LibraryCompactCard(
     accent: Color,
     trailing: String?,
     modifier: Modifier = Modifier,
-    backdrop: PlatformBackdrop?,
+    fill: Color,
+    glass: Boolean,
     onClick: () -> Unit,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     Row(
         modifier =
             modifier
                 .height(54.dp)
+                .clip(CardShape)
                 .then(
-                    if (backdrop != null) {
-                        Modifier.liquidGlass(backdrop, CardShape, interactive = false)
-                    } else {
-                        Modifier.clip(CardShape).background(sonoraCardFill())
-                    },
-                ).clip(CardShape)
-                .clickable(onClick = onClick)
+                    if (glass) Modifier.glassPageCardBackground(interactionSource) else Modifier.background(fill),
+                ).clickable(
+                    interactionSource = interactionSource,
+                    indication = pageCardIndication(glass),
+                    onClick = onClick,
+                )
                 .padding(start = 14.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

@@ -44,8 +44,11 @@ import app.vanshajpahwa.domain.utils.toTrack
 import app.vanshajpahwa.sonora.extension.toShortViewCount
 import app.vanshajpahwa.sonora.resources.most_viewed
 import app.vanshajpahwa.sonora.resources.new_releases
+import app.vanshajpahwa.sonora.ui.component.ArtworkGlow
+import app.vanshajpahwa.sonora.ui.component.ArtworkGlowBackground
 import app.vanshajpahwa.sonora.ui.component.Chip
 import app.vanshajpahwa.sonora.ui.component.NowPlayingBottomSheet
+import app.vanshajpahwa.sonora.ui.component.rememberGlassTheme
 import app.vanshajpahwa.sonora.ui.component.rememberHolderPainter
 import app.vanshajpahwa.sonora.ui.component.songClickable
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
@@ -130,169 +133,175 @@ fun CatalogScreen(
         viewModel.load(type, viewString, songString, newReleaseString, musicVideoString)
     }
 
-    Column(
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
-                .padding(innerPadding),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                modifier =
-                    Modifier
-                        .size(44.dp)
-                        .clip(CircleShape)
-                        .clickable { navController.navigateUp() },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = SonoraIcons.ArrowBackIosNew,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onBackground,
-                )
-            }
-            Spacer(Modifier.width(4.dp))
-            Text(
-                text =
-                    when (type) {
-                        CatalogDestination.PODCASTS -> stringResource(Res.string.podcasts)
-                        CatalogDestination.NEW_RELEASES -> stringResource(Res.string.new_releases)
-                        else -> stringResource(Res.string.albums)
-                    },
-                style = typo().titleMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
+    val glassTheme = rememberGlassTheme()
+    Box(Modifier.fillMaxSize()) {
+        if (glassTheme) {
+            ArtworkGlowBackground(ArtworkGlow.color, Modifier.matchParentSize())
         }
-
-        when {
-            isLoading && shelves.isEmpty() && videos.isEmpty() -> CenterLoadingBox(modifier = Modifier.fillMaxSize())
-
-            shelves.isEmpty() && videos.isEmpty() ->
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(
-                        text = errorMessage ?: stringResource(Res.string.error_occurred),
-                        style = typo().bodyMedium,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 32.dp),
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .then(if (glassTheme) Modifier else Modifier.background(MaterialTheme.colorScheme.background))
+                    .padding(innerPadding),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier =
+                        Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .clickable { navController.navigateUp() },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = SonoraIcons.ArrowBackIosNew,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onBackground,
                     )
                 }
-
-            // Both pages now keep YouTube's own shelves as horizontal rows.
-            //
-            // Albums used to be flattened into one grid of 24. That filled the page but threw away
-            // the only structure the response carried: "Albums for you" and each genre shelf are
-            // different answers to different questions, and merged into a single grid they read as
-            // one undifferentiated wall. Rows with their own headings say what each group is, and
-            // HomeItem already gives them a see-all, so nothing had to be invented.
-            // One shelf cannot be "sections". Rows are the right shape when the response carries
-            // several named groups, but Albums comes back as a single "Albums & singles" carousel
-            // of 24, and rendering that as one row leaves most of the page empty. So the shape
-            // follows the data: several shelves stay as rows, a lone shelf becomes a grid that
-            // shows all of it.
-            // The grid is the fallback for a page that would otherwise be one lonely row: a single
-            // browse shelf AND no local albums yet. Once there is anything local to show, rows win,
-            // because then the page has real sections rather than one carousel and empty space.
-            shelves.size <= 1 && videos.isEmpty() && (!showLocal || (savedAlbums.isEmpty() && recentAlbums.isEmpty())) -> {
-                val albums = shelves.flatMap { it.contents.filterNotNull() }
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(2),
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 12.dp),
-                ) {
-                    items(albums, key = { it.browseId ?: it.playlistId ?: it.title }) { album ->
-                        Box(modifier = Modifier.padding(4.dp)) {
-                            HomeItemContentPlaylist(
-                                data = album,
-                                onClick = {
-                                    val browseId = album.browseId
-                                    val playlistId = album.playlistId
-                                    when {
-                                        browseId != null -> navController.navigate(AlbumDestination(browseId))
-                                        playlistId != null -> navController.navigate(PlaylistDestination(playlistId))
-                                    }
-                                },
-                            )
-                        }
-                    }
-                    item(span = { GridItemSpan(2) }) { EndOfPage() }
-                }
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text =
+                        when (type) {
+                            CatalogDestination.PODCASTS -> stringResource(Res.string.podcasts)
+                            CatalogDestination.NEW_RELEASES -> stringResource(Res.string.new_releases)
+                            else -> stringResource(Res.string.albums)
+                        },
+                    style = typo().titleMedium,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
             }
 
-            else ->
-                LazyColumn(modifier = Modifier.fillMaxSize()) {
-                    // Local sections first. Each is skipped entirely when empty, so there is never
-                    // a heading with nothing under it.
-                    if (showLocal && savedAlbums.isNotEmpty()) {
-                        item {
-                            AlbumRowSection(
-                                title = stringResource(Res.string.favorite),
-                                albums = savedAlbums,
-                                navController = navController,
-                            )
-                        }
+            when {
+                isLoading && shelves.isEmpty() && videos.isEmpty() -> CenterLoadingBox(modifier = Modifier.fillMaxSize())
+
+                shelves.isEmpty() && videos.isEmpty() ->
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text(
+                            text = errorMessage ?: stringResource(Res.string.error_occurred),
+                            style = typo().bodyMedium,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(horizontal = 32.dp),
+                        )
                     }
-                    if (showLocal && recentAlbums.isNotEmpty()) {
-                        item {
-                            AlbumRowSection(
-                                title = stringResource(Res.string.recently_added),
-                                albums = recentAlbums,
-                                navController = navController,
-                            )
-                        }
-                    }
-                    items(shelves, key = { it.hashCode() }) { shelf ->
-                        HomeItem(navController = navController, data = shelf)
-                        Spacer(Modifier.padding(vertical = 8.dp))
-                    }
-                    if (videos.isNotEmpty()) {
-                        item {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = videoShelf?.title.orEmpty(),
-                                    style = typo().headlineMedium,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                Chip(
-                                    isSelected = mostViewed,
-                                    text = stringResource(Res.string.most_viewed),
-                                    onClick = { mostViewed = !mostViewed },
+
+                // Both pages now keep YouTube's own shelves as horizontal rows.
+                //
+                // Albums used to be flattened into one grid of 24. That filled the page but threw away
+                // the only structure the response carried: "Albums for you" and each genre shelf are
+                // different answers to different questions, and merged into a single grid they read as
+                // one undifferentiated wall. Rows with their own headings say what each group is, and
+                // HomeItem already gives them a see-all, so nothing had to be invented.
+                // One shelf cannot be "sections". Rows are the right shape when the response carries
+                // several named groups, but Albums comes back as a single "Albums & singles" carousel
+                // of 24, and rendering that as one row leaves most of the page empty. So the shape
+                // follows the data: several shelves stay as rows, a lone shelf becomes a grid that
+                // shows all of it.
+                // The grid is the fallback for a page that would otherwise be one lonely row: a single
+                // browse shelf AND no local albums yet. Once there is anything local to show, rows win,
+                // because then the page has real sections rather than one carousel and empty space.
+                shelves.size <= 1 && videos.isEmpty() && (!showLocal || (savedAlbums.isEmpty() && recentAlbums.isEmpty())) -> {
+                    val albums = shelves.flatMap { it.contents.filterNotNull() }
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(2),
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(horizontal = 12.dp),
+                    ) {
+                        items(albums, key = { it.browseId ?: it.playlistId ?: it.title }) { album ->
+                            Box(modifier = Modifier.padding(4.dp)) {
+                                HomeItemContentPlaylist(
+                                    data = album,
+                                    onClick = {
+                                        val browseId = album.browseId
+                                        val playlistId = album.playlistId
+                                        when {
+                                            browseId != null -> navController.navigate(AlbumDestination(browseId))
+                                            playlistId != null -> navController.navigate(PlaylistDestination(playlistId))
+                                        }
+                                    },
                                 )
                             }
                         }
-                        items(videos, key = { it.videoId ?: it.title }) { video ->
-                            NewVideoRow(
-                                video = video,
-                                modifier = Modifier.animateItem(),
-                                onClick = {
-                                    val track = video.toTrack()
-                                    viewModel.setQueueData(
-                                        QueueData.Data(
-                                            listTracks = arrayListOf(track),
-                                            firstPlayedTrack = track,
-                                            playlistId = "RDAMVM${video.videoId}",
-                                            playlistName = video.title,
-                                            playlistType = PlaylistType.RADIO,
-                                            continuation = null,
-                                        ),
-                                    )
-                                    viewModel.loadMediaItem(track, Config.SONG_CLICK)
-                                },
-                                onLongClick = { menuFor = video },
-                            )
-                        }
+                        item(span = { GridItemSpan(2) }) { EndOfPage() }
                     }
-                    item { EndOfPage() }
                 }
+
+                else ->
+                    LazyColumn(modifier = Modifier.fillMaxSize()) {
+                        // Local sections first. Each is skipped entirely when empty, so there is never
+                        // a heading with nothing under it.
+                        if (showLocal && savedAlbums.isNotEmpty()) {
+                            item {
+                                AlbumRowSection(
+                                    title = stringResource(Res.string.favorite),
+                                    albums = savedAlbums,
+                                    navController = navController,
+                                )
+                            }
+                        }
+                        if (showLocal && recentAlbums.isNotEmpty()) {
+                            item {
+                                AlbumRowSection(
+                                    title = stringResource(Res.string.recently_added),
+                                    albums = recentAlbums,
+                                    navController = navController,
+                                )
+                            }
+                        }
+                        items(shelves, key = { it.hashCode() }) { shelf ->
+                            HomeItem(navController = navController, data = shelf)
+                            Spacer(Modifier.padding(vertical = 8.dp))
+                        }
+                        if (videos.isNotEmpty()) {
+                            item {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = videoShelf?.title.orEmpty(),
+                                        style = typo().headlineMedium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Chip(
+                                        isSelected = mostViewed,
+                                        text = stringResource(Res.string.most_viewed),
+                                        onClick = { mostViewed = !mostViewed },
+                                    )
+                                }
+                            }
+                            items(videos, key = { it.videoId ?: it.title }) { video ->
+                                NewVideoRow(
+                                    video = video,
+                                    modifier = Modifier.animateItem(),
+                                    onClick = {
+                                        val track = video.toTrack()
+                                        viewModel.setQueueData(
+                                            QueueData.Data(
+                                                listTracks = arrayListOf(track),
+                                                firstPlayedTrack = track,
+                                                playlistId = "RDAMVM${video.videoId}",
+                                                playlistName = video.title,
+                                                playlistType = PlaylistType.RADIO,
+                                                continuation = null,
+                                            ),
+                                        )
+                                        viewModel.loadMediaItem(track, Config.SONG_CLICK)
+                                    },
+                                    onLongClick = { menuFor = video },
+                                )
+                            }
+                        }
+                        item { EndOfPage() }
+                    }
+            }
         }
     }
 }

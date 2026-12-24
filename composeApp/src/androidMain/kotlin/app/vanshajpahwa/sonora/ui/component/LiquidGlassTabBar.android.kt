@@ -226,8 +226,9 @@ fun LiquidGlassTabBar(
                             saturation = 1.5f,
                         )
                         // A little wider than the bar's blur, so the pill reads as its own frosted
-                        // surface and not as a lighter patch of the bar.
-                        blur(strength.blurRadius.toPx() * (1f + 0.25f * l) + 8f.dp.toPx())
+                        // surface and not as a lighter patch of the bar. A factor, not a fixed
+                        // amount, so the pill stays clear at the Clear strength.
+                        blur(strength.blurRadius.toPx() * (1.33f + 0.25f * l))
                         lens(10f.dp.toPx() * progress, 14f.dp.toPx() * progress, chromaticAberration = true)
                     },
                     highlight = { pillEdge },

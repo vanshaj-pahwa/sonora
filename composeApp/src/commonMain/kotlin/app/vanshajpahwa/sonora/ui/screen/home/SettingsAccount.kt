@@ -7,7 +7,6 @@ import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.vanshajpahwa.common.SUPPORTED_LANGUAGE
 import app.vanshajpahwa.common.SUPPORTED_LOCATION
-import app.vanshajpahwa.sonora.expect.ui.PlatformBackdrop
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.cancel
 import app.vanshajpahwa.sonora.resources.change
@@ -31,13 +30,13 @@ import org.jetbrains.compose.resources.stringResource
 internal fun SettingsAccountSection(
     viewModel: SettingsViewModel,
     sharedViewModel: SharedViewModel,
-    sectionBackdrop: PlatformBackdrop?,
+    translucentCards: Boolean,
     onShowYouTubeAccounts: () -> Unit,
 ) {
     val language by viewModel.language.collectAsStateWithLifecycle()
     val location by viewModel.location.collectAsStateWithLifecycle()
 
-    Column(SettingsSectionModifier(sectionBackdrop)) {
+    Column(SettingsSectionModifier(translucentCards)) {
         SettingSectionHeader(stringResource(Res.string.settings_section_account_region))
         SettingItem(
             title = stringResource(Res.string.youtube_account),

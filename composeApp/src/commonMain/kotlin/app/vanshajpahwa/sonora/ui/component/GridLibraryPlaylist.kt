@@ -6,6 +6,7 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.ui.text.style.TextOverflow
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -34,6 +35,8 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -77,9 +80,13 @@ internal inline fun <reified T> GridLibraryPlaylist(
     data: LocalResource<List<T>>,
     emptyText: StringResource,
     noinline onScrolling: (onTop: Boolean) -> Unit = { _ -> },
+    // Told whether the grid has scrolled content under a bar pinned over its top edge.
+    noinline onContentUnderBar: (Boolean) -> Unit = { _ -> },
     noinline createNewPlaylist: (() -> Unit)? = null,
     // Song covers for each local playlist id, drawn as its tile's collage.
     localPlaylistCovers: Map<Long, List<String>> = emptyMap(),
+    // True on a page with the artwork glow behind it: the new playlist tile takes the page card veil.
+    glass: Boolean = false,
     noinline onReload: () -> Unit,
 ) {
     Logger.w("GridLibraryPlaylist", "Generic Type: ${T::class.simpleName}")
@@ -87,6 +94,9 @@ internal inline fun <reified T> GridLibraryPlaylist(
 
     LaunchedEffect(state) {
         state.barExpandedFlow().collect { onScrolling.invoke(it) }
+    }
+    LaunchedEffect(state) {
+        snapshotFlow { state.canScrollBackward }.collect { onContentUnderBar(it) }
     }
     val pullToRefreshState = rememberPullToRefreshState()
     PullToRefreshBox(
@@ -135,9 +145,13 @@ internal inline fun <reified T> GridLibraryPlaylist(
                 ) {
                     if (createNewPlaylist != null) {
                         item {
+                            val interactionSource = remember { MutableInteractionSource() }
                             Box(
                                 modifier =
-                                    Modifier.clickable {
+                                    Modifier.clickable(
+                                        interactionSource = interactionSource,
+                                        indication = pageCardIndication(glass),
+                                    ) {
                                         createNewPlaylist()
                                     },
                             ) {
@@ -152,7 +166,13 @@ internal inline fun <reified T> GridLibraryPlaylist(
                                             .size(tileSize)
                                             .aspectRatio(1f)
                                             .clip(SonoraShapes.Container)
-                                            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                                            .then(
+                                                if (glass) {
+                                                    Modifier.glassPageCardBackground(interactionSource)
+                                                } else {
+                                                    Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                                },
+                                            ),
                                         Alignment.Center,
                                     ) {
                                         Icon(

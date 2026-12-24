@@ -7,7 +7,6 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.vanshajpahwa.domain.manager.DataStoreManager
 import app.vanshajpahwa.sonora.Platform
-import app.vanshajpahwa.sonora.expect.ui.PlatformBackdrop
 import app.vanshajpahwa.sonora.getPlatform
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.auto_backup
@@ -44,7 +43,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun SettingsBackupSection(
     viewModel: SettingsViewModel,
-    sectionBackdrop: PlatformBackdrop?,
+    translucentCards: Boolean,
     onBackup: () -> Unit,
     onRestore: () -> Unit,
     onImport: () -> Unit,
@@ -55,7 +54,7 @@ internal fun SettingsBackupSection(
     val autoBackupMaxFiles by viewModel.autoBackupMaxFiles.collectAsStateWithLifecycle()
     val autoBackupLastTime by viewModel.autoBackupLastTime.collectAsStateWithLifecycle()
 
-    Column(SettingsSectionModifier(sectionBackdrop)) {
+    Column(SettingsSectionModifier(translucentCards)) {
         SettingSectionHeader(stringResource(Res.string.settings_section_backup))
         SettingItem(
             title = stringResource(Res.string.backup_downloaded),

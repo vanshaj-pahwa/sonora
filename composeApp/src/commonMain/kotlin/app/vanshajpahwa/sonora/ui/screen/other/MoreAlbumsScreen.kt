@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -17,7 +18,9 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -31,10 +34,16 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import app.vanshajpahwa.logger.Logger
+import app.vanshajpahwa.sonora.expect.ui.rememberBackdrop
+import app.vanshajpahwa.sonora.ui.component.ArtworkGlow
+import app.vanshajpahwa.sonora.ui.component.ArtworkGlowBackground
 import app.vanshajpahwa.sonora.ui.component.CenterLoadingBox
 import app.vanshajpahwa.sonora.ui.component.EndOfPage
+import app.vanshajpahwa.sonora.ui.component.GlassPageBody
+import app.vanshajpahwa.sonora.ui.component.GlassPinnedBar
 import app.vanshajpahwa.sonora.ui.component.HomeItemContentPlaylist
 import app.vanshajpahwa.sonora.ui.component.RippleIconButton
+import app.vanshajpahwa.sonora.ui.component.rememberGlassTheme
 import app.vanshajpahwa.sonora.ui.icon.ArrowBackIosNew
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.AlbumDestination
@@ -61,6 +70,9 @@ fun MoreAlbumsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val hazeState = rememberHazeState()
+    val glassTheme = rememberGlassTheme()
+    val pageBackdrop = rememberBackdrop(MaterialTheme.colorScheme.background)
+    val gridState = rememberLazyGridState()
 
     LaunchedEffect(id, type) {
         Logger.w("MoreAlbumsScreen", "id: $id, type: $type")
@@ -83,50 +95,62 @@ fun MoreAlbumsScreen(
         when (state) {
             is MoreAlbumsUIState.Success -> {
                 val data = state.albumItems
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(2),
-                    modifier =
-                        Modifier
-                            .fillMaxSize()
-                            .hazeSource(state = hazeState),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    item(
-                        span = { GridItemSpan(maxLineSpan) },
-                    ) {
-                        Spacer(
+                GlassPageBody(glassTheme, pageBackdrop, Modifier.fillMaxSize()) {
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(2),
+                        state = gridState,
+                        modifier =
                             Modifier
-                                .size(
-                                    innerPadding.calculateTopPadding() + 64.dp,
-                                ),
-                        )
-                    }
-                    items(data) { album ->
-                        val data = album
-                        HomeItemContentPlaylist(
-                            data = data,
-                            onClick = {
-                                navController.navigate(
-                                    AlbumDestination(
-                                        browseId = album.browseId,
-                                    ),
-                                )
-                            },
-                        )
-                    }
-                    item(
-                        span = { GridItemSpan(maxLineSpan) },
+                                .fillMaxSize()
+                                .hazeSource(state = hazeState),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        EndOfPage()
+                        item(
+                            span = { GridItemSpan(maxLineSpan) },
+                        ) {
+                            Spacer(
+                                Modifier
+                                    .size(
+                                        innerPadding.calculateTopPadding() + 64.dp,
+                                    ),
+                            )
+                        }
+                        items(data) { album ->
+                            val data = album
+                            HomeItemContentPlaylist(
+                                data = data,
+                                onClick = {
+                                    navController.navigate(
+                                        AlbumDestination(
+                                            browseId = album.browseId,
+                                        ),
+                                    )
+                                },
+                            )
+                        }
+                        item(
+                            span = { GridItemSpan(maxLineSpan) },
+                        ) {
+                            EndOfPage()
+                        }
                     }
                 }
+                GlassPinnedBar(
+                    backdrop = pageBackdrop.takeIf { glassTheme },
+                    visible = { gridState.canScrollBackward },
+                    modifier = Modifier.fillMaxWidth().height(innerPadding.calculateTopPadding() + 64.dp),
+                )
                 TopAppBar(
                     modifier =
-                        Modifier
-                            .hazeEffect(state = hazeState, style = HazeMaterials.ultraThin()) {
-                                blurEnabled = true
-                            },
+                        if (glassTheme) {
+                            Modifier
+                        } else {
+                            Modifier
+                                .hazeEffect(state = hazeState, style = HazeMaterials.ultraThin()) {
+                                    blurEnabled = true
+                                }
+                        },
                     title = {
                         Text(
                             text = state.title,
@@ -171,6 +195,9 @@ fun MoreAlbumsScreen(
             }
 
             MoreAlbumsUIState.Loading -> {
+                if (glassTheme) {
+                    ArtworkGlowBackground(ArtworkGlow.color, Modifier.fillMaxSize())
+                }
                 CenterLoadingBox(
                     modifier =
                         Modifier

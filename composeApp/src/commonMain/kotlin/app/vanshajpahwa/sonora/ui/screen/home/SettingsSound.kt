@@ -8,7 +8,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.vanshajpahwa.common.QUALITY
 import app.vanshajpahwa.common.VIDEO_QUALITY
 import app.vanshajpahwa.domain.manager.DataStoreManager.Values.TRUE
-import app.vanshajpahwa.sonora.expect.ui.PlatformBackdrop
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.audio
 import app.vanshajpahwa.sonora.resources.balance_media_loudness
@@ -36,14 +35,14 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun SettingsStreamingSection(
     viewModel: SettingsViewModel,
-    sectionBackdrop: PlatformBackdrop?,
+    translucentCards: Boolean,
 ) {
     val quality by viewModel.quality.collectAsStateWithLifecycle()
     val downloadQuality by viewModel.downloadQuality.collectAsStateWithLifecycle()
     val videoDownloadQuality by viewModel.videoDownloadQuality.collectAsStateWithLifecycle()
     val videoQuality by viewModel.videoQuality.collectAsStateWithLifecycle()
 
-    Column(SettingsSectionModifier(sectionBackdrop)) {
+    Column(SettingsSectionModifier(translucentCards)) {
         SettingSectionHeader(stringResource(Res.string.settings_section_streaming_downloads))
         SettingItem(
             title = stringResource(Res.string.quality),
@@ -143,14 +142,14 @@ internal fun SettingsStreamingSection(
 @Composable
 internal fun SettingsAudioSection(
     viewModel: SettingsViewModel,
-    sectionBackdrop: PlatformBackdrop?,
+    translucentCards: Boolean,
     onOpenEqualizer: () -> Unit,
 ) {
     val normalizeVolume by remember { viewModel.normalizeVolume.map { it == TRUE } }.collectAsStateWithLifecycle(initialValue = false)
     val skipSilent by remember { viewModel.skipSilent.map { it == TRUE } }.collectAsStateWithLifecycle(initialValue = false)
     val castState by viewModel.castState.collectAsStateWithLifecycle()
 
-    Column(SettingsSectionModifier(sectionBackdrop)) {
+    Column(SettingsSectionModifier(translucentCards)) {
         SettingSectionHeader(stringResource(Res.string.audio))
         SettingItem(
             title = stringResource(Res.string.normalize_volume),

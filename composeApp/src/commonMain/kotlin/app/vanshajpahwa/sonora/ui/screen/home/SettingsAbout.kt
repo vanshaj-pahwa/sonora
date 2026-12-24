@@ -10,7 +10,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import app.vanshajpahwa.domain.manager.DataStoreManager
 import app.vanshajpahwa.sonora.Platform
-import app.vanshajpahwa.sonora.expect.ui.PlatformBackdrop
 import app.vanshajpahwa.sonora.expect.ui.rememberNotificationPermissionRequest
 import app.vanshajpahwa.sonora.getPlatform
 import app.vanshajpahwa.sonora.resources.Res
@@ -55,7 +54,7 @@ internal fun SettingsAboutSection(
     viewModel: SettingsViewModel,
     sharedViewModel: SharedViewModel,
     navController: NavController,
-    sectionBackdrop: PlatformBackdrop?,
+    translucentCards: Boolean,
     onShowThirdPartyLibraries: () -> Unit,
 ) {
     val uriHandler = LocalUriHandler.current
@@ -83,7 +82,7 @@ internal fun SettingsAboutSection(
         }
     }
 
-    Column(SettingsSectionModifier(sectionBackdrop)) {
+    Column(SettingsSectionModifier(translucentCards)) {
         SettingSectionHeader(stringResource(Res.string.about_us))
         SettingItem(
             title = stringResource(Res.string.version),

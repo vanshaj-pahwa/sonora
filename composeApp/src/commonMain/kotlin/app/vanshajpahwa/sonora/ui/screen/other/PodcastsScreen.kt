@@ -77,6 +77,11 @@ import app.vanshajpahwa.sonora.extension.getColorFromPalette
 import app.vanshajpahwa.sonora.ui.component.CenterLoadingBox
 import app.vanshajpahwa.sonora.ui.component.DescriptionView
 import app.vanshajpahwa.sonora.ui.component.EndOfPage
+import app.vanshajpahwa.sonora.ui.component.GlassPageBody
+import app.vanshajpahwa.sonora.ui.component.glassPanelBackground
+import app.vanshajpahwa.sonora.ui.component.rememberGlassTheme
+import app.vanshajpahwa.sonora.expect.ui.rememberBackdrop
+import androidx.compose.ui.graphics.RectangleShape
 import app.vanshajpahwa.sonora.ui.component.HeartCheckBox
 import app.vanshajpahwa.sonora.ui.component.NowPlayingBottomSheet
 import app.vanshajpahwa.sonora.ui.component.PodcastEpisodeFullWidthItem
@@ -110,6 +115,9 @@ fun PodcastScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val isFavorite by viewModel.isFavorite.collectAsStateWithLifecycle()
+
+    val glassTheme = rememberGlassTheme()
+    val pageBackdrop = rememberBackdrop(Color.Black)
 
     val lazyState = rememberLazyListState()
     val firstItemVisible by remember {
@@ -161,266 +169,269 @@ fun PodcastScreen(
             is PodcastUIState.Success -> {
                 val data = state.data
                 val id = state.id
-                LazyColumn(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .background(Color.Black),
-                    state = lazyState,
-                ) {
-                    item(contentType = "header") {
-                        Box(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .wrapContentHeight()
-                                    .background(Color.Transparent),
-                        ) {
+                // With glass on the glow is the page background, so the list paints none of its own.
+                GlassPageBody(glassTheme, pageBackdrop, Modifier.fillMaxSize()) {
+                    LazyColumn(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .background(if (glassTheme) Color.Transparent else Color.Black),
+                        state = lazyState,
+                    ) {
+                        item(contentType = "header") {
                             Box(
                                 modifier =
                                     Modifier
-                                        .fillMaxWidth(),
+                                        .fillMaxWidth()
+                                        .wrapContentHeight()
+                                        .background(Color.Transparent),
                             ) {
                                 Box(
                                     modifier =
                                         Modifier
-                                            .fillMaxWidth()
-                                            .height(260.dp)
-                                            .clip(SonoraShapes.Container)
-                                            .angledGradientBackground(gradientColors, 25f),
-                                )
-                                Box(
-                                    modifier =
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .height(180.dp)
-                                            .align(Alignment.BottomCenter)
-                                            .background(artworkScrimBrush(Color.Black)),
-                                )
-                            }
-                            Column(
-                                Modifier.background(Color.Transparent),
-                            ) {
-                                Row(
-                                    modifier =
-                                        Modifier
-                                            .wrapContentWidth()
-                                            .padding(16.dp)
-                                            .windowInsetsPadding(WindowInsets.statusBars),
+                                            .fillMaxWidth(),
                                 ) {
-                                    RippleIconButton(
-                                        imageVector = SonoraIcons.ArrowBackIosNew,
-                                    ) {
-                                        navController.navigateUp()
-                                    }
-                                }
-                                Column(
-                                    horizontalAlignment = Alignment.Start,
-                                ) {
-                                    AsyncImage(
-                                        model =
-                                            ImageRequest
-                                                .Builder(LocalPlatformContext.current)
-                                                .data(data.thumbnail.lastOrNull()?.url)
-                                                .diskCachePolicy(CachePolicy.ENABLED)
-                                                .diskCacheKey(data.thumbnail.lastOrNull()?.url)
-                                                .crossfade(true)
-                                                .build(),
-                                        placeholder = rememberHolderPainter(),
-                                        error = rememberHolderPainter(),
-                                        contentDescription = null,
-                                        contentScale = ContentScale.FillHeight,
-                                        onSuccess = {
-                                            bitmap = it.result.image.toImageBitmap()
-                                        },
+                                    Box(
                                         modifier =
                                             Modifier
-                                                .height(250.dp)
-                                                .wrapContentWidth()
-                                                .align(Alignment.CenterHorizontally)
-                                                .clip(SonoraShapes.Container),
+                                                .fillMaxWidth()
+                                                .height(260.dp)
+                                                .clip(SonoraShapes.Container)
+                                                .angledGradientBackground(gradientColors, 25f),
                                     )
                                     Box(
                                         modifier =
                                             Modifier
                                                 .fillMaxWidth()
-                                                .wrapContentHeight(),
+                                                .height(180.dp)
+                                                .align(Alignment.BottomCenter)
+                                                .background(artworkScrimBrush(Color.Black)),
+                                    )
+                                }
+                                Column(
+                                    Modifier.background(Color.Transparent),
+                                ) {
+                                    Row(
+                                        modifier =
+                                            Modifier
+                                                .wrapContentWidth()
+                                                .padding(16.dp)
+                                                .windowInsetsPadding(WindowInsets.statusBars),
                                     ) {
-                                        Column(Modifier.padding(horizontal = 32.dp)) {
-                                            Spacer(modifier = Modifier.size(25.dp))
-                                            Text(
-                                                text = data.title,
-                                                style = typo().titleLarge,
-                                                color = Color.White,
-                                                maxLines = 2,
-                                            )
-                                            Column(
-                                                modifier = Modifier.padding(vertical = 8.dp),
-                                            ) {
-                                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                                    AsyncImage(
-                                                        model =
-                                                            ImageRequest
-                                                                .Builder(LocalPlatformContext.current)
-                                                                .data(data.authorThumbnail)
-                                                                .diskCachePolicy(CachePolicy.ENABLED)
-                                                                .diskCacheKey(data.authorThumbnail)
-                                                                .crossfade(true)
-                                                                .build(),
-                                                        placeholder = rememberHolderPainter(),
-                                                        error = rememberHolderPainter(),
-                                                        contentDescription = null,
-                                                        modifier =
-                                                            Modifier
-                                                                .size(25.dp)
-                                                                .clip(
-                                                                    CircleShape,
-                                                                ),
-                                                    )
-                                                    Spacer(modifier = Modifier.size(8.dp))
-                                                    CompositionLocalProvider(
-                                                        LocalMinimumInteractiveComponentSize provides Dp.Unspecified,
-                                                    ) {
-                                                        TextButton(
+                                        RippleIconButton(
+                                            imageVector = SonoraIcons.ArrowBackIosNew,
+                                        ) {
+                                            navController.navigateUp()
+                                        }
+                                    }
+                                    Column(
+                                        horizontalAlignment = Alignment.Start,
+                                    ) {
+                                        AsyncImage(
+                                            model =
+                                                ImageRequest
+                                                    .Builder(LocalPlatformContext.current)
+                                                    .data(data.thumbnail.lastOrNull()?.url)
+                                                    .diskCachePolicy(CachePolicy.ENABLED)
+                                                    .diskCacheKey(data.thumbnail.lastOrNull()?.url)
+                                                    .crossfade(true)
+                                                    .build(),
+                                            placeholder = rememberHolderPainter(),
+                                            error = rememberHolderPainter(),
+                                            contentDescription = null,
+                                            contentScale = ContentScale.FillHeight,
+                                            onSuccess = {
+                                                bitmap = it.result.image.toImageBitmap()
+                                            },
+                                            modifier =
+                                                Modifier
+                                                    .height(250.dp)
+                                                    .wrapContentWidth()
+                                                    .align(Alignment.CenterHorizontally)
+                                                    .clip(SonoraShapes.Container),
+                                        )
+                                        Box(
+                                            modifier =
+                                                Modifier
+                                                    .fillMaxWidth()
+                                                    .wrapContentHeight(),
+                                        ) {
+                                            Column(Modifier.padding(horizontal = 32.dp)) {
+                                                Spacer(modifier = Modifier.size(25.dp))
+                                                Text(
+                                                    text = data.title,
+                                                    style = typo().titleLarge,
+                                                    color = Color.White,
+                                                    maxLines = 2,
+                                                )
+                                                Column(
+                                                    modifier = Modifier.padding(vertical = 8.dp),
+                                                ) {
+                                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                                        AsyncImage(
+                                                            model =
+                                                                ImageRequest
+                                                                    .Builder(LocalPlatformContext.current)
+                                                                    .data(data.authorThumbnail)
+                                                                    .diskCachePolicy(CachePolicy.ENABLED)
+                                                                    .diskCacheKey(data.authorThumbnail)
+                                                                    .crossfade(true)
+                                                                    .build(),
+                                                            placeholder = rememberHolderPainter(),
+                                                            error = rememberHolderPainter(),
+                                                            contentDescription = null,
                                                             modifier =
                                                                 Modifier
-                                                                    .wrapContentHeight()
-                                                                    .defaultMinSize(minHeight = 1.dp, minWidth = 1.dp),
-                                                            contentPadding = PaddingValues(vertical = 1.dp),
-                                                            onClick = {
-                                                                val authorId = data.author.id
-                                                                if (authorId.isNullOrEmpty().not()) {
-                                                                    navController.navigate(
-                                                                        ArtistDestination(
-                                                                            authorId,
-                                                                        ),
-                                                                    )
-                                                                }
-                                                            },
+                                                                    .size(25.dp)
+                                                                    .clip(
+                                                                        CircleShape,
+                                                                    ),
+                                                        )
+                                                        Spacer(modifier = Modifier.size(8.dp))
+                                                        CompositionLocalProvider(
+                                                            LocalMinimumInteractiveComponentSize provides Dp.Unspecified,
                                                         ) {
-                                                            Text(
-                                                                text = data.author.name,
-                                                                style = typo().labelSmall,
-                                                                color = Color.White,
-                                                            )
+                                                            TextButton(
+                                                                modifier =
+                                                                    Modifier
+                                                                        .wrapContentHeight()
+                                                                        .defaultMinSize(minHeight = 1.dp, minWidth = 1.dp),
+                                                                contentPadding = PaddingValues(vertical = 1.dp),
+                                                                onClick = {
+                                                                    val authorId = data.author.id
+                                                                    if (authorId.isNullOrEmpty().not()) {
+                                                                        navController.navigate(
+                                                                            ArtistDestination(
+                                                                                authorId,
+                                                                            ),
+                                                                        )
+                                                                    }
+                                                                },
+                                                            ) {
+                                                                Text(
+                                                                    text = data.author.name,
+                                                                    style = typo().labelSmall,
+                                                                    color = Color.White,
+                                                                )
+                                                            }
                                                         }
                                                     }
+                                                    Spacer(modifier = Modifier.size(8.dp))
+                                                    Text(
+                                                        text = stringResource(Res.string.podcasts),
+                                                        style = typo().bodyMedium,
+                                                    )
                                                 }
-                                                Spacer(modifier = Modifier.size(8.dp))
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                ) {
+                                                    // Play button
+                                                    RippleIconButton(
+                                                        imageVector = SonoraIcons.PlayCircle,
+                                                        fillMaxSize = true,
+                                                        modifier = Modifier.size(36.dp),
+                                                    ) {
+                                                        viewModel.onUIEvent(PodcastUIEvent.PlayAll(id))
+                                                    }
+
+                                                    // Favorite
+                                                    HeartCheckBox(
+                                                        size = 32,
+                                                        checked = isFavorite,
+                                                        onStateChange = {
+                                                            viewModel.onUIEvent(
+                                                                PodcastUIEvent.ToggleFavorite(
+                                                                    id,
+                                                                    !isFavorite,
+                                                                ),
+                                                            )
+                                                        },
+                                                    )
+
+                                                    Spacer(Modifier.weight(1f))
+
+                                                    // Shuffle
+                                                    RippleIconButton(
+                                                        modifier = Modifier.size(36.dp),
+                                                        imageVector = SonoraIcons.Shuffle,
+                                                        fillMaxSize = true,
+                                                    ) {
+                                                        viewModel.onUIEvent(PodcastUIEvent.Shuffle(id))
+                                                    }
+
+                                                    Spacer(Modifier.size(5.dp))
+
+                                                    // More options
+                                                    RippleIconButton(
+                                                        modifier = Modifier.size(36.dp),
+                                                        imageVector = SonoraIcons.Share,
+                                                        fillMaxSize = true,
+                                                    ) {
+                                                        viewModel.onUIEvent(PodcastUIEvent.Share(id))
+                                                    }
+                                                }
+
+                                                val uriHandler = LocalUriHandler.current
+                                                val podcastDescription = data.description?.takeIf { it.isNotBlank() }
+                                                if (podcastDescription != null) {
+                                                    DescriptionView(
+                                                        modifier = Modifier.padding(top = 8.dp),
+                                                        text = podcastDescription,
+                                                        limitLine = 3,
+                                                        onTimeClicked = {},
+                                                        onURLClicked = { url ->
+                                                            uriHandler.openUri(url)
+                                                        },
+                                                    )
+                                                }
+
                                                 Text(
-                                                    text = stringResource(Res.string.podcasts),
+                                                    text =
+                                                        pluralStringResource(
+                                                            Res.plurals.n_song,
+                                                            data.listEpisode.size,
+                                                            data.listEpisode.size,
+                                                        ),
+                                                    color = Color.White,
                                                     style = typo().bodyMedium,
+                                                    modifier = Modifier.padding(vertical = 8.dp),
                                                 )
                                             }
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                            ) {
-                                                // Play button
-                                                RippleIconButton(
-                                                    imageVector = SonoraIcons.PlayCircle,
-                                                    fillMaxSize = true,
-                                                    modifier = Modifier.size(36.dp),
-                                                ) {
-                                                    viewModel.onUIEvent(PodcastUIEvent.PlayAll(id))
-                                                }
-
-                                                // Favorite
-                                                HeartCheckBox(
-                                                    size = 32,
-                                                    checked = isFavorite,
-                                                    onStateChange = {
-                                                        viewModel.onUIEvent(
-                                                            PodcastUIEvent.ToggleFavorite(
-                                                                id,
-                                                                !isFavorite,
-                                                            ),
-                                                        )
-                                                    },
-                                                )
-
-                                                Spacer(Modifier.weight(1f))
-
-                                                // Shuffle
-                                                RippleIconButton(
-                                                    modifier = Modifier.size(36.dp),
-                                                    imageVector = SonoraIcons.Shuffle,
-                                                    fillMaxSize = true,
-                                                ) {
-                                                    viewModel.onUIEvent(PodcastUIEvent.Shuffle(id))
-                                                }
-
-                                                Spacer(Modifier.size(5.dp))
-
-                                                // More options
-                                                RippleIconButton(
-                                                    modifier = Modifier.size(36.dp),
-                                                    imageVector = SonoraIcons.Share,
-                                                    fillMaxSize = true,
-                                                ) {
-                                                    viewModel.onUIEvent(PodcastUIEvent.Share(id))
-                                                }
-                                            }
-
-                                            val uriHandler = LocalUriHandler.current
-                                            val podcastDescription = data.description?.takeIf { it.isNotBlank() }
-                                            if (podcastDescription != null) {
-                                                DescriptionView(
-                                                    modifier = Modifier.padding(top = 8.dp),
-                                                    text = podcastDescription,
-                                                    limitLine = 3,
-                                                    onTimeClicked = {},
-                                                    onURLClicked = { url ->
-                                                        uriHandler.openUri(url)
-                                                    },
-                                                )
-                                            }
-
-                                            Text(
-                                                text =
-                                                    pluralStringResource(
-                                                        Res.plurals.n_song,
-                                                        data.listEpisode.size,
-                                                        data.listEpisode.size,
-                                                    ),
-                                                color = Color.White,
-                                                style = typo().bodyMedium,
-                                                modifier = Modifier.padding(vertical = 8.dp),
-                                            )
                                         }
                                     }
                                 }
                             }
                         }
-                    }
 
-                    // Podcast episodes
-                    items(count = data.listEpisode.size, key = { index ->
-                        val item = data.listEpisode.getOrNull(index)
-                        (item?.videoId ?: "") + "item_$index"
-                    }) { index ->
-                        val episode = data.listEpisode.getOrNull(index)
-                        if (episode != null) {
-                            PodcastEpisodeFullWidthItem(
-                                episode = episode,
-                                onClick = {
-                                    viewModel.onUIEvent(
-                                        PodcastUIEvent.EpisodeClick(
-                                            episode.videoId,
-                                            id,
-                                        ),
-                                    )
-                                },
-                                onMoreClickListener = {
-                                    currentTrack = episode.toTrack()
-                                    shouldShowMoreBottomSheet = true
-                                },
-                            )
+                        // Podcast episodes
+                        items(count = data.listEpisode.size, key = { index ->
+                            val item = data.listEpisode.getOrNull(index)
+                            (item?.videoId ?: "") + "item_$index"
+                        }) { index ->
+                            val episode = data.listEpisode.getOrNull(index)
+                            if (episode != null) {
+                                PodcastEpisodeFullWidthItem(
+                                    episode = episode,
+                                    onClick = {
+                                        viewModel.onUIEvent(
+                                            PodcastUIEvent.EpisodeClick(
+                                                episode.videoId,
+                                                id,
+                                            ),
+                                        )
+                                    },
+                                    onMoreClickListener = {
+                                        currentTrack = episode.toTrack()
+                                        shouldShowMoreBottomSheet = true
+                                    },
+                                )
+                            }
                         }
-                    }
 
-                    item {
-                        EndOfPage()
+                        item {
+                            EndOfPage()
+                        }
                     }
                 }
                 // Animated TopAppBar when scrolling
@@ -460,7 +471,12 @@ fun PodcastScreen(
                             TopAppBarDefaults.topAppBarColors(
                                 containerColor = Color.Transparent,
                             ),
-                        modifier = Modifier.angledGradientBackground(gradientColors, 90f),
+                        modifier =
+                            if (glassTheme) {
+                                Modifier.glassPanelBackground(pageBackdrop, RectangleShape, Color.Black)
+                            } else {
+                                Modifier.angledGradientBackground(gradientColors, 90f)
+                            },
                     )
                 }
 

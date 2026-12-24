@@ -371,7 +371,7 @@ class LibraryViewModel(
 
     private companion object {
         const val COLLAGE_COVERS = 4
-        const val SOURCE_PREVIEW_COVERS = 3
+        const val SOURCE_PREVIEW_COVERS = 4
     }
 }
 

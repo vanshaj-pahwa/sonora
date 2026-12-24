@@ -62,7 +62,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
@@ -80,10 +79,9 @@ import app.vanshajpahwa.domain.repository.ImportProgress
 import app.vanshajpahwa.domain.utils.LocalResource
 import app.vanshajpahwa.logger.Logger
 import app.vanshajpahwa.sonora.Platform
-import app.vanshajpahwa.sonora.expect.ui.PlatformBackdrop
 import app.vanshajpahwa.sonora.expect.ui.UpdateInstallState
 import app.vanshajpahwa.sonora.expect.ui.fileSaverResult
-import app.vanshajpahwa.sonora.expect.ui.layerBackdrop
+import app.vanshajpahwa.sonora.expect.ui.isLiquidGlassSupported
 import app.vanshajpahwa.sonora.expect.ui.openEqResult
 import app.vanshajpahwa.sonora.expect.ui.rememberBackdrop
 import app.vanshajpahwa.sonora.getPlatform
@@ -121,7 +119,9 @@ import app.vanshajpahwa.sonora.ui.component.LocalUpdateInstaller
 import app.vanshajpahwa.sonora.ui.component.RippleIconButton
 import app.vanshajpahwa.sonora.ui.component.SettingItem
 import app.vanshajpahwa.sonora.ui.component.UpdateNotesSheet
-import app.vanshajpahwa.sonora.ui.component.liquidGlass
+import app.vanshajpahwa.sonora.ui.component.GlassPageBody
+import app.vanshajpahwa.sonora.ui.component.GlassPinnedBar
+import app.vanshajpahwa.sonora.ui.component.glassPageCardFill
 import app.vanshajpahwa.sonora.ui.component.startUpdate
 import app.vanshajpahwa.sonora.ui.component.titleMarquee
 import app.vanshajpahwa.sonora.ui.icon.ArrowBackIosNew
@@ -277,10 +277,10 @@ fun SettingScreen(
     // Settings gets its own backdrop rather than reusing the app level one, for the same reason
     // Library and Home do: the nav graph is already wrapped in a layerBackdrop, so glass drawn
     // inside it would be sampling the layer it is drawing into and take the RuntimeShader down.
-    // The source below is a sibling of the section cards, never an ancestor.
-    val settingsGlass = enableLiquidGlass && getPlatform() == Platform.Android
+    // The source is the page body, and the pinned bar that samples it is a sibling of the body.
+    val settingsGlass = enableLiquidGlass && getPlatform() == Platform.Android && isLiquidGlassSupported()
     val settingsBackdrop = rememberBackdrop(MaterialTheme.colorScheme.background)
-    val sectionBackdrop = settingsBackdrop.takeIf { settingsGlass }
+    val listState = rememberLazyListState()
 
     LaunchedEffect(true) {
         viewModel.getData()
@@ -291,27 +291,9 @@ fun SettingScreen(
         LocalSettingsSearchQuery provides settingsQuery,
         LocalSettingsSectionHeaders provides (category?.showSectionHeaders ?: true),
     ) {
-    Box(Modifier.fillMaxSize()) {
-        if (settingsGlass) {
-            // Drawn first, so it is underneath the list and beside the cards in the tree. Glass
-            // needs something with tonal variation to refract; a flat surface reads as a plain
-            // translucent panel, so this gives it a gentle ramp to bend.
-            Box(
-                modifier =
-                    Modifier
-                        .matchParentSize()
-                        .layerBackdrop(settingsBackdrop)
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(
-                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-                                    MaterialTheme.colorScheme.background,
-                                ),
-                            ),
-                        ),
-            )
-        }
+    GlassPageBody(settingsGlass, settingsBackdrop, Modifier.fillMaxSize()) {
     LazyColumn(
+        state = listState,
         contentPadding = innerPadding,
         modifier =
             Modifier
@@ -331,7 +313,7 @@ fun SettingScreen(
             // Stays until the user is on the new version, even after Not now hides it from Home.
             availableUpdate?.let { update ->
                 item(key = "update_available") {
-                    Column(SettingsSectionModifier(sectionBackdrop)) {
+                    Column(SettingsSectionModifier(settingsGlass)) {
                         SettingItem(
                             title = stringResource(Res.string.update_strip_title_latest),
                             subtitle = stringResource(Res.string.update_banner_version, update.version),
@@ -358,7 +340,7 @@ fun SettingScreen(
                 item(key = "categories") {
                     SettingsCategoryList(
                         viewModel = viewModel,
-                        sectionBackdrop = sectionBackdrop,
+                        translucentCards = settingsGlass,
                         onOpen = { navController.navigate(SettingsCategoryDestination(it.id)) },
                     )
                 }
@@ -369,7 +351,7 @@ fun SettingScreen(
                 SettingsAppearanceSection(
                     viewModel = viewModel,
                     sharedViewModel = sharedViewModel,
-                    sectionBackdrop = sectionBackdrop,
+                    translucentCards = settingsGlass,
                     onPickCustomColor = { showColorPickerDialog = true },
                 )
             }
@@ -379,7 +361,7 @@ fun SettingScreen(
                 SettingsAccountSection(
                     viewModel = viewModel,
                     sharedViewModel = sharedViewModel,
-                    sectionBackdrop = sectionBackdrop,
+                    translucentCards = settingsGlass,
                     onShowYouTubeAccounts = { showYouTubeAccountDialog = true },
                 )
             }
@@ -388,7 +370,7 @@ fun SettingScreen(
             item(key = "streaming") {
                 SettingsStreamingSection(
                     viewModel = viewModel,
-                    sectionBackdrop = sectionBackdrop,
+                    translucentCards = settingsGlass,
                 )
             }
         }
@@ -396,7 +378,7 @@ fun SettingScreen(
             item(key = "privacy") {
                 SettingsPrivacySection(
                     viewModel = viewModel,
-                    sectionBackdrop = sectionBackdrop,
+                    translucentCards = settingsGlass,
                 )
             }
         }
@@ -404,7 +386,7 @@ fun SettingScreen(
             item(key = "network") {
                 SettingsNetworkSection(
                     viewModel = viewModel,
-                    sectionBackdrop = sectionBackdrop,
+                    translucentCards = settingsGlass,
                 )
             }
         }
@@ -420,7 +402,7 @@ fun SettingScreen(
                 item(key = "audio") {
                     SettingsAudioSection(
                         viewModel = viewModel,
-                        sectionBackdrop = sectionBackdrop,
+                        translucentCards = settingsGlass,
                         onOpenEqualizer = { coroutineScope.launch { resultLauncher.launch() } },
                     )
                 }
@@ -430,7 +412,7 @@ fun SettingScreen(
             item(key = "playback") {
                 SettingsPlaybackSection(
                     viewModel = viewModel,
-                    sectionBackdrop = sectionBackdrop,
+                    translucentCards = settingsGlass,
                 )
             }
         }
@@ -438,7 +420,7 @@ fun SettingScreen(
             item(key = "crossfade_settings") {
                 SettingsCrossfadeSection(
                     viewModel = viewModel,
-                    sectionBackdrop = sectionBackdrop,
+                    translucentCards = settingsGlass,
                 )
             }
         }
@@ -446,7 +428,7 @@ fun SettingScreen(
             item(key = "lyrics") {
                 SettingsLyricsSection(
                     viewModel = viewModel,
-                    sectionBackdrop = sectionBackdrop,
+                    translucentCards = settingsGlass,
                 )
             }
         }
@@ -454,7 +436,7 @@ fun SettingScreen(
             item(key = "AI") {
                 SettingsAiSection(
                     viewModel = viewModel,
-                    sectionBackdrop = sectionBackdrop,
+                    translucentCards = settingsGlass,
                 )
             }
         }
@@ -462,7 +444,7 @@ fun SettingScreen(
             item(key = "sponsor_block") {
                 SettingsSponsorBlockSection(
                     viewModel = viewModel,
-                    sectionBackdrop = sectionBackdrop,
+                    translucentCards = settingsGlass,
                 )
             }
         }
@@ -471,7 +453,7 @@ fun SettingScreen(
                 item(key = "storage") {
                     SettingsStorageSection(
                         viewModel = viewModel,
-                        sectionBackdrop = sectionBackdrop,
+                        translucentCards = settingsGlass,
                     )
                 }
             }
@@ -480,7 +462,7 @@ fun SettingScreen(
             item(key = "backup") {
                 SettingsBackupSection(
                     viewModel = viewModel,
-                    sectionBackdrop = sectionBackdrop,
+                    translucentCards = settingsGlass,
                     onBackup = { coroutineScope.launch { backupLauncher.launch() } },
                     onRestore = { coroutineScope.launch { restoreLauncher.launch() } },
                     onImport = { coroutineScope.launch { importLauncher.launch() } },
@@ -493,7 +475,7 @@ fun SettingScreen(
                     viewModel = viewModel,
                     sharedViewModel = sharedViewModel,
                     navController = navController,
-                    sectionBackdrop = sectionBackdrop,
+                    translucentCards = settingsGlass,
                     onShowThirdPartyLibraries = { showThirdPartyLibraries = true },
                 )
             }
@@ -1066,39 +1048,50 @@ fun SettingScreen(
         }
     }
 
-    TopAppBar(
-        title = {
-            Text(
-                text =
-                    stringResource(
-                        category?.title ?: Res.string.settings,
-                    ),
-                style = typo().titleMedium,
-            )
-        },
-        navigationIcon = {
-            Box(Modifier.padding(horizontal = 5.dp)) {
-                RippleIconButton(
-                    SonoraIcons.ArrowBackIosNew,
-                    Modifier
-                        .size(32.dp),
-                    true,
-                    tint = MaterialTheme.colorScheme.onSurface,
-                ) {
-                    navController.navigateUp()
+    Box {
+        GlassPinnedBar(
+            backdrop = settingsBackdrop.takeIf { settingsGlass },
+            visible = { listState.canScrollBackward },
+            modifier = Modifier.matchParentSize(),
+        )
+        TopAppBar(
+            title = {
+                Text(
+                    text =
+                        stringResource(
+                            category?.title ?: Res.string.settings,
+                        ),
+                    style = typo().titleMedium,
+                )
+            },
+            navigationIcon = {
+                Box(Modifier.padding(horizontal = 5.dp)) {
+                    RippleIconButton(
+                        SonoraIcons.ArrowBackIosNew,
+                        Modifier
+                            .size(32.dp),
+                        true,
+                        tint = MaterialTheme.colorScheme.onSurface,
+                    ) {
+                        navController.navigateUp()
+                    }
                 }
-            }
-        },
-        modifier =
-            Modifier
-                .hazeEffect(hazeState, style = HazeMaterials.ultraThin()) {
-                    blurEnabled = true
+            },
+            modifier =
+                if (settingsGlass) {
+                    Modifier
+                } else {
+                    Modifier
+                        .hazeEffect(hazeState, style = HazeMaterials.ultraThin()) {
+                            blurEnabled = true
+                        }
                 },
-        colors =
-            TopAppBarDefaults.topAppBarColors(
-                containerColor = Color.Transparent,
-            ),
-    )
+            colors =
+                TopAppBarDefaults.topAppBarColors(
+                    containerColor = Color.Transparent,
+                ),
+        )
+    }
 }
 
 /**
@@ -1305,7 +1298,7 @@ internal val LocalSettingsSectionHeaders = compositionLocalOf { true }
  * rows were already padded.
  */
 @Composable
-internal fun SettingsSectionModifier(backdrop: PlatformBackdrop?): Modifier {
+internal fun SettingsSectionModifier(translucent: Boolean): Modifier {
     // No card while searching.
     //
     // A section cannot know whether any of its rows survived the query: SettingItem filters itself,
@@ -1317,16 +1310,9 @@ internal fun SettingsSectionModifier(backdrop: PlatformBackdrop?): Modifier {
     return Modifier
         .fillMaxWidth()
         .padding(vertical = 6.dp)
-        .then(
-            // Glass when the toggle is on, a solid container otherwise. Same card, same radius,
-            // same padding: only the material changes, which is the rule the nav bar now follows
-            // too. The backdrop arrives null when glass is off so there is nothing to sample.
-            if (backdrop != null) {
-                Modifier.liquidGlass(backdrop, SonoraShapes.Container, interactive = false)
-            } else {
-                Modifier
-                    .clip(SonoraShapes.Container)
-                    .background(MaterialTheme.colorScheme.surfaceContainer)
-            },
-        ).padding(horizontal = 16.dp, vertical = 8.dp)
+        .clip(SonoraShapes.Container)
+        // Never glass: a card is part of the page. With the glow behind the page the fill is a
+        // thin veil instead of the solid container, so the glow tints the card.
+        .background(if (translucent) glassPageCardFill() else MaterialTheme.colorScheme.surfaceContainer)
+        .padding(horizontal = 16.dp, vertical = 8.dp)
 }
