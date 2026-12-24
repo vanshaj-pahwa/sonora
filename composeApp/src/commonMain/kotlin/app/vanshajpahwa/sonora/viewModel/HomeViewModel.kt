@@ -8,8 +8,10 @@ import app.vanshajpahwa.domain.data.entities.ArtistEntity
 import app.vanshajpahwa.domain.data.entities.SongEntity
 import app.vanshajpahwa.domain.data.player.GenericMediaItem
 import app.vanshajpahwa.domain.data.model.browse.album.Track
+import app.vanshajpahwa.domain.data.model.browse.artist.ResultPlaylist
 import app.vanshajpahwa.domain.extension.now
 import app.vanshajpahwa.domain.data.model.home.HomeItem
+import app.vanshajpahwa.domain.data.model.home.chart.Chart
 import app.vanshajpahwa.domain.data.model.mood.Mood
 import app.vanshajpahwa.domain.manager.DataStoreManager
 import app.vanshajpahwa.domain.manager.DataStoreManager.Values.TRUE
@@ -75,6 +77,14 @@ private const val TOP_ARTIST_LIMIT = 10
 
 // Share of a play credited to a featured (not first listed) artist.
 private const val FEATURED_ARTIST_WEIGHT = 0.25
+
+/** With fewer Speed dial songs than this, Home shows its starter layout under Speed dial. */
+const val SPEED_DIAL_MIN_SONGS = 3
+
+private const val HISTORY_MOST_PLAYED = 1
+private const val HISTORY_LIKED = 2
+private const val HISTORY_RECENT = 4
+private const val HISTORY_ALL = HISTORY_MOST_PLAYED or HISTORY_LIKED or HISTORY_RECENT
 
 class HomeViewModel(
     private val dataStoreManager: DataStoreManager,
@@ -144,6 +154,57 @@ class HomeViewModel(
      */
     private val _recent: MutableStateFlow<List<SongEntity>> = MutableStateFlow(emptyList())
     val recent: StateFlow<List<SongEntity>> = _recent
+
+    // One bit per history query, set when it first answers, so an empty library can be told from
+    // one that has not been read yet.
+    private val historyAnswered = MutableStateFlow(0)
+
+    /**
+     * True once the library has been read and holds fewer than [SPEED_DIAL_MIN_SONGS] songs for
+     * Speed dial.
+     *
+     * Home then shows its starter layout: shortcut tiles in place of the Recently played row and
+     * the Downloaded card, and a chart row so there is music to tap while the history is this short.
+     */
+    private val _lowHistory = MutableStateFlow(false)
+    val lowHistory: StateFlow<Boolean> = _lowHistory
+
+    /** The chart playlists for the starter layout, with the region they were fetched for. */
+    data class HomeTopChart(
+        val region: String,
+        val playlists: List<ResultPlaylist>,
+    )
+
+    // Null until a chart has loaded, and after a request that failed or came back empty.
+    private val _topChart: MutableStateFlow<HomeTopChart?> = MutableStateFlow(null)
+    val topChart: StateFlow<HomeTopChart?> = _topChart
+    private var topChartJob: Job? = null
+
+    private fun loadTopChart(region: String) {
+        if (_topChart.value?.region == region) return
+        topChartJob?.cancel()
+        topChartJob =
+            viewModelScope.launch {
+                val chart = homeRepository.getChartData(region).firstOrNull()
+                val playlists =
+                    (chart as? Resource.Success<Chart>)
+                        ?.data
+                        ?.listChartItem
+                        .orEmpty()
+                        .flatMap { it.playlists }
+                        .distinctBy { it.id }
+                _topChart.value = if (playlists.isEmpty()) null else HomeTopChart(region, playlists)
+            }
+    }
+
+    private fun observeTopChart() {
+        viewModelScope.launch {
+            combine(_lowHistory, dataStoreManager.location) { low, location ->
+                if (low) supportedChartRegion(location) else null
+            }.distinctUntilChanged()
+                .collect { region -> if (region != null) loadTopChart(region) }
+        }
+    }
 
     /**
      * The track the resume card offers.
@@ -404,40 +465,20 @@ class HomeViewModel(
         }
     }
 
-    /**
-     * Signs out of YouTube.
-     *
-     * Mirrors SettingsViewModel.logOutAllYouTube for the account menu in the Home header, so the two
-     * routes leave the app in the same state rather than one clearing less than the other.
-     */
-    fun logOutYouTube() {
-        viewModelScope.launch {
-            dataStoreManager.putString("AccountName", "")
-            dataStoreManager.putString("AccountThumbUrl", "")
-            dataStoreManager.setLoggedIn(false)
-            dataStoreManager.setCookie("", null)
-            // Refetch, or Home is left showing "Can't connect" over a working connection.
-            //
-            // The feed in memory was fetched with the old cookie. Clearing it does not invalidate
-            // that list or trigger a reload, so the next request fails against the now stale
-            // credentials and homeData ends up empty, which is the same state the offline block keys
-            // on. The short delay lets the DataStore write land before the request reads it.
-            delay(500)
-            getHomeItemList(_params.value)
-        }
-    }
-
     private fun observeLocalLibrary() {
         rotateShelves()
         observePlaybackStart()
+        observeTopChart()
         viewModelScope.launch {
             songRepository.getMostPlayedSongs().collectLatest { songs ->
                 _mostPlayed.value = songs.sortedByDescending { it.totalPlayTime }
+                historyAnswered.update { it or HISTORY_MOST_PLAYED }
             }
         }
         viewModelScope.launch {
             songRepository.getLikedSongs().collectLatest { songs ->
                 _liked.value = songs
+                historyAnswered.update { it or HISTORY_LIKED }
             }
         }
         viewModelScope.launch {
@@ -450,16 +491,20 @@ class HomeViewModel(
             // so counting rows here reported an album browsed once as songs recently listened to.
             songRepository.getRecentSongsAsFlow(50).collectLatest { songs ->
                 _recent.value = songs
+                historyAnswered.update { it or HISTORY_RECENT }
             }
         }
         viewModelScope.launch {
             // Waits for real content before asking YouTube for anything: on a fresh install both
             // lists are empty and there is nothing to be "more like".
-            combine(_mostPlayed, _recent, _liked) { played, recent, liked ->
+            combine(_mostPlayed, _recent, _liked, historyAnswered) { played, recent, liked, answered ->
                 // Alternating keeps both the long term favourites and what was on yesterday near the
                 // top. Liked songs top it up on a fresh install where little has been played yet.
-                interleave(played, recent) + liked
-            }.collect { pool -> refreshSpeedDial(pool) }
+                (interleave(played, recent) + liked) to (answered == HISTORY_ALL)
+            }.collect { (pool, answered) ->
+                refreshSpeedDial(pool)
+                _lowHistory.value = answered && _speedDial.value.size < SPEED_DIAL_MIN_SONGS
+            }
         }
         viewModelScope.launch {
             combine(_mostPlayed, _liked, _topArtists) { played, liked, artists ->
@@ -593,6 +638,7 @@ class HomeViewModel(
                 HomeLocalSection.SpeedDial -> speedDial.value
                 HomeLocalSection.Liked -> liked.value
                 HomeLocalSection.Downloaded -> downloaded.value
+                HomeLocalSection.Recent -> recent.value
                 // The song to resume, then everything else recently played behind it. A queue of
                 // one ends the moment that song does, so resuming used to buy a single track and
                 // silence. The endless queue would rescue it, but only after a round trip, and
@@ -783,6 +829,8 @@ class HomeViewModel(
                     ?: SUPPORTED_LANGUAGE.codes.first()
             }
         regionCode = runBlocking { dataStoreManager.location.first() }
+        // A refresh is also the retry for a chart row that failed to load.
+        if (_lowHistory.value) loadTopChart(supportedChartRegion(regionCode))
         homeJob?.cancel()
         homeJob =
             viewModelScope.launch {
@@ -953,6 +1001,7 @@ enum class HomeLocalSection(
     SpeedDial("Speed dial"),
     Liked("Liked"),
     Downloaded("Offline"),
+    Recent("Recently played"),
 }
 
 private fun <T> interleave(

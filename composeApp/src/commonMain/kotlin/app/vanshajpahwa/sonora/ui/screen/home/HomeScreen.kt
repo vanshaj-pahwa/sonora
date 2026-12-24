@@ -12,7 +12,6 @@ import app.vanshajpahwa.sonora.ui.component.GlassPromoStrip
 import app.vanshajpahwa.sonora.ui.component.ConnectionBanner
 import app.vanshajpahwa.sonora.viewModel.RemoteFeedHealth
 import app.vanshajpahwa.sonora.viewModel.ConnectionStatus
-import androidx.compose.animation.AnimatedContent
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -22,7 +21,6 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
@@ -39,11 +37,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -61,15 +56,11 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -77,7 +68,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -118,9 +108,9 @@ import app.vanshajpahwa.domain.utils.toSongEntity
 import app.vanshajpahwa.domain.utils.toTrack
 import app.vanshajpahwa.logger.Logger
 import app.vanshajpahwa.sonora.ui.component.rememberHolderPainter
+import app.vanshajpahwa.sonora.extension.barExpandedFlow
 import app.vanshajpahwa.sonora.extension.angledGradientBackground
 import app.vanshajpahwa.sonora.extension.artworkScrimBrush
-import app.vanshajpahwa.sonora.extension.isScrollingUp
 import app.vanshajpahwa.sonora.extension.rgbFactor
 import app.vanshajpahwa.sonora.ui.component.CenterLoadingBox
 import app.vanshajpahwa.sonora.expect.ui.rememberBackdrop
@@ -151,9 +141,7 @@ import app.vanshajpahwa.sonora.ui.component.NowPlayingBottomSheet
 import app.vanshajpahwa.sonora.ui.component.QuickPicksItem
 import app.vanshajpahwa.sonora.ui.component.RippleIconButton
 import app.vanshajpahwa.sonora.ui.icon.History
-import app.vanshajpahwa.sonora.ui.icon.Settings
 import app.vanshajpahwa.sonora.ui.icon.Close
-import app.vanshajpahwa.sonora.ui.icon.Search
 import app.vanshajpahwa.sonora.ui.icon.DownloadForOffline
 import app.vanshajpahwa.sonora.ui.icon.Favorite
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
@@ -168,7 +156,6 @@ import app.vanshajpahwa.sonora.ui.navigation.destination.list.PlaylistDestinatio
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.MoreLikeDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.login.LoginDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.home.LocalFilesDestination
-import app.vanshajpahwa.sonora.ui.navigation.destination.search.SearchDestination
 import app.vanshajpahwa.sonora.ui.theme.typo
 import app.vanshajpahwa.sonora.viewModel.HomeLocalSection
 import app.vanshajpahwa.sonora.viewModel.HomeViewModel
@@ -226,8 +213,6 @@ import app.vanshajpahwa.sonora.resources.n_play
 import org.jetbrains.compose.resources.pluralStringResource
 import app.vanshajpahwa.sonora.resources.while_youre_offline
 import app.vanshajpahwa.sonora.resources.local_files_subtitle
-import app.vanshajpahwa.sonora.resources.log_out
-import app.vanshajpahwa.sonora.resources.settings
 import app.vanshajpahwa.sonora.resources.local_files
 import app.vanshajpahwa.sonora.resources.more_like
 import app.vanshajpahwa.sonora.resources.greeting_with_name
@@ -245,7 +230,6 @@ import app.vanshajpahwa.sonora.resources.speed_dial
 import app.vanshajpahwa.sonora.resources.shuffle
 import app.vanshajpahwa.sonora.resources.let_s_pick_a_playlist_for_you
 import app.vanshajpahwa.sonora.resources.let_s_start_with_a_radio
-import app.vanshajpahwa.sonora.resources.log_in_warning
 import app.vanshajpahwa.sonora.resources.party
 import app.vanshajpahwa.sonora.resources.quick_picks
 import app.vanshajpahwa.sonora.resources.relax
@@ -254,6 +238,29 @@ import app.vanshajpahwa.sonora.resources.sad
 import app.vanshajpahwa.sonora.resources.sleep
 import app.vanshajpahwa.sonora.resources.welcome_back
 import app.vanshajpahwa.sonora.resources.workout
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.Dp
+import app.vanshajpahwa.common.CHART_SUPPORTED_COUNTRY
+import app.vanshajpahwa.sonora.resources.home_jump_back_in
+import app.vanshajpahwa.sonora.resources.home_listen_again_shelf
+import app.vanshajpahwa.sonora.resources.home_sign_in_prompt
+import app.vanshajpahwa.sonora.resources.home_top_in_region
+import app.vanshajpahwa.sonora.resources.home_top_worldwide
+import app.vanshajpahwa.sonora.resources.mono
+import app.vanshajpahwa.sonora.resources.notification
+import app.vanshajpahwa.sonora.ui.component.AccountSettingsButton
+import app.vanshajpahwa.sonora.ui.component.HomeJumpTile
+import app.vanshajpahwa.sonora.ui.icon.Download
+import app.vanshajpahwa.sonora.ui.icon.Notifications
+import app.vanshajpahwa.sonora.viewModel.SPEED_DIAL_MIN_SONGS
+import app.vanshajpahwa.sonora.ui.navigation.destination.home.ChartsDestination
+import app.vanshajpahwa.sonora.ui.navigation.destination.home.NotificationDestination
+import app.vanshajpahwa.sonora.viewModel.ChartsViewModel
 
 // DataStore key for blog-promo one-shot dialog. Bump the suffix (v2, v3, …) to re-promote.
 
@@ -272,6 +279,13 @@ private val listOfHomeChip =
         Res.string.focus,
     )
 
+// Header heights below the status bar: the wordmark with its greeting, and the slim pinned bar.
+private val HomeHeaderExpandedHeight = 64.dp
+private val HomeHeaderCollapsedHeight = 52.dp
+
+// Cards in the Recently played row. The full list is behind "See all".
+private const val RECENT_ROW_COUNT = 20
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalHazeMaterialsApi::class)
 @ExperimentalFoundationApi
 @Composable
@@ -285,7 +299,6 @@ fun HomeScreen(
 ) {
     val coroutineScope = rememberCoroutineScope()
     val scrollState = rememberLazyListState()
-    val isScrollingUp by scrollState.isScrollingUp()
     val accountInfo by viewModel.accountInfo.collectAsStateWithLifecycle()
     val homeData by viewModel.homeItemList.collectAsStateWithLifecycle()
     val newRelease by viewModel.newRelease.collectAsStateWithLifecycle()
@@ -310,9 +323,7 @@ fun HomeScreen(
     val resumePositionMs by viewModel.resumePositionMs.collectAsStateWithLifecycle()
     val hasPlayedThisSession by viewModel.hasPlayedThisSession.collectAsStateWithLifecycle()
 
-    // Quick picks is lifted out of the feed and rendered as Discover's first item, above the mood
-    // chips. Sorting it to the front of the same list was not enough: the chips live in the Discover
-    // header item, so a sorted shelf still landed underneath them.
+    // Quick picks is lifted out of the feed and rendered as Discover's first item.
     //
     // It stays inside Discover rather than going above the local block, so the part of Home that
     // paints instantly and works offline never shifts, and a slow or signed out start leaves no gap
@@ -336,9 +347,19 @@ fun HomeScreen(
         remember(homeData, isQuickPicks) {
             homeData.firstOrNull { isQuickPicks(it.title) }
         }
-    val feedWithoutQuickPicks =
-        remember(homeData, isQuickPicks) {
-            homeData.filterNot { isQuickPicks(it.title) }
+    // YouTube's "Listen again" shelf is drawn right after Speed dial, so it is taken out of the feed
+    // as well. Matched by title like Quick picks; signed out, or in a language where the title
+    // differs, there is no match and the feed keeps its order.
+    val listenAgainTitle = stringResource(Res.string.home_listen_again_shelf)
+    val listenAgainItem =
+        remember(homeData, listenAgainTitle) {
+            homeData.firstOrNull {
+                it.title.trim().equals(listenAgainTitle.trim(), ignoreCase = true) && it.contents.isNotEmpty()
+            }
+        }
+    val feedShelves =
+        remember(homeData, isQuickPicks, listenAgainItem) {
+            homeData.filterNot { isQuickPicks(it.title) || it === listenAgainItem }
         }
     val topArtists by viewModel.topArtists.collectAsStateWithLifecycle()
     val topArtistPlays by viewModel.topArtistPlays.collectAsStateWithLifecycle()
@@ -350,6 +371,19 @@ fun HomeScreen(
     // remember keyed on the list would reorder the grid under the user mid-listen.
     val speedDial by viewModel.speedDial.collectAsStateWithLifecycle()
     val hasLocalContent = resumeSong != null || speedDial.isNotEmpty() || downloaded.isNotEmpty()
+
+    // With only a song or two played, the Recently played row and the Downloaded card would repeat
+    // what Speed dial already shows. They shrink to shortcut tiles, a chart row follows, and the
+    // new release shelves sit under the local block instead of closing the page. While the history
+    // is still being read neither form is settled, so neither is drawn.
+    val lowHistory by viewModel.lowHistory.collectAsStateWithLifecycle()
+    val fullLayout = speedDial.size >= SPEED_DIAL_MIN_SONGS
+    val starterLayout = lowHistory && !fullLayout
+    val topChart by viewModel.topChart.collectAsStateWithLifecycle()
+
+    // The feed's mood filter. Kept while a mood is selected even if that mood returns nothing, so
+    // there is always a way back to All.
+    val showMoodChips = homeData.isNotEmpty() || params != null
 
     // The song menu for the local sections above the feed; the feed shelves carry their own.
     var menuSong by remember { mutableStateOf<SongEntity?>(null) }
@@ -400,9 +434,16 @@ fun HomeScreen(
         }
     }
 
-    var topAppBarHeightPx by rememberSaveable {
-        mutableIntStateOf(0)
+    // The header is drawn over the list. It is full height at the top of the page and a slim bar
+    // once the list has moved at all. The list always reserves the full height, so collapsing the
+    // header never moves the content under it.
+    val headerCollapsed by remember(scrollState) {
+        derivedStateOf {
+            scrollState.firstVisibleItemIndex > 0 || scrollState.firstVisibleItemScrollOffset > 0
+        }
     }
+    val headerHeight =
+        WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + HomeHeaderExpandedHeight
 
     val hazeState =
         rememberHazeState(
@@ -410,10 +451,7 @@ fun HomeScreen(
         )
 
     LaunchedEffect(scrollState) {
-        // Direction is read inside the flow so the bar returns on the first upward movement,
-        // not only once a different item reaches the top of the list.
-        snapshotFlow { scrollState.firstVisibleItemIndex <= 1 || isScrollingUp }
-            .collect { onScrolling.invoke(it) }
+        scrollState.barExpandedFlow().collect { onScrolling.invoke(it) }
     }
 
     val onRefresh: () -> Unit = {
@@ -493,12 +531,7 @@ fun HomeScreen(
                     modifier =
                         Modifier
                             .align(Alignment.TopCenter)
-                            .padding(
-                                top =
-                                    with(LocalDensity.current) {
-                                        topAppBarHeightPx.toDp()
-                                    },
-                            ),
+                            .padding(top = headerHeight),
                     containerColor = PullToRefreshDefaults.indicatorContainerColor,
                     color = PullToRefreshDefaults.indicatorColor,
                     maxDistance = PullToRefreshDefaults.PositionalThreshold,
@@ -579,13 +612,9 @@ fun HomeScreen(
                                     }
                                 }
                                 Column {
-                                    Spacer(
-                                        Modifier.height(
-                                            with(LocalDensity.current) { topAppBarHeightPx.toDp() },
-                                        ),
-                                    )
+                                    Spacer(Modifier.height(headerHeight))
                                     Spacer(Modifier.height(8.dp))
-                                    HomeUpdateSlot(sharedViewModel)
+                                    HomeUpdateSlot(sharedViewModel, glassBackdrop)
                                     HomeGlassSlot(sharedViewModel, glassBackdrop)
                                     HomeConnectionSlot()
                                     if (shouldShowLogInAlert && !logInNoteDismissed) {
@@ -599,6 +628,24 @@ fun HomeScreen(
                                             )
                                         }
                                         Spacer(Modifier.height(16.dp))
+                                    }
+                                    // Under the banners and above everything playable. The feed
+                                    // arrives after the local sections have painted, so the row
+                                    // opens with a size change instead of snapping them down.
+                                    AnimatedVisibility(
+                                        visible = showMoodChips,
+                                        enter = fadeIn() + expandVertically(),
+                                        exit = fadeOut() + shrinkVertically(),
+                                    ) {
+                                        Column {
+                                            HomeMoodChips(
+                                                params = params,
+                                                loading = loading,
+                                                chipRowState = chipRowState,
+                                                viewModel = viewModel,
+                                            )
+                                            Spacer(Modifier.height(8.dp))
+                                        }
                                     }
                                     // Shown until the first play of the session, then retired. See
                                     // hasPlayedThisSession for why this is not keyed on "a track is
@@ -665,78 +712,175 @@ fun HomeScreen(
                                         }
                                         Spacer(Modifier.height(26.dp))
                                     }
+                                    if (starterLayout) {
+                                        val downloadedLabel = stringResource(Res.string.downloaded)
+                                        val recentLabel = stringResource(Res.string.recently_played)
+                                        val tiles =
+                                            buildList<HomeJumpEntry> {
+                                                if (downloaded.isNotEmpty()) {
+                                                    add(
+                                                        HomeJumpEntry(
+                                                            label = downloadedLabel,
+                                                            icon = SonoraIcons.Download,
+                                                            onClick = {
+                                                                navController.navigate(
+                                                                    LibraryDynamicPlaylistDestination(
+                                                                        type = LibraryDynamicPlaylistType.Downloaded.toStringParams(),
+                                                                    ),
+                                                                )
+                                                            },
+                                                        ),
+                                                    )
+                                                }
+                                                if (recent.isNotEmpty()) {
+                                                    add(
+                                                        HomeJumpEntry(
+                                                            label = recentLabel,
+                                                            icon = SonoraIcons.History,
+                                                            onClick = { navController.navigate(RecentlySongsDestination) },
+                                                        ),
+                                                    )
+                                                }
+                                            }
+                                        if (tiles.isNotEmpty()) {
+                                            HomeJumpBackIn(tiles)
+                                            Spacer(Modifier.height(26.dp))
+                                        }
+                                    }
+                                    listenAgainItem?.let { shelf ->
+                                        HomeItem(
+                                            navController = navController,
+                                            data = shelf,
+                                        )
+                                        Spacer(Modifier.height(26.dp))
+                                    }
                                     // Fewer than three is not yet a ranking, so the section waits until there is one.
                                     if (topArtists.size >= 3) {
                                         HomeSectionHeader(title = stringResource(Res.string.your_top_artists))
                                         Spacer(Modifier.height(12.dp))
-                                        Row(
-                                            modifier =
-                                                Modifier
-                                                    .fillMaxWidth()
-                                                    .horizontalScroll(rememberScrollState())
-                                                    .padding(horizontal = HomeGutter),
-                                            horizontalArrangement = Arrangement.spacedBy(16.dp),
-                                        ) {
-                                            topArtists.take(10).forEach { artist ->
-                                                HomeArtistBubble(
-                                                    name = artist.name,
-                                                    thumbnail = artist.thumbnails,
-                                                    subtitle =
-                                                        topArtistPlays[artist.channelId]
-                                                            ?.takeIf { it > 0 }
-                                                            ?.let { pluralStringResource(Res.plurals.n_play, it, it) },
-                                                    onClick = {
-                                                        navController.navigate(
-                                                            ArtistDestination(channelId = artist.channelId),
-                                                        )
-                                                    },
-                                                )
+                                        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                                            val spacing = 16.dp
+                                            // Three portraits and part of a fourth.
+                                            val bubbleSize = peekingItemWidth(maxWidth, spacing, visible = 3.4f, max = 144.dp)
+                                            Row(
+                                                modifier =
+                                                    Modifier
+                                                        .fillMaxWidth()
+                                                        .horizontalScroll(rememberScrollState())
+                                                        .padding(horizontal = HomeGutter),
+                                                horizontalArrangement = Arrangement.spacedBy(spacing),
+                                            ) {
+                                                topArtists.take(10).forEach { artist ->
+                                                    HomeArtistBubble(
+                                                        name = artist.name,
+                                                        thumbnail = artist.thumbnails,
+                                                        subtitle =
+                                                            topArtistPlays[artist.channelId]
+                                                                ?.takeIf { it > 0 }
+                                                                ?.let { pluralStringResource(Res.plurals.n_play, it, it) },
+                                                        size = bubbleSize,
+                                                        onClick = {
+                                                            navController.navigate(
+                                                                ArtistDestination(channelId = artist.channelId),
+                                                            )
+                                                        },
+                                                    )
+                                                }
                                             }
                                         }
                                         Spacer(Modifier.height(26.dp))
                                     }
-                                    // Local first: these open on the device with no network, so they sit in
-                                    // the local block above anything from YouTube. A card appears only when
-                                    // its list has something, and a lone card turns wide to fill the row.
-                                    if (downloaded.isNotEmpty() || recent.isNotEmpty()) {
-                                        val alone = downloaded.isEmpty() || recent.isEmpty()
-                                        Row(
+                                    // In the starter layout Downloaded and Recently played are tiles
+                                    // in the grid above, so neither is drawn again here.
+                                    val showRecentRow = recent.isNotEmpty() && fullLayout
+                                    val showDownloadedCard = downloaded.isNotEmpty() && fullLayout
+                                    if (showRecentRow) {
+                                        HomeSectionHeader(
+                                            title = stringResource(Res.string.recently_played),
+                                            actionLabel = stringResource(Res.string.see_all),
+                                            onAction = { navController.navigate(RecentlySongsDestination) },
+                                        )
+                                        Spacer(Modifier.height(12.dp))
+                                        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                                            val spacing = 12.dp
+                                            val cardWidth = peekingItemWidth(maxWidth, spacing, visible = 3.5f, max = 160.dp)
+                                            LazyRow(
+                                                contentPadding = PaddingValues(horizontal = HomeGutter),
+                                                horizontalArrangement = Arrangement.spacedBy(spacing),
+                                            ) {
+                                                items(recent.take(RECENT_ROW_COUNT), key = { it.videoId }) { song ->
+                                                    HomeTrackCard(
+                                                        title = song.title,
+                                                        subtitle = null,
+                                                        thumbnail = song.thumbnails,
+                                                        modifier = Modifier.width(cardWidth),
+                                                        isPlaying = song.videoId == nowPlayingVideoId,
+                                                        onPlay = {
+                                                            viewModel.playLocal(song.videoId, HomeLocalSection.Recent)
+                                                        },
+                                                        onLongClick = { menuSong = song },
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        if (showDownloadedCard) Spacer(Modifier.height(26.dp))
+                                    }
+                                    // Opens on the device with no network, so it sits in the local
+                                    // block above anything from YouTube.
+                                    if (showDownloadedCard) {
+                                        HomeCollageCard(
+                                            label = stringResource(Res.string.downloaded),
+                                            count = downloaded.size,
+                                            icon = SonoraIcons.DownloadForOffline,
+                                            thumbnails = downloaded.map { it.thumbnails },
+                                            wide = true,
+                                            glass = useGlass,
                                             modifier = Modifier.fillMaxWidth().padding(horizontal = HomeGutter),
-                                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                            onClick = {
+                                                navController.navigate(
+                                                    LibraryDynamicPlaylistDestination(
+                                                        type = LibraryDynamicPlaylistType.Downloaded.toStringParams(),
+                                                    ),
+                                                )
+                                            },
+                                        )
+                                    }
+                                    val chart = topChart
+                                    if (starterLayout && chart != null) {
+                                        HomeSectionHeader(
+                                            title = topChartTitle(chart.region),
+                                            actionLabel = stringResource(Res.string.see_all),
+                                            onAction = { navController.navigate(ChartsDestination) },
+                                        )
+                                        Spacer(Modifier.height(12.dp))
+                                        LazyRow(
+                                            // Each card carries 8dp of its own, which brings the first one to the gutter.
+                                            contentPadding = PaddingValues(horizontal = HomeGutter - 8.dp),
                                         ) {
-                                            if (downloaded.isNotEmpty()) {
-                                                HomeCollageCard(
-                                                    label = stringResource(Res.string.downloaded),
-                                                    count = downloaded.size,
-                                                    icon = SonoraIcons.DownloadForOffline,
-                                                    thumbnails = downloaded.map { it.thumbnails },
-                                                    wide = alone,
-                                                    glass = useGlass,
-                                                    modifier = Modifier.weight(1f),
+                                            items(chart.playlists, key = { it.id }) { playlist ->
+                                                HomeItemContentPlaylist(
                                                     onClick = {
                                                         navController.navigate(
-                                                            LibraryDynamicPlaylistDestination(
-                                                                type = LibraryDynamicPlaylistType.Downloaded.toStringParams(),
+                                                            PlaylistDestination(
+                                                                playlistId = playlist.id,
+                                                                isYourYouTubePlaylist = false,
                                                             ),
                                                         )
                                                     },
-                                                )
-                                            }
-                                            if (recent.isNotEmpty()) {
-                                                HomeCollageCard(
-                                                    label = stringResource(Res.string.recently_played),
-                                                    count = recent.size,
-                                                    icon = SonoraIcons.History,
-                                                    thumbnails = recent.map { it.thumbnails },
-                                                    wide = alone,
-                                                    glass = useGlass,
-                                                    modifier = Modifier.weight(1f),
-                                                    onClick = { navController.navigate(RecentlySongsDestination) },
+                                                    data = playlist,
                                                 )
                                             }
                                         }
                                     }
                                 }
+                            }
+                        }
+                        if (starterLayout) {
+                            items(newRelease, key = { it.hashCode() }) {
+                                HomeItem(
+                                    navController = navController,
+                                    data = it,
+                                )
                             }
                         }
                         // Recommendations seeded from what the user plays, not from the remote feed.
@@ -788,18 +932,10 @@ fun HomeScreen(
                         }
                         if (homeData.isNotEmpty()) {
                             item(key = "discover_header") {
-                                Column {
-                                    HomeSectionHeader(title = stringResource(Res.string.discover))
-                                    HomeMoodChips(
-                                        params = params,
-                                        loading = loading,
-                                        chipRowState = chipRowState,
-                                        viewModel = viewModel,
-                                    )
-                                }
+                                HomeSectionHeader(title = stringResource(Res.string.discover))
                             }
                             // Absent when signed out, offline, or simply not returned. No item is
-                            // emitted then, so Discover starts with the chips and leaves no gap.
+                            // emitted then, so Discover goes straight to its shelves and leaves no gap.
                             quickPicksItem?.let { picks ->
                                 item(key = "quick_picks") {
                                     Box(modifier = Modifier.padding(horizontal = 16.dp)) {
@@ -824,7 +960,7 @@ fun HomeScreen(
                             }
 
                         }
-                        itemsIndexed(feedWithoutQuickPicks, key = { _, item ->
+                        itemsIndexed(feedShelves, key = { _, item ->
                             item.hashCode().toString() + (mainHomeThumbnail ?: "nothumb")
                         }) { _, item ->
                             Column {
@@ -834,7 +970,7 @@ fun HomeScreen(
                                 // who had just signed out.
                                 if (!accountInfo?.first.isNullOrBlank() &&
                                     accountShow &&
-                                    item == feedWithoutQuickPicks.firstOrNull()
+                                    item == feedShelves.firstOrNull()
                                 ) {
                                     Box(Modifier.padding(horizontal = HomeGutter)) {
                                         AccountLayout(
@@ -859,7 +995,7 @@ fun HomeScreen(
                                     HomeSectionHeader(title = stringResource(Res.string.while_youre_offline))
                                     Spacer(Modifier.height(12.dp))
                                     // Local files only. Downloaded is deliberately NOT repeated here:
-                                    // the shortcut row above always carries it, online and offline, so
+                                    // the local block above always carries it, online and offline, so
                                     // adding it again put the same destination on screen twice a few
                                     // hundred pixels apart. Local files is the one entry point that is
                                     // genuinely specific to being offline, so it takes the full width.
@@ -887,7 +1023,8 @@ fun HomeScreen(
                                 )
                             }
                         }
-                        if (homeListState == ListState.PAGINATION_EXHAUST) {
+                        // The starter layout has already drawn these under its chart row.
+                        if (homeListState == ListState.PAGINATION_EXHAUST && !starterLayout) {
                             items(newRelease, key = { it.hashCode() }) {
                                 AnimatedVisibility(
                                     visible = newRelease.isNotEmpty(),
@@ -905,78 +1042,43 @@ fun HomeScreen(
                     }
                 } else {
                     Column {
-                        Spacer(
-                            Modifier.height(
-                                with(LocalDensity.current) {
-                                    topAppBarHeightPx.toDp()
-                                },
-                            ),
-                        )
+                        Spacer(Modifier.height(headerHeight))
                         HomeShimmer()
                     }
                 }
             }
         }
-        AnimatedContent(
-            targetState = scrollState.firstVisibleItemIndex == 0 && scrollState.firstVisibleItemScrollOffset == 0,
-            transitionSpec = {
-                fadeIn(tween(300)).togetherWith(fadeOut(tween(300)))
-            },
-        ) { target ->
-            Column(
-                modifier =
-                    Modifier
-                        .align(Alignment.TopCenter)
-                        .then(
-                            if (target) {
-                                Modifier.background(Color.Transparent)
-                            } else {
-                                Modifier
-                                    .hazeEffect(hazeState, style = HazeMaterials.ultraThin()) {
-                                        blurEnabled = true
-                                    }
-                            },
-                        ).onGloballyPositioned { coordinates ->
-                            topAppBarHeightPx = coordinates.size.height
-                        },
+        Box(modifier = Modifier.align(Alignment.TopCenter)) {
+            // The blur belongs to the collapsed bar only. At the top of the page the header sits
+            // clear over the artwork wash.
+            AnimatedVisibility(
+                visible = headerCollapsed,
+                modifier = Modifier.matchParentSize(),
+                enter = fadeIn(tween(300)),
+                exit = fadeOut(tween(300)),
             ) {
-                AnimatedVisibility(
-                    visible = isScrollingUp,
-                    enter = fadeIn() + expandVertically(),
-                    exit = fadeOut() + shrinkVertically(),
-                ) {
-                    HomeTopAppBar(
-                        navController = navController,
-                        accountName = accountInfo?.first,
-                        avatarUrl = accountInfo?.second,
-                        onLogOut = { viewModel.logOutYouTube() },
-                    )
-                }
-                AnimatedVisibility(
-                    visible = !isScrollingUp,
-                    enter = fadeIn() + expandVertically(),
-                    exit = fadeOut() + shrinkVertically(),
-                ) {
-                    Spacer(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .windowInsetsPadding(
-                                    WindowInsets.statusBars,
-                                ),
-                    )
-                }
+                Box(
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .hazeEffect(hazeState, style = HazeMaterials.ultraThin()) {
+                                blurEnabled = true
+                            },
+                )
             }
+            HomeTopAppBar(
+                navController = navController,
+                accountName = accountInfo?.first,
+                avatarUrl = accountInfo?.second,
+                collapsed = headerCollapsed,
+            )
         }
     }
 }
 
 /**
- * YouTube's mood filter for the Discover feed.
- *
- * It sits with the feed it filters rather than pinned above the whole screen. Pinning it there made
- * sense while Home was nothing but that feed; now that the top of Home is local content, a mood
- * filter floating over the resume card was controlling something the user could not even see.
+ * YouTube's mood filter for the Discover feed. It only changes which shelves the feed returns; the
+ * local sections are not affected.
  */
 @Composable
 private fun HomeMoodChips(
@@ -1031,15 +1133,18 @@ private fun HomeMoodChips(
         }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * The Home header: the wordmark over a greeting at the top of the page, and the logo mark alone
+ * once [collapsed]. The actions on the right stay where they are in both states. Only the left side
+ * changes: the wordmark and the mark fade into each other in one spot, never side by side.
+ */
 @Composable
 fun HomeTopAppBar(
     navController: NavController,
     accountName: String? = null,
     avatarUrl: String? = null,
-    onLogOut: () -> Unit = {},
+    collapsed: Boolean = false,
 ) {
-    var showAccountMenu by remember { mutableStateOf(false) }
     // Buckets shifted from the original 6/13/18/0 split so they match how people actually describe
     // the day: morning ends at noon, evening starts at 5, and anything from 10pm is late night.
     val hour = remember { now().time.hour }
@@ -1055,9 +1160,9 @@ fun HomeTopAppBar(
     // The greeting is the second line only; the name is what personalises it, so with no account
     // signed in this falls back to the bare time of day rather than an empty line.
     //
-    // First name only. A greeting is the one place an app speaks to someone the way a person would,
-    // and nobody says the surname out loud. It also keeps the line short enough to survive the row
-    // it shares with two icons, which a long full name does not.
+    // First name only, written as the account has it. A greeting is the one place an app speaks to
+    // someone the way a person would, and nobody says the surname out loud. It also keeps the line
+    // short enough to survive the row it shares with three icons, which a long full name does not.
     val firstName =
         remember(accountName) {
             accountName?.trim()?.substringBefore(' ')?.takeIf { it.isNotBlank() }
@@ -1068,96 +1173,76 @@ fun HomeTopAppBar(
         } else {
             greeting
         }
-    // Wordmark with the greeting beneath it, then search and settings on the right.
-    //
-    // This used to be the app name over a time of day greeting, with notifications, history and
-    // settings beside it. That is a whole row of screen height on the screen the app opens to, and
-    // none of it is something you can play. History now has a tile in the local section below, and
-    // settings moved into the overflow, leaving search as the only action that belongs at this level.
-    TopAppBar(
-        windowInsets =
-            TopAppBarDefaults.windowInsets.exclude(
-                TopAppBarDefaults.windowInsets.only(WindowInsetsSides.Start),
-            ),
-        title = {
-            Column(modifier = Modifier.padding(start = 4.dp)) {
-                Text(
-                    text = stringResource(Res.string.app_name),
-                    style = typo().titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onBackground,
-                    maxLines = 1,
-                )
-                Text(
-                    text = title,
-                    style = typo().bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        },
-        actions = {
-            // Favourites moved up from the card row. The gear became the avatar rather than a third
-            // icon beside it: three actions plus a greeting is more than this row can hold, and the
-            // account menu needs somewhere to live anyway.
-            RippleIconButton(imageVector = SonoraIcons.Favorite, tint = MaterialTheme.colorScheme.onBackground) {
-                navController.navigate(
-                    LibraryDynamicPlaylistDestination(
-                        type = LibraryDynamicPlaylistType.Favorite.toStringParams(),
-                    ),
-                )
-            }
-            RippleIconButton(imageVector = SonoraIcons.Search, tint = MaterialTheme.colorScheme.onBackground) {
-                navController.navigate(SearchDestination)
-            }
-            Box {
-                if (avatarUrl.isNullOrBlank()) {
-                    // Signed out: no picture to show and nothing to sign out of, so the gear stays
-                    // and goes straight to Settings rather than opening a menu with one item.
-                    RippleIconButton(imageVector = SonoraIcons.Settings, tint = MaterialTheme.colorScheme.onBackground) {
-                        navController.navigate(SettingsDestination)
-                    }
-                } else {
-                    AsyncImage(
-                        model = avatarUrl,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        placeholder = rememberHolderPainter(),
-                        error = rememberHolderPainter(),
-                        modifier =
-                            Modifier
-                                .padding(horizontal = 8.dp)
-                                .size(32.dp)
-                                .clip(CircleShape)
-                                .clickable { showAccountMenu = true },
-                    )
-                }
-                DropdownMenu(
-                    expanded = showAccountMenu,
-                    onDismissRequest = { showAccountMenu = false },
-                ) {
-                    DropdownMenuItem(
-                        text = { Text(text = stringResource(Res.string.settings), style = typo().bodyMedium) },
-                        onClick = {
-                            showAccountMenu = false
-                            navController.navigate(SettingsDestination)
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(text = stringResource(Res.string.log_out), style = typo().bodyMedium) },
-                        onClick = {
-                            showAccountMenu = false
-                            onLogOut()
-                        },
-                    )
-                }
-            }
-        },
-        colors =
-            TopAppBarDefaults.topAppBarColors(
-                containerColor = Color.Transparent,
-            ),
+    val barHeight by animateDpAsState(
+        targetValue = if (collapsed) HomeHeaderCollapsedHeight else HomeHeaderExpandedHeight,
+        animationSpec = tween(300),
+        label = "homeHeaderHeight",
     )
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.statusBars)
+                .height(barHeight)
+                .padding(end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Crossfade(
+            targetState = collapsed,
+            modifier = Modifier.weight(1f).fillMaxHeight(),
+            animationSpec = tween(300),
+            label = "homeHeaderLead",
+        ) { isCollapsed ->
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                if (isCollapsed) {
+                    // The bars fill a little over half of the drawable's width, so this inset puts
+                    // their left edge on the line the wordmark starts from.
+                    Icon(
+                        painter = painterResource(Res.drawable.mono),
+                        contentDescription = stringResource(Res.string.app_name),
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(start = 10.dp).size(48.dp),
+                    )
+                } else {
+                    Column(modifier = Modifier.padding(start = 20.dp)) {
+                        Text(
+                            text = stringResource(Res.string.app_name),
+                            style = typo().titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onBackground,
+                            maxLines = 1,
+                        )
+                        Text(
+                            text = title,
+                            style = typo().bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        }
+        RippleIconButton(
+            imageVector = SonoraIcons.Notifications,
+            tint = MaterialTheme.colorScheme.onBackground,
+            contentDescription = stringResource(Res.string.notification),
+        ) {
+            navController.navigate(NotificationDestination)
+        }
+        RippleIconButton(imageVector = SonoraIcons.Favorite, tint = MaterialTheme.colorScheme.onBackground) {
+            navController.navigate(
+                LibraryDynamicPlaylistDestination(
+                    type = LibraryDynamicPlaylistType.Favorite.toStringParams(),
+                ),
+            )
+        }
+        AccountSettingsButton(avatarUrl = avatarUrl) {
+            navController.navigate(SettingsDestination)
+        }
+    }
 }
 
 @Composable
@@ -1295,12 +1380,10 @@ fun QuickPicks(
 }
 
 /**
- * The "YouTube requires you to log in" message, as a note at the top of Home rather than a dialog.
+ * The sign in prompt at the top of Home: one line of text, the button, and a close control.
  *
- * It used to open as an AlertDialog on launch, which blocked the app to deliver information the user
- * can act on whenever they like. As a note it says the same thing without taking the screen, and the
- * close button hides it for the rest of the session (see SharedViewModel.dismissLogInNote), so it
- * returns on the next launch instead of being silenced for good by a "do not show again" checkbox.
+ * A card in the page, not a dialog, so it never blocks the app. The close button hides it for the
+ * rest of the session (see SharedViewModel.dismissLogInNote), and it returns on the next launch.
  */
 @Composable
 private fun LogInRequiredNote(
@@ -1314,27 +1397,28 @@ private fun LogInRequiredNote(
                 .fillMaxWidth()
                 .clip(SonoraShapes.Container)
                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                .padding(start = 14.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
-        verticalAlignment = Alignment.Top,
+                .padding(start = 14.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = stringResource(Res.string.log_in_warning),
-                style = typo().bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = stringResource(Res.string.go_to_log_in_page),
-                style = typo().bodySmall.copy(fontWeight = FontWeight.SemiBold),
-                color = MaterialTheme.colorScheme.primary,
-                modifier =
-                    Modifier
-                        .clip(SonoraShapes.Container)
-                        .clickable(onClick = onLogIn)
-                        .padding(vertical = 6.dp, horizontal = 4.dp),
-            )
-        }
+        Text(
+            text = stringResource(Res.string.home_sign_in_prompt),
+            style = typo().bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f),
+        )
+        Spacer(Modifier.width(10.dp))
+        Text(
+            text = stringResource(Res.string.go_to_log_in_page),
+            style = typo().bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+            color = MaterialTheme.colorScheme.onPrimary,
+            maxLines = 1,
+            modifier =
+                Modifier
+                    .clip(SonoraShapes.Capsule)
+                    .background(MaterialTheme.colorScheme.primary)
+                    .clickable(onClick = onLogIn)
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+        )
         IconButton(
             onClick = onDismiss,
             modifier = Modifier.size(40.dp),
@@ -1365,6 +1449,65 @@ private fun remainingTimeLabel(
     val minutes = remainingSeconds / 60
     val seconds = remainingSeconds % 60
     return "$minutes:${seconds.toString().padStart(2, '0')} left"
+}
+
+/**
+ * Width of one item in a sideways scrolling row, so that [visible] of them fit in [rowWidth] after
+ * the leading gutter. A fractional count leaves the last one cut off at the screen edge, which is
+ * what shows the row scrolls.
+ */
+private fun peekingItemWidth(
+    rowWidth: Dp,
+    spacing: Dp,
+    visible: Float,
+    max: Dp,
+): Dp = ((rowWidth - HomeGutter - spacing * visible.toInt()) / visible).coerceIn(56.dp, max)
+
+/** One tile of the starter grid: a list to open, shown as an icon and its name. */
+private class HomeJumpEntry(
+    val label: String,
+    val icon: ImageVector,
+    val onClick: () -> Unit,
+)
+
+/** The starter grid: two columns of small tiles under a "Jump back in" heading. */
+@Composable
+private fun HomeJumpBackIn(entries: List<HomeJumpEntry>) {
+    Column {
+        HomeSectionHeader(title = stringResource(Res.string.home_jump_back_in))
+        Spacer(Modifier.height(12.dp))
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = HomeGutter),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            entries.chunked(2).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    row.forEach { entry ->
+                        HomeJumpTile(
+                            label = entry.label,
+                            icon = entry.icon,
+                            modifier = Modifier.weight(1f),
+                            onClick = entry.onClick,
+                        )
+                    }
+                    // A lone tile keeps its half of the row.
+                    if (row.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+/** "Top in India" for a country chart; the global chart has no country to name. */
+@Composable
+private fun topChartTitle(region: String): String {
+    val index = CHART_SUPPORTED_COUNTRY.items.indexOf(region)
+    val country = CHART_SUPPORTED_COUNTRY.itemsData.getOrNull(index)
+    return if (region == ChartsViewModel.GLOBAL || country == null) {
+        stringResource(Res.string.home_top_worldwide)
+    } else {
+        stringResource(Res.string.home_top_in_region, country)
+    }
 }
 
 /**
@@ -1452,7 +1595,10 @@ private fun HomeConnectionSlot(remoteFeedHealth: RemoteFeedHealth = koinInject()
  * failed or was offline, or after Not now.
  */
 @Composable
-private fun HomeUpdateSlot(sharedViewModel: SharedViewModel) {
+private fun HomeUpdateSlot(
+    sharedViewModel: SharedViewModel,
+    backdrop: PlatformBackdrop?,
+) {
     val update by sharedViewModel.availableUpdate.collectAsStateWithLifecycle()
     val prompt by sharedViewModel.homeUpdatePrompt.collectAsStateWithLifecycle()
     val stripMessage by sharedViewModel.updateStripMessage.collectAsStateWithLifecycle()
@@ -1492,6 +1638,7 @@ private fun HomeUpdateSlot(sharedViewModel: SharedViewModel) {
                 onClose = { sharedViewModel.closeUpdateBanner(current.data.tagName) },
                 onOpen = { showNotes = true },
                 modifier = modifier,
+                backdrop = backdrop,
             )
         }
 
@@ -1510,6 +1657,7 @@ private fun HomeUpdateSlot(sharedViewModel: SharedViewModel) {
                 onUpdate = { startUpdate(installer, current.data) },
                 onOpen = { showNotes = true },
                 modifier = modifier,
+                backdrop = backdrop,
             )
         }
 

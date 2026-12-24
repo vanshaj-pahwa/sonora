@@ -31,6 +31,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
@@ -308,7 +309,55 @@ fun HomeFolderTile(
 }
 
 /**
- * Large circular portrait for the Home top artists row, sized so two fit and a third peeks in.
+ * Small shortcut tile for the grid Home shows while the history is short: an icon in a square on
+ * the left, the name of the list it opens beside it.
+ */
+@Composable
+fun HomeJumpTile(
+    label: String,
+    icon: ImageVector,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier =
+            modifier
+                .height(JumpTileHeight)
+                .clip(SonoraShapes.Media)
+                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                .clickable(onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier =
+                Modifier
+                    .size(JumpTileHeight)
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(22.dp),
+            )
+        }
+        Text(
+            text = label,
+            style = typo().bodyMedium.copy(fontWeight = FontWeight.Medium),
+            color = MaterialTheme.colorScheme.onBackground,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
+        )
+    }
+}
+
+private val JumpTileHeight = 48.dp
+
+/**
+ * Circular portrait for the Home top artists row. The row passes [size] so a set number of
+ * portraits fit its width.
  *
  * Circular because the shape alone says "artist" rather than "record". With no photo the circle
  * shows the artist's initial; a song cover in its place would read as a release.
@@ -319,17 +368,18 @@ fun HomeArtistBubble(
     thumbnail: String?,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
+    size: Dp = ArtistCircleSize,
     onClick: () -> Unit,
 ) {
     Column(
-        modifier = modifier.width(ArtistCircleSize).clickable(onClick = onClick),
+        modifier = modifier.width(size).clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
             contentAlignment = Alignment.Center,
             modifier =
                 Modifier
-                    .size(ArtistCircleSize)
+                    .size(size)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh),
         ) {

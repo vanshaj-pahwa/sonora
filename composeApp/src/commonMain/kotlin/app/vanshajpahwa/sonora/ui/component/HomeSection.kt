@@ -213,11 +213,13 @@ fun PlayAllCapsule(
  *
  * [onOpen] is kept separate so the text below can still lead to the detail screen, which means the
  * card offers both without either being hidden behind a long press.
+ *
+ * A null [subtitle] drops the second line, for rows that show the title alone.
  */
 @Composable
 fun HomeTrackCard(
     title: String,
-    subtitle: String,
+    subtitle: String?,
     thumbnail: String?,
     modifier: Modifier = Modifier,
     isPlaying: Boolean = false,
@@ -274,13 +276,15 @@ fun HomeTrackCard(
                     Modifier
                 },
         )
-        Text(
-            text = subtitle,
-            style = typo().bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        if (subtitle != null) {
+            Text(
+                text = subtitle,
+                style = typo().bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
