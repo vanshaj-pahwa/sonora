@@ -172,6 +172,12 @@ liked albums and started a second `collect` on liked playlists inside it. Room f
 complete, so the outer collector parked on its first emission forever and favouriting an album was
 written but never read again. Use `combine`.
 
+**`isScrollingUp()` must not be read inside `snapshotFlow`.** The derived state in `ScrollExt.kt`
+writes its previous position while it is being read. Composition tolerates that; `snapshotFlow`
+runs its block in a read-only snapshot and throws "Cannot modify a state object in a read-only
+snapshot", which takes the app down the moment the list scrolls past its second item. For scroll
+direction in a flow use `barExpandedFlow()`, which works from plain values.
+
 **Compose Resources package is pinned.** `compose.resources { packageOfResClass = ... }` in
 `composeApp/build.gradle.kts` sets it to `app.vanshajpahwa.sonora.resources`. Without it the
 package derives from `rootProject.name`. This is why renaming the root project is now safe.
