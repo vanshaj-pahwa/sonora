@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -25,17 +26,24 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.vanshajpahwa.common.CHART_SUPPORTED_COUNTRY
 import app.vanshajpahwa.domain.data.entities.AlbumEntity
 import app.vanshajpahwa.domain.data.entities.ArtistEntity
@@ -55,6 +63,7 @@ import app.vanshajpahwa.sonora.resources.chart
 import app.vanshajpahwa.sonora.resources.clear
 import app.vanshajpahwa.sonora.resources.hide
 import app.vanshajpahwa.sonora.resources.moods_and_genres
+import app.vanshajpahwa.sonora.resources.mono
 import app.vanshajpahwa.sonora.resources.new_releases
 import app.vanshajpahwa.sonora.resources.play_all
 import app.vanshajpahwa.sonora.resources.playlist
@@ -71,14 +80,20 @@ import app.vanshajpahwa.sonora.ui.component.PlayAllCapsule
 import app.vanshajpahwa.sonora.ui.component.RippleIconButton
 import app.vanshajpahwa.sonora.ui.component.rememberHolderPainter
 import app.vanshajpahwa.sonora.ui.icon.Close
+import app.vanshajpahwa.sonora.ui.icon.Album
+import app.vanshajpahwa.sonora.ui.icon.MusicNote
 import app.vanshajpahwa.sonora.ui.icon.Search
+import app.vanshajpahwa.sonora.ui.icon.TrendingUp
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import app.vanshajpahwa.sonora.ui.theme.typo
 import app.vanshajpahwa.sonora.viewModel.CHART_TOP_TRACKS_SHOWN
 import app.vanshajpahwa.sonora.viewModel.ChartTopTracks
+import app.vanshajpahwa.sonora.viewModel.SearchViewModel
 import coil3.compose.AsyncImage
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
 
 /** Rows under "Recent" on the landing page, opened items and typed searches together. */
 private const val RECENT_ROWS = 3
@@ -107,6 +122,8 @@ fun SearchExplore(
     onOpenMood: (MoodItem) -> Unit,
     onPlayTrending: (Int) -> Unit,
     onMoreTrending: (Track) -> Unit,
+    // The search view model is a single instance, so this is the one the screen itself holds.
+    searchViewModel: SearchViewModel = koinInject(),
 ) {
     val moods = remember(mood) { moodsForHour(mood, now().time.hour) }
     // Opened items lead, but one row is held back for a typed search when there is one, so the
@@ -222,18 +239,21 @@ fun SearchExplore(
                     BrowseTile(
                         title = stringResource(Res.string.new_releases),
                         colors = listOf(Color(0xFF1D3557), Color(0xFF2B5282)),
+                        glyph = SonoraIcons.Album,
                         onClick = onOpenNewReleases,
                         modifier = Modifier.weight(1f),
                     )
                     BrowseTile(
                         title = stringResource(Res.string.chart),
                         colors = listOf(Color(0xFF3A1F5D), Color(0xFF5B2F8F)),
+                        glyph = SonoraIcons.TrendingUp,
                         onClick = onOpenCharts,
                         modifier = Modifier.weight(1f),
                     )
                     BrowseTile(
                         title = stringResource(Res.string.moods_and_genres),
                         colors = listOf(Color(0xFF5A2A1B), Color(0xFF8F4A2F)),
+                        glyph = SonoraIcons.MusicNote,
                         onClick = onOpenMoodsGenres,
                         modifier = Modifier.weight(1f),
                     )
@@ -384,31 +404,87 @@ private fun RecentRow(
     }
 }
 
-/** A short tile into one of the browse pages, with its label at the top left. */
+private val BrowseTileHeight = 92.dp
+
+/**
+ * A tile into one of the browse pages: its pair of [colors], the app mark at the top left, a large
+ * faint [glyph] running off the bottom right corner, and the label at the bottom left.
+ */
 @Composable
 private fun BrowseTile(
     title: String,
     colors: List<Color>,
+    glyph: ImageVector,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Box(
         modifier =
             modifier
-                .height(64.dp)
+                .height(BrowseTileHeight)
                 .clip(SonoraShapes.Container)
                 .background(Brush.linearGradient(colors))
-                .clickable(onClick = onClick)
-                .padding(horizontal = 10.dp, vertical = 8.dp),
+                .clickable(onClick = onClick),
     ) {
-        Text(
+        Icon(
+            imageVector = glyph,
+            contentDescription = null,
+            tint = Color.White.copy(alpha = 0.22f),
+            modifier =
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .offset(x = 14.dp, y = 12.dp)
+                    .size(70.dp)
+                    .rotate(-14f),
+        )
+        // The bars fill a little over half of the drawable, so this inset puts their left edge on
+        // the label's.
+        Icon(
+            painter = painterResource(Res.drawable.mono),
+            contentDescription = null,
+            tint = Color.White.copy(alpha = 0.9f),
+            modifier = Modifier.align(Alignment.TopStart).padding(start = 3.dp, top = 4.dp).size(28.dp),
+        )
+        BrowseTileLabel(
             text = title,
-            style = typo().titleSmall.copy(fontWeight = FontWeight.SemiBold),
-            color = Color.White,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.align(Alignment.BottomStart).padding(horizontal = 10.dp, vertical = 9.dp),
         )
     }
+}
+
+private val BrowseTileLabelFloor = 10.sp
+
+/**
+ * The tile's name on one line. A third of a phone's width is too narrow for the longest name at
+ * full size, so the text steps down until it fits and is drawn only once it has settled.
+ */
+@Composable
+private fun BrowseTileLabel(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
+    val style = typo().titleSmall.copy(fontWeight = FontWeight.SemiBold)
+    var size by remember(text) { mutableStateOf(style.fontSize.takeIf { it.isSp } ?: 14.sp) }
+    var settled by remember(text) { mutableStateOf(false) }
+    val atFloor = size.value <= BrowseTileLabelFloor.value
+    Text(
+        text = text,
+        style = style,
+        fontSize = size,
+        color = Color.White,
+        maxLines = 1,
+        softWrap = false,
+        // Clipped while measuring, since an ellipsis would hide that the text did not fit.
+        overflow = if (atFloor) TextOverflow.Ellipsis else TextOverflow.Clip,
+        onTextLayout = { result ->
+            if (result.didOverflowWidth && !atFloor) {
+                size = (size.value * 0.92f).sp
+            } else {
+                settled = true
+            }
+        },
+        modifier = modifier.drawWithContent { if (settled) drawContent() },
+    )
 }
 
 private val MoodNames =

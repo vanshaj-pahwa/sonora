@@ -801,4 +801,20 @@ Read this to learn how to log in on desktop:
     <string name="glass_strength_clear">Clear</string>
     <string name="glass_strength_balanced">Balanced</string>
     <string name="glass_strength_tinted">Tinted</string>
+    <string name="analytics_top_song_in_range">Top song, %1$s</string>
+    <string name="analytics_listening_time">Listening time</string>
+    <string name="charts_see_all_count">See all %1$d</string>
+    <string name="downloaded_offline_caption">Downloads play without internet</string>
+    <string name="search_top_songs">Top songs</string>
+    <string name="search_play_top_songs">Play top songs</string>
+    <string name="search_latest_release">Latest release</string>
+    <string name="search_from_the_album">From the album %1$s</string>
+    <plurals name="search_artist_played_songs">
+        <item quantity="one">You've played %1$d song by this artist</item>
+        <item quantity="other">You've played %1$d songs by this artist</item>
+    </plurals>
+    <plurals name="search_played_times">
+        <item quantity="one">Played %1$d time</item>
+        <item quantity="other">Played %1$d times</item>
+    </plurals>
 </resources>

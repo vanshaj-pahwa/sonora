@@ -80,6 +80,7 @@ import app.vanshajpahwa.domain.utils.toListName
 import app.vanshajpahwa.sonora.ui.icon.Add
 import app.vanshajpahwa.sonora.ui.icon.DownloadForOffline
 import app.vanshajpahwa.sonora.ui.icon.DragHandle
+import app.vanshajpahwa.sonora.ui.icon.Favorite
 import app.vanshajpahwa.sonora.ui.icon.MoreVert
 import app.vanshajpahwa.sonora.ui.icon.PushPin
 import app.vanshajpahwa.sonora.ui.icon.QueueMusic
@@ -99,6 +100,7 @@ import app.vanshajpahwa.sonora.resources.album
 import app.vanshajpahwa.sonora.resources.artist
 import app.vanshajpahwa.sonora.resources.playlist
 import app.vanshajpahwa.sonora.resources.podcasts
+import app.vanshajpahwa.sonora.resources.liked
 import app.vanshajpahwa.sonora.resources.radio
 import app.vanshajpahwa.sonora.resources.you
 import kotlin.math.roundToInt
@@ -143,6 +145,8 @@ fun SongFullWidthItems(
     thumbnailSlot: ThumbnailShape? = null,
     // Smaller inside a card that already insets its content, so the row lines up with rows outside it.
     horizontalPadding: Dp = 16.dp,
+    // Marks a song that is in Favourites with a small heart ahead of the running time.
+    isLiked: Boolean = false,
 ) {
     val contentColor = if (forceDark) Color.White else MaterialTheme.colorScheme.onSurface
     val subtitleColor = if (forceDark) Color(0xC4FFFFFF) else MaterialTheme.colorScheme.onSurfaceVariant
@@ -440,6 +444,14 @@ fun SongFullWidthItems(
                                     .wrapContentHeight(align = Alignment.CenterVertically),
                         )
                     }
+                }
+                if (isLiked) {
+                    Icon(
+                        imageVector = SonoraIcons.Favorite,
+                        contentDescription = stringResource(Res.string.liked),
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(14.dp),
+                    )
                 }
                 if (showDuration) {
                     // YouTube usually sends a display string; durationSeconds covers the rows that
