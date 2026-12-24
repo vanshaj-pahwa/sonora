@@ -2,12 +2,14 @@ package app.vanshajpahwa.sonora.ui.component
 
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.add
@@ -40,6 +42,7 @@ fun RippleIconButton(
     fillMaxSize: Boolean = false,
     tint: Color = Color.White,
     contentDescription: String? = iconLabel(imageVector),
+    iconSize: Dp = 24.dp,
     onClick: () -> Unit,
 ) {
     IconButton(
@@ -50,7 +53,7 @@ fun RippleIconButton(
             imageVector,
             contentDescription,
             tint = tint,
-            modifier = if (fillMaxSize) Modifier.fillMaxSize().padding(4.dp) else Modifier,
+            modifier = if (fillMaxSize) Modifier.fillMaxSize().padding(4.dp) else Modifier.size(iconSize),
         )
     }
 }
@@ -88,6 +91,7 @@ fun PlayPauseButton(
     isPlaying: Boolean,
     modifier: Modifier = Modifier,
     tint: Color = Color.White,
+    iconSize: Dp = 24.dp,
     onClick: () -> Unit,
 ) {
     RippleIconButton(
@@ -98,6 +102,7 @@ fun PlayPauseButton(
         },
         modifier = modifier,
         tint = tint,
+        iconSize = iconSize,
         onClick = onClick,
     )
 }

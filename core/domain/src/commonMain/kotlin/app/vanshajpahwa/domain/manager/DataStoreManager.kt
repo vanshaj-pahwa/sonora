@@ -352,6 +352,11 @@ interface DataStoreManager {
 
     suspend fun setEnableLiquidGlass(enable: Boolean)
 
+    /** One of [GLASS_STRENGTH_CLEAR], [GLASS_STRENGTH_BALANCED], [GLASS_STRENGTH_TINTED]. */
+    val glassStrength: Flow<String>
+
+    suspend fun setGlassStrength(strength: String)
+
     /** One of [THEME_MODE_SYSTEM], [THEME_MODE_DARK], [THEME_MODE_LIGHT]. */
     val themeMode: Flow<String>
 
@@ -406,6 +411,14 @@ interface DataStoreManager {
     val blogNotificationEnabled: Flow<String>
 
     suspend fun setBlogNotificationEnabled(enabled: Boolean)
+
+    /**
+     * TRUE when the followed-artist check may post a system notification for what it finds. Off
+     * until the user turns it on; the check itself runs either way and fills the What's new page.
+     */
+    val releaseAlertsEnabled: Flow<String>
+
+    suspend fun setReleaseAlertsEnabled(enabled: Boolean)
 
     val songStatsLookupEnabled: Flow<String>
 
@@ -485,6 +498,11 @@ interface DataStoreManager {
         // way to seek.
         const val ARTWORK_STYLE_RING = "RING"
         const val ARTWORK_STYLE_SQUARE = "SQUARE"
+
+        // How dark and opaque liquid glass surfaces are, lightest first.
+        const val GLASS_STRENGTH_CLEAR = "CLEAR"
+        const val GLASS_STRENGTH_BALANCED = "BALANCED"
+        const val GLASS_STRENGTH_TINTED = "TINTED"
 
         const val FONT_POPPINS = "POPPINS"
         const val FONT_SYSTEM = "SYSTEM"

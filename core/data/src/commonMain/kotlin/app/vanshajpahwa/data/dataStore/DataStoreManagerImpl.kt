@@ -1437,6 +1437,19 @@ internal class DataStoreManagerImpl(
         }
     }
 
+    override val glassStrength: Flow<String> =
+        settingsDataStore.data.map { preferences ->
+            preferences[GLASS_STRENGTH] ?: DataStoreManager.GLASS_STRENGTH_BALANCED
+        }
+
+    override suspend fun setGlassStrength(strength: String) {
+        withContext(Dispatchers.IO) {
+            settingsDataStore.edit { settings ->
+                settings[GLASS_STRENGTH] = strength
+            }
+        }
+    }
+
     override val explicitContentEnabled: Flow<String> =
         settingsDataStore.data.map { preferences ->
             preferences[EXPLICIT_CONTENT_ENABLED] ?: TRUE
@@ -1508,6 +1521,19 @@ internal class DataStoreManagerImpl(
         withContext(Dispatchers.IO) {
             settingsDataStore.edit { settings ->
                 settings[BLOG_NOTIFICATION_ENABLED] = if (enabled) TRUE else FALSE
+            }
+        }
+    }
+
+    override val releaseAlertsEnabled: Flow<String> =
+        settingsDataStore.data.map { preferences ->
+            preferences[RELEASE_ALERTS_ENABLED] ?: FALSE
+        }
+
+    override suspend fun setReleaseAlertsEnabled(enabled: Boolean) {
+        withContext(Dispatchers.IO) {
+            settingsDataStore.edit { settings ->
+                settings[RELEASE_ALERTS_ENABLED] = if (enabled) TRUE else FALSE
             }
         }
     }
@@ -1687,6 +1713,7 @@ internal class DataStoreManagerImpl(
         val BACKUP_DOWNLOADED = stringPreferencesKey("backup_downloaded")
 
         val LIQUID_GLASS = stringPreferencesKey("liquid_glass")
+        val GLASS_STRENGTH = stringPreferencesKey("glass_strength")
 
         val EXPLICIT_CONTENT_ENABLED = stringPreferencesKey("explicit_content_enabled")
 
@@ -1696,6 +1723,7 @@ internal class DataStoreManagerImpl(
         val LOCAL_TRACKING_ENABLED = stringPreferencesKey("local_tracking_enabled")
 
         val BLOG_NOTIFICATION_ENABLED = stringPreferencesKey("blog_notification_enabled")
+        val RELEASE_ALERTS_ENABLED = stringPreferencesKey("release_alerts_enabled")
         val SONG_STATS_LOOKUP_ENABLED = stringPreferencesKey("song_stats_lookup_enabled")
         val ARTIST_LOGO_LOOKUP_ENABLED = stringPreferencesKey("artist_logo_lookup_enabled")
 

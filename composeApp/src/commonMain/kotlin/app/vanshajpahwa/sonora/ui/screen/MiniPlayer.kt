@@ -117,6 +117,7 @@ import app.vanshajpahwa.sonora.getPlatform
 import app.vanshajpahwa.sonora.ui.component.SonoraSpinner
 import app.vanshajpahwa.sonora.ui.component.songClickable
 import app.vanshajpahwa.sonora.ui.component.ExplicitBadge
+import app.vanshajpahwa.sonora.ui.component.ArtworkGlow
 import app.vanshajpahwa.sonora.ui.component.HeartCheckBox
 import app.vanshajpahwa.sonora.ui.component.PlayPauseButton
 import app.vanshajpahwa.sonora.ui.component.PlayerControlLayout
@@ -159,6 +160,7 @@ private const val TAG = "MiniPlayer"
  * from one centre to the next. That is box plus gap, which only stays even if the box does.
  */
 private val MINI_CONTROL_BOX = 40.dp
+private val MINI_CONTROL_ICON = 20.dp
 private val MINI_CONTROL_GAP = 8.dp
 
 /**
@@ -296,7 +298,9 @@ fun MiniPlayer(
         snapshotFlow { paletteState.palette }
             .distinctUntilChanged()
             .collectLatest {
-                background.animateTo(it.getColorFromPalette())
+                val color = it.getColorFromPalette()
+                ArtworkGlow.update(color)
+                background.animateTo(color)
             }
     }
 
@@ -589,13 +593,15 @@ fun MiniPlayer(
                     // Equal spacers are not equal gaps: these were 30, 30, 48 and 40dp wide, so the
                     // same 2dp between each produced centre to centre steps that grew along the row
                     // and read as drifting apart. Boxing them all to one width is what actually
-                    // evens it out; the icons inside stay their own sizes, so play still leads.
+                    // evens it out. The three glyphs share MINI_CONTROL_ICON, so none looks heavier
+                    // than the others.
                     Spacer(modifier = Modifier.width(MINI_CONTROL_GAP))
                     Box(
                         modifier = Modifier.size(MINI_CONTROL_BOX),
                         contentAlignment = Alignment.Center,
                     ) {
-                        HeartCheckBox(checked = liked, size = 28, tint = textColor) {
+                        // HeartCheckBox pads its glyph by 4dp a side, so the box is 8dp larger.
+                        HeartCheckBox(checked = liked, size = MINI_CONTROL_ICON.value.toInt() + 8, tint = textColor) {
                             sharedViewModel.onUIEvent(UIEvent.ToggleLike)
                         }
                     }
@@ -614,6 +620,7 @@ fun MiniPlayer(
                                 isPlaying = isPlaying,
                                 modifier = Modifier.size(MINI_CONTROL_BOX),
                                 tint = textColor,
+                                iconSize = MINI_CONTROL_ICON,
                             ) {
                                 sharedViewModel.onUIEvent(UIEvent.PlayPause)
                             }
@@ -637,7 +644,7 @@ fun MiniPlayer(
                             imageVector = SonoraIcons.SkipNext,
                             tint = if (controllerState.isNextAvailable) textColor else textColor.copy(alpha = 0.4f),
                             contentDescription = stringResource(Res.string.skip_next),
-                            modifier = Modifier.size(28.dp),
+                            modifier = Modifier.size(MINI_CONTROL_ICON),
                         )
                     }
 

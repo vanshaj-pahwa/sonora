@@ -26,3 +26,9 @@ actual fun Modifier.liquidGlass(
     shape: Shape,
     interactive: Boolean,
 ): Modifier = this.clip(shape)
+
+@Composable
+actual fun Modifier.liquidGlassPanel(
+    backdrop: PlatformBackdrop,
+    shape: Shape,
+): Modifier = this.clip(shape)

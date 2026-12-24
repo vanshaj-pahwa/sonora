@@ -61,6 +61,21 @@ expect fun Modifier.liquidGlass(
 ): Modifier
 
 /**
+ * Glass for a large surface that carries rows of text: a sheet, a menu, a pinned top bar. It blurs
+ * wider than [liquidGlass], takes its veil from the surface opacity of the glass strength, has no
+ * lens and no press response, and accepts any [shape].
+ *
+ * The same sibling rule applies: the element must sit beside the box carrying
+ * [app.vanshajpahwa.sonora.expect.ui.layerBackdrop], never inside it. Callers normally reach this
+ * through the surfaces in GlassSurfaces.kt, which add the fallback for when glass is off.
+ */
+@Composable
+expect fun Modifier.liquidGlassPanel(
+    backdrop: PlatformBackdrop,
+    shape: Shape,
+): Modifier
+
+/**
  * A liquid-glass surface wrapping arbitrary [content] (e.g. a pill of icon
  * buttons). Thin convenience over [liquidGlass]; pure common code.
  */

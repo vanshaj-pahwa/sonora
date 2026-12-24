@@ -49,6 +49,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.vanshajpahwa.domain.data.model.update.UpdateData
 import app.vanshajpahwa.sonora.expect.openUrl
+import app.vanshajpahwa.sonora.expect.ui.PlatformBackdrop
+import app.vanshajpahwa.sonora.expect.ui.isLiquidGlassSupported
 import app.vanshajpahwa.sonora.expect.ui.UpdateInstallState
 import app.vanshajpahwa.sonora.expect.ui.UpdateInstaller
 import app.vanshajpahwa.sonora.resources.Res
@@ -127,6 +129,25 @@ private fun updateColors(): UpdateColors =
     if (MaterialTheme.colorScheme.background.luminance() < 0.5f) DarkUpdateColors else LightUpdateColors
 
 private val PromptShape = RoundedCornerShape(16.dp)
+
+/**
+ * The surface of a prompt: its solid container, or glass tinted with the container colour when a
+ * [backdrop] is passed, which callers do only while liquid glass is on. The backdrop source must be
+ * a sibling of the prompt, never an ancestor of it.
+ */
+@Composable
+private fun Modifier.promptSurface(
+    backdrop: PlatformBackdrop?,
+    container: Color,
+): Modifier =
+    if (backdrop != null && isLiquidGlassSupported()) {
+        this
+            .liquidGlass(backdrop, PromptShape, interactive = false)
+            .clip(PromptShape)
+            .background(container.copy(alpha = 0.45f))
+    } else {
+        this.clip(PromptShape).background(container)
+    }
 
 /** Download progress and its problems replace the supporting line, where the eye already is. */
 @Composable
@@ -229,6 +250,7 @@ fun UpdateBanner(
     onClose: () -> Unit,
     onOpen: () -> Unit,
     modifier: Modifier = Modifier,
+    backdrop: PlatformBackdrop? = null,
 ) {
     val colors = updateColors()
     FadeIn {
@@ -236,8 +258,7 @@ fun UpdateBanner(
             modifier =
                 modifier
                     .fillMaxWidth()
-                    .clip(PromptShape)
-                    .background(colors.container)
+                    .promptSurface(backdrop, colors.container)
                     .clickable(onClick = onOpen),
         ) {
             Row(
@@ -293,6 +314,7 @@ fun UpdateStrip(
     onUpdate: () -> Unit,
     onOpen: () -> Unit,
     modifier: Modifier = Modifier,
+    backdrop: PlatformBackdrop? = null,
 ) {
     val colors = updateColors()
     FadeIn {
@@ -300,8 +322,7 @@ fun UpdateStrip(
             modifier =
                 modifier
                     .fillMaxWidth()
-                    .clip(PromptShape)
-                    .background(colors.container)
+                    .promptSurface(backdrop, colors.container)
                     .clickable(onClick = onOpen)
                     .padding(start = 16.dp, end = 10.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,

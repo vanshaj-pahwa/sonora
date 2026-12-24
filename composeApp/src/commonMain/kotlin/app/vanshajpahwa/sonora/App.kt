@@ -101,6 +101,8 @@ import app.vanshajpahwa.sonora.ui.screen.player.NowPlayingScreen
 import app.vanshajpahwa.sonora.ui.screen.player.NowPlayingScreenContent
 import app.vanshajpahwa.sonora.ui.theme.AppTheme
 import app.vanshajpahwa.sonora.ui.theme.ForceDarkContent
+import app.vanshajpahwa.sonora.ui.theme.GlassStrength
+import app.vanshajpahwa.sonora.ui.theme.LocalGlassStrength
 import app.vanshajpahwa.sonora.ui.theme.parseThemeColorHex
 import app.vanshajpahwa.sonora.ui.theme.fontFamily
 import app.vanshajpahwa.sonora.ui.theme.typo
@@ -171,6 +173,10 @@ fun App(
 
     val isTranslucentBottomBar by viewModel.getTranslucentBottomBar().collectAsStateWithLifecycle(DataStoreManager.FALSE)
     val isLiquidGlassEnabled by viewModel.getEnableLiquidGlass().collectAsStateWithLifecycle(DataStoreManager.FALSE)
+    val dataStoreManager: DataStoreManager = koinInject()
+    val glassStrengthKey by dataStoreManager.glassStrength
+        .collectAsStateWithLifecycle(DataStoreManager.GLASS_STRENGTH_BALANCED)
+    val glassStrength = GlassStrength.fromKey(glassStrengthKey)
 
     val themeMode by viewModel.getThemeMode().collectAsStateWithLifecycle(DataStoreManager.THEME_MODE_DARK)
     val themeColorSource by viewModel.getThemeColorSource().collectAsStateWithLifecycle(DataStoreManager.THEME_COLOR_DEFAULT)
@@ -350,7 +356,10 @@ fun App(
     val isTablet = windowSize.isWidthAtLeastBreakpoint(WIDTH_DP_MEDIUM_LOWER_BOUND)
     val isTabletLandscape = isTablet && currentOrientation() == Orientation.LANDSCAPE
 
-    CompositionLocalProvider(LocalUpdateInstaller provides updateInstaller) {
+    CompositionLocalProvider(
+        LocalUpdateInstaller provides updateInstaller,
+        LocalGlassStrength provides glassStrength,
+    ) {
     AppTheme(
         themeMode = themeMode,
         themeColorSource = themeColorSource,

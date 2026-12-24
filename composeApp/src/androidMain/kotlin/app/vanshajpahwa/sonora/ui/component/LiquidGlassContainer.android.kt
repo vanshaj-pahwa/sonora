@@ -37,9 +37,13 @@ import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.colorControls
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
+import com.kyant.backdrop.highlight.Highlight
 import app.vanshajpahwa.logger.Logger
 import app.vanshajpahwa.sonora.expect.ui.PlatformBackdrop
+import app.vanshajpahwa.sonora.ui.theme.GlassStrength
+import app.vanshajpahwa.sonora.ui.theme.LocalGlassStrength
 import app.vanshajpahwa.sonora.ui.theme.LocalIsDarkTheme
+import androidx.compose.foundation.shape.CornerBasedShape
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.sign
@@ -53,6 +57,7 @@ actual fun Modifier.liquidGlass(
     interactive: Boolean,
 ): Modifier {
     val isDark = LocalIsDarkTheme.current
+    val strength = LocalGlassStrength.current
     val layer = rememberGraphicsLayer()
     val interaction = rememberGlassInteraction()
     return this.drawInteractiveGlass(
@@ -62,6 +67,7 @@ actual fun Modifier.liquidGlass(
         luminanceAnimation = 0.5f,
         shape = shape,
         interaction = if (interactive) interaction else null,
+        strength = strength,
     )
 }
 
@@ -74,6 +80,7 @@ actual fun Modifier.liquidGlass(
     interactive: Boolean,
 ): Modifier {
     val isDark = LocalIsDarkTheme.current
+    val strength = LocalGlassStrength.current
     val interaction = rememberGlassInteraction()
     return this.drawInteractiveGlass(
         isDark = isDark,
@@ -85,8 +92,55 @@ actual fun Modifier.liquidGlass(
         // MiniPlayer (the only caller of this layer + luminance overload) is a wide surface, so the
         // shared 1.12 press scale bulges too hard; use a gentler scale here.
         pressedScale = 1.04f,
+        strength = strength,
     )
 }
+
+@Composable
+actual fun Modifier.liquidGlassPanel(
+    backdrop: PlatformBackdrop,
+    shape: Shape,
+): Modifier {
+    val isDark = LocalIsDarkTheme.current
+    val strength = LocalGlassStrength.current
+    val edge = softGlassHighlight(strength)
+    // The rim shader needs corner radii, so a shape without them gets no rim at all.
+    val highlight: (() -> Highlight)? = if (shape is CornerBasedShape) ({ edge }) else null
+    return this.drawBackdrop(
+        backdrop = backdrop,
+        shape = { shape },
+        effects = {
+            vibrancy()
+            colorControls(
+                brightness = 0.05f,
+                contrast = 1f,
+                saturation = 1.5f,
+            )
+            // No lens: over a surface this size the refraction band would bend whole rows, and a
+            // sheet redraws it on every frame of its slide.
+            blur(strength.blurRadius.toPx() * PANEL_BLUR_SCALE)
+        },
+        highlight = highlight,
+        shadow = null,
+        onDrawSurface = {
+            drawRect((if (isDark) Color.Black else Color.White).copy(alpha = strength.surfaceOpacity))
+        },
+    )
+}
+
+/** A panel carries rows of text over whatever scrolls behind it, so it blurs wider than a button. */
+private const val PANEL_BLUR_SCALE = 1.5f
+
+/**
+ * The only edge a glass surface has: a wide, blurred, dim rim light. The library default is a
+ * crisp half-dp line at full strength, which reads as an outline around the surface.
+ */
+internal fun softGlassHighlight(strength: GlassStrength): Highlight =
+    Highlight.Default.copy(
+        width = 1.dp,
+        blurRadius = 1.dp,
+        alpha = strength.highlightAlpha,
+    )
 
 /**
  * Press/hold state holder for a single liquid-glass surface.
@@ -140,6 +194,9 @@ fun rememberGlassInteraction(): GlassInteraction {
  *
  * [luminanceAnimation] keeps the brightness/contrast curve of the original
  * wrapper (the bottom navigation bar animates it; static surfaces pass `0.5f`).
+ *
+ * [strength] sets the blur, the veil and the rim. Composable callers pass
+ * [LocalGlassStrength], so the setting reaches every surface drawn through here.
  */
 fun Modifier.drawInteractiveGlass(
     isDark: Boolean,
@@ -149,8 +206,10 @@ fun Modifier.drawInteractiveGlass(
     shape: Shape,
     interaction: GlassInteraction?,
     pressedScale: Float = 1.12f,
-): Modifier =
-    this
+    strength: GlassStrength = GlassStrength.Balanced,
+): Modifier {
+    val edge = softGlassHighlight(strength)
+    return this
         .drawBackdrop(
             backdrop = backdrop,
             shape = { shape },
@@ -159,36 +218,30 @@ fun Modifier.drawInteractiveGlass(
                 val press = interaction?.pressProgress ?: 0f
                 vibrancy()
                 colorControls(
-                    // Neutral brightness/contrast: the old curve brightened + washed the glass out
-                    // to white on bright backgrounds ("đục trắng"). Darkening is done in onDrawSurface.
+                    // Brightness and contrast stay neutral, or the glass washes out to white over a
+                    // bright backdrop. The veil in onDrawSurface does the darkening.
                     brightness = 0.05f,
                     contrast = 1f,
                     saturation = 1.5f,
                 )
-                blur(
-                    (
-                        if (l > 0f) {
-                            lerp(8f.dp.toPx(), 16f.dp.toPx(), l)
-                        } else {
-                            lerp(8f.dp.toPx(), 2f.dp.toPx(), -l)
-                        }
-                    ) + 2f.dp.toPx() * press,
-                )
+                // A quarter wider over a bright backdrop and a quarter narrower over a dark one,
+                // because light content shows through a blur more readily than dark content does.
+                blur(strength.blurRadius.toPx() * (1f + 0.25f * l) + 2f.dp.toPx() * press)
                 // refractionHeight stays below the stadium inradius (minDimension / 2) so the
                 // top and bottom refraction never meet at the medial axis — that meeting point on
                 // a wide pill is what produced the dark horizontal seam. depthEffect is off to
                 // match the crisp Kyant demo look and avoid the radial discontinuity at the centre.
                 lens(size.minDimension / 4f + 2f.dp.toPx() * press, size.minDimension / 2f, false)
             },
+            highlight = { edge },
             onDrawBackdrop = { drawBackdrop ->
                 drawBackdrop()
                 layer.record { drawBackdrop() }
             },
             onDrawSurface = {
-                // Stay "đục đen": darken more as the background brightens so the glass never washes
-                // out to white (shared by the bottom bar capsule, search FAB and detail-screen pills).
-                val darken = lerp(0.12f, 0.5f, ((luminanceAnimation - 0.3f) / 0.5f).coerceIn(0f, 1f))
-                drawRect((if (isDark) Color.Black else Color.White).copy(alpha = darken))
+                // The veil thickens as the backdrop brightens, so the glass never washes out.
+                val veil = strength.tintAlphaFor(luminanceAnimation)
+                drawRect((if (isDark) Color.Black else Color.White).copy(alpha = veil))
                 val press = interaction?.pressProgress ?: 0f
                 if (press > 0f) {
                     drawRect(
@@ -223,6 +276,7 @@ fun Modifier.drawInteractiveGlass(
                 Modifier
             },
         )
+}
 
 /**
  * Observe-only drag/press recogniser ported from Kyant's catalog

@@ -6,7 +6,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.lerp
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
@@ -14,6 +13,7 @@ import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.colorControls
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
+import app.vanshajpahwa.sonora.ui.theme.GlassStrength
 import app.vanshajpahwa.sonora.ui.theme.LocalIsDarkTheme
 import kotlin.math.sign
 import com.kyant.backdrop.backdrops.layerBackdrop as nativeBackdrop
@@ -34,6 +34,7 @@ actual fun Modifier.drawBackdropCustomShape(
     layer: GraphicsLayer,
     luminanceAnimation: Float,
     shape: Shape,
+    strength: GlassStrength,
 ): Modifier =
     this.drawBackdrop(
         backdrop = backdrop,
@@ -41,19 +42,13 @@ actual fun Modifier.drawBackdropCustomShape(
             val l = (luminanceAnimation * 2f - 1f).let { sign(it) * it * it }
             vibrancy()
             colorControls(
-                // Neutral brightness/contrast: the old curve washed the glass out to white on bright
-                // backgrounds ("đục trắng"). Darkening is done in onDrawSurface (keeps "đục đen").
+                // Brightness and contrast stay neutral, or the glass washes out to white over a
+                // bright backdrop. The veil in onDrawSurface does the darkening.
                 brightness = 0.05f,
                 contrast = 1f,
                 saturation = 1.5f,
             )
-            blur(
-                if (l > 0f) {
-                    lerp(8f.dp.toPx(), 16f.dp.toPx(), l)
-                } else {
-                    lerp(8f.dp.toPx(), 2f.dp.toPx(), -l)
-                },
-            )
+            blur(strength.blurRadius.toPx() * (1f + 0.25f * l))
             lens(24f.dp.toPx(), size.minDimension / 2f, true)
         },
         onDrawBackdrop = { drawBackdrop ->
@@ -62,7 +57,6 @@ actual fun Modifier.drawBackdropCustomShape(
         },
         shape = { shape },
         onDrawSurface = {
-            val darken = lerp(0.12f, 0.5f, ((luminanceAnimation - 0.3f) / 0.5f).coerceIn(0f, 1f))
-            drawRect(Color.Black.copy(alpha = darken))
+            drawRect(Color.Black.copy(alpha = strength.tintAlphaFor(luminanceAnimation)))
         },
     )

@@ -50,6 +50,7 @@ import app.vanshajpahwa.sonora.ui.navigation.destination.home.HomeDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.library.LibraryDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.search.SearchDestination
 import app.vanshajpahwa.sonora.ui.screen.MiniPlayer
+import app.vanshajpahwa.sonora.ui.theme.LocalGlassStrength
 import app.vanshajpahwa.sonora.ui.theme.LocalIsDarkTheme
 import app.vanshajpahwa.sonora.viewModel.SharedViewModel
 import kotlinx.coroutines.Dispatchers
@@ -61,6 +62,9 @@ import kotlin.reflect.KClass
 import kotlin.time.Duration.Companion.seconds
 
 private const val TAG = "LiquidGlassAppBottomNavigationBar"
+
+/** Side margin shared by the tab bar and the mini player above it. */
+private val BarSideMargin = 12.dp
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -74,6 +78,7 @@ actual fun LiquidGlassAppBottomNavigationBar(
     reloadDestinationIfNeeded: (KClass<*>) -> Unit,
 ) {
     val layer = rememberGraphicsLayer()
+    val glassStrength = LocalGlassStrength.current
     val toolbarInteraction = rememberGlassInteraction()
     val searchFabInteraction = rememberGlassInteraction()
     val luminanceAnimation = remember { Animatable(0f) }
@@ -228,16 +233,19 @@ actual fun LiquidGlassAppBottomNavigationBar(
                 ).imePadding(),
         animateChangesSpec = tween(300),
     ) {
-        /**
-         * LTR: HOME -> MIX FOR YOU -> LIBRARY | SEARCH
-         */
+        // Expanded, the bar spans the screen inside the same side margin as the mini player above
+        // it, so the two line up as one column. Collapsed, it is a single button at the start.
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier =
                 Modifier
-                    .padding(start = 16.dp)
-                    .wrapContentSize()
-                    .layoutId("toolbar")
+                    .then(
+                        if (isExpanded) {
+                            Modifier.fillMaxWidth().padding(horizontal = BarSideMargin)
+                        } else {
+                            Modifier.padding(start = 16.dp).wrapContentSize()
+                        },
+                    ).layoutId("toolbar")
                     .onGloballyPositioned { updateConstraints = true },
         ) {
             if (isExpanded) {
@@ -273,6 +281,7 @@ actual fun LiquidGlassAppBottomNavigationBar(
                                 luminanceAnimation.value,
                                 CircleShape,
                                 toolbarInteraction,
+                                strength = glassStrength,
                             // Goes where the icon says it goes. The bar still re-expands on its own
                             // when the content scrolls back to the top, so nothing is lost by this
                             // button navigating instead of unfolding the bar.
@@ -286,7 +295,7 @@ actual fun LiquidGlassAppBottomNavigationBar(
         MiniPlayer(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp)
+                .padding(horizontal = BarSideMargin)
                 .height(56.dp)
                 .layoutId("miniPlayer"),
             backdrop = backdrop,
@@ -309,13 +318,14 @@ private fun decoupledConstraints(
         val toolbar = createRefFor("toolbar")
         constrain(toolbar) {
             bottom.linkTo(parent.bottom)
-            width = Dimension.wrapContent
             height = Dimension.wrapContent
             if (!isExpanded) {
                 start.linkTo(parent.start)
+                width = Dimension.wrapContent
             } else {
                 start.linkTo(parent.start)
                 end.linkTo(parent.end)
+                width = Dimension.fillToConstraints
             }
         }
         val miniPlayer = createRefFor("miniPlayer")
