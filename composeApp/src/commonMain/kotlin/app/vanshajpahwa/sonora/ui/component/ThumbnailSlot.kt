@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import app.vanshajpahwa.domain.data.model.browse.album.Track
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
@@ -30,6 +31,22 @@ enum class ThumbnailShape {
     Circle,
     Square,
     Video,
+}
+
+/**
+ * The shape a track's own artwork asks for. A video's artwork is wider than it is tall, or is one
+ * of YouTube's 16:9 frame files; a song's is square.
+ */
+fun Track.thumbnailShape(): ThumbnailShape {
+    val art = thumbnails?.lastOrNull()
+    val isVideoArt =
+        art != null &&
+            (
+                art.width > art.height ||
+                    art.url.contains("hq720") ||
+                    art.url.contains("maxresdefault")
+            )
+    return if (isVideoArt) ThumbnailShape.Video else ThumbnailShape.Square
 }
 
 /** Every shape sits in a slot this wide, so titles in a mixed list start at the same x. */

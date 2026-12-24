@@ -75,6 +75,13 @@ import app.vanshajpahwa.sonora.extension.getStringBlocking
 import app.vanshajpahwa.sonora.extension.smoothScrimBrush
 import app.vanshajpahwa.sonora.ui.component.CenterLoadingBox
 import app.vanshajpahwa.sonora.ui.component.EndOfPage
+import app.vanshajpahwa.sonora.ui.component.GlassPageBody
+import app.vanshajpahwa.sonora.ui.component.glassPanelBackground
+import app.vanshajpahwa.sonora.expect.ui.PlatformBackdrop
+import app.vanshajpahwa.sonora.ui.component.LiquidGlassIconButton
+import app.vanshajpahwa.sonora.ui.component.fadeOutBottom
+import app.vanshajpahwa.sonora.ui.component.rememberGlassTheme
+import app.vanshajpahwa.sonora.expect.ui.rememberBackdrop
 import app.vanshajpahwa.sonora.ui.component.FiveImagesComponent
 import app.vanshajpahwa.sonora.ui.component.ImageData
 import app.vanshajpahwa.sonora.ui.component.NowPlayingBottomSheet
@@ -111,10 +118,12 @@ import app.vanshajpahwa.sonora.resources.date_range
 import app.vanshajpahwa.sonora.resources.last_30_days
 import app.vanshajpahwa.sonora.resources.last_7_days
 import app.vanshajpahwa.sonora.resources.last_90_days
-import app.vanshajpahwa.sonora.resources.more
 import app.vanshajpahwa.sonora.resources.no_data_analytics
+import app.vanshajpahwa.sonora.resources.see_all
 import app.vanshajpahwa.sonora.resources.analytics_tracking_off
 import app.vanshajpahwa.sonora.resources.analytics_listened_time
+import app.vanshajpahwa.sonora.resources.analytics_listening_time
+import app.vanshajpahwa.sonora.resources.analytics_top_song_in_range
 import app.vanshajpahwa.sonora.resources.analytics_played_today
 import app.vanshajpahwa.sonora.resources.analytics_played_yesterday
 import app.vanshajpahwa.sonora.resources.duration_hours_minutes
@@ -122,8 +131,6 @@ import app.vanshajpahwa.sonora.resources.duration_minutes
 import app.vanshajpahwa.sonora.resources.n_play
 import app.vanshajpahwa.sonora.resources.songs_played
 import app.vanshajpahwa.sonora.resources.this_year
-import app.vanshajpahwa.sonora.resources.top_song
-import app.vanshajpahwa.sonora.resources.total_listened_time
 import app.vanshajpahwa.sonora.resources.your_recently_played
 import app.vanshajpahwa.sonora.resources.your_top_albums
 import app.vanshajpahwa.sonora.resources.your_top_artists
@@ -142,6 +149,10 @@ fun AnalyticsScreen(
     val screenSizeInfo = getScreenSizeInfo()
     val uiState by analyticsViewModel.analyticsUIState.collectAsStateWithLifecycle()
     val playingTrack by sharedViewModel.nowPlayingState.map { it?.track?.videoId }.collectAsState(null)
+    val glassTheme = rememberGlassTheme(sharedViewModel)
+    val pageBackdrop = rememberBackdrop(MaterialTheme.colorScheme.background)
+    val glowBackdrop = rememberBackdrop(MaterialTheme.colorScheme.background)
+    val cardBackdrop = glowBackdrop.takeIf { glassTheme }
 
     var currentItem by remember {
         mutableStateOf<SongEntity?>(null)
@@ -196,664 +207,700 @@ fun AnalyticsScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        LazyColumn(
-            modifier =
-                Modifier
-                    .fillMaxSize(),
-        ) {
-            // Header item
-            item {
-                Box(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .height((screenSizeInfo.hDP / 2.5).dp),
-                ) {
-                    when (val topTracks = uiState.topTracks) {
-                        is LocalResource.Success if (!topTracks.data.isNullOrEmpty()) -> {
-                            val topTrack = topTracks.data?.firstOrNull() ?: return@Box
-                            AsyncImage(
-                                model =
-                                    ImageRequest
-                                        .Builder(LocalPlatformContext.current)
-                                        .data(topTrack.second.thumbnails)
-                                        .diskCachePolicy(CachePolicy.ENABLED)
-                                        .diskCacheKey(topTrack.second.thumbnails)
-                                        .crossfade(550)
-                                        .build(),
-                                contentDescription = "",
-                                contentScale = ContentScale.Crop,
-                                modifier =
-                                    Modifier
-                                        .align(Alignment.Center)
-                                        .fillMaxSize(),
-                            )
-                            Box(
-                                Modifier
-                                    .fillMaxSize()
-                                    .background(
-                                        brush =
-                                            smoothScrimBrush(
-                                                from = MaterialTheme.colorScheme.background.copy(alpha = 0f),
-                                                to = MaterialTheme.colorScheme.background,
-                                                // The header is hDP/2.5 tall, so starting at 3/4 of
-                                                // that left only a quarter of it to fade in — short
-                                                // enough that the edge still read as a hard cut.
-                                                // Half the header gives the ramp room to disappear.
-                                                startY = (screenSizeInfo.hPX / 2.5f) / 2,
-                                            ),
-                                    ),
-                            )
-                            Column(
-                                modifier =
-                                    Modifier
-                                        .align(Alignment.BottomStart)
-                                        .padding(24.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Text(
-                                    text = stringResource(Res.string.top_song),
-                                    style = typo().titleLarge,
-                                    color = MaterialTheme.colorScheme.onBackground,
-                                    maxLines = 1,
-                                )
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                ) {
-                                    Column(
-                                        // Takes the leftover width and stops there. Without a
-                                        // weight the column sizes to the song title, so a long
-                                        // name simply grew across the "Listened time" column.
-                                        modifier = Modifier.weight(1f),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                                    ) {
-                                        Text(
-                                            topTrack.second.title,
-                                            style = typo().labelMedium,
-                                            color = MaterialTheme.colorScheme.onBackground,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                        Text(
-                                            topTrack.second.artistName?.connectArtists() ?: "",
-                                            style = typo().bodyMedium,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.width(12.dp))
-                                    Column(
-                                        modifier = Modifier.wrapContentWidth(),
-                                        horizontalAlignment = Alignment.End,
-                                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                                    ) {
-                                        Text(
-                                            stringResource(Res.string.analytics_listened_time),
-                                            style = typo().bodyMedium,
-                                            color = MaterialTheme.colorScheme.onBackground,
-                                            maxLines = 1,
-                                        )
-                                        Text(
-                                            humanDuration(topTrack.first.totalListeningTime),
-                                            style = typo().bodyLarge,
-                                            maxLines = 1,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        is LocalResource.Loading -> {
-                            CenterLoadingBox(
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                        }
-
-                        else -> {
-                            Box(Modifier.fillMaxSize()) {
-                                // Two different empty states, because they have two different
-                                // remedies. "Play some music" is actively wrong advice when tracking
-                                // is off: no amount of playing will ever fill this screen, and the
-                                // user is left thinking the feature is broken rather than disabled.
-                                Text(
-                                    if (localTrackingEnabled) {
-                                        stringResource(Res.string.no_data_analytics)
-                                    } else {
-                                        stringResource(Res.string.analytics_tracking_off)
-                                    },
+        GlassPageBody(glassTheme, pageBackdrop, Modifier.fillMaxSize(), glowBackdrop = glowBackdrop) {
+            LazyColumn(
+                modifier =
+                    Modifier
+                        .fillMaxSize(),
+            ) {
+                // Header item
+                item {
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .height((screenSizeInfo.hDP / 2.5).dp),
+                    ) {
+                        when (val topTracks = uiState.topTracks) {
+                            is LocalResource.Success if (!topTracks.data.isNullOrEmpty()) -> {
+                                val topTrack = topTracks.data?.firstOrNull() ?: return@Box
+                                AsyncImage(
+                                    model =
+                                        ImageRequest
+                                            .Builder(LocalPlatformContext.current)
+                                            .data(topTrack.second.thumbnails)
+                                            .diskCachePolicy(CachePolicy.ENABLED)
+                                            .diskCacheKey(topTrack.second.thumbnails)
+                                            .crossfade(550)
+                                            .build(),
+                                    contentDescription = "",
+                                    contentScale = ContentScale.Crop,
                                     modifier =
                                         Modifier
                                             .align(Alignment.Center)
-                                            .padding(horizontal = 32.dp),
-                                    textAlign = TextAlign.Center,
-                                    style = typo().bodyLarge,
+                                            .fillMaxSize()
+                                            // With glass on the artwork fades into the glow itself,
+                                            // in place of the scrim below.
+                                            .then(if (glassTheme) Modifier.fadeOutBottom(0.5f) else Modifier),
                                 )
+                                Box(
+                                    Modifier
+                                        .fillMaxSize()
+                                        .then(
+                                            if (glassTheme) {
+                                                Modifier
+                                            } else {
+                                                Modifier.background(
+                                                    brush =
+                                                        smoothScrimBrush(
+                                                            from = MaterialTheme.colorScheme.background.copy(alpha = 0f),
+                                                            to = MaterialTheme.colorScheme.background,
+                                                            // The header is hDP/2.5 tall, so starting at 3/4 of
+                                                            // that left only a quarter of it to fade in — short
+                                                            // enough that the edge still read as a hard cut.
+                                                            // Half the header gives the ramp room to disappear.
+                                                            startY = (screenSizeInfo.hPX / 2.5f) / 2,
+                                                        ),
+                                                )
+                                            },
+                                        ),
+                                )
+                                Column(
+                                    modifier =
+                                        Modifier
+                                            .align(Alignment.BottomStart)
+                                            .padding(24.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Text(
+                                        text =
+                                            stringResource(
+                                                Res.string.analytics_top_song_in_range,
+                                                dayRangeLabel(uiState.dayRange).lowercase(),
+                                            ),
+                                        style = typo().titleLarge,
+                                        color = MaterialTheme.colorScheme.onBackground,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    ) {
+                                        Column(
+                                            // Takes the leftover width and stops there. Without a
+                                            // weight the column sizes to the song title, so a long
+                                            // name simply grew across the "Listened time" column.
+                                            modifier = Modifier.weight(1f),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            Text(
+                                                topTrack.second.title,
+                                                style = typo().labelMedium,
+                                                color = MaterialTheme.colorScheme.onBackground,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                            Text(
+                                                topTrack.second.artistName?.connectArtists() ?: "",
+                                                style = typo().bodyMedium,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.width(12.dp))
+                                        Column(
+                                            modifier = Modifier.wrapContentWidth(),
+                                            horizontalAlignment = Alignment.End,
+                                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            Text(
+                                                stringResource(Res.string.analytics_listened_time),
+                                                style = typo().bodyMedium,
+                                                color = MaterialTheme.colorScheme.onBackground,
+                                                maxLines = 1,
+                                            )
+                                            Text(
+                                                humanDuration(topTrack.first.totalListeningTime),
+                                                style = typo().bodyLarge,
+                                                maxLines = 1,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            is LocalResource.Loading -> {
+                                CenterLoadingBox(
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
+
+                            else -> {
+                                Box(Modifier.fillMaxSize()) {
+                                    // Two different empty states, because they have two different
+                                    // remedies. "Play some music" is actively wrong advice when tracking
+                                    // is off: no amount of playing will ever fill this screen, and the
+                                    // user is left thinking the feature is broken rather than disabled.
+                                    Text(
+                                        if (localTrackingEnabled) {
+                                            stringResource(Res.string.no_data_analytics)
+                                        } else {
+                                            stringResource(Res.string.analytics_tracking_off)
+                                        },
+                                        modifier =
+                                            Modifier
+                                                .align(Alignment.Center)
+                                                .padding(horizontal = 32.dp),
+                                        textAlign = TextAlign.Center,
+                                        style = typo().bodyLarge,
+                                    )
+                                }
                             }
                         }
                     }
                 }
-            }
 
-            // Range selector lives in the content, not behind an icon in the app bar. It used to be
-            // a calendar glyph with the range printed inside it at 8sp, which is smaller than the
-            // minimum legible size and hid the current selection behind a tap.
-            item {
-                DayRangeChips(
-                    selected = uiState.dayRange,
-                    onSelect = { analyticsViewModel.setDayRange(it) },
-                )
-            }
-
-            item {
-                Row(
-                    // IntrinsicSize.Max measures the tallest card and gives that height to all
-                    // three. Without it the cards size themselves independently and the one whose
-                    // label wraps to two lines ("Total listened time") stands taller than its
-                    // neighbours, which reads as three unrelated boxes rather than one row of
-                    // equal figures. Widths were already equal through weight(1f).
-                    Modifier
-                        .padding(horizontal = 16.dp, vertical = 4.dp)
-                        .height(IntrinsicSize.Max),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    val songs = (uiState.songCount as? LocalResource.Success)?.data ?: 0
-                    val artists = (uiState.artistCount as? LocalResource.Success)?.data ?: 0
-                    val seconds = (uiState.totalListenTimeInSeconds as? LocalResource.Success)?.data ?: 0
-                    AnalyticsStatCard(
-                        value = "$songs",
-                        label = stringResource(Res.string.songs_played),
-                        modifier = Modifier.weight(1f),
-                    )
-                    AnalyticsStatCard(
-                        value = "$artists",
-                        label = stringResource(Res.string.artists),
-                        modifier = Modifier.weight(1f),
-                    )
-                    AnalyticsStatCard(
-                        value = humanDuration(seconds.toLong()),
-                        label = stringResource(Res.string.total_listened_time),
-                        modifier = Modifier.weight(1f),
+                // Range selector lives in the content, not behind an icon in the app bar. It used to be
+                // a calendar glyph with the range printed inside it at 8sp, which is smaller than the
+                // minimum legible size and hid the current selection behind a tap.
+                item {
+                    DayRangeChips(
+                        selected = uiState.dayRange,
+                        onSelect = { analyticsViewModel.setDayRange(it) },
+                        backdrop = cardBackdrop,
                     )
                 }
-            }
 
-            item {
-                // Top tracks
-                when (val topTracks = uiState.topTracks) {
-                    is LocalResource.Success if (!topTracks.data.isNullOrEmpty()) -> {
-                        val tracks =
-                            topTracks.data?.let {
-                                if (it.size > 5) it.subList(0, 5) else it
-                            } ?: return@item
-                        val maxPlays = tracks.maxOf { it.first.playCount }.coerceAtLeast(1)
-                        Column {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier =
-                                    Modifier
-                                        .padding(horizontal = 16.dp)
-                                        .padding(top = 12.dp),
-                            ) {
-                                Text(
-                                    text = stringResource(Res.string.your_top_tracks),
-                                    style = typo().labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                TextButton(
-                                    onClick = {
-                                        navController.navigate(
-                                            LibraryDynamicPlaylistDestination(
-                                                type = LibraryDynamicPlaylistType.TopTracks.toStringParams(),
-                                            ),
-                                        )
-                                    },
-                                    colors =
-                                        ButtonDefaults
-                                            .textButtonColors()
-                                            .copy(
-                                                contentColor = MaterialTheme.colorScheme.onSurface,
-                                            ),
+                item {
+                    Row(
+                        // IntrinsicSize.Max measures the tallest card and gives that height to all
+                        // three. Without it the cards size themselves independently and the one whose
+                        // label wraps to two lines stands taller than its neighbours, which reads as
+                        // three unrelated boxes rather than one row of equal figures. Widths were
+                        // already equal through weight(1f).
+                        Modifier
+                            .padding(horizontal = 16.dp, vertical = 4.dp)
+                            .height(IntrinsicSize.Max),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        val songs = (uiState.songCount as? LocalResource.Success)?.data ?: 0
+                        val artists = (uiState.artistCount as? LocalResource.Success)?.data ?: 0
+                        val seconds = (uiState.totalListenTimeInSeconds as? LocalResource.Success)?.data ?: 0
+                        AnalyticsStatCard(
+                            value = "$songs",
+                            label = stringResource(Res.string.songs_played),
+                            backdrop = cardBackdrop,
+                            modifier = Modifier.weight(1f),
+                        )
+                        AnalyticsStatCard(
+                            value = "$artists",
+                            label = stringResource(Res.string.artists),
+                            backdrop = cardBackdrop,
+                            modifier = Modifier.weight(1f),
+                        )
+                        AnalyticsStatCard(
+                            value = humanDuration(seconds.toLong()),
+                            label = stringResource(Res.string.analytics_listening_time),
+                            backdrop = cardBackdrop,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+
+                item {
+                    // Top tracks
+                    when (val topTracks = uiState.topTracks) {
+                        is LocalResource.Success if (!topTracks.data.isNullOrEmpty()) -> {
+                            val tracks =
+                                topTracks.data?.let {
+                                    if (it.size > 5) it.subList(0, 5) else it
+                                } ?: return@item
+                            val maxPlays = tracks.maxOf { it.first.playCount }.coerceAtLeast(1)
+                            Column {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier =
+                                        Modifier
+                                            .padding(horizontal = 16.dp)
+                                            .padding(top = 12.dp),
                                 ) {
-                                    Text(stringResource(Res.string.more), style = typo().bodySmall)
-                                }
-                            }
-
-                            tracks.forEachIndexed { rank, pair ->
-                                val song = pair.second.toTrack()
-                                SongFullWidthItems(
-                                    track = song,
-                                    isPlaying = song.videoId == playingTrack,
-                                    // The row's right side carries plays and time listened, which
-                                    // leaves no room for the track length as well.
-                                    showDuration = false,
-                                    modifier = Modifier.fillMaxWidth(),
-                                    onMoreClickListener = {
-                                        onItemMoreClick(pair.second)
-                                    },
-                                    onClickListener = {
-                                        val targetList = tracks.map { it.second }
-                                        val playTrack = pair.second
-                                        with(sharedViewModel) {
-                                            setQueueData(
-                                                QueueData.Data(
-                                                    listTracks = targetList.toArrayListTrack(),
-                                                    firstPlayedTrack = playTrack.toTrack(),
-                                                    playlistId = null,
-                                                    playlistName = getStringBlocking(Res.string.your_top_tracks),
-                                                    playlistType = PlaylistType.RADIO,
-                                                    continuation = null,
+                                    Text(
+                                        text = stringResource(Res.string.your_top_tracks),
+                                        style = typo().labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    TextButton(
+                                        onClick = {
+                                            navController.navigate(
+                                                LibraryDynamicPlaylistDestination(
+                                                    type = LibraryDynamicPlaylistType.TopTracks.toStringParams(),
                                                 ),
                                             )
-                                            loadMediaItem(
-                                                playTrack.toTrack(),
-                                                Config.PLAYLIST_CLICK,
-                                                targetList.indexOf(playTrack).coerceAtLeast(0),
-                                            )
-                                        }
-                                    },
-                                    onAddToQueue = {
-                                        sharedViewModel.addListToQueue(
-                                            arrayListOf(song),
+                                        },
+                                        colors =
+                                            ButtonDefaults
+                                                .textButtonColors()
+                                                .copy(
+                                                    contentColor = MaterialTheme.colorScheme.primary,
+                                                ),
+                                    ) {
+                                        Text(
+                                            stringResource(Res.string.see_all),
+                                            style = typo().bodySmall,
+                                            color = MaterialTheme.colorScheme.primary,
                                         )
-                                    },
-                                    rightView = {
-                                        Column(
-                                            modifier = Modifier.padding(start = 8.dp),
-                                            horizontalAlignment = Alignment.End,
-                                            verticalArrangement = Arrangement.spacedBy(2.dp),
-                                        ) {
-                                            Text(
-                                                text =
-                                                    pluralStringResource(
-                                                        Res.plurals.n_play,
-                                                        pair.first.playCount,
-                                                        pair.first.playCount,
+                                    }
+                                }
+
+                                tracks.forEachIndexed { rank, pair ->
+                                    val song = pair.second.toTrack()
+                                    SongFullWidthItems(
+                                        track = song,
+                                        isPlaying = song.videoId == playingTrack,
+                                        // The row's right side carries plays and time listened, which
+                                        // leaves no room for the track length as well.
+                                        showDuration = false,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        onMoreClickListener = {
+                                            onItemMoreClick(pair.second)
+                                        },
+                                        onClickListener = {
+                                            val targetList = tracks.map { it.second }
+                                            val playTrack = pair.second
+                                            with(sharedViewModel) {
+                                                setQueueData(
+                                                    QueueData.Data(
+                                                        listTracks = targetList.toArrayListTrack(),
+                                                        firstPlayedTrack = playTrack.toTrack(),
+                                                        playlistId = null,
+                                                        playlistName = getStringBlocking(Res.string.your_top_tracks),
+                                                        playlistType = PlaylistType.RADIO,
+                                                        continuation = null,
                                                     ),
-                                                style = typo().bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurface,
-                                                maxLines = 1,
+                                                )
+                                                loadMediaItem(
+                                                    playTrack.toTrack(),
+                                                    Config.PLAYLIST_CLICK,
+                                                    targetList.indexOf(playTrack).coerceAtLeast(0),
+                                                )
+                                            }
+                                        },
+                                        onAddToQueue = {
+                                            sharedViewModel.addListToQueue(
+                                                arrayListOf(song),
                                             )
-                                            Text(
-                                                text = humanDuration(pair.first.totalListeningTime),
-                                                style = typo().bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                maxLines = 1,
-                                            )
-                                        }
-                                    },
-                                )
-                                PlayCountBar(
-                                    fraction = pair.first.playCount.toFloat() / maxPlays,
-                                    isTop = rank == 0,
-                                )
-                            }
-                        }
-                    }
-
-                    else -> {}
-                }
-            }
-
-            item {
-                when (val recentlyRecord = uiState.recentlyRecord) {
-                    is LocalResource.Success if (!recentlyRecord.data.isNullOrEmpty()) -> {
-                        val records = recentlyRecord.data ?: return@item
-                        Column {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier =
-                                    Modifier
-                                        .padding(horizontal = 16.dp)
-                                        .padding(top = 12.dp),
-                            ) {
-                                Text(
-                                    text = stringResource(Res.string.your_recently_played),
-                                    style = typo().labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                TextButton(
-                                    onClick = {
-                                        navController.navigate(RecentlySongsDestination)
-                                    },
-                                    colors =
-                                        ButtonDefaults
-                                            .textButtonColors()
-                                            .copy(
-                                                contentColor = MaterialTheme.colorScheme.onSurface,
-                                            ),
-                                ) {
-                                    Text(stringResource(Res.string.more), style = typo().bodySmall)
-                                }
-                            }
-
-                            records.forEach { record ->
-                                val song = record.song.toTrack()
-                                SongFullWidthItems(
-                                    track = song,
-                                    isPlaying = song.videoId == playingTrack,
-                                    showDuration = true,
-                                    modifier = Modifier.fillMaxWidth(),
-                                    onMoreClickListener = {
-                                        onItemMoreClick(record.song)
-                                    },
-                                    onClickListener = {
-                                        val targetList = records.map { it.song }
-                                        val playTrack = record.song
-                                        with(sharedViewModel) {
-                                            setQueueData(
-                                                QueueData.Data(
-                                                    listTracks = targetList.toArrayListTrack(),
-                                                    firstPlayedTrack = playTrack.toTrack(),
-                                                    playlistId = null,
-                                                    playlistName = getStringBlocking(Res.string.your_recently_played),
-                                                    playlistType = PlaylistType.RADIO,
-                                                    continuation = null,
-                                                ),
-                                            )
-                                            loadMediaItem(
-                                                playTrack.toTrack(),
-                                                Config.PLAYLIST_CLICK,
-                                                targetList.indexOf(playTrack).coerceAtLeast(0),
-                                            )
-                                        }
-                                    },
-                                    onAddToQueue = {
-                                        sharedViewModel.addListToQueue(
-                                            arrayListOf(song),
-                                        )
-                                    },
-                                    rightView = {
-                                        Column(
-                                            horizontalAlignment = Alignment.End,
-                                            verticalArrangement = Arrangement.spacedBy(2.dp),
-                                        ) {
-                                            Text(
-                                                text = playedAtLabel(record.event.timestamp),
-                                                style = typo().bodySmall,
-                                                maxLines = 1,
-                                            )
-                                            if (record.playCount > 1) {
+                                        },
+                                        rightView = {
+                                            Column(
+                                                modifier = Modifier.padding(start = 8.dp),
+                                                horizontalAlignment = Alignment.End,
+                                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                                            ) {
                                                 Text(
                                                     text =
                                                         pluralStringResource(
                                                             Res.plurals.n_play,
-                                                            record.playCount,
-                                                            record.playCount,
+                                                            pair.first.playCount,
+                                                            pair.first.playCount,
                                                         ),
+                                                    style = typo().bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                    maxLines = 1,
+                                                )
+                                                Text(
+                                                    text = humanDuration(pair.first.totalListeningTime),
                                                     style = typo().bodySmall,
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                     maxLines = 1,
                                                 )
                                             }
-                                        }
-                                    },
-                                )
-                            }
-                        }
-                    }
-
-                    else -> {}
-                }
-            }
-
-            item {
-                // Top artists
-                when (uiState.topArtists) {
-                    is LocalResource.Success if (!uiState.topArtists.data.isNullOrEmpty()) -> {
-                        val artists =
-                            uiState.topArtists.data?.let {
-                                if (it.size > 5) it.subList(0, 5) else it
-                            } ?: return@item
-                        Column {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier =
-                                    Modifier
-                                        .padding(horizontal = 16.dp)
-                                        .padding(top = 12.dp),
-                            ) {
-                                Text(
-                                    text = stringResource(Res.string.your_top_artists),
-                                    style = typo().labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                TextButton(
-                                    onClick = {
-                                        navController.navigate(
-                                            LibraryDynamicPlaylistDestination(
-                                                type = LibraryDynamicPlaylistType.TopArtists.toStringParams(),
-                                            ),
-                                        )
-                                    },
-                                    colors =
-                                        ButtonDefaults
-                                            .textButtonColors()
-                                            .copy(
-                                                contentColor = MaterialTheme.colorScheme.onSurface,
-                                            ),
-                                ) {
-                                    Text(stringResource(Res.string.more), style = typo().bodySmall)
+                                        },
+                                    )
+                                    PlayCountBar(
+                                        fraction = pair.first.playCount.toFloat() / maxPlays,
+                                        isTop = rank == 0,
+                                    )
                                 }
                             }
-                            FiveImagesComponent(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 16.dp),
-                                images =
-                                    artists.map {
-                                        ImageData(
-                                            imageUrl = it.second.thumbnails ?: "",
-                                            title = it.second.name,
-                                            subtitle =
-                                                pluralStringResource(
-                                                    Res.plurals.n_play,
-                                                    it.first.playCount,
-                                                    it.first.playCount,
-                                                ),
-                                            onClick = {
-                                                onArtistClick(it.second.channelId)
-                                            },
-                                        )
-                                    },
-                            )
                         }
+
+                        else -> {}
                     }
-
-                    else -> {}
                 }
-            }
 
-            item {
-                // Top albums
-                when (uiState.topAlbums) {
-                    is LocalResource.Success if (!uiState.topAlbums.data.isNullOrEmpty()) -> {
-                        val albums =
-                            uiState.topAlbums.data?.let {
-                                if (it.size > 5) it.subList(0, 5) else it
-                            } ?: return@item
-                        Column {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier =
-                                    Modifier
-                                        .padding(horizontal = 16.dp)
-                                        .padding(top = 12.dp),
-                            ) {
-                                Text(
-                                    text = stringResource(Res.string.your_top_albums),
-                                    style = typo().labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                TextButton(
-                                    onClick = {
-                                        navController.navigate(
-                                            LibraryDynamicPlaylistDestination(
-                                                type = LibraryDynamicPlaylistType.TopAlbums.toStringParams(),
-                                            ),
-                                        )
-                                    },
-                                    colors =
-                                        ButtonDefaults
-                                            .textButtonColors()
-                                            .copy(
-                                                contentColor = MaterialTheme.colorScheme.onSurface,
-                                            ),
+                item {
+                    when (val recentlyRecord = uiState.recentlyRecord) {
+                        is LocalResource.Success if (!recentlyRecord.data.isNullOrEmpty()) -> {
+                            val records = recentlyRecord.data ?: return@item
+                            Column {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier =
+                                        Modifier
+                                            .padding(horizontal = 16.dp)
+                                            .padding(top = 12.dp),
                                 ) {
-                                    Text(stringResource(Res.string.more), style = typo().bodySmall)
+                                    Text(
+                                        text = stringResource(Res.string.your_recently_played),
+                                        style = typo().labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    TextButton(
+                                        onClick = {
+                                            navController.navigate(RecentlySongsDestination)
+                                        },
+                                        colors =
+                                            ButtonDefaults
+                                                .textButtonColors()
+                                                .copy(
+                                                    contentColor = MaterialTheme.colorScheme.primary,
+                                                ),
+                                    ) {
+                                        Text(
+                                            stringResource(Res.string.see_all),
+                                            style = typo().bodySmall,
+                                            color = MaterialTheme.colorScheme.primary,
+                                        )
+                                    }
                                 }
-                            }
-                            FiveImagesComponent(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 16.dp),
-                                images =
-                                    albums.map {
-                                        ImageData(
-                                            imageUrl = it.second.thumbnails ?: "",
-                                            title = it.second.title,
-                                            subtitle = it.second.artistName?.connectArtists() ?: "",
-                                            thirdTitle =
-                                                pluralStringResource(
-                                                    Res.plurals.n_play,
-                                                    it.first.playCount,
-                                                    it.first.playCount,
-                                                ),
-                                            onClick = {
-                                                onAlbumClick(it.second.browseId)
-                                            },
-                                        )
-                                    },
-                            )
-                        }
-                    }
 
-                    else -> {}
-                }
-            }
-
-            item {
-                when (uiState.scrobblesLineChart) {
-                    is LocalResource.Success if (!uiState.scrobblesLineChart.data.isNullOrEmpty()) -> {
-                        val data = uiState.scrobblesLineChart.data ?: return@item
-                        val maxPlays = data.maxOf { it.second }
-                        Column(
-                            modifier =
-                                Modifier
-                                    .padding(horizontal = 16.dp)
-                                    .padding(top = 12.dp),
-                        ) {
-                            Text(
-                                text = stringResource(Res.string.date_range),
-                                style = typo().labelMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            Row(
-                                modifier = Modifier.padding(top = 12.dp),
-                            ) {
-                                Column(
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    data.map { it.first }.forEach { chartType ->
-                                        Box(
-                                            modifier = Modifier.height(32.dp),
-                                            contentAlignment = Alignment.CenterStart,
-                                        ) {
-                                            when (chartType) {
-                                                is AnalyticsUiState.ChartType.Day -> {
+                                records.forEach { record ->
+                                    val song = record.song.toTrack()
+                                    SongFullWidthItems(
+                                        track = song,
+                                        isPlaying = song.videoId == playingTrack,
+                                        showDuration = true,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        onMoreClickListener = {
+                                            onItemMoreClick(record.song)
+                                        },
+                                        onClickListener = {
+                                            val targetList = records.map { it.song }
+                                            val playTrack = record.song
+                                            with(sharedViewModel) {
+                                                setQueueData(
+                                                    QueueData.Data(
+                                                        listTracks = targetList.toArrayListTrack(),
+                                                        firstPlayedTrack = playTrack.toTrack(),
+                                                        playlistId = null,
+                                                        playlistName = getStringBlocking(Res.string.your_recently_played),
+                                                        playlistType = PlaylistType.RADIO,
+                                                        continuation = null,
+                                                    ),
+                                                )
+                                                loadMediaItem(
+                                                    playTrack.toTrack(),
+                                                    Config.PLAYLIST_CLICK,
+                                                    targetList.indexOf(playTrack).coerceAtLeast(0),
+                                                )
+                                            }
+                                        },
+                                        onAddToQueue = {
+                                            sharedViewModel.addListToQueue(
+                                                arrayListOf(song),
+                                            )
+                                        },
+                                        rightView = {
+                                            Column(
+                                                horizontalAlignment = Alignment.End,
+                                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                                            ) {
+                                                Text(
+                                                    text = playedAtLabel(record.event.timestamp),
+                                                    style = typo().bodySmall,
+                                                    maxLines = 1,
+                                                )
+                                                if (record.playCount > 1) {
                                                     Text(
                                                         text =
-                                                            chartType.day.format(
-                                                                LocalDate.Format {
-                                                                    day()
-                                                                    char(' ')
-                                                                    monthName(MonthNames.ENGLISH_ABBREVIATED)
-                                                                    char(' ')
-                                                                    year()
-                                                                },
+                                                            pluralStringResource(
+                                                                Res.plurals.n_play,
+                                                                record.playCount,
+                                                                record.playCount,
                                                             ),
-                                                        style = typo().bodyMedium,
-                                                        modifier = Modifier.padding(horizontal = 8.dp),
+                                                        style = typo().bodySmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        maxLines = 1,
                                                     )
                                                 }
+                                            }
+                                        },
+                                    )
+                                }
+                            }
+                        }
 
-                                                is AnalyticsUiState.ChartType.Month -> {
-                                                    Text(
-                                                        text = "${chartType.month} - ${chartType.year}",
-                                                        style = typo().bodySmall,
-                                                        modifier = Modifier.padding(horizontal = 8.dp),
-                                                    )
+                        else -> {}
+                    }
+                }
+
+                item {
+                    // Top artists
+                    when (uiState.topArtists) {
+                        is LocalResource.Success if (!uiState.topArtists.data.isNullOrEmpty()) -> {
+                            val artists =
+                                uiState.topArtists.data?.let {
+                                    if (it.size > 5) it.subList(0, 5) else it
+                                } ?: return@item
+                            Column {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier =
+                                        Modifier
+                                            .padding(horizontal = 16.dp)
+                                            .padding(top = 12.dp),
+                                ) {
+                                    Text(
+                                        text = stringResource(Res.string.your_top_artists),
+                                        style = typo().labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    TextButton(
+                                        onClick = {
+                                            navController.navigate(
+                                                LibraryDynamicPlaylistDestination(
+                                                    type = LibraryDynamicPlaylistType.TopArtists.toStringParams(),
+                                                ),
+                                            )
+                                        },
+                                        colors =
+                                            ButtonDefaults
+                                                .textButtonColors()
+                                                .copy(
+                                                    contentColor = MaterialTheme.colorScheme.primary,
+                                                ),
+                                    ) {
+                                        Text(
+                                            stringResource(Res.string.see_all),
+                                            style = typo().bodySmall,
+                                            color = MaterialTheme.colorScheme.primary,
+                                        )
+                                    }
+                                }
+                                FiveImagesComponent(
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 16.dp),
+                                    images =
+                                        artists.map {
+                                            ImageData(
+                                                imageUrl = it.second.thumbnails ?: "",
+                                                title = it.second.name,
+                                                subtitle =
+                                                    pluralStringResource(
+                                                        Res.plurals.n_play,
+                                                        it.first.playCount,
+                                                        it.first.playCount,
+                                                    ),
+                                                onClick = {
+                                                    onArtistClick(it.second.channelId)
+                                                },
+                                            )
+                                        },
+                                )
+                            }
+                        }
+
+                        else -> {}
+                    }
+                }
+
+                item {
+                    // Top albums
+                    when (uiState.topAlbums) {
+                        is LocalResource.Success if (!uiState.topAlbums.data.isNullOrEmpty()) -> {
+                            val albums =
+                                uiState.topAlbums.data?.let {
+                                    if (it.size > 5) it.subList(0, 5) else it
+                                } ?: return@item
+                            Column {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier =
+                                        Modifier
+                                            .padding(horizontal = 16.dp)
+                                            .padding(top = 12.dp),
+                                ) {
+                                    Text(
+                                        text = stringResource(Res.string.your_top_albums),
+                                        style = typo().labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    TextButton(
+                                        onClick = {
+                                            navController.navigate(
+                                                LibraryDynamicPlaylistDestination(
+                                                    type = LibraryDynamicPlaylistType.TopAlbums.toStringParams(),
+                                                ),
+                                            )
+                                        },
+                                        colors =
+                                            ButtonDefaults
+                                                .textButtonColors()
+                                                .copy(
+                                                    contentColor = MaterialTheme.colorScheme.primary,
+                                                ),
+                                    ) {
+                                        Text(
+                                            stringResource(Res.string.see_all),
+                                            style = typo().bodySmall,
+                                            color = MaterialTheme.colorScheme.primary,
+                                        )
+                                    }
+                                }
+                                FiveImagesComponent(
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 16.dp),
+                                    images =
+                                        albums.map {
+                                            ImageData(
+                                                imageUrl = it.second.thumbnails ?: "",
+                                                title = it.second.title,
+                                                subtitle = it.second.artistName?.connectArtists() ?: "",
+                                                thirdTitle =
+                                                    pluralStringResource(
+                                                        Res.plurals.n_play,
+                                                        it.first.playCount,
+                                                        it.first.playCount,
+                                                    ),
+                                                onClick = {
+                                                    onAlbumClick(it.second.browseId)
+                                                },
+                                            )
+                                        },
+                                )
+                            }
+                        }
+
+                        else -> {}
+                    }
+                }
+
+                item {
+                    when (uiState.scrobblesLineChart) {
+                        is LocalResource.Success if (!uiState.scrobblesLineChart.data.isNullOrEmpty()) -> {
+                            val data = uiState.scrobblesLineChart.data ?: return@item
+                            val maxPlays = data.maxOf { it.second }
+                            Column(
+                                modifier =
+                                    Modifier
+                                        .padding(horizontal = 16.dp)
+                                        .padding(top = 12.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(Res.string.date_range),
+                                    style = typo().labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Row(
+                                    modifier = Modifier.padding(top = 12.dp),
+                                ) {
+                                    Column(
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        data.map { it.first }.forEach { chartType ->
+                                            Box(
+                                                modifier = Modifier.height(32.dp),
+                                                contentAlignment = Alignment.CenterStart,
+                                            ) {
+                                                when (chartType) {
+                                                    is AnalyticsUiState.ChartType.Day -> {
+                                                        Text(
+                                                            text =
+                                                                chartType.day.format(
+                                                                    LocalDate.Format {
+                                                                        day()
+                                                                        char(' ')
+                                                                        monthName(MonthNames.ENGLISH_ABBREVIATED)
+                                                                        char(' ')
+                                                                        year()
+                                                                    },
+                                                                ),
+                                                            style = typo().bodyMedium,
+                                                            modifier = Modifier.padding(horizontal = 8.dp),
+                                                        )
+                                                    }
+
+                                                    is AnalyticsUiState.ChartType.Month -> {
+                                                        Text(
+                                                            text = "${chartType.month} - ${chartType.year}",
+                                                            style = typo().bodySmall,
+                                                            modifier = Modifier.padding(horizontal = 8.dp),
+                                                        )
+                                                    }
                                                 }
                                             }
                                         }
                                     }
-                                }
 
-                                Column(
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    data.map { it.second }.forEach { playCount ->
-                                        Box(
-                                            modifier = Modifier.height(32.dp),
-                                        ) {
-                                            Box(Modifier.fillMaxWidth()) {
-                                                Box(
-                                                    modifier =
-                                                        Modifier
-                                                            .fillMaxHeight()
-                                                            .fillMaxWidth(playCount.toFloat() / maxPlays)
-                                                            .padding(vertical = 4.dp)
-                                                            .clip(CircleShape)
-                                                            .background(MaterialTheme.colorScheme.onSurfaceVariant),
-                                                ) {
+                                    Column(
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        data.map { it.second }.forEach { playCount ->
+                                            Box(
+                                                modifier = Modifier.height(32.dp),
+                                            ) {
+                                                Box(Modifier.fillMaxWidth()) {
+                                                    Box(
+                                                        modifier =
+                                                            Modifier
+                                                                .fillMaxHeight()
+                                                                .fillMaxWidth(playCount.toFloat() / maxPlays)
+                                                                .padding(vertical = 4.dp)
+                                                                .clip(CircleShape)
+                                                                .background(MaterialTheme.colorScheme.onSurfaceVariant),
+                                                    ) {
+                                                        Text(
+                                                            text = "",
+                                                            style = typo().bodySmall,
+                                                            modifier =
+                                                                Modifier
+                                                                    .align(Alignment.CenterStart)
+                                                                    .padding(horizontal = 4.dp),
+                                                        )
+                                                    }
                                                     Text(
-                                                        text = "",
+                                                        text =
+                                                            pluralStringResource(
+                                                                Res.plurals.n_play,
+                                                                playCount.toInt(),
+                                                                playCount.toInt(),
+                                                            ),
                                                         style = typo().bodySmall,
+                                                        color = MaterialTheme.colorScheme.surface,
                                                         modifier =
                                                             Modifier
                                                                 .align(Alignment.CenterStart)
-                                                                .padding(horizontal = 4.dp),
+                                                                .padding(horizontal = 8.dp),
                                                     )
                                                 }
-                                                Text(
-                                                    text =
-                                                        pluralStringResource(
-                                                            Res.plurals.n_play,
-                                                            playCount.toInt(),
-                                                            playCount.toInt(),
-                                                        ),
-                                                    style = typo().bodySmall,
-                                                    color = MaterialTheme.colorScheme.surface,
-                                                    modifier =
-                                                        Modifier
-                                                            .align(Alignment.CenterStart)
-                                                            .padding(horizontal = 8.dp),
-                                                )
                                             }
                                         }
                                     }
                                 }
                             }
                         }
+
+                        else -> {}
                     }
-
-                    else -> {}
                 }
-            }
 
-            item {
-                EndOfPage()
+                item {
+                    EndOfPage()
+                }
             }
         }
 
-        // Top App Bar with haze effect
+        // The bar itself is clear. Its back button floats over the page.
         TopAppBar(
             modifier =
                 Modifier
@@ -870,21 +917,31 @@ fun AnalyticsScreen(
                                 12.dp,
                             ),
                 ) {
-                    IconButton(
-                        onClick = { navController.navigateUp() },
-                        colors =
-                            IconButtonDefaults.iconButtonColors().copy(
-                                containerColor =
-                                    MaterialTheme.colorScheme.surfaceContainerHighest.copy(
-                                        alpha = 0.8f,
-                                    ),
-                                contentColor =
-                                    MaterialTheme.colorScheme.onSurface.copy(
-                                        alpha = 0.6f,
-                                    ),
-                            ),
-                    ) {
-                        Icon(SonoraIcons.ArrowBackIosNew, "Back")
+                    if (glassTheme) {
+                        LiquidGlassIconButton(
+                            backdrop = pageBackdrop,
+                            imageVector = SonoraIcons.ArrowBackIosNew,
+                            tint = MaterialTheme.colorScheme.onSurface,
+                        ) {
+                            navController.navigateUp()
+                        }
+                    } else {
+                        IconButton(
+                            onClick = { navController.navigateUp() },
+                            colors =
+                                IconButtonDefaults.iconButtonColors().copy(
+                                    containerColor =
+                                        MaterialTheme.colorScheme.surfaceContainerHighest.copy(
+                                            alpha = 0.8f,
+                                        ),
+                                    contentColor =
+                                        MaterialTheme.colorScheme.onSurface.copy(
+                                            alpha = 0.6f,
+                                        ),
+                                ),
+                        ) {
+                            Icon(SonoraIcons.ArrowBackIosNew, "Back")
+                        }
                     }
                 }
             },
@@ -908,6 +965,7 @@ fun AnalyticsScreen(
 private fun AnalyticsStatCard(
     value: String,
     label: String,
+    backdrop: PlatformBackdrop?,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -915,8 +973,7 @@ private fun AnalyticsStatCard(
             modifier
                 // Stretches to the row's intrinsic height so all three cards match.
                 .fillMaxHeight()
-                .clip(SonoraShapes.Container)
-                .background(MaterialTheme.colorScheme.surfaceContainer)
+                .glassPanelBackground(backdrop, SonoraShapes.Container, MaterialTheme.colorScheme.surfaceContainer)
                 .padding(horizontal = 14.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -935,6 +992,17 @@ private fun AnalyticsStatCard(
     }
 }
 
+@Composable
+private fun dayRangeLabel(range: AnalyticsUiState.DayRange): String =
+    stringResource(
+        when (range) {
+            AnalyticsUiState.DayRange.LAST_7_DAYS -> Res.string.last_7_days
+            AnalyticsUiState.DayRange.LAST_30_DAYS -> Res.string.last_30_days
+            AnalyticsUiState.DayRange.LAST_90_DAYS -> Res.string.last_90_days
+            AnalyticsUiState.DayRange.THIS_YEAR -> Res.string.this_year
+        },
+    )
+
 /**
  * The four ranges as chips, with the current one filled.
  *
@@ -945,15 +1013,10 @@ private fun AnalyticsStatCard(
 private fun DayRangeChips(
     selected: AnalyticsUiState.DayRange,
     onSelect: (AnalyticsUiState.DayRange) -> Unit,
+    backdrop: PlatformBackdrop?,
     modifier: Modifier = Modifier,
 ) {
-    val ranges =
-        listOf(
-            AnalyticsUiState.DayRange.LAST_7_DAYS to stringResource(Res.string.last_7_days),
-            AnalyticsUiState.DayRange.LAST_30_DAYS to stringResource(Res.string.last_30_days),
-            AnalyticsUiState.DayRange.LAST_90_DAYS to stringResource(Res.string.last_90_days),
-            AnalyticsUiState.DayRange.THIS_YEAR to stringResource(Res.string.this_year),
-        )
+    val ranges = AnalyticsUiState.DayRange.entries.map { it to dayRangeLabel(it) }
     Row(
         modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -964,12 +1027,15 @@ private fun DayRangeChips(
                 modifier =
                     Modifier
                         .weight(1f)
-                        .clip(SonoraShapes.Capsule)
-                        .background(
+                        .then(
                             if (isSelected) {
-                                MaterialTheme.colorScheme.primary
+                                Modifier.clip(SonoraShapes.Capsule).background(MaterialTheme.colorScheme.primary)
                             } else {
-                                MaterialTheme.colorScheme.surfaceContainer
+                                Modifier.glassPanelBackground(
+                                    backdrop,
+                                    SonoraShapes.Capsule,
+                                    MaterialTheme.colorScheme.surfaceContainer,
+                                )
                             },
                         ).clickable { onSelect(range) }
                         .padding(vertical = 8.dp),

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Spacer
@@ -83,6 +84,12 @@ import app.vanshajpahwa.sonora.extension.bytesToMB
 import app.vanshajpahwa.sonora.extension.getStringBlocking
 import app.vanshajpahwa.sonora.ui.component.ArtistFullWidthItems
 import app.vanshajpahwa.sonora.ui.component.EndOfPage
+import app.vanshajpahwa.sonora.ui.component.GlassPageBody
+import app.vanshajpahwa.sonora.ui.component.GlassPinnedBar
+import app.vanshajpahwa.sonora.ui.component.rememberGlassTheme
+import app.vanshajpahwa.sonora.expect.ui.rememberBackdrop
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.layout.fillMaxSize
 import app.vanshajpahwa.sonora.ui.component.NowPlayingBottomSheet
 import app.vanshajpahwa.sonora.ui.component.PlaylistFullWidthItems
 import app.vanshajpahwa.sonora.ui.component.RippleIconButton
@@ -129,6 +136,7 @@ import app.vanshajpahwa.sonora.resources.n_playlist
 import app.vanshajpahwa.sonora.resources.n_song
 import app.vanshajpahwa.sonora.resources.artists
 import app.vanshajpahwa.sonora.resources.downloaded
+import app.vanshajpahwa.sonora.resources.downloaded_offline_caption
 import app.vanshajpahwa.sonora.resources.favorite
 import app.vanshajpahwa.sonora.resources.followed
 import app.vanshajpahwa.sonora.resources.lower_plays
@@ -183,6 +191,9 @@ fun LibraryDynamicPlaylistScreen(
         rememberHazeState(
             blurEnabled = true,
         )
+    val glassTheme = rememberGlassTheme(sharedViewModel)
+    val pageBackdrop = rememberBackdrop(MaterialTheme.colorScheme.background)
+    val listState = rememberLazyListState()
 
     LaunchedEffect(query) {
         Logger.w("LibraryDynamicPlaylistScreen", "Check query: $query")
@@ -211,397 +222,407 @@ fun LibraryDynamicPlaylistScreen(
         Logger.w("LibraryDynamicPlaylistScreen", "Check tempTopAlbums: $tempTopAlbums")
     }
 
-    LazyColumn(
-        modifier = Modifier.hazeSource(hazeState),
-        contentPadding = innerPadding,
-    ) {
-        item {
-            Spacer(Modifier.height(64.dp))
-        }
-        item {
-            AnimatedVisibility(showSearchBar) {
-                Spacer(Modifier.height(55.dp))
-            }
-        }
-        val type = LibraryDynamicPlaylistType.toType(type)
-        // A page with nothing in it used to render as a bare gap under a "0 tracks" header, which
-        // reads as a failure rather than an empty shelf. Each type says what would fill it, and a
-        // search that matches nothing says so instead of claiming the library is empty.
-        val isEmpty =
-            when (type) {
-                LibraryDynamicPlaylistType.Favorite -> favorite.isEmpty() && favoriteCollection.isEmpty()
-                LibraryDynamicPlaylistType.Followed -> followed.isEmpty()
-                LibraryDynamicPlaylistType.MostPlayed -> mostPlayed.isEmpty()
-                LibraryDynamicPlaylistType.Downloaded -> downloaded.isEmpty()
-                LibraryDynamicPlaylistType.TopTracks -> analyticsUIState.topTracks.data.isNullOrEmpty()
-                LibraryDynamicPlaylistType.TopArtists -> analyticsUIState.topArtists.data.isNullOrEmpty()
-                LibraryDynamicPlaylistType.TopAlbums -> analyticsUIState.topAlbums.data.isNullOrEmpty()
-            }
-        val isSearchingWithNoHits =
-            showSearchBar && query.isNotEmpty() &&
-                when (type) {
-                    LibraryDynamicPlaylistType.Favorite -> tempFavorite.isEmpty() && favoriteCollection.isEmpty()
-                    LibraryDynamicPlaylistType.Followed -> tempFollowed.isEmpty()
-                    LibraryDynamicPlaylistType.MostPlayed -> tempMostPlayed.isEmpty()
-                    LibraryDynamicPlaylistType.Downloaded -> tempDownloaded.isEmpty()
-                    LibraryDynamicPlaylistType.TopTracks -> tempTopTracks.isEmpty()
-                    LibraryDynamicPlaylistType.TopArtists -> tempTopArtists.isEmpty()
-                    LibraryDynamicPlaylistType.TopAlbums -> tempTopAlbums.isEmpty()
-                }
-        if (isEmpty || isSearchingWithNoHits) {
+    GlassPageBody(glassTheme, pageBackdrop, Modifier.fillMaxSize()) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.hazeSource(hazeState),
+            contentPadding = innerPadding,
+        ) {
             item {
-                LibraryEmptyState(
-                    message =
-                        if (isSearchingWithNoHits && !isEmpty) {
-                            stringResource(Res.string.no_results_found)
-                        } else {
-                            stringResource(type.emptyMessage())
-                        },
-                )
+                Spacer(Modifier.height(64.dp))
             }
-        } else if (type == LibraryDynamicPlaylistType.Followed) {
-            items(
-                if (query.isNotEmpty() && showSearchBar) {
-                    tempFollowed
-                } else {
-                    followed
-                },
-                key = { it.channelId },
-            ) { artist ->
-                ArtistFullWidthItems(
-                    artist,
-                    onClickListener = {
-                        navController.navigate(
-                            ArtistDestination(
-                                channelId = artist.channelId,
-                            ),
-                        )
+            item {
+                AnimatedVisibility(showSearchBar) {
+                    Spacer(Modifier.height(55.dp))
+                }
+            }
+            val type = LibraryDynamicPlaylistType.toType(type)
+            // A page with nothing in it used to render as a bare gap under a "0 tracks" header, which
+            // reads as a failure rather than an empty shelf. Each type says what would fill it, and a
+            // search that matches nothing says so instead of claiming the library is empty.
+            val isEmpty =
+                when (type) {
+                    LibraryDynamicPlaylistType.Favorite -> favorite.isEmpty() && favoriteCollection.isEmpty()
+                    LibraryDynamicPlaylistType.Followed -> followed.isEmpty()
+                    LibraryDynamicPlaylistType.MostPlayed -> mostPlayed.isEmpty()
+                    LibraryDynamicPlaylistType.Downloaded -> downloaded.isEmpty()
+                    LibraryDynamicPlaylistType.TopTracks -> analyticsUIState.topTracks.data.isNullOrEmpty()
+                    LibraryDynamicPlaylistType.TopArtists -> analyticsUIState.topArtists.data.isNullOrEmpty()
+                    LibraryDynamicPlaylistType.TopAlbums -> analyticsUIState.topAlbums.data.isNullOrEmpty()
+                }
+            val isSearchingWithNoHits =
+                showSearchBar && query.isNotEmpty() &&
+                    when (type) {
+                        LibraryDynamicPlaylistType.Favorite -> tempFavorite.isEmpty() && favoriteCollection.isEmpty()
+                        LibraryDynamicPlaylistType.Followed -> tempFollowed.isEmpty()
+                        LibraryDynamicPlaylistType.MostPlayed -> tempMostPlayed.isEmpty()
+                        LibraryDynamicPlaylistType.Downloaded -> tempDownloaded.isEmpty()
+                        LibraryDynamicPlaylistType.TopTracks -> tempTopTracks.isEmpty()
+                        LibraryDynamicPlaylistType.TopArtists -> tempTopArtists.isEmpty()
+                        LibraryDynamicPlaylistType.TopAlbums -> tempTopAlbums.isEmpty()
+                    }
+            if (isEmpty || isSearchingWithNoHits) {
+                item {
+                    LibraryEmptyState(
+                        message =
+                            if (isSearchingWithNoHits && !isEmpty) {
+                                stringResource(Res.string.no_results_found)
+                            } else {
+                                stringResource(type.emptyMessage())
+                            },
+                    )
+                }
+            } else if (type == LibraryDynamicPlaylistType.Followed) {
+                items(
+                    if (query.isNotEmpty() && showSearchBar) {
+                        tempFollowed
+                    } else {
+                        followed
                     },
-                )
-            }
-        } else if (type == LibraryDynamicPlaylistType.TopArtists) {
-            when (analyticsUIState.topArtists) {
-                is LocalResource.Success if (!analyticsUIState.topArtists.data.isNullOrEmpty()) -> {
-                    val data = analyticsUIState.topArtists.data ?: emptyList()
-                    items(
-                        if (query.isNotEmpty() && showSearchBar) {
-                            tempTopArtists
-                        } else {
-                            data
+                    key = { it.channelId },
+                ) { artist ->
+                    ArtistFullWidthItems(
+                        artist,
+                        onClickListener = {
+                            navController.navigate(
+                                ArtistDestination(
+                                    channelId = artist.channelId,
+                                ),
+                            )
                         },
-                        key = { it.first.hashCode() },
-                    ) { artist ->
-                        ArtistFullWidthItems(
-                            artist.second,
-                            rightView = {
-                                Box(Modifier.padding(horizontal = 8.dp)) {
-                                    Text(
-                                        text = "${artist.first.playCount} ${stringResource(Res.string.lower_plays)}",
-                                        style = typo().bodySmall,
-                                    )
-                                }
-                            },
-                            onClickListener = {
-                                navController.navigate(
-                                    ArtistDestination(
-                                        channelId = artist.second.channelId,
-                                    ),
-                                )
-                            },
-                        )
-                    }
+                    )
                 }
-
-                else -> {}
-            }
-        } else if (type == LibraryDynamicPlaylistType.TopAlbums) {
-            when (analyticsUIState.topAlbums) {
-                is LocalResource.Success if (!analyticsUIState.topAlbums.data.isNullOrEmpty()) -> {
-                    val data = analyticsUIState.topAlbums.data ?: emptyList()
-                    items(
-                        if (query.isNotEmpty() && showSearchBar) {
-                            tempTopAlbums
-                        } else {
-                            data
-                        },
-                        key = { it.first.hashCode() },
-                    ) { album ->
-                        PlaylistFullWidthItems(
-                            album.second,
-                            rightView = {
-                                Box(Modifier.padding(horizontal = 8.dp)) {
-                                    Text(
-                                        text = "${album.first.playCount} ${stringResource(Res.string.lower_plays)}",
-                                        style = typo().bodySmall,
-                                    )
-                                }
+            } else if (type == LibraryDynamicPlaylistType.TopArtists) {
+                when (analyticsUIState.topArtists) {
+                    is LocalResource.Success if (!analyticsUIState.topArtists.data.isNullOrEmpty()) -> {
+                        val data = analyticsUIState.topArtists.data ?: emptyList()
+                        items(
+                            if (query.isNotEmpty() && showSearchBar) {
+                                tempTopArtists
+                            } else {
+                                data
                             },
-                            onClickListener = {
-                                navController.navigate(
-                                    AlbumDestination(
-                                        browseId = album.second.browseId,
-                                    ),
-                                )
-                            },
-                        )
-                    }
-                }
-
-                else -> {}
-            }
-        } else if (type == LibraryDynamicPlaylistType.TopTracks) {
-            when (analyticsUIState.topTracks) {
-                is LocalResource.Success if (!analyticsUIState.topTracks.data.isNullOrEmpty()) -> {
-                    val data = analyticsUIState.topTracks.data ?: emptyList()
-                    items(
-                        if (query.isNotEmpty() && showSearchBar) {
-                            tempTopTracks
-                        } else {
-                            data
-                        },
-                        key = { it.hashCode() },
-                    ) { song ->
-                        SongFullWidthItems(
-                            songEntity = song.second,
-                            isPlaying = song.second.videoId == nowPlayingVideoId,
-                            showDuration = true,
-                            modifier = Modifier.fillMaxWidth(),
-                            onMoreClickListener = {
-                                chosenSong = song.second
-                                showBottomSheet = true
-                            },
-                            onClickListener = { videoId ->
-                                val targetList = data.map { it.second }
-                                val playTrack = song.second
-                                with(sharedViewModel) {
-                                    setQueueData(
-                                        QueueData.Data(
-                                            listTracks = targetList.toArrayListTrack(),
-                                            firstPlayedTrack = playTrack.toTrack(),
-                                            playlistId = null,
-                                            playlistName = getStringBlocking(Res.string.your_top_tracks),
-                                            playlistType = PlaylistType.RADIO,
-                                            continuation = null,
+                            key = { it.first.hashCode() },
+                        ) { artist ->
+                            ArtistFullWidthItems(
+                                artist.second,
+                                rightView = {
+                                    Box(Modifier.padding(horizontal = 8.dp)) {
+                                        Text(
+                                            text = "${artist.first.playCount} ${stringResource(Res.string.lower_plays)}",
+                                            style = typo().bodySmall,
+                                        )
+                                    }
+                                },
+                                onClickListener = {
+                                    navController.navigate(
+                                        ArtistDestination(
+                                            channelId = artist.second.channelId,
                                         ),
                                     )
-                                    loadMediaItem(
-                                        playTrack.toTrack(),
-                                        Config.PLAYLIST_CLICK,
-                                        targetList.indexOf(playTrack).coerceAtLeast(0),
-                                    )
-                                }
-                            },
-                            onAddToQueue = {
-                                sharedViewModel.addListToQueue(
-                                    arrayListOf(song.second.toTrack()),
-                                )
-                            },
-                            rightView = {
-                                Column(
-                                    modifier = Modifier.wrapContentWidth(),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    Text(
-                                        text = "${song.first.totalListeningTime} ${stringResource(Res.string.seconds)}",
-                                        style = typo().bodySmall,
-                                    )
-                                    Text(
-                                        text = "${song.first.playCount} ${stringResource(Res.string.lower_plays)}",
-                                        style = typo().bodySmall,
-                                    )
-                                }
-                            },
-                        )
-                    }
-                }
-
-                else -> {}
-            }
-        } else {
-            val songs =
-                when (type) {
-                    LibraryDynamicPlaylistType.Downloaded -> {
-                        if (query.isNotEmpty() && showSearchBar) {
-                            tempDownloaded
-                        } else {
-                            downloaded
-                        }
-                    }
-
-                    LibraryDynamicPlaylistType.Favorite -> {
-                        if (query.isNotEmpty() && showSearchBar) {
-                            tempFavorite
-                        } else {
-                            favorite
-                        }
-                    }
-
-                    LibraryDynamicPlaylistType.MostPlayed -> {
-                        if (query.isNotEmpty() && showSearchBar) {
-                            tempMostPlayed
-                        } else {
-                            mostPlayed
-                        }
-                    }
-                }
-            // Default keeps whatever order the page already means: play count for Most Played,
-            // recency for Downloaded. Sorting is an override, not a replacement for that meaning.
-            val sorted =
-                when (listSort) {
-                    ListSort.Default -> songs
-                    ListSort.Title -> songs.sortedBy { it.title.lowercase() }
-                    ListSort.Artist ->
-                        songs.sortedBy {
-                            it.artistName?.firstOrNull()?.lowercase().orEmpty()
-                        }
-                }
-            if (type == LibraryDynamicPlaylistType.Favorite && favoriteCollection.isNotEmpty()) {
-                item {
-                    Column(modifier = Modifier.padding(bottom = 8.dp)) {
-                        Text(
-                            text = stringResource(Res.string.albums_and_playlists),
-                            style = typo().labelMedium,
-                            modifier = Modifier.padding(start = 15.dp, top = 8.dp, bottom = 8.dp),
-                        )
-                        LazyRow(contentPadding = PaddingValues(horizontal = 11.dp)) {
-                            items(
-                                favoriteCollection,
-                                key = { item ->
-                                    when (item) {
-                                        is AlbumEntity -> item.browseId
-                                        is PlaylistEntity -> item.id
-                                        else -> item.hashCode()
-                                    }
                                 },
-                            ) { item ->
-                                Box(modifier = Modifier.padding(horizontal = 4.dp)) {
-                                    when (item) {
-                                        is AlbumEntity ->
-                                            HomeItemContentPlaylist(
-                                                data = item,
-                                                onClick = {
-                                                    navController.navigate(AlbumDestination(item.browseId))
-                                                },
-                                            )
-                                        is PlaylistEntity ->
-                                            HomeItemContentPlaylist(
-                                                data = item,
-                                                onClick = {
-                                                    navController.navigate(PlaylistDestination(item.id))
-                                                },
-                                            )
-                                        else -> {}
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            if (sorted.isNotEmpty()) {
-                item {
-                    ListControlsRow(
-                        sort = listSort,
-                        onSortChange = { listSort = it },
-                        isGrid = isGridLayout,
-                        onToggleLayout = { isGridLayout = !isGridLayout },
-                        // Names the order the page actually arrives in. One shared "Custom order" told
-                        // the reader nothing and was untrue on a page whose whole purpose is a ranking.
-                        defaultSortLabel =
-                            stringResource(
-                                when (type) {
-                                    LibraryDynamicPlaylistType.MostPlayed,
-                                    LibraryDynamicPlaylistType.TopTracks,
-                                    -> Res.string.sort_play_count
-                                    LibraryDynamicPlaylistType.Favorite -> Res.string.sort_date_liked
-                                    else -> Res.string.sort_date_added
-                                },
-                            ),
-                        titleLabel = stringResource(Res.string.title),
-                        artistLabel = stringResource(Res.string.artists),
-                    )
-                }
-            }
-            if (isGridLayout) {
-                // Chunked into pairs inside the existing LazyColumn rather than swapping in a
-                // LazyVerticalGrid: the column already carries the search spacer, empty state and
-                // end-of-page credit, and a second scrolling container would have to reproduce
-                // all three.
-                items(
-                    sorted.chunked(2),
-                    key = { pair -> pair.first().videoId },
-                ) { pair ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        pair.forEach { song ->
-                            SongGridItem(
-                                song = song,
-                                isPlaying = song.videoId == nowPlayingVideoId,
-                                onClick = { viewModel.playSong(song.videoId, type = type) },
-                                onLongClick = {
-                                    chosenSong = song
-                                    showBottomSheet = true
-                                },
-                                modifier = Modifier.weight(1f),
                             )
                         }
-                        // Keeps a lone trailing tile at half width instead of stretching it.
-                        if (pair.size == 1) Spacer(Modifier.weight(1f))
                     }
+
+                    else -> {}
+                }
+            } else if (type == LibraryDynamicPlaylistType.TopAlbums) {
+                when (analyticsUIState.topAlbums) {
+                    is LocalResource.Success if (!analyticsUIState.topAlbums.data.isNullOrEmpty()) -> {
+                        val data = analyticsUIState.topAlbums.data ?: emptyList()
+                        items(
+                            if (query.isNotEmpty() && showSearchBar) {
+                                tempTopAlbums
+                            } else {
+                                data
+                            },
+                            key = { it.first.hashCode() },
+                        ) { album ->
+                            PlaylistFullWidthItems(
+                                album.second,
+                                rightView = {
+                                    Box(Modifier.padding(horizontal = 8.dp)) {
+                                        Text(
+                                            text = "${album.first.playCount} ${stringResource(Res.string.lower_plays)}",
+                                            style = typo().bodySmall,
+                                        )
+                                    }
+                                },
+                                onClickListener = {
+                                    navController.navigate(
+                                        AlbumDestination(
+                                            browseId = album.second.browseId,
+                                        ),
+                                    )
+                                },
+                            )
+                        }
+                    }
+
+                    else -> {}
+                }
+            } else if (type == LibraryDynamicPlaylistType.TopTracks) {
+                when (analyticsUIState.topTracks) {
+                    is LocalResource.Success if (!analyticsUIState.topTracks.data.isNullOrEmpty()) -> {
+                        val data = analyticsUIState.topTracks.data ?: emptyList()
+                        items(
+                            if (query.isNotEmpty() && showSearchBar) {
+                                tempTopTracks
+                            } else {
+                                data
+                            },
+                            key = { it.hashCode() },
+                        ) { song ->
+                            SongFullWidthItems(
+                                songEntity = song.second,
+                                isPlaying = song.second.videoId == nowPlayingVideoId,
+                                showDuration = true,
+                                modifier = Modifier.fillMaxWidth(),
+                                onMoreClickListener = {
+                                    chosenSong = song.second
+                                    showBottomSheet = true
+                                },
+                                onClickListener = { videoId ->
+                                    val targetList = data.map { it.second }
+                                    val playTrack = song.second
+                                    with(sharedViewModel) {
+                                        setQueueData(
+                                            QueueData.Data(
+                                                listTracks = targetList.toArrayListTrack(),
+                                                firstPlayedTrack = playTrack.toTrack(),
+                                                playlistId = null,
+                                                playlistName = getStringBlocking(Res.string.your_top_tracks),
+                                                playlistType = PlaylistType.RADIO,
+                                                continuation = null,
+                                            ),
+                                        )
+                                        loadMediaItem(
+                                            playTrack.toTrack(),
+                                            Config.PLAYLIST_CLICK,
+                                            targetList.indexOf(playTrack).coerceAtLeast(0),
+                                        )
+                                    }
+                                },
+                                onAddToQueue = {
+                                    sharedViewModel.addListToQueue(
+                                        arrayListOf(song.second.toTrack()),
+                                    )
+                                },
+                                rightView = {
+                                    Column(
+                                        modifier = Modifier.wrapContentWidth(),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                                    ) {
+                                        Text(
+                                            text = "${song.first.totalListeningTime} ${stringResource(Res.string.seconds)}",
+                                            style = typo().bodySmall,
+                                        )
+                                        Text(
+                                            text = "${song.first.playCount} ${stringResource(Res.string.lower_plays)}",
+                                            style = typo().bodySmall,
+                                        )
+                                    }
+                                },
+                            )
+                        }
+                    }
+
+                    else -> {}
                 }
             } else {
-            items(
-                sorted,
-                key = { it.hashCode() },
-            ) { song ->
-                SongFullWidthItems(
-                    songEntity = song,
-                    isPlaying = song.videoId == nowPlayingVideoId,
-                    showDuration = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    onMoreClickListener = {
-                        chosenSong = song
-                        showBottomSheet = true
-                    },
-                    onClickListener = { videoId ->
-                        viewModel.playSong(videoId, type = type)
-                    },
-                    onAddToQueue = {
-                        sharedViewModel.addListToQueue(
-                            arrayListOf(song.toTrack()),
-                        )
-                    },
-                    selectionActive = selection.isActive,
-                    selected = selection.isSelected(song.videoId),
-                    onLongClick =
-                        if (type == LibraryDynamicPlaylistType.Downloaded) {
-                            { selection.toggle(it) }
-                        } else {
-                            null
-                        },
-                    showDownloadBadge = type != LibraryDynamicPlaylistType.Downloaded,
-                )
-            }
-            }
-            // A short list leaves most of the page empty, and Search is where more songs come from.
-            if (sorted.size < FIND_MORE_BELOW && !(query.isNotEmpty() && showSearchBar)) {
-                item {
-                    FindMoreSongsButton(
-                        onClick = {
-                            navController.navigate(SearchDestination) {
-                                popUpTo(navController.graph.startDestinationId) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
+                val songs =
+                    when (type) {
+                        LibraryDynamicPlaylistType.Downloaded -> {
+                            if (query.isNotEmpty() && showSearchBar) {
+                                tempDownloaded
+                            } else {
+                                downloaded
                             }
+                        }
+
+                        LibraryDynamicPlaylistType.Favorite -> {
+                            if (query.isNotEmpty() && showSearchBar) {
+                                tempFavorite
+                            } else {
+                                favorite
+                            }
+                        }
+
+                        LibraryDynamicPlaylistType.MostPlayed -> {
+                            if (query.isNotEmpty() && showSearchBar) {
+                                tempMostPlayed
+                            } else {
+                                mostPlayed
+                            }
+                        }
+                    }
+                // Default keeps whatever order the page already means: play count for Most Played,
+                // recency for Downloaded. Sorting is an override, not a replacement for that meaning.
+                val sorted =
+                    when (listSort) {
+                        ListSort.Default -> songs
+                        ListSort.Title -> songs.sortedBy { it.title.lowercase() }
+                        ListSort.Artist ->
+                            songs.sortedBy {
+                                it.artistName?.firstOrNull()?.lowercase().orEmpty()
+                            }
+                    }
+                if (type == LibraryDynamicPlaylistType.Favorite && favoriteCollection.isNotEmpty()) {
+                    item {
+                        Column(modifier = Modifier.padding(bottom = 8.dp)) {
+                            Text(
+                                text = stringResource(Res.string.albums_and_playlists),
+                                style = typo().labelMedium,
+                                modifier = Modifier.padding(start = 15.dp, top = 8.dp, bottom = 8.dp),
+                            )
+                            LazyRow(contentPadding = PaddingValues(horizontal = 11.dp)) {
+                                items(
+                                    favoriteCollection,
+                                    key = { item ->
+                                        when (item) {
+                                            is AlbumEntity -> item.browseId
+                                            is PlaylistEntity -> item.id
+                                            else -> item.hashCode()
+                                        }
+                                    },
+                                ) { item ->
+                                    Box(modifier = Modifier.padding(horizontal = 4.dp)) {
+                                        when (item) {
+                                            is AlbumEntity ->
+                                                HomeItemContentPlaylist(
+                                                    data = item,
+                                                    onClick = {
+                                                        navController.navigate(AlbumDestination(item.browseId))
+                                                    },
+                                                )
+                                            is PlaylistEntity ->
+                                                HomeItemContentPlaylist(
+                                                    data = item,
+                                                    onClick = {
+                                                        navController.navigate(PlaylistDestination(item.id))
+                                                    },
+                                                )
+                                            else -> {}
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if (sorted.isNotEmpty()) {
+                    item {
+                        ListControlsRow(
+                            sort = listSort,
+                            onSortChange = { listSort = it },
+                            isGrid = isGridLayout,
+                            onToggleLayout = { isGridLayout = !isGridLayout },
+                            // Names the order the page actually arrives in. One shared "Custom order" told
+                            // the reader nothing and was untrue on a page whose whole purpose is a ranking.
+                            defaultSortLabel =
+                                stringResource(
+                                    when (type) {
+                                        LibraryDynamicPlaylistType.MostPlayed,
+                                        LibraryDynamicPlaylistType.TopTracks,
+                                        -> Res.string.sort_play_count
+                                        LibraryDynamicPlaylistType.Favorite -> Res.string.sort_date_liked
+                                        else -> Res.string.sort_date_added
+                                    },
+                                ),
+                            titleLabel = stringResource(Res.string.title),
+                            artistLabel = stringResource(Res.string.artists),
+                        )
+                    }
+                }
+                if (isGridLayout) {
+                    // Chunked into pairs inside the existing LazyColumn rather than swapping in a
+                    // LazyVerticalGrid: the column already carries the search spacer, empty state and
+                    // end-of-page credit, and a second scrolling container would have to reproduce
+                    // all three.
+                    items(
+                        sorted.chunked(2),
+                        key = { pair -> pair.first().videoId },
+                    ) { pair ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            pair.forEach { song ->
+                                SongGridItem(
+                                    song = song,
+                                    isPlaying = song.videoId == nowPlayingVideoId,
+                                    onClick = { viewModel.playSong(song.videoId, type = type) },
+                                    onLongClick = {
+                                        chosenSong = song
+                                        showBottomSheet = true
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                            // Keeps a lone trailing tile at half width instead of stretching it.
+                            if (pair.size == 1) Spacer(Modifier.weight(1f))
+                        }
+                    }
+                } else {
+                items(
+                    sorted,
+                    key = { it.hashCode() },
+                ) { song ->
+                    SongFullWidthItems(
+                        songEntity = song,
+                        isPlaying = song.videoId == nowPlayingVideoId,
+                        showDuration = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        onMoreClickListener = {
+                            chosenSong = song
+                            showBottomSheet = true
                         },
+                        onClickListener = { videoId ->
+                            viewModel.playSong(videoId, type = type)
+                        },
+                        onAddToQueue = {
+                            sharedViewModel.addListToQueue(
+                                arrayListOf(song.toTrack()),
+                            )
+                        },
+                        selectionActive = selection.isActive,
+                        selected = selection.isSelected(song.videoId),
+                        onLongClick =
+                            if (type == LibraryDynamicPlaylistType.Downloaded) {
+                                { selection.toggle(it) }
+                            } else {
+                                null
+                            },
+                        showDownloadBadge = type != LibraryDynamicPlaylistType.Downloaded,
                     )
                 }
+                }
+                // A short list leaves most of the page empty, and Search is where more songs come from.
+                if (sorted.size < FIND_MORE_BELOW && !(query.isNotEmpty() && showSearchBar)) {
+                    item {
+                        FindMoreSongsButton(
+                            glassTheme = glassTheme,
+                            caption =
+                                if (type == LibraryDynamicPlaylistType.Downloaded) {
+                                    stringResource(Res.string.downloaded_offline_caption)
+                                } else {
+                                    null
+                                },
+                            onClick = {
+                                navController.navigate(SearchDestination) {
+                                    popUpTo(navController.graph.startDestinationId) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            },
+                        )
+                    }
+                }
             }
-        }
-        item {
-            EndOfPage()
+            item {
+                EndOfPage()
+            }
         }
     }
     if (showBottomSheet) {
@@ -666,6 +687,11 @@ fun LibraryDynamicPlaylistScreen(
                 else -> null
             }
         Box {
+            GlassPinnedBar(
+                backdrop = pageBackdrop.takeIf { glassTheme },
+                visible = { listState.canScrollBackward },
+                modifier = Modifier.matchParentSize(),
+            )
             TopAppBar(
                 title = {
                     Column {
@@ -783,10 +809,14 @@ fun LibraryDynamicPlaylistScreen(
                     }
                 },
                 modifier =
-                    Modifier
-                        .hazeEffect(hazeState, style = HazeMaterials.ultraThin()) {
-                            blurEnabled = true
-                        },
+                    if (glassTheme) {
+                        Modifier
+                    } else {
+                        Modifier
+                            .hazeEffect(hazeState, style = HazeMaterials.ultraThin()) {
+                                blurEnabled = true
+                            }
+                    },
                 colors =
                     TopAppBarDefaults.topAppBarColors(
                         containerColor = Color.Transparent,
@@ -947,17 +977,40 @@ private fun totalDurationLabel(songs: List<SongEntity>): String? {
 }
 
 @Composable
-private fun FindMoreSongsButton(onClick: () -> Unit) {
-    Box(
+private fun FindMoreSongsButton(
+    glassTheme: Boolean,
+    // One muted line above the button; null leaves the button alone.
+    caption: String? = null,
+    onClick: () -> Unit,
+) {
+    Column(
         modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 8.dp),
-        contentAlignment = Alignment.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        if (caption != null) {
+            Text(
+                text = caption,
+                style = typo().bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+            Spacer(Modifier.height(12.dp))
+        }
         Row(
             modifier =
                 Modifier
                     .clip(SonoraShapes.Capsule)
-                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, SonoraShapes.Capsule)
-                    .clickable(role = Role.Button, onClick = onClick)
+                    .then(
+                        // With glass on nothing on the page carries an outline, so a soft fill
+                        // marks the button.
+                        if (glassTheme) {
+                            Modifier.background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
+                        } else {
+                            Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, SonoraShapes.Capsule)
+                        },
+                    ).clickable(role = Role.Button, onClick = onClick)
                     .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

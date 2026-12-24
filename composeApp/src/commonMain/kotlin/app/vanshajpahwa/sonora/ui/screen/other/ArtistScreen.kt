@@ -109,6 +109,7 @@ import app.vanshajpahwa.sonora.ui.component.CenterLoadingBox
 import app.vanshajpahwa.sonora.ui.component.CollapsingToolbarParallaxEffect
 import app.vanshajpahwa.sonora.ui.component.DetailCircleButton
 import app.vanshajpahwa.sonora.ui.component.DetailActionRow
+import app.vanshajpahwa.sonora.ui.component.artworkControlScrim
 import app.vanshajpahwa.sonora.ui.component.rememberHolderPainter
 import app.vanshajpahwa.sonora.ui.component.DescriptionView
 import app.vanshajpahwa.sonora.ui.component.EndOfPage
@@ -116,8 +117,11 @@ import app.vanshajpahwa.sonora.ui.component.HomeItemArtist
 import app.vanshajpahwa.sonora.ui.component.HomeItemContentPlaylist
 import app.vanshajpahwa.sonora.ui.component.HomeItemVideo
 import app.vanshajpahwa.sonora.ui.component.LimitedBorderAnimationView
-import app.vanshajpahwa.domain.manager.DataStoreManager
+import app.vanshajpahwa.sonora.ui.component.GlassPageBody
 import app.vanshajpahwa.sonora.ui.component.LiquidGlassIconButton
+import app.vanshajpahwa.sonora.ui.component.glassPanelBackground
+import app.vanshajpahwa.sonora.ui.component.rememberGlassTheme
+import androidx.compose.ui.graphics.RectangleShape
 import app.vanshajpahwa.sonora.ui.component.NowPlayingBottomSheet
 import app.vanshajpahwa.sonora.ui.component.SongFullWidthItems
 import app.vanshajpahwa.sonora.ui.icon.ArrowBackIosNew
@@ -227,9 +231,10 @@ fun ArtistScreen(
     // rows use, so the artist page reads as the same product as the rest of the app.
     val artistAccent = MaterialTheme.colorScheme.primary
 
-    val isLiquidGlassEnabled by sharedViewModel
-        .getEnableLiquidGlass()
-        .collectAsStateWithLifecycle(DataStoreManager.FALSE)
+    val glassOn = rememberGlassTheme(sharedViewModel)
+    // The list and the glow behind it, sampled by the bar pinned over them. The back button keeps
+    // the artwork backdrop: it sits inside this source and may not sample it.
+    val pageBackdrop = rememberBackdrop(Color.Black)
 
     val hazeState = rememberHazeState(blurEnabled = true)
     val lazyState = rememberLazyListState()
@@ -256,252 +261,255 @@ fun ArtistScreen(
                 if (isMobilePortrait) {
                     // ---- Apple Music style (mobile portrait only) ----
                     Box(Modifier.fillMaxSize()) {
-                        LazyColumn(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .background(mutedPaletteBg)
-                                    .hazeSource(hazeState),
-                            state = lazyState,
-                        ) {
-                            item(contentType = "header") {
-                                Column(
-                                    // Negative spacing pulls the action row up into the header AND
-                                    // shrinks the layout, so there's no leftover gap before "Popular"
-                                    // (unlike Modifier.offset, which only moves pixels, not layout).
-                                    verticalArrangement = Arrangement.spacedBy((-36).dp),
-                                ) {
-                                    // Edge-to-edge artwork (canvas plays on top of it when available).
-                                    // Glass back button MUST be a sibling of the backdrop source
-                                    // (not a child) to avoid render feedback loop / RuntimeShader crash.
-                                    val artworkBackdrop = rememberBackdrop(Color.Black)
-                                    // Haze state for the bottom progressive-blur fade (source = media layer).
-                                    val headerHaze = rememberHazeState(blurEnabled = true)
-                                    // Clamp the artist thumbnail URL to a square size (logic from
-                                    // commit 5e596c5b) so it fills the square frame with FillWidth.
-                                    val headerImageUrl = state.data.imageUrl?.toSquareThumbnailUrl()
-                                    Box(
-                                        modifier =
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .aspectRatio(1f),
+                        // With glass on the glow is the page background, so the list paints none.
+                        GlassPageBody(glassOn, pageBackdrop, Modifier.fillMaxSize()) {
+                            LazyColumn(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .background(if (glassOn) Color.Transparent else mutedPaletteBg)
+                                        .hazeSource(hazeState),
+                                state = lazyState,
+                            ) {
+                                item(contentType = "header") {
+                                    Column(
+                                        // Negative spacing pulls the action row up into the header AND
+                                        // shrinks the layout, so there's no leftover gap before "Popular"
+                                        // (unlike Modifier.offset, which only moves pixels, not layout).
+                                        verticalArrangement = Arrangement.spacedBy((-36).dp),
                                     ) {
-                                        // Inner Box — backdrop SOURCE (artwork + canvas + overlays, NO glass)
-                                        Box(modifier = Modifier.fillMaxSize().clipToBounds().layerBackdrop(artworkBackdrop)) {
-                                            // Media layer (artwork + canvas) — Haze SOURCE for the bottom blur.
-                                            Box(modifier = Modifier.fillMaxSize().hazeSource(headerHaze)) {
-                                                AsyncImage(
-                                                    model =
-                                                        ImageRequest
-                                                            .Builder(LocalPlatformContext.current)
-                                                            .data(headerImageUrl)
-                                                            .diskCachePolicy(CachePolicy.ENABLED)
-                                                            .memoryCachePolicy(CachePolicy.ENABLED)
-                                                            .diskCacheKey(headerImageUrl)
-                                                            .memoryCacheKey(headerImageUrl)
-                                                            .crossfade(false)
-                                                            .build(),
-                                                    placeholder = rememberHolderPainter(),
-                                                    error = rememberHolderPainter(),
-                                                    contentDescription = null,
-                                                    contentScale = ContentScale.FillWidth,
-                                                    // Always decoded so the page background color can be extracted
-                                                    // from the artwork palette, even when a canvas is playing.
-                                                    onSuccess = {
-                                                        bitmap = it.result.image.toImageBitmap()
-                                                    },
-                                                    // Hidden (but still decoded above) while a canvas is present —
-                                                    // the canvas is shown instead. No canvas -> artwork is shown.
-                                                    modifier =
-                                                        Modifier
-                                                            .fillMaxSize()
-                                                            .alpha(if (canvasUrl != null) 0f else 1f),
-                                                )
-                                                // Canvas (Spotify) plays AS the background when present;
-                                                // otherwise the static artwork above is the fallback.
-                                                canvasUrl?.let { canvas ->
-                                                    // Canvas is a tall/portrait video. cropToBounds center
-                                                    // scale-to-covers it into the square frame (ContentScale.Crop):
-                                                    // true video aspect ratio, no stretch, overflow clipped.
-                                                    MediaPlayerView(
-                                                        url = canvas.first,
-                                                        modifier = Modifier.fillMaxSize(),
-                                                        cropToBounds = true,
-                                                    )
-                                                }
-                                            } // end media layer (Haze source)
-                                            // Bottom fade — progressive blur (Haze) over the media layer, so the
-                                            // canvas/artwork edge melts into the page bg.
-                                            Box(
-                                                modifier =
-                                                    Modifier
-                                                        .fillMaxWidth()
-                                                        .height(200.dp)
-                                                        .align(Alignment.BottomCenter)
-                                                        .hazeEffect(headerHaze) {
-                                                            blurRadius = 32.dp
-                                                            progressive =
-                                                                HazeProgressive.verticalGradient(
-                                                                    startIntensity = 0f,
-                                                                    endIntensity = 1f,
-                                                                )
-                                                        },
-                                            )
-                                            // Color scrim is a SEPARATE, taller box: the blur stays at 200dp so
-                                            // its cost doesn't grow, while the color gets 70% of the (square)
-                                            // artwork to ramp over. A short ramp means a steep alpha, and a
-                                            // steep alpha is what reads as a visible edge.
-                                            Box(
-                                                modifier =
-                                                    Modifier
-                                                        .fillMaxWidth()
-                                                        .height((screenInfo.wDP * 0.7f).dp)
-                                                        .align(Alignment.BottomCenter)
-                                                        .background(artworkScrimBrush(mutedPaletteBg)),
-                                            )
-                                            // Artist name (TEXT for now — logo image is roadmap) + subscriber · view
-                                            Column(
-                                                modifier =
-                                                    Modifier
-                                                        .align(Alignment.BottomCenter)
-                                                        // Lift the name + subtitle together with the action row.
-                                                        .offset(y = (-36).dp)
-                                                        .fillMaxWidth()
-                                                        .padding(horizontal = 16.dp)
-                                                        .padding(bottom = 16.dp),
-                                                horizontalAlignment = Alignment.CenterHorizontally,
-                                            ) {
-                                                val logo = artistLogo
-                                                if (logo != null) {
-                                                    // Artist name rendered as a logo image (hidden catalog),
-                                                    // in place of the plain-text title.
+                                        // Edge-to-edge artwork (canvas plays on top of it when available).
+                                        // Glass back button MUST be a sibling of the backdrop source
+                                        // (not a child) to avoid render feedback loop / RuntimeShader crash.
+                                        val artworkBackdrop = rememberBackdrop(Color.Black)
+                                        // Haze state for the bottom progressive-blur fade (source = media layer).
+                                        val headerHaze = rememberHazeState(blurEnabled = true)
+                                        // Clamp the artist thumbnail URL to a square size (logic from
+                                        // commit 5e596c5b) so it fills the square frame with FillWidth.
+                                        val headerImageUrl = state.data.imageUrl?.toSquareThumbnailUrl()
+                                        Box(
+                                            modifier =
+                                                Modifier
+                                                    .fillMaxWidth()
+                                                    .aspectRatio(1f),
+                                        ) {
+                                            // Inner Box — backdrop SOURCE (artwork + canvas + overlays, NO glass)
+                                            Box(modifier = Modifier.fillMaxSize().clipToBounds().layerBackdrop(artworkBackdrop)) {
+                                                // Media layer (artwork + canvas) — Haze SOURCE for the bottom blur.
+                                                Box(modifier = Modifier.fillMaxSize().hazeSource(headerHaze)) {
                                                     AsyncImage(
-                                                        model = logo.logoUrl,
-                                                        contentDescription = state.data.title,
-                                                        contentScale = ContentScale.Fit,
+                                                        model =
+                                                            ImageRequest
+                                                                .Builder(LocalPlatformContext.current)
+                                                                .data(headerImageUrl)
+                                                                .diskCachePolicy(CachePolicy.ENABLED)
+                                                                .memoryCachePolicy(CachePolicy.ENABLED)
+                                                                .diskCacheKey(headerImageUrl)
+                                                                .memoryCacheKey(headerImageUrl)
+                                                                .crossfade(false)
+                                                                .build(),
+                                                        placeholder = rememberHolderPainter(),
+                                                        error = rememberHolderPainter(),
+                                                        contentDescription = null,
+                                                        contentScale = ContentScale.FillWidth,
+                                                        // Always decoded so the page background color can be extracted
+                                                        // from the artwork palette, even when a canvas is playing.
+                                                        onSuccess = {
+                                                            bitmap = it.result.image.toImageBitmap()
+                                                        },
+                                                        // Hidden (but still decoded above) while a canvas is present —
+                                                        // the canvas is shown instead. No canvas -> artwork is shown.
                                                         modifier =
                                                             Modifier
-                                                                .fillMaxWidth(0.7f)
-                                                                .heightIn(max = 84.dp),
+                                                                .fillMaxSize()
+                                                                .alpha(if (canvasUrl != null) 0f else 1f),
                                                     )
-                                                } else {
-                                                    Text(
-                                                        text = state.data.title ?: stringResource(Res.string.unknown),
-                                                        style = typo().titleLarge,
-                                                        color = Color.White,
-                                                        maxLines = 2,
-                                                        textAlign = TextAlign.Center,
-                                                    )
-                                                }
-                                                val meta =
-                                                    listOfNotNull(
-                                                        state.data.subscribers?.takeIf { it.isNotBlank() }?.toShortViewCount(),
-                                                        state.data.playCount?.takeIf { it.isNotBlank() }?.toShortViewCount(),
-                                                    ).joinToString(" · ")
-                                                if (meta.isNotBlank()) {
-                                                    Spacer(modifier = Modifier.height(4.dp))
-                                                    Text(
-                                                        text = meta,
-                                                        style = typo().bodyMedium,
-                                                        color = Color(0xC4FFFFFF),
-                                                        textAlign = TextAlign.Center,
-                                                    )
-                                                }
-                                            }
-                                        }
-                                        // Back button. Glass only when the setting is on: this was
-                                        // rendering glass unconditionally, so turning the toggle off
-                                        // left one glass control on an otherwise flat screen.
-                                        val backModifier =
-                                            Modifier
-                                                .align(Alignment.TopStart)
-                                                .padding(12.dp)
-                                                .windowInsetsPadding(WindowInsets.statusBars)
-                                                .size(48.dp)
-                                        if (isLiquidGlassEnabled == DataStoreManager.TRUE) {
-                                            LiquidGlassIconButton(
-                                                backdrop = artworkBackdrop,
-                                                imageVector = SonoraIcons.ArrowBackIosNew,
-                                                modifier = backModifier,
-                                            ) {
-                                                navController.navigateUp()
-                                            }
-                                        } else {
-                                            IconButton(
-                                                onClick = { navController.navigateUp() },
-                                                modifier = backModifier,
-                                            ) {
-                                                Icon(
-                                                    imageVector = SonoraIcons.ArrowBackIosNew,
-                                                    contentDescription = "Back",
-                                                    tint = Color.White,
-                                                    modifier = Modifier.size(20.dp),
-                                                )
-                                            }
-                                        }
-                                    }
-
-                                    // Apple Music-style action row: [Radio][Shuffle pill][Follow] centered.
-                                    // In Sonora "play" an artist == shuffle, so the big middle button is Shuffle.
-                                    // Same cluster as album and playlist: a primary pill flanked by
-                                    // circular secondaries. Playing an artist means shuffling them,
-                                    // so Shuffle is the pill here rather than Play. Follow keeps its
-                                    // filled state, which is information, while sharing the shape.
-                                    val isThisArtist =
-                                        playingTrack != null &&
-                                            (state.data.channelId in playingArtistIds ||
-                                                state.data.popularSongs.any { it.videoId == playingTrack })
-                                    val showPause = isThisArtist && isPlayerPlaying
-                                    DetailActionRow(
-                                        isPlaying = showPause,
-                                        playLabel = if (showPause) "Pause" else "Play",
-                                        onPlayPause = {
-                                            if (isThisArtist) {
-                                                sharedViewModel.onUIEvent(UIEvent.PlayPause)
-                                            } else {
-                                                viewModel.onPlayPopularClick()
-                                            }
-                                        },
-                                        leading = {
-                                            DetailCircleButton(
-                                                icon = SonoraIcons.Sensors,
-                                                contentDescription = "Radio",
-                                                onClick = {
-                                                    state.data.radioParam?.let { viewModel.onRadioClick(it) }
-                                                },
-                                            )
-                                        },
-                                        trailing = {
-                                            FollowCapsule(
-                                                isFollowed = isFollowed,
-                                                accent = artistAccent,
-                                                onClick = {
-                                                    state.data.channelId?.let { channelId ->
-                                                        viewModel.updateFollowed(if (isFollowed) 0 else 1, channelId)
+                                                    // Canvas (Spotify) plays AS the background when present;
+                                                    // otherwise the static artwork above is the fallback.
+                                                    canvasUrl?.let { canvas ->
+                                                        // Canvas is a tall/portrait video. cropToBounds center
+                                                        // scale-to-covers it into the square frame (ContentScale.Crop):
+                                                        // true video aspect ratio, no stretch, overflow clipped.
+                                                        MediaPlayerView(
+                                                            url = canvas.first,
+                                                            modifier = Modifier.fillMaxSize(),
+                                                            cropToBounds = true,
+                                                        )
                                                     }
-                                                },
-                                            )
+                                                } // end media layer (Haze source)
+                                                // Bottom fade — progressive blur (Haze) over the media layer, so the
+                                                // canvas/artwork edge melts into the page bg.
+                                                Box(
+                                                    modifier =
+                                                        Modifier
+                                                            .fillMaxWidth()
+                                                            .height(200.dp)
+                                                            .align(Alignment.BottomCenter)
+                                                            .hazeEffect(headerHaze) {
+                                                                blurRadius = 32.dp
+                                                                progressive =
+                                                                    HazeProgressive.verticalGradient(
+                                                                        startIntensity = 0f,
+                                                                        endIntensity = 1f,
+                                                                    )
+                                                            },
+                                                )
+                                                // Color scrim is a SEPARATE, taller box: the blur stays at 200dp so
+                                                // its cost doesn't grow, while the color gets 70% of the (square)
+                                                // artwork to ramp over. A short ramp means a steep alpha, and a
+                                                // steep alpha is what reads as a visible edge.
+                                                Box(
+                                                    modifier =
+                                                        Modifier
+                                                            .fillMaxWidth()
+                                                            .height((screenInfo.wDP * 0.7f).dp)
+                                                            .align(Alignment.BottomCenter)
+                                                            .background(artworkScrimBrush(if (glassOn) Color.Black else mutedPaletteBg)),
+                                                )
+                                                // Artist name (TEXT for now — logo image is roadmap) + subscriber · view
+                                                Column(
+                                                    modifier =
+                                                        Modifier
+                                                            .align(Alignment.BottomCenter)
+                                                            // Lift the name + subtitle together with the action row.
+                                                            .offset(y = (-36).dp)
+                                                            .fillMaxWidth()
+                                                            .padding(horizontal = 16.dp)
+                                                            .padding(bottom = 16.dp),
+                                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                                ) {
+                                                    val logo = artistLogo
+                                                    if (logo != null) {
+                                                        // Artist name rendered as a logo image (hidden catalog),
+                                                        // in place of the plain-text title.
+                                                        AsyncImage(
+                                                            model = logo.logoUrl,
+                                                            contentDescription = state.data.title,
+                                                            contentScale = ContentScale.Fit,
+                                                            modifier =
+                                                                Modifier
+                                                                    .fillMaxWidth(0.7f)
+                                                                    .heightIn(max = 84.dp),
+                                                        )
+                                                    } else {
+                                                        Text(
+                                                            text = state.data.title ?: stringResource(Res.string.unknown),
+                                                            style = typo().titleLarge,
+                                                            color = Color.White,
+                                                            maxLines = 2,
+                                                            textAlign = TextAlign.Center,
+                                                        )
+                                                    }
+                                                    val meta =
+                                                        listOfNotNull(
+                                                            state.data.subscribers?.takeIf { it.isNotBlank() }?.toShortViewCount(),
+                                                            state.data.playCount?.takeIf { it.isNotBlank() }?.toShortViewCount(),
+                                                        ).joinToString(" · ")
+                                                    if (meta.isNotBlank()) {
+                                                        Spacer(modifier = Modifier.height(4.dp))
+                                                        Text(
+                                                            text = meta,
+                                                            style = typo().bodyMedium,
+                                                            color = Color(0xC4FFFFFF),
+                                                            textAlign = TextAlign.Center,
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                            // Back button. Glass only when the setting is on: this was
+                                            // rendering glass unconditionally, so turning the toggle off
+                                            // left one glass control on an otherwise flat screen.
+                                            val backModifier =
+                                                Modifier
+                                                    .align(Alignment.TopStart)
+                                                    .padding(12.dp)
+                                                    .windowInsetsPadding(WindowInsets.statusBars)
+                                                    .size(48.dp)
+                                            if (glassOn) {
+                                                LiquidGlassIconButton(
+                                                    backdrop = artworkBackdrop,
+                                                    imageVector = SonoraIcons.ArrowBackIosNew,
+                                                    modifier = backModifier,
+                                                ) {
+                                                    navController.navigateUp()
+                                                }
+                                            } else {
+                                                IconButton(
+                                                    onClick = { navController.navigateUp() },
+                                                    modifier = backModifier.artworkControlScrim(),
+                                                ) {
+                                                    Icon(
+                                                        imageVector = SonoraIcons.ArrowBackIosNew,
+                                                        contentDescription = "Back",
+                                                        tint = Color.White,
+                                                        modifier = Modifier.size(20.dp),
+                                                    )
+                                                }
+                                            }
+                                        }
+
+                                        // Apple Music-style action row: [Radio][Shuffle pill][Follow] centered.
+                                        // In Sonora "play" an artist == shuffle, so the big middle button is Shuffle.
+                                        // Same cluster as album and playlist: a primary pill flanked by
+                                        // circular secondaries. Playing an artist means shuffling them,
+                                        // so Shuffle is the pill here rather than Play. Follow keeps its
+                                        // filled state, which is information, while sharing the shape.
+                                        val isThisArtist =
+                                            playingTrack != null &&
+                                                (state.data.channelId in playingArtistIds ||
+                                                    state.data.popularSongs.any { it.videoId == playingTrack })
+                                        val showPause = isThisArtist && isPlayerPlaying
+                                        DetailActionRow(
+                                            isPlaying = showPause,
+                                            playLabel = if (showPause) "Pause" else "Play",
+                                            onPlayPause = {
+                                                if (isThisArtist) {
+                                                    sharedViewModel.onUIEvent(UIEvent.PlayPause)
+                                                } else {
+                                                    viewModel.onPlayPopularClick()
+                                                }
+                                            },
+                                            leading = {
+                                                DetailCircleButton(
+                                                    icon = SonoraIcons.Sensors,
+                                                    contentDescription = "Radio",
+                                                    onClick = {
+                                                        state.data.radioParam?.let { viewModel.onRadioClick(it) }
+                                                    },
+                                                )
+                                            },
+                                            trailing = {
+                                                FollowCapsule(
+                                                    isFollowed = isFollowed,
+                                                    accent = artistAccent,
+                                                    onClick = {
+                                                        state.data.channelId?.let { channelId ->
+                                                            viewModel.updateFollowed(if (isFollowed) 0 else 1, channelId)
+                                                        }
+                                                    },
+                                                )
+                                            },
+                                        )
+                                    }
+                                }
+                                item(contentType = "sections") {
+                                    ArtistSections(
+                                        state = state,
+                                        playingTrack = playingTrack,
+                                        descriptionTint = sectionTint,
+                                        navController = navController,
+                                        viewModel = viewModel,
+                                        sharedViewModel = sharedViewModel,
+                                        onTrackMore = { track ->
+                                            choosingTrack = track
+                                            showBottomSheet = true
                                         },
                                     )
                                 }
                             }
-                            item(contentType = "sections") {
-                                ArtistSections(
-                                    state = state,
-                                    playingTrack = playingTrack,
-                                    descriptionTint = sectionTint,
-                                    navController = navController,
-                                    viewModel = viewModel,
-                                    sharedViewModel = sharedViewModel,
-                                    onTrackMore = { track ->
-                                        choosingTrack = track
-                                        showBottomSheet = true
-                                    },
-                                )
-                            }
                         }
 
-                        // Haze top bar appears once the header scrolls away.
+                        // The top bar appears once the header scrolls away.
                         AnimatedVisibility(
                             visible = shouldHideTopBar,
                             enter = fadeIn() + slideInVertically(),
@@ -525,7 +533,10 @@ fun ArtistScreen(
                                 },
                                 navigationIcon = {
                                     Box(Modifier.padding(horizontal = 5.dp)) {
-                                        IconButton(onClick = { navController.navigateUp() }) {
+                                        IconButton(
+                                            onClick = { navController.navigateUp() },
+                                            modifier = Modifier.size(32.dp).artworkControlScrim(),
+                                        ) {
                                             Icon(
                                                 imageVector = SonoraIcons.ArrowBackIosNew,
                                                 contentDescription = "Back",
@@ -545,6 +556,7 @@ fun ArtistScreen(
                                             val param = state.data.shuffleParam
                                             if (param != null) viewModel.onShuffleClick(param)
                                         },
+                                        modifier = Modifier.padding(end = 8.dp).artworkControlScrim(),
                                     ) {
                                         Icon(
                                             imageVector = SonoraIcons.Shuffle,
@@ -558,11 +570,15 @@ fun ArtistScreen(
                                         containerColor = Color.Transparent,
                                     ),
                                 modifier =
-                                    Modifier.hazeEffect(hazeState) {
-                                        blurEnabled = true
-                                        blurRadius = 24.dp
-                                        backgroundColor = mutedPaletteBg
-                                        tints = listOf(HazeTint(mutedPaletteBg.copy(alpha = 0.55f)))
+                                    if (glassOn) {
+                                        Modifier.glassPanelBackground(pageBackdrop, RectangleShape, Color.Black)
+                                    } else {
+                                        Modifier.hazeEffect(hazeState) {
+                                            blurEnabled = true
+                                            blurRadius = 24.dp
+                                            backgroundColor = mutedPaletteBg
+                                            tints = listOf(HazeTint(mutedPaletteBg.copy(alpha = 0.55f)))
+                                        }
                                     },
                             )
                         }
@@ -848,7 +864,11 @@ private fun ArtistSections(
                                     contentColor = MaterialTheme.colorScheme.primary,
                                 ),
                     ) {
-                        Text(stringResource(Res.string.see_all), style = typo().bodySmall)
+                        Text(
+                            stringResource(Res.string.see_all),
+                            style = typo().bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
                     }
                 }
                 // Columns of four that scroll sideways and snap, each a little narrower than the
@@ -928,7 +948,11 @@ private fun ArtistSections(
                                     contentColor = MaterialTheme.colorScheme.primary,
                                 ),
                     ) {
-                        Text(stringResource(Res.string.see_all), style = typo().bodySmall)
+                        Text(
+                            stringResource(Res.string.see_all),
+                            style = typo().bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
                     }
                 }
                 LazyRow(
@@ -999,7 +1023,11 @@ private fun ArtistSections(
                                     contentColor = MaterialTheme.colorScheme.primary,
                                 ),
                     ) {
-                        Text(stringResource(Res.string.see_all), style = typo().bodySmall)
+                        Text(
+                            stringResource(Res.string.see_all),
+                            style = typo().bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
                     }
                 }
                 LazyRow(
@@ -1069,7 +1097,11 @@ private fun ArtistSections(
                                     contentColor = MaterialTheme.colorScheme.primary,
                                 ),
                     ) {
-                        Text(stringResource(Res.string.see_all), style = typo().bodySmall)
+                        Text(
+                            stringResource(Res.string.see_all),
+                            style = typo().bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
                     }
                 }
                 LazyRow(
