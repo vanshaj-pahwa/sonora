@@ -191,7 +191,7 @@ class MainActivity : AppCompatActivity() {
         viewModel.checkIsRestoring()
         val request =
             PeriodicWorkRequestBuilder<NotifyWork>(
-                12L,
+                24L,
                 TimeUnit.HOURS,
             ).addTag("Worker Test")
                 .setConstraints(
@@ -200,9 +200,11 @@ class MainActivity : AppCompatActivity() {
                         .setRequiredNetworkType(NetworkType.CONNECTED)
                         .build(),
                 ).build()
+        // UPDATE rewrites the schedule already stored under this name, so an install that enqueued
+        // a different interval moves to this one without a second worker being added.
         WorkManager.getInstance(this).enqueueUniquePeriodicWork(
             "Artist Worker",
-            ExistingPeriodicWorkPolicy.KEEP,
+            ExistingPeriodicWorkPolicy.UPDATE,
             request,
         )
         lifecycleScope.launch {

@@ -1,13 +1,8 @@
 package app.vanshajpahwa.sonora.ui.screen.home
 
 import androidx.compose.animation.Crossfade
-import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
-import androidx.compose.foundation.MarqueeAnimationMode
-import app.vanshajpahwa.sonora.ui.component.titleMarquee
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,23 +13,24 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextAlign
@@ -42,48 +38,99 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
-import coil3.compose.AsyncImage
-import coil3.compose.LocalPlatformContext
-import coil3.request.CachePolicy
-import coil3.request.ImageRequest
-import coil3.request.crossfade
 import app.vanshajpahwa.domain.data.entities.NotificationEntity
-import app.vanshajpahwa.sonora.ui.component.rememberHolderPainter
+import app.vanshajpahwa.domain.extension.now
+import app.vanshajpahwa.sonora.expect.ui.hasNotificationPermission
+import app.vanshajpahwa.sonora.expect.ui.rememberNotificationPermissionRequest
 import app.vanshajpahwa.sonora.extension.formatTimeAgo
+import app.vanshajpahwa.sonora.resources.Res
+import app.vanshajpahwa.sonora.resources.album
+import app.vanshajpahwa.sonora.resources.release_alerts_blocked
+import app.vanshajpahwa.sonora.resources.release_alerts_description
+import app.vanshajpahwa.sonora.resources.release_alerts_title
+import app.vanshajpahwa.sonora.resources.whats_new_empty
+import app.vanshajpahwa.sonora.resources.whats_new_find_artists
+import app.vanshajpahwa.sonora.resources.whats_new_subtitle
+import app.vanshajpahwa.sonora.resources.whats_new_title
+import app.vanshajpahwa.sonora.resources.whats_new_today
+import app.vanshajpahwa.sonora.resources.whats_new_type_single
+import app.vanshajpahwa.sonora.resources.whats_new_yesterday
 import app.vanshajpahwa.sonora.ui.component.CenterLoadingBox
 import app.vanshajpahwa.sonora.ui.component.EndOfPage
+import app.vanshajpahwa.sonora.ui.component.HomeSectionHeader
 import app.vanshajpahwa.sonora.ui.component.RippleIconButton
+import app.vanshajpahwa.sonora.ui.component.rememberHolderPainter
 import app.vanshajpahwa.sonora.ui.icon.ArrowBackIosNew
 import app.vanshajpahwa.sonora.ui.icon.RssFeed
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.AlbumDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.ArtistDestination
+import app.vanshajpahwa.sonora.ui.navigation.destination.search.SearchDestination
+import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import app.vanshajpahwa.sonora.ui.theme.typo
 import app.vanshajpahwa.sonora.viewModel.NotificationViewModel
-import org.jetbrains.compose.resources.painterResource
+import app.vanshajpahwa.sonora.viewModel.WhatsNewBlogPost
+import app.vanshajpahwa.sonora.viewModel.WhatsNewRelease
+import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.request.CachePolicy
+import coil3.request.ImageRequest
+import coil3.request.crossfade
+import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.format
+import kotlinx.datetime.format.MonthNames
+import kotlinx.datetime.format.Padding
+import kotlinx.datetime.format.char
+import kotlinx.datetime.minus
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
-import app.vanshajpahwa.sonora.resources.Res
-import app.vanshajpahwa.sonora.resources.album
-import app.vanshajpahwa.sonora.resources.new_release
-import app.vanshajpahwa.sonora.resources.no_notification
-import app.vanshajpahwa.sonora.resources.notification
-import app.vanshajpahwa.sonora.resources.singles
 
+/**
+ * The What's new page: releases from followed artists, grouped by the day they were found.
+ *
+ * The list is filled by the daily followed-artist check whether or not alerts are on. The card at
+ * the top only decides if that check may also post a system notification.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NotificationScreen(
     navController: NavController,
     viewModel: NotificationViewModel = koinViewModel(),
 ) {
-    val listNotification by viewModel.listNotification.collectAsStateWithLifecycle()
+    val days by viewModel.days.collectAsStateWithLifecycle()
+    val followsNobody by viewModel.followsNobody.collectAsStateWithLifecycle()
+    val alertsEnabled by viewModel.releaseAlertsEnabled.collectAsStateWithLifecycle()
+
+    // The stored setting alone is not enough to show the switch on: with the permission taken away
+    // in system settings no alert can be posted, whatever was chosen here earlier.
+    var permissionGranted by remember { mutableStateOf(hasNotificationPermission()) }
+    var permissionRefused by remember { mutableStateOf(false) }
+    val requestPermission =
+        rememberNotificationPermissionRequest { granted ->
+            permissionGranted = granted
+            permissionRefused = !granted
+            if (granted) viewModel.setReleaseAlertsEnabled(true)
+        }
+
     Column {
         TopAppBar(
             title = {
-                Text(
-                    text = stringResource(Res.string.notification),
-                    style = typo().titleMedium,
-                )
+                Column {
+                    Text(
+                        text = stringResource(Res.string.whats_new_title),
+                        style = typo().titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = stringResource(Res.string.whats_new_subtitle),
+                        style = typo().bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             },
             navigationIcon = {
                 RippleIconButton(
@@ -94,130 +141,262 @@ fun NotificationScreen(
                 }
             },
         )
-        Crossfade(targetState = listNotification) {
-            if (it == null) {
+        val loaded = days
+        // Keyed on loading only. Keyed on the list, every new row would fade the whole page.
+        Crossfade(targetState = loaded == null) { loading ->
+            if (loading) {
                 Box(
                     Modifier.fillMaxSize(),
                 ) {
                     CenterLoadingBox(modifier = Modifier.align(Alignment.Center))
                 }
-            } else if (it.isNotEmpty()) {
-                LazyColumn(
-                    modifier = Modifier.padding(15.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    items(it) { notification ->
-                        NotificationItem(
-                            notification = notification,
-                            navController,
+            } else {
+                val list = loaded.orEmpty()
+                LazyColumn(modifier = Modifier.fillMaxSize()) {
+                    item(key = "alerts") {
+                        ReleaseAlertsCard(
+                            checked = alertsEnabled && permissionGranted,
+                            blocked = permissionRefused,
+                            onCheckedChange = { wanted ->
+                                if (wanted) {
+                                    requestPermission()
+                                } else {
+                                    permissionRefused = false
+                                    viewModel.setReleaseAlertsEnabled(false)
+                                }
+                            },
                         )
                     }
-                    item {
+                    if (list.isEmpty()) {
+                        item(key = "empty") {
+                            WhatsNewEmpty(
+                                showFindArtists = followsNobody,
+                                onFindArtists = {
+                                    navController.navigate(SearchDestination) {
+                                        popUpTo(navController.graph.startDestinationId) { saveState = true }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                },
+                            )
+                        }
+                    }
+                    list.forEach { day ->
+                        item(key = "day-${day.date}") {
+                            HomeSectionHeader(
+                                title = dayLabel(day.date),
+                                modifier = Modifier.padding(top = 16.dp, bottom = 4.dp),
+                            )
+                        }
+                        items(day.entries, key = { it.key }) { entry ->
+                            when (entry) {
+                                is WhatsNewRelease ->
+                                    ReleaseRow(
+                                        release = entry,
+                                        onOpen = {
+                                            navController.navigate(AlbumDestination(browseId = entry.browseId))
+                                        },
+                                        onOpenArtist = {
+                                            navController.navigate(ArtistDestination(channelId = entry.artistChannelId))
+                                        },
+                                    )
+
+                                // The item insets itself by 5dp; this brings it to the 16dp gutter.
+                                is WhatsNewBlogPost ->
+                                    Box(Modifier.padding(horizontal = 11.dp)) {
+                                        BlogNotificationItem(entry.notification)
+                                    }
+                            }
+                        }
+                    }
+                    item(key = "end") {
                         EndOfPage()
                     }
-                }
-            } else {
-                Box(
-                    Modifier.fillMaxSize(),
-                ) {
-                    Text(
-                        text = stringResource(Res.string.no_notification),
-                        style = typo().titleMedium,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.align(Alignment.Center),
-                    )
                 }
             }
         }
     }
 }
 
-@Composable
-fun NotificationItem(
-    notification: NotificationEntity,
-    navController: NavController,
-) {
-    if (notification.type == NotificationEntity.TYPE_BLOG) {
-        BlogNotificationItem(notification)
-        return
+private val whatsNewDateFormat =
+    LocalDate.Format {
+        day(Padding.NONE)
+        char(' ')
+        monthName(MonthNames.ENGLISH_ABBREVIATED)
+        char(' ')
+        year()
     }
-    Box(
+
+/** Today and yesterday by name, any earlier day by its date. */
+@Composable
+private fun dayLabel(date: LocalDate): String {
+    val today = remember { now().date }
+    return when (date) {
+        today -> stringResource(Res.string.whats_new_today)
+        today.minus(DatePeriod(days = 1)) -> stringResource(Res.string.whats_new_yesterday)
+        else -> date.format(whatsNewDateFormat)
+    }
+}
+
+@Composable
+private fun ReleaseAlertsCard(
+    checked: Boolean,
+    blocked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Column(
         modifier =
             Modifier
-                .padding(5.dp)
-                .fillMaxWidth(),
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .clip(SonoraShapes.Container)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
-        Column {
-            Row(
-                Modifier.clickable {
-                    navController.navigate(
-                        ArtistDestination(
-                            channelId = notification.channelId,
-                        ),
-                    )
-                },
-            ) {
-                val thumb = notification.thumbnail
-                AsyncImage(
-                    model =
-                        ImageRequest
-                            .Builder(LocalPlatformContext.current)
-                            .data(thumb)
-                            .diskCachePolicy(CachePolicy.ENABLED)
-                            .diskCacheKey(thumb)
-                            .crossfade(true)
-                            .build(),
-                    placeholder = rememberHolderPainter(),
-                    error = rememberHolderPainter(),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier =
-                        Modifier
-                            .align(Alignment.CenterVertically)
-                            .size(50.dp)
-                            .clip(
-                                CircleShape,
-                            ),
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(Res.string.release_alerts_title),
+                    style = typo().labelSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
-                Spacer(modifier = Modifier.padding(5.dp))
-                Column {
-                    Text(text = stringResource(Res.string.new_release), style = typo().titleSmall)
-                    Spacer(modifier = Modifier.padding(3.dp))
-                    Text(text = notification.name, style = typo().headlineMedium)
-                }
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = stringResource(Res.string.release_alerts_description),
+                    style = typo().bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
-            LazyRow(
-                Modifier.padding(top = 15.dp),
-            ) {
-                items(notification.single) { single ->
-                    ItemAlbumNotification(
-                        isAlbum = false,
-                        browseId = single["browseId"] ?: "",
-                        title = single["title"] ?: "",
-                        thumbnail = single["thumbnails"],
-                        navController,
-                    )
-                }
-                items(notification.album) { album ->
-                    ItemAlbumNotification(
-                        isAlbum = true,
-                        browseId = album["browseId"] ?: "",
-                        title = album["title"] ?: "",
-                        thumbnail = album["thumbnails"],
-                        navController = navController,
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(Modifier.width(12.dp))
+            Switch(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+            )
         }
+        if (blocked) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = stringResource(Res.string.release_alerts_blocked),
+                style = typo().bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+    }
+}
+
+@Composable
+private fun WhatsNewEmpty(
+    showFindArtists: Boolean,
+    onFindArtists: () -> Unit,
+) {
+    Column(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 32.dp, vertical = 48.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         Text(
-            text = notification.time.formatTimeAgo(),
-            style = typo().titleSmall,
+            text = stringResource(Res.string.whats_new_empty),
+            style = typo().bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        if (showFindArtists) {
+            Spacer(Modifier.height(16.dp))
+            Button(onClick = onFindArtists) {
+                Text(
+                    text = stringResource(Res.string.whats_new_find_artists),
+                    style = typo().labelSmall,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * One release. The row opens the album or single; the artist's picture at the end opens the
+ * artist, which is the only way from this page to their profile.
+ */
+@Composable
+private fun ReleaseRow(
+    release: WhatsNewRelease,
+    onOpen: () -> Unit,
+    onOpenArtist: () -> Unit,
+) {
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onOpen)
+                .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AsyncImage(
+            model =
+                ImageRequest
+                    .Builder(LocalPlatformContext.current)
+                    .data(release.thumbnail)
+                    .diskCachePolicy(CachePolicy.ENABLED)
+                    .diskCacheKey(release.thumbnail)
+                    .crossfade(true)
+                    .build(),
+            placeholder = rememberHolderPainter(),
+            error = rememberHolderPainter(),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
             modifier =
                 Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(end = 15.dp),
+                    .size(56.dp)
+                    .clip(SonoraShapes.Media),
         )
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = release.title,
+                style = typo().titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(2.dp))
+            val type =
+                stringResource(if (release.isAlbum) Res.string.album else Res.string.whats_new_type_single)
+            Text(
+                text = "$type, ${release.artistName}",
+                style = typo().bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Box(
+            modifier =
+                Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onOpenArtist),
+            contentAlignment = Alignment.Center,
+        ) {
+            AsyncImage(
+                model =
+                    ImageRequest
+                        .Builder(LocalPlatformContext.current)
+                        .data(release.artistThumbnail)
+                        .diskCachePolicy(CachePolicy.ENABLED)
+                        .diskCacheKey(release.artistThumbnail)
+                        .crossfade(true)
+                        .build(),
+                placeholder = rememberHolderPainter(),
+                error = rememberHolderPainter(),
+                contentDescription = release.artistName,
+                contentScale = ContentScale.Crop,
+                modifier =
+                    Modifier
+                        .size(36.dp)
+                        .clip(CircleShape),
+            )
+        }
     }
 }
 
@@ -278,81 +457,5 @@ fun BlogNotificationItem(notification: NotificationEntity) {
                     .align(Alignment.TopEnd)
                     .padding(end = 15.dp),
         )
-    }
-}
-
-@Composable
-fun ItemAlbumNotification(
-    isAlbum: Boolean,
-    browseId: String,
-    title: String,
-    thumbnail: String?,
-    navController: NavController,
-) {
-    Box(
-        modifier =
-            Modifier
-                .clickable {
-                    navController.navigate(
-                        AlbumDestination(
-                            browseId = browseId,
-                        ),
-                    )
-                },
-    ) {
-        Column(
-            Modifier.padding(5.dp),
-        ) {
-            AsyncImage(
-                model =
-                    ImageRequest
-                        .Builder(LocalPlatformContext.current)
-                        .data(thumbnail)
-                        .diskCachePolicy(CachePolicy.ENABLED)
-                        .diskCacheKey(thumbnail)
-                        .crossfade(true)
-                        .build(),
-                placeholder = rememberHolderPainter(),
-                error = rememberHolderPainter(),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier =
-                    Modifier
-                        .align(Alignment.CenterHorizontally)
-                        .size(150.dp)
-                        .clip(
-                            SonoraShapes.Media,
-                        ),
-            )
-            Text(
-                text = title,
-                style = typo().titleSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                modifier =
-                    Modifier
-                        .width(150.dp)
-                        .wrapContentHeight(align = Alignment.CenterVertically)
-                        .padding(top = 10.dp)
-                        .titleMarquee(
-                            iterations = Int.MAX_VALUE,
-                            animationMode = MarqueeAnimationMode.Immediately,
-                        ).focusable(),
-            )
-            Text(
-                text = if (isAlbum) stringResource(Res.string.album) else stringResource(Res.string.singles),
-                style = typo().bodySmall,
-                maxLines = 1,
-                modifier =
-                    Modifier
-                        .width(150.dp)
-                        .wrapContentHeight(align = Alignment.CenterVertically)
-                        .padding(top = 10.dp)
-                        .titleMarquee(
-                            iterations = Int.MAX_VALUE,
-                            animationMode = MarqueeAnimationMode.Immediately,
-                        ).focusable(),
-            )
-        }
     }
 }

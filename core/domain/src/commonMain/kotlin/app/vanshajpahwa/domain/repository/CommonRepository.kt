@@ -24,6 +24,9 @@ interface CommonRepository {
 
     suspend fun getAllNotifications(): Flow<List<NotificationEntity>?>
 
+    /** The same rows as [getAllNotifications], emitted again whenever the table changes. */
+    fun observeNotifications(): Flow<List<NotificationEntity>>
+
     suspend fun isNotificationExists(link: String): Boolean
 
     suspend fun deleteNotification(id: Long)

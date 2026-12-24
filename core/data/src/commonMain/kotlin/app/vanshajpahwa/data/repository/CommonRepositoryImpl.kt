@@ -319,6 +319,9 @@ internal class CommonRepositoryImpl(
             emit(localDataSource.getAllNotification())
         }.flowOn(Dispatchers.IO)
 
+    override fun observeNotifications(): Flow<List<NotificationEntity>> =
+        localDataSource.observeAllNotification().flowOn(Dispatchers.IO)
+
     override suspend fun isNotificationExists(link: String): Boolean =
         withContext(Dispatchers.IO) {
             localDataSource.countNotificationByLink(link) > 0
