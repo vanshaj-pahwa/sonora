@@ -51,9 +51,9 @@ interface AnalyticsRepository {
         endTimestamp: LocalDateTime,
     ): Flow<List<TopPlayedAlbum>>
 
-    suspend fun getTotalPlaybackEventCount(): Flow<Long>
+    suspend fun getDistinctPlayedSongCount(): Flow<Long>
 
-    suspend fun getTotalEventArtistCount(): Flow<Long>
+    suspend fun getDistinctPlayedArtistCount(): Flow<Long>
 
     suspend fun getTotalListeningTimeInSeconds(): Flow<Long>
 

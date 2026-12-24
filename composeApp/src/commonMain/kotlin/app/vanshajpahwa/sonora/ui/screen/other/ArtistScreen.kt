@@ -148,11 +148,11 @@ import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.albums
+import app.vanshajpahwa.sonora.resources.artist_following
 import app.vanshajpahwa.sonora.resources.description
 import app.vanshajpahwa.sonora.resources.error
 import app.vanshajpahwa.sonora.resources.featured_inArtist
 import app.vanshajpahwa.sonora.resources.follow
-import app.vanshajpahwa.sonora.resources.followed
 import app.vanshajpahwa.sonora.resources.popular
 import app.vanshajpahwa.sonora.resources.see_all
 import app.vanshajpahwa.sonora.resources.related_artists
@@ -472,17 +472,13 @@ fun ArtistScreen(
                                             )
                                         },
                                         trailing = {
-                                            DetailCircleButton(
-                                                icon = if (isFollowed) SonoraIcons.Check else SonoraIcons.PersonAdd,
-                                                contentDescription = if (isFollowed) "Followed" else "Follow",
-                                                tint = if (isFollowed) Color.Black else Color.White,
-                                                containerColor =
-                                                    if (isFollowed) artistAccent else Color.White.copy(alpha = 0.12f),
+                                            FollowCapsule(
+                                                isFollowed = isFollowed,
+                                                accent = artistAccent,
                                                 onClick = {
-                                                    viewModel.updateFollowed(
-                                                        if (isFollowed) 0 else 1,
-                                                        state.data.channelId ?: return@DetailCircleButton,
-                                                    )
+                                                    state.data.channelId?.let { channelId ->
+                                                        viewModel.updateFollowed(if (isFollowed) 0 else 1, channelId)
+                                                    }
                                                 },
                                             )
                                         },
@@ -687,7 +683,7 @@ fun ArtistScreen(
                                                     ),
                                             ) {
                                                 if (isFollowed) {
-                                                    Text(text = stringResource(Res.string.followed), color = Color.White)
+                                                    Text(text = stringResource(Res.string.artist_following), color = Color.White)
                                                 } else {
                                                     Text(text = stringResource(Res.string.follow), color = Color.White)
                                                 }
@@ -768,6 +764,43 @@ fun ArtistScreen(
                 navController.navigateUp()
             }
         }
+    }
+}
+
+/**
+ * Follow as a labelled capsule, the height of the play pill beside it. It fills with the accent
+ * once followed, so the state reads from the colour as well as the word.
+ */
+@Composable
+private fun FollowCapsule(
+    isFollowed: Boolean,
+    accent: Color,
+    onClick: () -> Unit,
+) {
+    val contentColor = if (isFollowed) Color.Black else Color.White
+    Row(
+        modifier =
+            Modifier
+                .height(48.dp)
+                .clip(SonoraShapes.Capsule)
+                .background(if (isFollowed) accent else Color.White.copy(alpha = 0.12f))
+                .clickable(onClick = onClick)
+                .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = if (isFollowed) SonoraIcons.Check else SonoraIcons.PersonAdd,
+            contentDescription = null,
+            tint = contentColor,
+            modifier = Modifier.size(20.dp),
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = stringResource(if (isFollowed) Res.string.artist_following else Res.string.follow),
+            style = typo().labelLarge,
+            color = contentColor,
+            maxLines = 1,
+        )
     }
 }
 
@@ -917,7 +950,7 @@ private fun ArtistSections(
                                 )
                             },
                             data = single,
-                            thumbSize = 180.dp,
+                            thumbSize = 140.dp,
                         )
                     }
                     item {
@@ -988,7 +1021,7 @@ private fun ArtistSections(
                                 )
                             },
                             data = album,
-                            thumbSize = 180.dp,
+                            thumbSize = 140.dp,
                         )
                     }
                     item {
@@ -1057,7 +1090,7 @@ private fun ArtistSections(
                                         listTracks = arrayListOf(firstQueue),
                                         firstPlayedTrack = firstQueue,
                                         playlistId = "RDAMVM${video.videoId}",
-                                        playlistName = (state.data.title ?: "") + getStringBlocking(Res.string.videos),
+                                        playlistName = (state.data.title ?: "") + " " + getStringBlocking(Res.string.videos),
                                         playlistType = PlaylistType.RADIO,
                                         continuation = null,
                                     ),

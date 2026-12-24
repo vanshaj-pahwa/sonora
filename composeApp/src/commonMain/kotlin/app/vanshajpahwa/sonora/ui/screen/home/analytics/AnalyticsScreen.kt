@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
@@ -63,6 +62,7 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import app.vanshajpahwa.common.Config
 import app.vanshajpahwa.domain.data.entities.SongEntity
+import app.vanshajpahwa.domain.extension.now
 import app.vanshajpahwa.domain.mediaservice.handler.PlaylistType
 import app.vanshajpahwa.domain.mediaservice.handler.QueueData
 import app.vanshajpahwa.domain.utils.LocalResource
@@ -93,11 +93,15 @@ import app.vanshajpahwa.sonora.viewModel.AnalyticsViewModel
 import app.vanshajpahwa.sonora.viewModel.SharedViewModel
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import kotlinx.coroutines.flow.map
+import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.format
 import kotlinx.datetime.format.MonthNames
+import kotlinx.datetime.format.Padding
 import kotlinx.datetime.format.char
+import kotlinx.datetime.minus
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -107,11 +111,15 @@ import app.vanshajpahwa.sonora.resources.date_range
 import app.vanshajpahwa.sonora.resources.last_30_days
 import app.vanshajpahwa.sonora.resources.last_7_days
 import app.vanshajpahwa.sonora.resources.last_90_days
-import app.vanshajpahwa.sonora.resources.lower_plays
 import app.vanshajpahwa.sonora.resources.more
 import app.vanshajpahwa.sonora.resources.no_data_analytics
 import app.vanshajpahwa.sonora.resources.analytics_tracking_off
-import app.vanshajpahwa.sonora.resources.seconds
+import app.vanshajpahwa.sonora.resources.analytics_listened_time
+import app.vanshajpahwa.sonora.resources.analytics_played_today
+import app.vanshajpahwa.sonora.resources.analytics_played_yesterday
+import app.vanshajpahwa.sonora.resources.duration_hours_minutes
+import app.vanshajpahwa.sonora.resources.duration_minutes
+import app.vanshajpahwa.sonora.resources.n_play
 import app.vanshajpahwa.sonora.resources.songs_played
 import app.vanshajpahwa.sonora.resources.this_year
 import app.vanshajpahwa.sonora.resources.top_song
@@ -178,12 +186,12 @@ fun AnalyticsScreen(
     LaunchedEffect(uiState) {
         Logger.d(
             "AnalyticsScreen",
-            "UI State updated: ${uiState.scrobblesCount.data}, ${uiState.artistCount.data}, ${uiState.totalListenTimeInSeconds.data}",
+            "UI State updated: ${uiState.songCount.data}, ${uiState.artistCount.data}, ${uiState.totalListenTimeInSeconds.data}",
         )
         Logger.d("AnalyticsScreen", "Top Tracks: ${uiState.topTracks.data?.joinToString { it.second.title }}")
         Logger.d("AnalyticsScreen", "Top Artists: ${uiState.topArtists.data?.joinToString { it.second.name }}")
         Logger.d("AnalyticsScreen", "Top Albums: ${uiState.topAlbums.data?.joinToString { it.second.title }}")
-        Logger.d("AnalyticsScreen", "Recently Played: ${uiState.recentlyRecord.data?.joinToString { it.second.title }}")
+        Logger.d("AnalyticsScreen", "Recently Played: ${uiState.recentlyRecord.data?.joinToString { it.song.title }}")
         Logger.d("AnalyticsScreen", "Scrobbles line chart data: ${uiState.scrobblesLineChart.data}")
     }
 
@@ -282,13 +290,13 @@ fun AnalyticsScreen(
                                         verticalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
                                         Text(
-                                            "Listened time",
+                                            stringResource(Res.string.analytics_listened_time),
                                             style = typo().bodyMedium,
                                             color = MaterialTheme.colorScheme.onBackground,
                                             maxLines = 1,
                                         )
                                         Text(
-                                            "${topTrack.first.totalListeningTime} seconds",
+                                            humanDuration(topTrack.first.totalListeningTime),
                                             style = typo().bodyLarge,
                                             maxLines = 1,
                                         )
@@ -350,11 +358,11 @@ fun AnalyticsScreen(
                         .height(IntrinsicSize.Max),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    val scrobbles = (uiState.scrobblesCount as? LocalResource.Success)?.data ?: 0
+                    val songs = (uiState.songCount as? LocalResource.Success)?.data ?: 0
                     val artists = (uiState.artistCount as? LocalResource.Success)?.data ?: 0
                     val seconds = (uiState.totalListenTimeInSeconds as? LocalResource.Success)?.data ?: 0
                     AnalyticsStatCard(
-                        value = "$scrobbles",
+                        value = "$songs",
                         label = stringResource(Res.string.songs_played),
                         modifier = Modifier.weight(1f),
                     )
@@ -368,6 +376,124 @@ fun AnalyticsScreen(
                         label = stringResource(Res.string.total_listened_time),
                         modifier = Modifier.weight(1f),
                     )
+                }
+            }
+
+            item {
+                // Top tracks
+                when (val topTracks = uiState.topTracks) {
+                    is LocalResource.Success if (!topTracks.data.isNullOrEmpty()) -> {
+                        val tracks =
+                            topTracks.data?.let {
+                                if (it.size > 5) it.subList(0, 5) else it
+                            } ?: return@item
+                        val maxPlays = tracks.maxOf { it.first.playCount }.coerceAtLeast(1)
+                        Column {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier =
+                                    Modifier
+                                        .padding(horizontal = 16.dp)
+                                        .padding(top = 12.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(Res.string.your_top_tracks),
+                                    style = typo().labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                TextButton(
+                                    onClick = {
+                                        navController.navigate(
+                                            LibraryDynamicPlaylistDestination(
+                                                type = LibraryDynamicPlaylistType.TopTracks.toStringParams(),
+                                            ),
+                                        )
+                                    },
+                                    colors =
+                                        ButtonDefaults
+                                            .textButtonColors()
+                                            .copy(
+                                                contentColor = MaterialTheme.colorScheme.onSurface,
+                                            ),
+                                ) {
+                                    Text(stringResource(Res.string.more), style = typo().bodySmall)
+                                }
+                            }
+
+                            tracks.forEachIndexed { rank, pair ->
+                                val song = pair.second.toTrack()
+                                SongFullWidthItems(
+                                    track = song,
+                                    isPlaying = song.videoId == playingTrack,
+                                    // The row's right side carries plays and time listened, which
+                                    // leaves no room for the track length as well.
+                                    showDuration = false,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    onMoreClickListener = {
+                                        onItemMoreClick(pair.second)
+                                    },
+                                    onClickListener = {
+                                        val targetList = tracks.map { it.second }
+                                        val playTrack = pair.second
+                                        with(sharedViewModel) {
+                                            setQueueData(
+                                                QueueData.Data(
+                                                    listTracks = targetList.toArrayListTrack(),
+                                                    firstPlayedTrack = playTrack.toTrack(),
+                                                    playlistId = null,
+                                                    playlistName = getStringBlocking(Res.string.your_top_tracks),
+                                                    playlistType = PlaylistType.RADIO,
+                                                    continuation = null,
+                                                ),
+                                            )
+                                            loadMediaItem(
+                                                playTrack.toTrack(),
+                                                Config.PLAYLIST_CLICK,
+                                                targetList.indexOf(playTrack).coerceAtLeast(0),
+                                            )
+                                        }
+                                    },
+                                    onAddToQueue = {
+                                        sharedViewModel.addListToQueue(
+                                            arrayListOf(song),
+                                        )
+                                    },
+                                    rightView = {
+                                        Column(
+                                            modifier = Modifier.padding(start = 8.dp),
+                                            horizontalAlignment = Alignment.End,
+                                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                                        ) {
+                                            Text(
+                                                text =
+                                                    pluralStringResource(
+                                                        Res.plurals.n_play,
+                                                        pair.first.playCount,
+                                                        pair.first.playCount,
+                                                    ),
+                                                style = typo().bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 1,
+                                            )
+                                            Text(
+                                                text = humanDuration(pair.first.totalListeningTime),
+                                                style = typo().bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                            )
+                                        }
+                                    },
+                                )
+                                PlayCountBar(
+                                    fraction = pair.first.playCount.toFloat() / maxPlays,
+                                    isTop = rank == 0,
+                                )
+                            }
+                        }
+                    }
+
+                    else -> {}
                 }
             }
 
@@ -404,19 +530,19 @@ fun AnalyticsScreen(
                                 }
                             }
 
-                            records.forEach { pair ->
-                                val song = pair.second.toTrack()
+                            records.forEach { record ->
+                                val song = record.song.toTrack()
                                 SongFullWidthItems(
                                     track = song,
                                     isPlaying = song.videoId == playingTrack,
                                     showDuration = true,
                                     modifier = Modifier.fillMaxWidth(),
                                     onMoreClickListener = {
-                                        onItemMoreClick(pair.second)
+                                        onItemMoreClick(record.song)
                                     },
                                     onClickListener = {
-                                        val targetList = records.map { it.second }
-                                        val playTrack = pair.second
+                                        val targetList = records.map { it.song }
+                                        val playTrack = record.song
                                         with(sharedViewModel) {
                                             setQueueData(
                                                 QueueData.Data(
@@ -441,25 +567,29 @@ fun AnalyticsScreen(
                                         )
                                     },
                                     rightView = {
-                                        Text(
-                                            text =
-                                                pair.first.timestamp.format(
-                                                    LocalDateTime.Format {
-                                                        hour()
-                                                        char(':')
-                                                        minute()
-                                                        chars(" - ")
-                                                        day()
-                                                        char(' ')
-                                                        monthName(
-                                                            MonthNames.ENGLISH_FULL,
-                                                        )
-                                                        char(' ')
-                                                        year()
-                                                    },
-                                                ),
-                                            style = typo().bodySmall,
-                                        )
+                                        Column(
+                                            horizontalAlignment = Alignment.End,
+                                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                                        ) {
+                                            Text(
+                                                text = playedAtLabel(record.event.timestamp),
+                                                style = typo().bodySmall,
+                                                maxLines = 1,
+                                            )
+                                            if (record.playCount > 1) {
+                                                Text(
+                                                    text =
+                                                        pluralStringResource(
+                                                            Res.plurals.n_play,
+                                                            record.playCount,
+                                                            record.playCount,
+                                                        ),
+                                                    style = typo().bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1,
+                                                )
+                                            }
+                                        }
                                     },
                                 )
                             }
@@ -520,7 +650,12 @@ fun AnalyticsScreen(
                                         ImageData(
                                             imageUrl = it.second.thumbnails ?: "",
                                             title = it.second.name,
-                                            subtitle = "${it.first.playCount} ${stringResource(Res.string.lower_plays)}",
+                                            subtitle =
+                                                pluralStringResource(
+                                                    Res.plurals.n_play,
+                                                    it.first.playCount,
+                                                    it.first.playCount,
+                                                ),
                                             onClick = {
                                                 onArtistClick(it.second.channelId)
                                             },
@@ -585,139 +720,18 @@ fun AnalyticsScreen(
                                             imageUrl = it.second.thumbnails ?: "",
                                             title = it.second.title,
                                             subtitle = it.second.artistName?.connectArtists() ?: "",
-                                            thirdTitle = "${it.first.playCount} ${stringResource(Res.string.lower_plays)}",
+                                            thirdTitle =
+                                                pluralStringResource(
+                                                    Res.plurals.n_play,
+                                                    it.first.playCount,
+                                                    it.first.playCount,
+                                                ),
                                             onClick = {
                                                 onAlbumClick(it.second.browseId)
                                             },
                                         )
                                     },
                             )
-                        }
-                    }
-
-                    else -> {}
-                }
-            }
-
-            item {
-                // Top tracks
-                when (val topTracks = uiState.topTracks) {
-                    is LocalResource.Success if (!topTracks.data.isNullOrEmpty()) -> {
-                        val tracks =
-                            topTracks.data?.let {
-                                if (it.size > 5) it.subList(0, 5) else it
-                            } ?: return@item
-                        val maxPlays = tracks.maxOf { it.first.playCount }
-                        Column {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier =
-                                    Modifier
-                                        .padding(horizontal = 16.dp)
-                                        .padding(top = 12.dp),
-                            ) {
-                                Text(
-                                    text = stringResource(Res.string.your_top_tracks),
-                                    style = typo().labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                TextButton(
-                                    onClick = {
-                                        navController.navigate(
-                                            LibraryDynamicPlaylistDestination(
-                                                type = LibraryDynamicPlaylistType.TopTracks.toStringParams(),
-                                            ),
-                                        )
-                                    },
-                                    colors =
-                                        ButtonDefaults
-                                            .textButtonColors()
-                                            .copy(
-                                                contentColor = MaterialTheme.colorScheme.onSurface,
-                                            ),
-                                ) {
-                                    Text(stringResource(Res.string.more), style = typo().bodySmall)
-                                }
-                            }
-
-                            tracks.forEach { pair ->
-                                val song = pair.second.toTrack()
-                                SongFullWidthItems(
-                                    track = song,
-                                    isPlaying = song.videoId == playingTrack,
-                                    showDuration = true,
-                                    modifier = Modifier.fillMaxWidth(),
-                                    onMoreClickListener = {
-                                        onItemMoreClick(pair.second)
-                                    },
-                                    onClickListener = {
-                                        val targetList = tracks.map { it.second }
-                                        val playTrack = pair.second
-                                        with(sharedViewModel) {
-                                            setQueueData(
-                                                QueueData.Data(
-                                                    listTracks = targetList.toArrayListTrack(),
-                                                    firstPlayedTrack = playTrack.toTrack(),
-                                                    playlistId = null,
-                                                    playlistName = getStringBlocking(Res.string.your_top_tracks),
-                                                    playlistType = PlaylistType.RADIO,
-                                                    continuation = null,
-                                                ),
-                                            )
-                                            loadMediaItem(
-                                                playTrack.toTrack(),
-                                                Config.PLAYLIST_CLICK,
-                                                targetList.indexOf(playTrack).coerceAtLeast(0),
-                                            )
-                                        }
-                                    },
-                                    onAddToQueue = {
-                                        sharedViewModel.addListToQueue(
-                                            arrayListOf(song),
-                                        )
-                                    },
-                                    rightView = {
-                                        Column(
-                                            modifier = Modifier.fillMaxWidth(0.4f),
-                                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                                        ) {
-                                            Text(
-                                                text = "${pair.first.totalListeningTime} ${stringResource(Res.string.seconds)}",
-                                                style = typo().bodySmall,
-                                            )
-                                            Box(Modifier.fillMaxWidth()) {
-                                                Box(
-                                                    modifier =
-                                                        Modifier
-                                                            .wrapContentHeight()
-                                                            .fillMaxWidth(pair.first.playCount.toFloat() / maxPlays)
-                                                            .clip(CircleShape)
-                                                            .background(MaterialTheme.colorScheme.onSurfaceVariant),
-                                                ) {
-                                                    Text(
-                                                        text = "",
-                                                        style = typo().bodySmall,
-                                                        modifier =
-                                                            Modifier
-                                                                .align(Alignment.CenterStart)
-                                                                .padding(horizontal = 4.dp),
-                                                    )
-                                                }
-                                                Text(
-                                                    text = "${pair.first.playCount} ${stringResource(Res.string.lower_plays)}",
-                                                    style = typo().bodySmall,
-                                                    color = MaterialTheme.colorScheme.surface,
-                                                    modifier =
-                                                        Modifier
-                                                            .align(Alignment.CenterStart)
-                                                            .padding(horizontal = 4.dp),
-                                                )
-                                            }
-                                        }
-                                    },
-                                )
-                            }
                         }
                     }
 
@@ -809,7 +823,12 @@ fun AnalyticsScreen(
                                                     )
                                                 }
                                                 Text(
-                                                    text = "$playCount ${stringResource(Res.string.lower_plays)}",
+                                                    text =
+                                                        pluralStringResource(
+                                                            Res.plurals.n_play,
+                                                            playCount.toInt(),
+                                                            playCount.toInt(),
+                                                        ),
                                                     style = typo().bodySmall,
                                                     color = MaterialTheme.colorScheme.surface,
                                                     modifier =
@@ -970,20 +989,76 @@ private fun DayRangeChips(
 }
 
 /**
- * Listening time as something a person would say out loud.
+ * Play count as a share of the list's highest, drawn under a song row.
  *
- * The screen used to print the raw second count with the word "seconds" after it, so a normal
- * month of listening rendered as a six digit number that nobody can read at a glance. The existing
- * formatDuration is mm:ss, which is right for one track and wrong for a total that reaches hours.
+ * The start inset is the row's own: 16dp of padding, an 8dp spacer, the 48dp artwork and the 12dp
+ * before the title, so the bar starts where the title does.
  */
+@Composable
+private fun PlayCountBar(
+    fraction: Float,
+    isTop: Boolean,
+) {
+    Box(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(start = 84.dp, end = 24.dp, bottom = 8.dp),
+    ) {
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxWidth(fraction.coerceIn(0f, 1f))
+                    .height(4.dp)
+                    .clip(SonoraShapes.Capsule)
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = if (isTop) 1f else 0.55f)),
+        )
+    }
+}
+
+/**
+ * Listening time in minutes, or hours and minutes once it passes an hour.
+ *
+ * formatDuration is mm:ss, which is right for one track and wrong for a total that reaches hours.
+ * Anything under a minute reads as one minute, so a song that was played never shows as zero.
+ */
+@Composable
 private fun humanDuration(totalSeconds: Long): String {
-    if (totalSeconds <= 0L) return "0m"
-    val hours = totalSeconds / 3600
-    val minutes = (totalSeconds % 3600) / 60
-    return when {
-        hours > 0 && minutes > 0 -> "${hours}h ${minutes}m"
-        hours > 0 -> "${hours}h"
-        minutes > 0 -> "${minutes}m"
-        else -> "${totalSeconds}s"
+    val totalMinutes = (totalSeconds.coerceAtLeast(0L) / 60).toInt()
+    return if (totalMinutes >= 60) {
+        stringResource(Res.string.duration_hours_minutes, totalMinutes / 60, totalMinutes % 60)
+    } else {
+        stringResource(
+            Res.string.duration_minutes,
+            if (totalSeconds > 0L) totalMinutes.coerceAtLeast(1) else 0,
+        )
+    }
+}
+
+private val playedClockFormat =
+    LocalDateTime.Format {
+        amPmHour(Padding.NONE)
+        char(':')
+        minute()
+        char(' ')
+        amPmMarker("am", "pm")
+    }
+
+private val playedDayFormat =
+    LocalDateTime.Format {
+        day(Padding.NONE)
+        char(' ')
+        monthName(MonthNames.ENGLISH_ABBREVIATED)
+    }
+
+/** When a song was played: today and yesterday by name, any other day by date, on a 12 hour clock. */
+@Composable
+private fun playedAtLabel(timestamp: LocalDateTime): String {
+    val today = remember { now().date }
+    val clock = timestamp.format(playedClockFormat)
+    return when (timestamp.date) {
+        today -> stringResource(Res.string.analytics_played_today, clock)
+        today.minus(DatePeriod(days = 1)) -> stringResource(Res.string.analytics_played_yesterday, clock)
+        else -> "${timestamp.format(playedDayFormat)}, $clock"
     }
 }
