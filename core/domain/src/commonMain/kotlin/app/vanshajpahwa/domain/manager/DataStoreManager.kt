@@ -420,6 +420,14 @@ interface DataStoreManager {
 
     suspend fun setReleaseAlertsEnabled(enabled: Boolean)
 
+    /**
+     * When the followed-artist check last got an answer from at least one artist, in epoch
+     * milliseconds. 0 until that has happened once.
+     */
+    val releaseCheckLastTime: Flow<Long>
+
+    suspend fun setReleaseCheckLastTime(time: Long)
+
     val songStatsLookupEnabled: Flow<String>
 
     suspend fun setSongStatsLookupEnabled(enabled: Boolean)

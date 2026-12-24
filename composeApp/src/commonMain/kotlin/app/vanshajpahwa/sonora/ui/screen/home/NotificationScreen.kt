@@ -3,6 +3,8 @@ package app.vanshajpahwa.sonora.ui.screen.home
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,14 +17,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,6 +35,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextAlign
@@ -38,6 +44,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
+import app.vanshajpahwa.domain.data.entities.ArtistEntity
 import app.vanshajpahwa.domain.data.entities.NotificationEntity
 import app.vanshajpahwa.domain.extension.now
 import app.vanshajpahwa.sonora.expect.ui.hasNotificationPermission
@@ -45,6 +52,8 @@ import app.vanshajpahwa.sonora.expect.ui.rememberNotificationPermissionRequest
 import app.vanshajpahwa.sonora.extension.formatTimeAgo
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.album
+import app.vanshajpahwa.sonora.resources.artist_following
+import app.vanshajpahwa.sonora.resources.follow
 import app.vanshajpahwa.sonora.resources.release_alerts_blocked
 import app.vanshajpahwa.sonora.resources.release_alerts_description
 import app.vanshajpahwa.sonora.resources.release_alerts_title
@@ -55,10 +64,17 @@ import app.vanshajpahwa.sonora.resources.whats_new_title
 import app.vanshajpahwa.sonora.resources.whats_new_today
 import app.vanshajpahwa.sonora.resources.whats_new_type_single
 import app.vanshajpahwa.sonora.resources.whats_new_yesterday
+import app.vanshajpahwa.sonora.resources.your_top_artists
+import app.vanshajpahwa.sonora.ui.component.ArtworkGlow
+import app.vanshajpahwa.sonora.ui.component.ArtworkGlowBackground
 import app.vanshajpahwa.sonora.ui.component.CenterLoadingBox
 import app.vanshajpahwa.sonora.ui.component.EndOfPage
+import app.vanshajpahwa.sonora.ui.component.HomeArtistBubble
+import app.vanshajpahwa.sonora.ui.component.HomeGutter
 import app.vanshajpahwa.sonora.ui.component.HomeSectionHeader
 import app.vanshajpahwa.sonora.ui.component.RippleIconButton
+import app.vanshajpahwa.sonora.ui.component.glassPageCardFill
+import app.vanshajpahwa.sonora.ui.component.rememberGlassTheme
 import app.vanshajpahwa.sonora.ui.component.rememberHolderPainter
 import app.vanshajpahwa.sonora.ui.icon.ArrowBackIosNew
 import app.vanshajpahwa.sonora.ui.icon.RssFeed
@@ -89,8 +105,9 @@ import org.koin.compose.viewmodel.koinViewModel
 /**
  * The What's new page: releases from followed artists, grouped by the day they were found.
  *
- * The list is filled by the daily followed-artist check whether or not alerts are on. The card at
- * the top only decides if that check may also post a system notification.
+ * The list is filled by the followed-artist check, which runs once a day and again when this page
+ * is opened, whether or not alerts are on. The card at the top only decides if the daily check may
+ * also post a system notification.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -100,6 +117,9 @@ fun NotificationScreen(
 ) {
     val days by viewModel.days.collectAsStateWithLifecycle()
     val followsNobody by viewModel.followsNobody.collectAsStateWithLifecycle()
+    val suggestedArtists by viewModel.suggestedArtists.collectAsStateWithLifecycle()
+    val followedSuggestions by viewModel.followedSuggestions.collectAsStateWithLifecycle()
+    val checking by viewModel.checking.collectAsStateWithLifecycle()
     val alertsEnabled by viewModel.releaseAlertsEnabled.collectAsStateWithLifecycle()
 
     // The stored setting alone is not enough to show the switch on: with the permission taken away
@@ -113,104 +133,135 @@ fun NotificationScreen(
             if (granted) viewModel.setReleaseAlertsEnabled(true)
         }
 
-    Column {
-        TopAppBar(
-            title = {
-                Column {
-                    Text(
-                        text = stringResource(Res.string.whats_new_title),
-                        style = typo().titleMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = stringResource(Res.string.whats_new_subtitle),
-                        style = typo().bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            },
-            navigationIcon = {
-                RippleIconButton(
-                    imageVector = SonoraIcons.ArrowBackIosNew,
-                    tint = MaterialTheme.colorScheme.onSurface,
-                ) {
-                    navController.navigateUp()
-                }
-            },
-        )
-        val loaded = days
-        // Keyed on loading only. Keyed on the list, every new row would fade the whole page.
-        Crossfade(targetState = loaded == null) { loading ->
-            if (loading) {
-                Box(
-                    Modifier.fillMaxSize(),
-                ) {
-                    CenterLoadingBox(modifier = Modifier.align(Alignment.Center))
-                }
-            } else {
-                val list = loaded.orEmpty()
-                LazyColumn(modifier = Modifier.fillMaxSize()) {
-                    item(key = "alerts") {
-                        ReleaseAlertsCard(
-                            checked = alertsEnabled && permissionGranted,
-                            blocked = permissionRefused,
-                            onCheckedChange = { wanted ->
-                                if (wanted) {
-                                    requestPermission()
-                                } else {
-                                    permissionRefused = false
-                                    viewModel.setReleaseAlertsEnabled(false)
-                                }
-                            },
+    val glassTheme = rememberGlassTheme()
+    Box(Modifier.fillMaxSize()) {
+        if (glassTheme) {
+            ArtworkGlowBackground(ArtworkGlow.color, Modifier.matchParentSize())
+        }
+        Column {
+            TopAppBar(
+                // The bar's own fill would cover the glow behind the page.
+                colors =
+                    if (glassTheme) {
+                        TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
+                    } else {
+                        TopAppBarDefaults.topAppBarColors()
+                    },
+                title = {
+                    Column {
+                        Text(
+                            text = stringResource(Res.string.whats_new_title),
+                            style = typo().titleMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = stringResource(Res.string.whats_new_subtitle),
+                            style = typo().bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    if (list.isEmpty()) {
-                        item(key = "empty") {
-                            WhatsNewEmpty(
-                                showFindArtists = followsNobody,
-                                onFindArtists = {
-                                    navController.navigate(SearchDestination) {
-                                        popUpTo(navController.graph.startDestinationId) { saveState = true }
-                                        launchSingleTop = true
-                                        restoreState = true
+                },
+                navigationIcon = {
+                    RippleIconButton(
+                        imageVector = SonoraIcons.ArrowBackIosNew,
+                        tint = MaterialTheme.colorScheme.onSurface,
+                    ) {
+                        navController.navigateUp()
+                    }
+                },
+            )
+            // Shown while a release check runs. The strip keeps its height when idle, so the list
+            // does not move when a check starts or ends.
+            Box(Modifier.fillMaxWidth().height(2.dp)) {
+                if (checking) {
+                    LinearProgressIndicator(
+                        modifier = Modifier.fillMaxSize(),
+                        color = MaterialTheme.colorScheme.primary,
+                        trackColor = Color.Transparent,
+                    )
+                }
+            }
+            val loaded = days
+            // Keyed on loading only. Keyed on the list, every new row would fade the whole page.
+            Crossfade(targetState = loaded == null) { loading ->
+                if (loading) {
+                    Box(
+                        Modifier.fillMaxSize(),
+                    ) {
+                        CenterLoadingBox(modifier = Modifier.align(Alignment.Center))
+                    }
+                } else {
+                    val list = loaded.orEmpty()
+                    LazyColumn(modifier = Modifier.fillMaxSize()) {
+                        item(key = "alerts") {
+                            ReleaseAlertsCard(
+                                glass = glassTheme,
+                                checked = alertsEnabled && permissionGranted,
+                                blocked = permissionRefused,
+                                onCheckedChange = { wanted ->
+                                    if (wanted) {
+                                        requestPermission()
+                                    } else {
+                                        permissionRefused = false
+                                        viewModel.setReleaseAlertsEnabled(false)
                                     }
                                 },
                             )
                         }
-                    }
-                    list.forEach { day ->
-                        item(key = "day-${day.date}") {
-                            HomeSectionHeader(
-                                title = dayLabel(day.date),
-                                modifier = Modifier.padding(top = 16.dp, bottom = 4.dp),
-                            )
-                        }
-                        items(day.entries, key = { it.key }) { entry ->
-                            when (entry) {
-                                is WhatsNewRelease ->
-                                    ReleaseRow(
-                                        release = entry,
-                                        onOpen = {
-                                            navController.navigate(AlbumDestination(browseId = entry.browseId))
-                                        },
-                                        onOpenArtist = {
-                                            navController.navigate(ArtistDestination(channelId = entry.artistChannelId))
-                                        },
-                                    )
-
-                                // The item insets itself by 5dp; this brings it to the 16dp gutter.
-                                is WhatsNewBlogPost ->
-                                    Box(Modifier.padding(horizontal = 11.dp)) {
-                                        BlogNotificationItem(entry.notification)
-                                    }
+                        if (list.isEmpty()) {
+                            item(key = "empty") {
+                                WhatsNewEmpty(
+                                    showFindArtists = followsNobody,
+                                    suggestions = suggestedArtists,
+                                    followedIds = followedSuggestions,
+                                    onOpenArtist = { artist ->
+                                        navController.navigate(ArtistDestination(channelId = artist.channelId))
+                                    },
+                                    onFollowChange = viewModel::setSuggestionFollowed,
+                                    onFindArtists = {
+                                        navController.navigate(SearchDestination) {
+                                            popUpTo(navController.graph.startDestinationId) { saveState = true }
+                                            launchSingleTop = true
+                                            restoreState = true
+                                        }
+                                    },
+                                )
                             }
                         }
-                    }
-                    item(key = "end") {
-                        EndOfPage()
+                        list.forEach { day ->
+                            item(key = "day-${day.date}") {
+                                HomeSectionHeader(
+                                    title = dayLabel(day.date),
+                                    modifier = Modifier.padding(top = 16.dp, bottom = 4.dp),
+                                )
+                            }
+                            items(day.entries, key = { it.key }) { entry ->
+                                when (entry) {
+                                    is WhatsNewRelease ->
+                                        ReleaseRow(
+                                            release = entry,
+                                            onOpen = {
+                                                navController.navigate(AlbumDestination(browseId = entry.browseId))
+                                            },
+                                            onOpenArtist = {
+                                                navController.navigate(ArtistDestination(channelId = entry.artistChannelId))
+                                            },
+                                        )
+
+                                    // The item insets itself by 5dp; this brings it to the 16dp gutter.
+                                    is WhatsNewBlogPost ->
+                                        Box(Modifier.padding(horizontal = 11.dp)) {
+                                            BlogNotificationItem(entry.notification)
+                                        }
+                                }
+                            }
+                        }
+                        item(key = "end") {
+                            EndOfPage()
+                        }
                     }
                 }
             }
@@ -240,6 +291,7 @@ private fun dayLabel(date: LocalDate): String {
 
 @Composable
 private fun ReleaseAlertsCard(
+    glass: Boolean,
     checked: Boolean,
     blocked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
@@ -250,7 +302,7 @@ private fun ReleaseAlertsCard(
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp)
                 .clip(SonoraShapes.Container)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .background(if (glass) glassPageCardFill() else MaterialTheme.colorScheme.surfaceContainerHigh)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -284,16 +336,25 @@ private fun ReleaseAlertsCard(
     }
 }
 
+/**
+ * The page with no releases to list. With nobody followed it also offers [suggestions], the
+ * user's most played artists, to follow from here, and the way to Search under them.
+ */
 @Composable
 private fun WhatsNewEmpty(
     showFindArtists: Boolean,
+    suggestions: List<ArtistEntity>,
+    followedIds: Set<String>,
+    onOpenArtist: (ArtistEntity) -> Unit,
+    onFollowChange: (ArtistEntity, Boolean) -> Unit,
     onFindArtists: () -> Unit,
 ) {
+    // The side padding is on the text, not the column, so the row of artists runs edge to edge.
     Column(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 32.dp, vertical = 48.dp),
+                .padding(vertical = 48.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
@@ -301,16 +362,89 @@ private fun WhatsNewEmpty(
             style = typo().bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 32.dp),
         )
         if (showFindArtists) {
-            Spacer(Modifier.height(16.dp))
-            Button(onClick = onFindArtists) {
-                Text(
-                    text = stringResource(Res.string.whats_new_find_artists),
-                    style = typo().labelSmall,
-                )
+            if (suggestions.isNotEmpty()) {
+                Spacer(Modifier.height(28.dp))
+                HomeSectionHeader(title = stringResource(Res.string.your_top_artists))
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = HomeGutter),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    suggestions.forEach { artist ->
+                        val isFollowed = artist.channelId in followedIds
+                        SuggestedArtist(
+                            artist = artist,
+                            isFollowed = isFollowed,
+                            onOpen = { onOpenArtist(artist) },
+                            onToggleFollow = { onFollowChange(artist, !isFollowed) },
+                        )
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
             }
+            Spacer(Modifier.height(16.dp))
+            // typo() styles carry the on-background text colour, so the label states its own:
+            // inside a stock Button it would be light text on the light accent fill.
+            Text(
+                text = stringResource(Res.string.whats_new_find_artists),
+                style = typo().bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onPrimary,
+                modifier =
+                    Modifier
+                        .clip(SonoraShapes.Capsule)
+                        .background(MaterialTheme.colorScheme.primary)
+                        .clickable(onClick = onFindArtists)
+                        .padding(horizontal = 20.dp, vertical = 12.dp),
+            )
         }
+    }
+}
+
+private val SuggestedArtistSize = 96.dp
+
+/** One suggested artist: the portrait and name open their page, the capsule under them follows. */
+@Composable
+private fun SuggestedArtist(
+    artist: ArtistEntity,
+    isFollowed: Boolean,
+    onOpen: () -> Unit,
+    onToggleFollow: () -> Unit,
+) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        HomeArtistBubble(
+            name = artist.name,
+            thumbnail = artist.thumbnails,
+            size = SuggestedArtistSize,
+            onClick = onOpen,
+        )
+        Spacer(Modifier.height(8.dp))
+        // Filled with the accent once followed, as on the artist page. The label states its own
+        // colour on both fills, since typo() carries the on-background colour.
+        Text(
+            text = stringResource(if (isFollowed) Res.string.artist_following else Res.string.follow),
+            style = typo().bodySmall.copy(fontWeight = FontWeight.SemiBold),
+            color =
+                if (isFollowed) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            modifier =
+                Modifier
+                    .clip(SonoraShapes.Capsule)
+                    .background(
+                        if (isFollowed) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
+                        },
+                    ).clickable(onClick = onToggleFollow)
+                    .padding(horizontal = 14.dp, vertical = 7.dp),
+        )
     }
 }
 

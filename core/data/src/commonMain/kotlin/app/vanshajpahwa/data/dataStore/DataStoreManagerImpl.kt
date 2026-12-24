@@ -1538,6 +1538,19 @@ internal class DataStoreManagerImpl(
         }
     }
 
+    override val releaseCheckLastTime: Flow<Long> =
+        settingsDataStore.data.map { preferences ->
+            preferences[RELEASE_CHECK_LAST_TIME] ?: 0L
+        }
+
+    override suspend fun setReleaseCheckLastTime(time: Long) {
+        withContext(Dispatchers.IO) {
+            settingsDataStore.edit { settings ->
+                settings[RELEASE_CHECK_LAST_TIME] = time
+            }
+        }
+    }
+
     override val songStatsLookupEnabled: Flow<String> =
         settingsDataStore.data.map { preferences ->
             preferences[SONG_STATS_LOOKUP_ENABLED] ?: TRUE
@@ -1724,6 +1737,7 @@ internal class DataStoreManagerImpl(
 
         val BLOG_NOTIFICATION_ENABLED = stringPreferencesKey("blog_notification_enabled")
         val RELEASE_ALERTS_ENABLED = stringPreferencesKey("release_alerts_enabled")
+        val RELEASE_CHECK_LAST_TIME = longPreferencesKey("release_check_last_time")
         val SONG_STATS_LOOKUP_ENABLED = stringPreferencesKey("song_stats_lookup_enabled")
         val ARTIST_LOGO_LOOKUP_ENABLED = stringPreferencesKey("artist_logo_lookup_enabled")
 

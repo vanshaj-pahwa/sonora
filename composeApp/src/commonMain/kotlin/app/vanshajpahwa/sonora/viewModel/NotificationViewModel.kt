@@ -1,10 +1,13 @@
 package app.vanshajpahwa.sonora.viewModel
 
 import androidx.lifecycle.viewModelScope
+import app.vanshajpahwa.domain.data.entities.ArtistEntity
 import app.vanshajpahwa.domain.data.entities.NotificationEntity
 import app.vanshajpahwa.domain.manager.DataStoreManager
 import app.vanshajpahwa.domain.repository.ArtistRepository
 import app.vanshajpahwa.domain.repository.CommonRepository
+import app.vanshajpahwa.domain.repository.SongRepository
+import app.vanshajpahwa.sonora.utils.ReleaseCheck
 import app.vanshajpahwa.sonora.viewModel.base.BaseViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -12,6 +15,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import org.koin.core.component.inject
@@ -47,6 +51,7 @@ class NotificationViewModel(
     commonRepository: CommonRepository,
 ) : BaseViewModel() {
     private val artistRepository: ArtistRepository by inject()
+    private val songRepository: SongRepository by inject()
     private val dataStoreManager: DataStoreManager by inject()
 
     /** Null until the first read. Collected from the table, so a release found meanwhile appears. */
@@ -64,9 +69,55 @@ class NotificationViewModel(
             .map { it == DataStoreManager.TRUE }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
+    /** True while the followed artists are being asked for new releases. */
+    val checking: StateFlow<Boolean> = ReleaseCheck.running
+
+    /**
+     * The most played artists, offered to follow when the page opens with nobody followed. Empty
+     * when someone is, and when there is no listening history to rank.
+     */
+    private val _suggestedArtists = MutableStateFlow<List<ArtistEntity>>(emptyList())
+    val suggestedArtists: StateFlow<List<ArtistEntity>> = _suggestedArtists
+
+    /** Channel ids of the [suggestedArtists] followed from this page. */
+    private val _followedSuggestions = MutableStateFlow<Set<String>>(emptySet())
+    val followedSuggestions: StateFlow<Set<String>> = _followedSuggestions
+
     init {
+        // Opening the page asks for a check. Whether one is due is decided there.
+        ReleaseCheck.requestIfDue()
         viewModelScope.launch {
-            _followsNobody.value = artistRepository.getFollowedArtists().firstOrNull().isNullOrEmpty()
+            val nobody = artistRepository.getFollowedArtists().firstOrNull().isNullOrEmpty()
+            _followsNobody.value = nobody
+            if (nobody) _suggestedArtists.value = topArtistsFromHistory()
+        }
+    }
+
+    /**
+     * The same ranking as Home's top artists row, read from the database only. An artist with no
+     * stored row yet is shown by name, without a photo.
+     */
+    private suspend fun topArtistsFromHistory(): List<ArtistEntity> {
+        val played = songRepository.getMostPlayedSongs().firstOrNull().orEmpty()
+        return tallyTopArtists(played)
+            .map { tally ->
+                val stored = tally.ids.mapNotNull { artistRepository.getArtistById(it).firstOrNull() }
+                stored.firstOrNull { !it.thumbnails.isNullOrBlank() }
+                    ?: stored.firstOrNull()
+                    ?: ArtistEntity(channelId = tally.ids.first(), name = tally.name, thumbnails = null)
+            }.distinctBy { it.channelId }
+    }
+
+    /** Follows or unfollows one of [suggestedArtists] with the call the artist page uses. */
+    fun setSuggestionFollowed(
+        artist: ArtistEntity,
+        followed: Boolean,
+    ) {
+        viewModelScope.launch {
+            _followedSuggestions.update { if (followed) it + artist.channelId else it - artist.channelId }
+            // Following updates a stored row, and an artist known only from song credits has none.
+            if (followed) artistRepository.insertArtist(artist)
+            artistRepository.updateFollowedStatus(artist.channelId, if (followed) 1 else 0)
         }
     }
 
