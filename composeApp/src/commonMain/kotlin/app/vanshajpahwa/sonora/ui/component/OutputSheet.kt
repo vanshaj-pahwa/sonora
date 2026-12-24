@@ -8,6 +8,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,7 +27,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -38,6 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,7 +50,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.vanshajpahwa.domain.mediaservice.handler.MediaPlayerHandler
@@ -57,15 +60,14 @@ import app.vanshajpahwa.sonora.expect.OutputDevice
 import app.vanshajpahwa.sonora.expect.OutputKind
 import app.vanshajpahwa.sonora.expect.openOutputSwitcher
 import app.vanshajpahwa.sonora.expect.rememberMediaVolume
-import app.vanshajpahwa.sonora.expect.rememberOtherOutputs
 import app.vanshajpahwa.sonora.expect.rememberOutputDevice
 import app.vanshajpahwa.sonora.resources.Res
-import app.vanshajpahwa.sonora.resources.connect_a_device
 import app.vanshajpahwa.sonora.resources.connect_a_device_description
 import app.vanshajpahwa.sonora.resources.media_volume
 import app.vanshajpahwa.sonora.resources.output_bluetooth
 import app.vanshajpahwa.sonora.resources.output_car
 import app.vanshajpahwa.sonora.resources.output_display
+import app.vanshajpahwa.sonora.resources.output_more_devices
 import app.vanshajpahwa.sonora.resources.output_phone_speaker
 import app.vanshajpahwa.sonora.resources.output_playing_on
 import app.vanshajpahwa.sonora.resources.output_speaker
@@ -82,8 +84,10 @@ import app.vanshajpahwa.sonora.ui.icon.VolumeOff
 import app.vanshajpahwa.sonora.ui.icon.VolumeUp
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import app.vanshajpahwa.sonora.ui.theme.typo
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
+import kotlin.math.roundToInt
 
 internal fun OutputKind.icon(): ImageVector =
     when (this) {
@@ -96,7 +100,7 @@ internal fun OutputKind.icon(): ImageVector =
     }
 
 @Composable
-private fun OutputKind.label(): String =
+internal fun OutputKind.label(): String =
     stringResource(
         when (this) {
             OutputKind.Phone -> Res.string.output_phone_speaker
@@ -120,8 +124,9 @@ private fun OutputDevice.title(): String =
 /**
  * Where the sound is going, its volume, and the way to send it somewhere else.
  *
- * The app can say which outputs are connected but only the system can move audio between them or
- * pair a new one, so every row other than the current device hands over to the system picker.
+ * Only the system can move audio between outputs or pair a new one: MediaRouter2.transferTo
+ * refuses a system route from an app without routing permission. So there is one row for that,
+ * and it opens the system picker rather than a list of devices that would each open the same one.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -130,18 +135,31 @@ fun OutputSheet(
     mediaPlayerHandler: MediaPlayerHandler = koinInject(),
 ) {
     val device = rememberOutputDevice()
-    val others = rememberOtherOutputs()
     val volume = rememberMediaVolume()
     val controlState by mediaPlayerHandler.controlState.collectAsStateWithLifecycle()
     val colors = rememberSurfaceDarkColors()
     val accent = MaterialTheme.colorScheme.primary
-    val handOff = {
-        openOutputSwitcher()
-        onDismiss()
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    var handingOff by remember { mutableStateOf(false) }
+    // The system picker is a sheet of its own. This one slides away first and the picker opens
+    // only once it has gone, so the two are never on screen together.
+    val handOff: () -> Unit = {
+        if (!handingOff) {
+            handingOff = true
+            scope.launch { sheetState.hide() }.invokeOnCompletion {
+                if (sheetState.isVisible) {
+                    handingOff = false
+                } else {
+                    onDismiss()
+                    openOutputSwitcher()
+                }
+            }
+        }
     }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetState = sheetState,
         containerColor = Color.Transparent,
         contentColor = Color.Transparent,
         dragHandle = null,
@@ -172,52 +190,56 @@ fun OutputSheet(
                 )
                 Spacer(Modifier.height(18.dp))
                 Text(
-                    text = stringResource(Res.string.output_playing_on).uppercase(),
-                    style = typo().bodySmall,
-                    color = colors.subtitle,
+                    text = stringResource(Res.string.output_playing_on),
+                    style = typo().titleMedium,
+                    color = colors.content,
                 )
-                Spacer(Modifier.height(12.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier.size(56.dp).clip(CircleShape).background(accent.copy(alpha = 0.16f)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(device.kind.icon(), contentDescription = null, tint = accent, modifier = Modifier.size(28.dp))
-                    }
-                    Spacer(Modifier.width(14.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = device.title(),
-                            style = typo().titleMedium,
-                            color = colors.content,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        if (device.kind == OutputKind.Phone || device.name.isNotBlank()) {
-                            Text(text = device.kind.label(), style = typo().bodyMedium, color = colors.subtitle, maxLines = 1)
+                Spacer(Modifier.height(14.dp))
+                Column(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(SonoraShapes.Container)
+                            .background(colors.content.copy(alpha = 0.06f))
+                            .padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 4.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier.size(44.dp).clip(CircleShape).background(accent.copy(alpha = 0.16f)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(device.kind.icon(), contentDescription = null, tint = accent, modifier = Modifier.size(22.dp))
                         }
+                        Spacer(Modifier.width(14.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = device.title(),
+                                style = typo().labelMedium,
+                                color = colors.content,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            if (device.kind == OutputKind.Phone || device.name.isNotBlank()) {
+                                Text(text = device.kind.label(), style = typo().bodyMedium, color = colors.subtitle, maxLines = 1)
+                            }
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        LevelBars(playing = controlState.isPlaying, color = accent)
                     }
-                    Spacer(Modifier.width(12.dp))
-                    LevelBars(playing = controlState.isPlaying, color = accent)
-                }
-                Spacer(Modifier.height(10.dp))
-                VolumeRow(fraction = volume.fraction, onChange = volume.set, tint = colors.subtitle, accent = accent, track = colors.handle, thumb = colors.content)
-                Spacer(Modifier.height(6.dp))
-                HorizontalDivider(thickness = 1.dp, color = colors.handle.copy(alpha = 0.5f))
-                Spacer(Modifier.height(6.dp))
-                others.forEach { other ->
-                    OutputRow(
-                        icon = other.kind.icon(),
-                        title = other.title(),
-                        subtitle = other.kind.label().takeIf { other.kind == OutputKind.Phone || other.name.isNotBlank() },
-                        colors = colors,
-                        showChevron = false,
-                        onClick = handOff,
+                    Spacer(Modifier.height(2.dp))
+                    VolumeRow(
+                        fraction = volume.fraction,
+                        onChange = volume.set,
+                        tint = colors.subtitle,
+                        accent = accent,
+                        track = colors.handle,
+                        thumb = colors.content,
                     )
                 }
+                Spacer(Modifier.height(8.dp))
                 OutputRow(
-                    icon = SonoraIcons.Bluetooth,
-                    title = stringResource(Res.string.connect_a_device),
+                    icon = SonoraIcons.Cast,
+                    title = stringResource(Res.string.output_more_devices),
                     subtitle = stringResource(Res.string.connect_a_device_description),
                     colors = colors,
                     showChevron = true,
@@ -228,6 +250,8 @@ fun OutputSheet(
     }
 }
 
+/** The media volume as a slider with its level beside it as a percentage. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun VolumeRow(
     fraction: Float,
@@ -240,8 +264,14 @@ private fun VolumeRow(
     // The system reports volume in steps, so following it mid drag would pull the thumb back
     // under the finger. The drag owns the value until it ends.
     var dragged by remember { mutableStateOf<Float?>(null) }
-    val shown = dragged ?: fraction
+    val shown = (dragged ?: fraction).coerceIn(0f, 1f)
     val label = stringResource(Res.string.media_volume)
+    val sliderColors =
+        SliderDefaults.colors(
+            thumbColor = thumb,
+            activeTrackColor = accent,
+            inactiveTrackColor = track,
+        )
     Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(
             imageVector = if (shown <= 0f) SonoraIcons.VolumeOff else SonoraIcons.VolumeUp,
@@ -257,13 +287,37 @@ private fun VolumeRow(
                 onChange(it)
             },
             onValueChangeFinished = { dragged = null },
-            colors =
-                SliderDefaults.colors(
-                    thumbColor = thumb,
-                    activeTrackColor = accent,
-                    inactiveTrackColor = track,
-                ),
             modifier = Modifier.weight(1f).semantics { contentDescription = label },
+            track = { sliderState ->
+                SliderDefaults.Track(
+                    modifier = Modifier.height(4.dp),
+                    enabled = true,
+                    sliderState = sliderState,
+                    colors = sliderColors,
+                    thumbTrackGapSize = 0.dp,
+                    drawTick = { _, _ -> },
+                    drawStopIndicator = null,
+                )
+            },
+            thumb = {
+                SliderDefaults.Thumb(
+                    modifier = Modifier.height(18.dp).width(8.dp).padding(vertical = 4.dp),
+                    thumbSize = DpSize(8.dp, 8.dp),
+                    interactionSource = remember { MutableInteractionSource() },
+                    colors = sliderColors,
+                    enabled = true,
+                )
+            },
+        )
+        Spacer(Modifier.width(10.dp))
+        // Wide enough for "100%", so the slider does not change length as the number does.
+        Text(
+            text = "${(shown * 100).roundToInt()}%",
+            style = typo().bodyMedium,
+            color = tint,
+            maxLines = 1,
+            textAlign = TextAlign.End,
+            modifier = Modifier.width(40.dp),
         )
     }
 }

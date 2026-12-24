@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
@@ -85,6 +86,7 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.vanshajpahwa.domain.manager.DataStoreManager
 import androidx.navigation.NavController
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
@@ -99,6 +101,7 @@ import app.vanshajpahwa.sonora.extension.formatDuration
 import app.vanshajpahwa.sonora.extension.hsvToColor
 import app.vanshajpahwa.sonora.extension.parseRichSyncWords
 import app.vanshajpahwa.sonora.ui.icon.Info
+import app.vanshajpahwa.sonora.ui.icon.KeyboardArrowDown
 import app.vanshajpahwa.sonora.ui.icon.MoreVert
 import app.vanshajpahwa.sonora.ui.icon.QueueMusic
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
@@ -113,6 +116,7 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import app.vanshajpahwa.sonora.resources.Res
+import app.vanshajpahwa.sonora.resources.close
 import app.vanshajpahwa.sonora.resources.crossfading
 import app.vanshajpahwa.sonora.resources.unavailable
 import kotlin.math.PI
@@ -429,6 +433,10 @@ fun LyricsLineItem(
 /** Roughly the headlineMedium to headlineLarge ratio the two styles used to differ by. */
 private const val INACTIVE_LINE_SCALE = 0.85f
 
+// The one horizontal inset of the fullscreen lyrics sheet. The header, the lyrics, the seek bar,
+// the timestamps and the bottom buttons all start on it.
+private val FULLSCREEN_LYRICS_EDGE = 24.dp
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RichSyncLyricsLineItem(
@@ -591,6 +599,8 @@ fun FullscreenLyricsSheet(
     val screenDataState by sharedViewModel.nowPlayingScreenData.collectAsStateWithLifecycle()
     val timelineState by sharedViewModel.timeline.collectAsStateWithLifecycle()
     val controllerState by sharedViewModel.controllerState.collectAsStateWithLifecycle()
+    val seekBarStyle by sharedViewModel.getSeekBarStyle().collectAsStateWithLifecycle(DataStoreManager.SEEK_BAR_WAVES)
+    val useLineSeekBar = seekBarStyle == DataStoreManager.SEEK_BAR_LINE
 
     val sheetState =
         rememberModalBottomSheetState(
@@ -805,9 +815,27 @@ fun FullscreenLyricsSheet(
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 36.dp, vertical = 12.dp),
+                            .padding(horizontal = FULLSCREEN_LYRICS_EDGE, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    // Shifted left by the button's own inset, so the arrow itself rather than the
+                    // edge of its touch target sits on the shared left edge.
+                    IconButton(
+                        modifier = Modifier.offset(x = (-12).dp),
+                        onClick = {
+                            coroutineScope.launch {
+                                sheetState.hide()
+                                onDismiss()
+                            }
+                        },
+                    ) {
+                        Icon(
+                            imageVector = SonoraIcons.KeyboardArrowDown,
+                            contentDescription = stringResource(Res.string.close),
+                            tint = Color.White,
+                        )
+                    }
+
                     // Song Poster (Small, Top Left)
                     AsyncImage(
                         model =
@@ -923,7 +951,7 @@ fun FullscreenLyricsSheet(
                         Modifier
                             .weight(1f)
                             .fillMaxWidth()
-                            .padding(horizontal = 50.dp),
+                            .padding(horizontal = FULLSCREEN_LYRICS_EDGE),
                 ) {
                     Crossfade(
                         targetState = screenDataState.lyricsData != null,
@@ -965,51 +993,55 @@ fun FullscreenLyricsSheet(
                         Modifier
                             .padding(
                                 top = 15.dp,
-                            ).padding(horizontal = 40.dp),
+                            ).padding(horizontal = FULLSCREEN_LYRICS_EDGE),
                     ) {
-                        Box(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .height(24.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Crossfade(timelineState.loading) {
-                                if (it) {
-                                    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-                                        LinearProgressIndicator(
-                                            modifier =
-                                                Modifier
-                                                    .fillMaxWidth()
-                                                    .height(4.dp)
-                                                    .padding(
-                                                        horizontal = 3.dp,
-                                                    ).clip(
-                                                        SonoraShapes.Container,
-                                                    ),
-                                            color = Color.Gray,
-                                            trackColor = Color.DarkGray,
-                                            strokeCap = StrokeCap.Round,
-                                        )
-                                    }
-                                } else {
-                                    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-                                        LinearProgressIndicator(
-                                            progress = { timelineState.bufferedPercent.toFloat() / 100 },
-                                            modifier =
-                                                Modifier
-                                                    .fillMaxWidth()
-                                                    .height(4.dp)
-                                                    .padding(
-                                                        horizontal = 3.dp,
-                                                    ).clip(
-                                                        SonoraShapes.Container,
-                                                    ),
-                                            color = Color.Gray,
-                                            trackColor = Color.DarkGray,
-                                            strokeCap = StrokeCap.Round,
-                                            drawStopIndicator = {},
-                                        )
+                        // The buffered line belongs to the line style, which draws over it. Under the
+                        // waves it would show as a rule through the bars.
+                        if (useLineSeekBar) {
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .height(24.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Crossfade(timelineState.loading) {
+                                    if (it) {
+                                        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+                                            LinearProgressIndicator(
+                                                modifier =
+                                                    Modifier
+                                                        .fillMaxWidth()
+                                                        .height(4.dp)
+                                                        .padding(
+                                                            horizontal = 3.dp,
+                                                        ).clip(
+                                                            SonoraShapes.Container,
+                                                        ),
+                                                color = Color.Gray,
+                                                trackColor = Color.DarkGray,
+                                                strokeCap = StrokeCap.Round,
+                                            )
+                                        }
+                                    } else {
+                                        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+                                            LinearProgressIndicator(
+                                                progress = { timelineState.bufferedPercent.toFloat() / 100 },
+                                                modifier =
+                                                    Modifier
+                                                        .fillMaxWidth()
+                                                        .height(4.dp)
+                                                        .padding(
+                                                            horizontal = 3.dp,
+                                                        ).clip(
+                                                            SonoraShapes.Container,
+                                                        ),
+                                                color = Color.Gray,
+                                                trackColor = Color.DarkGray,
+                                                strokeCap = StrokeCap.Round,
+                                                drawStopIndicator = {},
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -1032,46 +1064,60 @@ fun FullscreenLyricsSheet(
                                         .align(
                                             Alignment.TopCenter,
                                         ),
+                                // Waves or a line, by the seek bar setting, as on the player.
                                 track = { sliderState ->
-                                    SliderDefaults.Track(
-                                        modifier =
-                                            Modifier
-                                                .height(5.dp),
-                                        enabled = true,
-                                        sliderState = sliderState,
-                                        colors =
-                                            SliderDefaults.colors().copy(
-                                                thumbColor = sliderTrackColor,
-                                                activeTrackColor = sliderTrackColor,
-                                                inactiveTrackColor = Color.Transparent,
-                                            ),
-                                        thumbTrackGapSize = 0.dp,
-                                        drawTick = { _, _ -> },
-                                        drawStopIndicator = null,
-                                    )
-                                },
-                                thumb = {
-                                    SliderDefaults.Thumb(
-                                        modifier =
-                                            Modifier
-                                                .height(18.dp)
-                                                .width(8.dp)
-                                                .padding(
-                                                    vertical = 4.dp,
+                                    if (useLineSeekBar) {
+                                        SliderDefaults.Track(
+                                            modifier =
+                                                Modifier
+                                                    .height(5.dp),
+                                            enabled = true,
+                                            sliderState = sliderState,
+                                            colors =
+                                                SliderDefaults.colors().copy(
+                                                    thumbColor = sliderTrackColor,
+                                                    activeTrackColor = sliderTrackColor,
+                                                    inactiveTrackColor = Color.Transparent,
                                                 ),
-                                        thumbSize = DpSize(8.dp, 8.dp),
-                                        interactionSource =
-                                            remember {
-                                                MutableInteractionSource()
-                                            },
-                                        colors =
-                                            SliderDefaults.colors().copy(
-                                                thumbColor = Color.White,
-                                                activeTrackColor = Color.White,
-                                                inactiveTrackColor = Color.Transparent,
-                                            ),
-                                        enabled = true,
-                                    )
+                                            thumbTrackGapSize = 0.dp,
+                                            drawTick = { _, _ -> },
+                                            drawStopIndicator = null,
+                                        )
+                                    } else {
+                                        WaveformTrack(
+                                            progress = sliderValue / 100f,
+                                            seed = timelineState.total,
+                                            modifier = Modifier.fillMaxWidth().height(28.dp),
+                                            playedColor = sliderTrackColor,
+                                            unplayedColor = sliderTrackColor.copy(alpha = 0.26f),
+                                        )
+                                    }
+                                },
+                                // The waves mark the position themselves, so only the line gets a thumb.
+                                thumb = {
+                                    if (useLineSeekBar) {
+                                        SliderDefaults.Thumb(
+                                            modifier =
+                                                Modifier
+                                                    .height(18.dp)
+                                                    .width(8.dp)
+                                                    .padding(
+                                                        vertical = 4.dp,
+                                                    ),
+                                            thumbSize = DpSize(8.dp, 8.dp),
+                                            interactionSource =
+                                                remember {
+                                                    MutableInteractionSource()
+                                                },
+                                            colors =
+                                                SliderDefaults.colors().copy(
+                                                    thumbColor = Color.White,
+                                                    activeTrackColor = Color.White,
+                                                    inactiveTrackColor = Color.Transparent,
+                                                ),
+                                            enabled = true,
+                                        )
+                                    }
                                 },
                             )
                         }
@@ -1082,7 +1128,7 @@ fun FullscreenLyricsSheet(
                             Row(
                                 Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 40.dp),
+                                    .padding(horizontal = FULLSCREEN_LYRICS_EDGE),
                             ) {
                                 Text(
                                     text = formatDuration(timelineState.current),
@@ -1152,7 +1198,7 @@ fun FullscreenLyricsSheet(
                                         Modifier
                                             .height(32.dp)
                                             .fillMaxWidth()
-                                            .padding(horizontal = 40.dp),
+                                            .padding(horizontal = FULLSCREEN_LYRICS_EDGE),
                                 ) {
                                     IconButton(
                                         modifier =
@@ -1214,6 +1260,9 @@ fun FullscreenLyricsSheet(
                 showQueueBottomSheet = false
             },
             navController = navController,
+            onNavigateToOtherScreen = {
+                onDismiss()
+            },
         )
     }
     if (showInfoBottomSheet) {

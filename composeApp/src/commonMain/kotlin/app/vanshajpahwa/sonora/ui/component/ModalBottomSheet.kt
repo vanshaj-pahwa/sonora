@@ -106,6 +106,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -121,6 +122,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboard
@@ -152,10 +154,12 @@ import app.vanshajpahwa.domain.data.model.searchResult.playlists.PlaylistsResult
 import app.vanshajpahwa.domain.data.model.searchResult.songs.Artist
 import app.vanshajpahwa.domain.manager.DataStoreManager
 import app.vanshajpahwa.domain.mediaservice.handler.MediaPlayerHandler
+import app.vanshajpahwa.domain.mediaservice.handler.PlaylistType
 import app.vanshajpahwa.domain.mediaservice.handler.QueueData
 import app.vanshajpahwa.domain.repository.LocalPlaylistRepository
 import app.vanshajpahwa.domain.utils.FilterState
 import app.vanshajpahwa.domain.utils.connectArtists
+import app.vanshajpahwa.domain.utils.isRadioPlaylistId
 import app.vanshajpahwa.domain.utils.toListName
 import app.vanshajpahwa.logger.Logger
 import app.vanshajpahwa.sonora.Platform
@@ -178,6 +182,7 @@ import app.vanshajpahwa.sonora.ui.icon.DownloadForOffline
 import app.vanshajpahwa.sonora.ui.icon.DownloadForOfflineOutlined
 import app.vanshajpahwa.sonora.ui.icon.Downloading
 import app.vanshajpahwa.sonora.ui.icon.Edit
+import app.vanshajpahwa.sonora.ui.icon.Favorite
 import app.vanshajpahwa.sonora.ui.icon.FavoriteBorder
 import app.vanshajpahwa.sonora.ui.icon.KeyboardArrowDown
 import app.vanshajpahwa.sonora.ui.icon.KeyboardDoubleArrowDown
@@ -189,6 +194,7 @@ import app.vanshajpahwa.sonora.ui.icon.PlaylistAdd
 import app.vanshajpahwa.sonora.ui.icon.QueueMusic
 import app.vanshajpahwa.sonora.ui.icon.Remove
 import app.vanshajpahwa.sonora.ui.icon.Sensors
+import app.vanshajpahwa.sonora.ui.icon.SwapVert
 import app.vanshajpahwa.sonora.ui.icon.Share
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
 import app.vanshajpahwa.sonora.ui.icon.Speed
@@ -230,7 +236,6 @@ import app.vanshajpahwa.sonora.resources.artists
 import app.vanshajpahwa.sonora.resources.go_to_album
 import app.vanshajpahwa.sonora.resources.go_to_artist
 import app.vanshajpahwa.sonora.resources.baseline_downloaded
-import app.vanshajpahwa.sonora.resources.baseline_favorite_24
 import app.vanshajpahwa.sonora.resources.better_lyrics
 import app.vanshajpahwa.sonora.resources.bitrate
 import app.vanshajpahwa.sonora.resources.bpm
@@ -278,7 +283,15 @@ import app.vanshajpahwa.sonora.resources.playback_speed_pitch_disabled
 import app.vanshajpahwa.sonora.resources.playlist_name_cannot_be_empty
 import app.vanshajpahwa.sonora.resources.plays
 import app.vanshajpahwa.sonora.resources.processing
+import app.vanshajpahwa.sonora.resources.player_playing_from
 import app.vanshajpahwa.sonora.resources.queue
+import app.vanshajpahwa.sonora.resources.queue_move
+import app.vanshajpahwa.sonora.resources.queue_move_down_short
+import app.vanshajpahwa.sonora.resources.queue_move_up_short
+import app.vanshajpahwa.sonora.resources.queue_next_from_radio
+import app.vanshajpahwa.sonora.resources.queue_next_in_queue
+import app.vanshajpahwa.sonora.resources.queue_remove_from_queue
+import app.vanshajpahwa.sonora.resources.queue_section_now_playing
 import app.vanshajpahwa.sonora.resources.radio
 import app.vanshajpahwa.sonora.resources.save
 import app.vanshajpahwa.sonora.resources.save_to_local_playlist
@@ -936,12 +949,151 @@ fun InfoPlayerBottomSheet(
     }
 }
 
+// Rows of the queue list that are not tracks. Zero and up is a track's index in the queue.
+private const val QUEUE_ROW_NOW_PLAYING = -1
+private const val QUEUE_ROW_NEXT_IN_QUEUE = -2
+private const val QUEUE_ROW_RADIO = -3
+
+/**
+ * The queue as list rows: every track by its index, with a heading row in front of each section.
+ *
+ * Tracks before the playing one stay above "Now playing" without a heading, so they can still be
+ * tapped to go back. After it come the tracks the user queued, then the rest. In a radio the rest
+ * sits under the radio row. In a plain list everything after the playing track is the queue, and the
+ * radio row closes the list as the switch alone.
+ */
+private fun buildQueueRows(
+    size: Int,
+    current: Int,
+    userQueued: Int,
+    tailIsRadio: Boolean,
+): List<Int> {
+    val rows = ArrayList<Int>(size + 3)
+    if (current !in 0 until size) {
+        // Nothing to hang the sections on, so the list is shown plain.
+        for (i in 0 until size) rows.add(i)
+        rows.add(QUEUE_ROW_RADIO)
+        return rows
+    }
+    for (i in 0 until current) rows.add(i)
+    rows.add(QUEUE_ROW_NOW_PLAYING)
+    rows.add(current)
+    val lastQueued =
+        if (tailIsRadio) {
+            (current + userQueued.coerceAtLeast(0)).coerceAtMost(size - 1)
+        } else {
+            size - 1
+        }
+    if (lastQueued > current) {
+        rows.add(QUEUE_ROW_NEXT_IN_QUEUE)
+        for (i in current + 1..lastQueued) rows.add(i)
+    }
+    rows.add(QUEUE_ROW_RADIO)
+    for (i in lastQueued + 1 until size) rows.add(i)
+    return rows
+}
+
+/**
+ * Turns a drag from one list row to another into a track move, or null when nothing should move.
+ *
+ * The list counts heading rows and the player does not, so both ends are translated here. A heading
+ * is never the thing being moved. A drop on a heading lands beside it, on the side the drag came
+ * from. A drop on the playing track's own position is pushed off it, to the side the dragged song
+ * started on, so nothing is ever dropped into "Now playing".
+ */
+private fun queueMoveFor(
+    rows: List<Int>,
+    fromRow: Int,
+    toRow: Int,
+    current: Int,
+): Pair<Int, Int>? {
+    val from = rows.getOrNull(fromRow)?.takeIf { it >= 0 } ?: return null
+    val hovered = rows.getOrNull(toRow)
+    var to =
+        when {
+            // Past the last row, over the loading row or the footer.
+            hovered == null -> rows.lastOrNull { it >= 0 }
+            hovered >= 0 -> hovered
+            toRow > fromRow -> rows.subList(0, toRow).lastOrNull { it >= 0 }
+            else -> rows.subList(toRow + 1, rows.size).firstOrNull { it >= 0 }
+        } ?: return null
+    if (to == current && from != current) to = if (from > current) current + 1 else current - 1
+    return if (to == from || to < 0) null else Pair(from, to)
+}
+
+/** A heading over one part of the queue list. [trailing] carries the switch on the radio row. */
+@Composable
+private fun QueueSectionHeader(
+    title: String?,
+    subtitle: String? = null,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    val colors = rememberSurfaceDarkColors()
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .background(colors.container)
+                .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            if (title != null) {
+                Text(text = title, style = typo().labelMedium, color = colors.content, maxLines = 1)
+            }
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    style = typo().bodyMedium,
+                    color = if (title != null) colors.subtitle else colors.content,
+                    maxLines = 2,
+                )
+            }
+        }
+        if (trailing != null) {
+            Spacer(Modifier.width(12.dp))
+            trailing()
+        }
+    }
+}
+
+/** A pill button for the queue sheet and its row menu, coloured for their always-dark surface. */
+@Composable
+private fun QueueCapsule(
+    label: String,
+    enabled: Boolean = true,
+    icon: ImageVector? = null,
+    onClickLabel: String? = null,
+    onClick: () -> Unit,
+) {
+    val colors = rememberSurfaceDarkColors()
+    val tint = if (enabled) colors.content else colors.disabled
+    Row(
+        modifier =
+            Modifier
+                .clip(SonoraShapes.Capsule)
+                .background(colors.content.copy(alpha = 0.10f))
+                .clickable(enabled = enabled, onClickLabel = onClickLabel, role = Role.Button, onClick = onClick)
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icon != null) {
+            Icon(imageVector = icon, contentDescription = null, tint = tint, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+        }
+        Text(text = label, style = typo().bodySmall, color = tint, maxLines = 1)
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalCoroutinesApi::class, ExperimentalCoroutinesApi::class, ExperimentalFoundationApi::class)
 @Composable
 fun QueueBottomSheet(
     onDismiss: () -> Unit,
-    // The playlist picker needs one. Without it the row menu leaves Add to a playlist out.
+    // The playlist picker and the artist and album rows need one. Without it the row menu leaves
+    // them out.
     navController: NavController? = null,
+    // Runs when the row menu navigates away, so the screen that opened the queue can close too.
+    onNavigateToOtherScreen: () -> Unit = {},
     sharedViewModel: SharedViewModel = koinInject(),
     musicServiceHandler: MediaPlayerHandler = koinInject<MediaPlayerHandler>(),
     dataStoreManager: DataStoreManager = koinInject(),
@@ -956,12 +1108,6 @@ fun QueueBottomSheet(
     val lazyListState = rememberLazyListState()
     // True while the row handle owns the drag, so the long-press drag on the same touch stands aside.
     val handleDrag = remember { booleanArrayOf(false) }
-    val dragDropState =
-        rememberDragDropState(lazyListState) { from, to ->
-            coroutineScope.launch {
-                musicServiceHandler.swap(from, to)
-            }
-        }
     var overscrollJob by remember { mutableStateOf<Job?>(null) }
     var shouldShowQueueItemBottomSheet by rememberSaveable { mutableStateOf(false) }
     var showSaveQueueDialog by rememberSaveable { mutableStateOf(false) }
@@ -983,6 +1129,76 @@ fun QueueBottomSheet(
         }
     }
     val endlessQueueEnable by dataStoreManager.endlessQueue.map { it == DataStoreManager.TRUE }.collectAsState(false)
+
+    val nowPlayingItem by musicServiceHandler.nowPlaying.collectAsStateWithLifecycle()
+    val movedSongIndex by musicServiceHandler.currentSongIndex.collectAsStateWithLifecycle()
+    val userQueuedAhead by musicServiceHandler.userQueuedAheadCount.collectAsStateWithLifecycle()
+    val controlState by musicServiceHandler.controlState.collectAsStateWithLifecycle()
+    val playingVideoId = songEntity?.videoId
+    // Where the playing track sits in the list. The handler's position is read again whenever
+    // anything that can move it changes, and is checked against the playing id because the two are
+    // published separately and can disagree for a moment.
+    val currentIndex =
+        remember(queue, playingVideoId, nowPlayingItem, movedSongIndex, userQueuedAhead) {
+            val live = musicServiceHandler.currentOrderIndex()
+            when {
+                queue.isEmpty() -> -1
+                playingVideoId == null -> live.takeIf { it in queue.indices } ?: -1
+                queue.getOrNull(live)?.videoId == playingVideoId -> live
+                else -> queue.indexOfFirst { it.videoId == playingVideoId }
+            }
+        }
+    // No track records where it came from, so the split is by position. What follows the songs the
+    // user queued counts as radio when the queue is a radio, or once the endless queue has taken
+    // over a list that ran out. Anything else is a list the user picked, and all of it is the queue.
+    val queueInfo = queueData?.data
+    val tailIsRadio =
+        queueInfo?.isRecommendation == true ||
+            queueInfo?.playlistType == PlaylistType.RADIO ||
+            queueInfo?.playlistId?.isRadioPlaylistId() == true
+    // Shuffle plays in its own order, where "the next few rows" are not the next few songs, so the
+    // count of queued songs is not shown as a section there.
+    val shownUserQueued = if (controlState.isShuffle) 0 else userQueuedAhead
+    val queueRows =
+        remember(queue.size, currentIndex, shownUserQueued, tailIsRadio) {
+            buildQueueRows(
+                size = queue.size,
+                current = currentIndex,
+                userQueued = shownUserQueued,
+                tailIsRadio = tailIsRadio,
+            )
+        }
+    // The drag state and the gesture blocks below are created once, so they read the rows through
+    // these rather than capturing the first list.
+    val latestQueueRows by rememberUpdatedState(queueRows)
+    val latestCurrentIndex by rememberUpdatedState(currentIndex)
+    // The rows as they stood when the drag in hand began. A song ending mid drag moves the headings,
+    // and the row the drag started on may then hold a different track, so such a drop is ignored.
+    val rowsAtDragStart = remember { arrayOfNulls<List<Int>>(1) }
+    val dragDropState =
+        rememberDragDropState(lazyListState) { fromRow, toRow ->
+            val rows = latestQueueRows
+            if (rowsAtDragStart[0] === rows) {
+                queueMoveFor(rows, fromRow, toRow, latestCurrentIndex)?.let { (from, to) ->
+                    coroutineScope.launch {
+                        musicServiceHandler.swap(from, to)
+                    }
+                }
+            }
+        }
+    // Run straight after the drag state picks up the list row under the finger. That row can be a
+    // heading, which must not be dragged, so anything that is not a track is put down again.
+    val acceptDragStart: () -> Boolean = {
+        val rows = latestQueueRows
+        val row = dragDropState.currentIndexOfDraggedItem
+        val isTrack = row != null && (rows.getOrNull(row) ?: -1) >= 0
+        if (isTrack) {
+            rowsAtDragStart[0] = rows
+        } else {
+            dragDropState.onDragInterrupted()
+        }
+        isTrack
+    }
 
     val shouldLoadMore =
         remember {
@@ -1010,10 +1226,14 @@ fun QueueBottomSheet(
     }
 
     DisposableEffect(Unit) {
-        val currentSongIndex = musicServiceHandler.currentOrderIndex().takeIf { i -> i > -1 } ?: 0
-        Logger.d("QueueBottomSheet", "currentSongIndex: $currentSongIndex")
+        // Opens on the "Now playing" heading, which sits directly above the playing row.
+        val target =
+            queueRows
+                .indexOf(QUEUE_ROW_NOW_PLAYING)
+                .takeIf { it > -1 } ?: 0
+        Logger.d("QueueBottomSheet", "currentSongIndex: $currentIndex, row: $target")
         coroutineScope.launch {
-            lazyListState.requestScrollToItem(currentSongIndex)
+            lazyListState.requestScrollToItem(target)
         }
         onDispose { }
     }
@@ -1030,6 +1250,11 @@ fun QueueBottomSheet(
             index = clickMoreIndex,
             musicServiceHandler = musicServiceHandler,
             onAddToPlaylist = navController?.let { { song: SongEntity -> saveSong = song } },
+            navController = navController,
+            onNavigateToOtherScreen = {
+                onDismiss()
+                onNavigateToOtherScreen()
+            },
         )
     }
     val songToSave = saveSong
@@ -1113,7 +1338,7 @@ fun QueueBottomSheet(
                         // as a screen.
                         Column(modifier = Modifier.fillMaxWidth()) {
                             Text(
-                                text = stringResource(Res.string.now_playing_upper),
+                                text = stringResource(Res.string.player_playing_from),
                                 style = typo().bodySmall,
                                 color = rememberSurfaceDarkColors().content.copy(alpha = 0.6f),
                                 maxLines = 1,
@@ -1155,16 +1380,9 @@ fun QueueBottomSheet(
                     },
                 )
 
-                // No separate now playing block. The current track is already in the list below,
-                // marked with the accent and the equalizer, and the sheet opens scrolled to it, so a
-                // block above the list showed the same song twice. The player it opens over is also
-                // still showing that track full size, which is where artwork belongs.
-                //
-                // Removing the row from the list instead would have cost the ability to jump back to
-                // something already played, which is a real thing a queue is for.
                 Spacer(modifier = Modifier.height(12.dp))
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
@@ -1172,38 +1390,19 @@ fun QueueBottomSheet(
                         style = typo().titleMedium,
                         modifier = Modifier.weight(1f),
                     )
-                    TextButton(onClick = { showSaveQueueDialog = true }, enabled = queue.isNotEmpty()) {
-                        Text(stringResource(Res.string.save_as_playlist), color = rememberSurfaceDarkColors().content)
-                    }
-                    TextButton(onClick = { sharedViewModel.clearUpcoming() }, enabled = queue.size > 1) {
-                        Text(stringResource(Res.string.clear), color = rememberSurfaceDarkColors().content)
-                    }
+                    QueueCapsule(
+                        label = stringResource(Res.string.save),
+                        enabled = queue.isNotEmpty(),
+                        icon = SonoraIcons.PlaylistAdd,
+                        onClickLabel = stringResource(Res.string.save_as_playlist),
+                    ) { showSaveQueueDialog = true }
+                    Spacer(Modifier.width(8.dp))
+                    QueueCapsule(
+                        label = stringResource(Res.string.clear),
+                        enabled = queue.size > 1,
+                    ) { sharedViewModel.clearUpcoming() }
                 }
-                // Its own row rather than pressed against the Queue heading, where it shared a
-                // baseline with a title and read as part of it.
-                Row(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = stringResource(Res.string.endless_queue),
-                        style = typo().bodyMedium,
-                        color = rememberSurfaceDarkColors().content,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Switch(
-                        checked = endlessQueueEnable,
-                        onCheckedChange = {
-                            coroutineScope.launch {
-                                dataStoreManager.setEndlessQueue(it)
-                            }
-                        },
-                    )
-                }
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(8.dp))
                 LazyColumn(
                     horizontalAlignment = Alignment.Start,
                     state = lazyListState,
@@ -1218,7 +1417,7 @@ fun QueueBottomSheet(
                                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                                     if (down.position.x < size.width - handleZone) return@awaitEachGesture
                                     dragDropState.onDragStart(down.position)
-                                    if (dragDropState.currentIndexOfDraggedItem == null) return@awaitEachGesture
+                                    if (!acceptDragStart()) return@awaitEachGesture
                                     down.consume()
                                     handleDrag[0] = true
                                     while (true) {
@@ -1278,6 +1477,7 @@ fun QueueBottomSheet(
                                         if (handleDrag[0]) return@detectDragGesturesAfterLongPress
                                         Logger.d("QueueBottomSheet", "onDragStart $offset")
                                         dragDropState.onDragStart(offset)
+                                        acceptDragStart()
                                     },
                                     onDragEnd = {
                                         if (handleDrag[0]) return@detectDragGesturesAfterLongPress
@@ -1294,22 +1494,51 @@ fun QueueBottomSheet(
                                 )
                             },
                 ) {
+                    // The row index is the list's and is what the drag state works in. The track index
+                    // is the player's and is what every action on a song takes. They differ by the
+                    // heading rows above, so the two are kept apart by name throughout.
                     itemsIndexed(
-                        queue,
-                        key = { i, t -> i.toString() + t.videoId },
-                    ) { index, track ->
-                        if (index != -1) {
+                        queueRows,
+                        key = { _, trackIndex ->
+                            if (trackIndex >= 0) trackIndex.toString() + queue.getOrNull(trackIndex)?.videoId else "section$trackIndex"
+                        },
+                    ) { rowIndex, trackIndex ->
+                        val track = queue.getOrNull(trackIndex)
+                        if (trackIndex == QUEUE_ROW_NOW_PLAYING) {
+                            QueueSectionHeader(title = stringResource(Res.string.queue_section_now_playing))
+                        } else if (trackIndex == QUEUE_ROW_NEXT_IN_QUEUE) {
+                            QueueSectionHeader(title = stringResource(Res.string.queue_next_in_queue))
+                        } else if (trackIndex == QUEUE_ROW_RADIO) {
+                            QueueSectionHeader(
+                                title =
+                                    if (tailIsRadio && currentIndex >= 0) {
+                                        stringResource(Res.string.queue_next_from_radio)
+                                    } else {
+                                        null
+                                    },
+                                subtitle = stringResource(Res.string.endless_queue),
+                            ) {
+                                Switch(
+                                    checked = endlessQueueEnable,
+                                    onCheckedChange = {
+                                        coroutineScope.launch {
+                                            dataStoreManager.setEndlessQueue(it)
+                                        }
+                                    },
+                                )
+                            }
+                        } else if (track != null) {
                             DraggableItem(
                                 dragDropState = dragDropState,
-                                index = index,
+                                index = rowIndex,
                                 modifier = Modifier,
                             ) { _ ->
-                                val isCurrent = track.videoId == songEntity?.videoId
+                                val isCurrent = trackIndex == currentIndex
                                 val dismissState =
                                     rememberSwipeToDismissBoxState(
                                         confirmValueChange = { value ->
                                             if (value == SwipeToDismissBoxValue.EndToStart) {
-                                                sharedViewModel.removeFromQueue(index)
+                                                sharedViewModel.removeFromQueue(trackIndex)
                                                 true
                                             } else {
                                                 false
@@ -1356,11 +1585,11 @@ fun QueueBottomSheet(
                                                 .background(rememberSurfaceDarkColors().container),
                                         onClickListener = { videoId ->
                                             if (videoId == track.videoId) {
-                                                musicServiceHandler.playMediaItemInMediaSource(index)
+                                                musicServiceHandler.playMediaItemInMediaSource(trackIndex)
                                             }
                                         },
                                         onMoreClickListener = {
-                                            showQueueItemBottomSheet(index)
+                                            showQueueItemBottomSheet(trackIndex)
                                         },
                                         // Long press on the queue starts the drag to reorder.
                                         longPressOpensMenu = false,
@@ -1422,12 +1651,13 @@ fun QueueBottomSheet(
 
 private enum class QueueItemAction {
     PLAY_NEXT,
-    UP,
-    DOWN,
     ADD_TO_PLAYLIST,
+    GO_TO_ARTIST,
+    GO_TO_ALBUM,
     START_RADIO,
     SHARE,
-    DELETE,
+    MOVE,
+    REMOVE,
 }
 
 @Composable
@@ -1438,6 +1668,10 @@ fun QueueItemBottomSheet(
     musicServiceHandler: MediaPlayerHandler = koinInject<MediaPlayerHandler>(),
     radioViewModel: NowPlayingBottomSheetViewModel = koinViewModel(),
     onAddToPlaylist: ((SongEntity) -> Unit)? = null,
+    // The artist and album rows need one. Without it they are left out.
+    navController: NavController? = null,
+    // Runs just before the menu navigates away, so whatever is showing the queue can close.
+    onNavigateToOtherScreen: () -> Unit = {},
 ) {
     val track =
         musicServiceHandler.queueData.value
@@ -1446,6 +1680,7 @@ fun QueueItemBottomSheet(
             ?.getOrNull(index)
     // The queue lists tracks in play order, so positions are compared in that order too.
     val currentIndex = musicServiceHandler.currentOrderIndex()
+    val isCurrent = index == currentIndex
     val radioWord = stringResource(Res.string.radio)
     val shareTitle = stringResource(Res.string.share_url)
     val coroutineScope = rememberCoroutineScope()
@@ -1460,243 +1695,305 @@ fun QueueItemBottomSheet(
                 onDismiss()
             }
         }
+    // The menu model holds one song at a time and is shared with the other song menus. It is pointed
+    // at this row so Like has a song to act on, and its state is only used once it reports this
+    // row's id back. Until then the artist and album come from the queue's own copy of the track.
+    val uiState by radioViewModel.uiState.collectAsStateWithLifecycle()
+    LaunchedEffect(track?.videoId) {
+        track?.let { radioViewModel.setSongEntity(it.toSongEntity()) }
+    }
+    val loaded = uiState.songUIState.takeIf { it.videoId.isNotEmpty() && it.videoId == track?.videoId }
+    val artists = loaded?.listArtists ?: track?.artists.orEmpty()
+    val onlyArtistId = artists.singleOrNull()?.id?.takeIf { it.isNotBlank() }
+    val albumId = (if (loaded != null) loaded.album else track?.album)?.id?.takeIf { it.isNotBlank() }
+    var pickArtist by remember { mutableStateOf(false) }
+    if (pickArtist && navController != null) {
+        ArtistModalBottomSheet(
+            isBottomSheetVisible = true,
+            artists = artists,
+            navController = navController,
+            onNavigateToOtherScreen = onNavigateToOtherScreen,
+            onDismiss = {
+                pickArtist = false
+                onDismiss()
+            },
+        )
+    }
     val listAction = QueueItemAction.entries
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = modelBottomSheetState,
-        containerColor = Color.Transparent,
-        contentColor = Color.Transparent,
-        dragHandle = null,
-        scrimColor = Color.Black.copy(alpha = .5f),
-        contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
-    ) {
-        Card(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .wrapContentHeight(),
-            shape = SonoraShapes.SheetTop,
-            colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().container),
+    // The artist picker replaces the menu rather than stacking on it.
+    if (!pickArtist) {
+        ModalBottomSheet(
+            onDismissRequest = onDismiss,
+            sheetState = modelBottomSheetState,
+            containerColor = Color.Transparent,
+            contentColor = Color.Transparent,
+            dragHandle = null,
+            scrimColor = Color.Black.copy(alpha = .5f),
+            contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
+            Card(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .wrapContentHeight(),
+                shape = SonoraShapes.SheetTop,
+                colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().container),
             ) {
-                Spacer(modifier = Modifier.height(5.dp))
-                Card(
-                    modifier =
-                        Modifier
-                            .width(60.dp)
-                            .height(4.dp),
-                    colors =
-                        CardDefaults.cardColors().copy(
-                            containerColor = rememberSurfaceDarkColors().handle,
-                        ),
-                    shape = SonoraShapes.Capsule,
-                ) {}
-                Spacer(modifier = Modifier.height(5.dp))
-                if (track != null) {
-                    Row(
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Spacer(modifier = Modifier.height(5.dp))
+                    Card(
                         modifier =
                             Modifier
-                                .fillMaxWidth()
-                                .height(65.dp)
-                                .padding(10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        val thumb = track.thumbnails?.lastOrNull()?.url
-                        AsyncImage(
-                            model =
-                                ImageRequest
-                                    .Builder(LocalPlatformContext.current)
-                                    .data(thumb)
-                                    .diskCachePolicy(CachePolicy.ENABLED)
-                                    .diskCacheKey(thumb)
-                                    .crossfade(550)
-                                    .build(),
-                            placeholder = rememberHolderPainter(),
-                            error = rememberHolderPainter(),
-                            contentDescription = null,
-                            contentScale = ContentScale.Inside,
-                            modifier =
-                                Modifier
-                                    .clip(SonoraShapes.Media)
-                                    .size(60.dp),
-                        )
-                        Spacer(modifier = Modifier.width(20.dp))
-                        Column(verticalArrangement = Arrangement.Center) {
-                            Text(
-                                text = track.title,
-                                style = typo().labelMedium,
-                                color = rememberSurfaceDarkColors().content,
-                                maxLines = 1,
-                                modifier = Modifier.titleMarquee(animationMode = MarqueeAnimationMode.Immediately),
-                            )
-                            Text(
-                                text = track.artists.toListName().connectArtists(),
-                                style = typo().bodyMedium,
-                                color = rememberSurfaceDarkColors().subtitle,
-                                maxLines = 1,
-                                modifier = Modifier.titleMarquee(animationMode = MarqueeAnimationMode.Immediately),
-                            )
-                        }
-                    }
+                                .width(60.dp)
+                                .height(4.dp),
+                        colors =
+                            CardDefaults.cardColors().copy(
+                                containerColor = rememberSurfaceDarkColors().handle,
+                            ),
+                        shape = SonoraShapes.Capsule,
+                    ) {}
                     Spacer(modifier = Modifier.height(5.dp))
-                    HorizontalDivider(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                        thickness = 1.dp,
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                }
-                LazyColumn {
-                    val canMoveUp =
-                        index > 0 &&
-                            index < (
-                                musicServiceHandler.queueData.value
-                                    ?.data
-                                    ?.listTracks
-                                    ?.size ?: 0
-                            )
-                    val canMoveDown =
-                        index >= 0 &&
-                            index < (
-                                musicServiceHandler.queueData.value
-                                    ?.data
-                                    ?.listTracks
-                                    ?.size ?: 0
-                            ) - 1
-                    items(listAction) { action ->
-                        val disable =
-                            when (action) {
-                                QueueItemAction.UP -> !canMoveUp
-                                QueueItemAction.DOWN -> !canMoveDown
-                                // Already playing, or already next.
-                                QueueItemAction.PLAY_NEXT -> index == currentIndex || index == currentIndex + 1 || currentIndex < 0
-                                QueueItemAction.ADD_TO_PLAYLIST -> track == null || onAddToPlaylist == null
-                                QueueItemAction.START_RADIO, QueueItemAction.SHARE -> track == null
-                                QueueItemAction.DELETE -> false
-                            }
-                        if (disable) return@items
-                        Box(
+                    if (track != null) {
+                        Row(
                             modifier =
                                 Modifier
                                     .fillMaxWidth()
-                                    .clickable {
-                                        hideModalBottomSheet()
-                                        when (action) {
-                                            QueueItemAction.UP -> {
-                                                coroutineScope.launch {
-                                                    musicServiceHandler.moveItemUp(index)
-                                                }
-                                            }
-
-                                            QueueItemAction.DOWN -> {
-                                                coroutineScope.launch {
-                                                    musicServiceHandler.moveItemDown(index)
-                                                }
-                                            }
-
-                                            QueueItemAction.DELETE -> {
-                                                musicServiceHandler.removeMediaItem(index)
-                                            }
-
-                                            QueueItemAction.PLAY_NEXT -> {
-                                                // Taking a row out from above the current song shifts it up one.
-                                                val target = if (index > currentIndex) currentIndex + 1 else currentIndex
-                                                coroutineScope.launch {
-                                                    musicServiceHandler.swap(index, target)
-                                                }
-                                            }
-
-                                            QueueItemAction.ADD_TO_PLAYLIST -> {
-                                                track?.let { onAddToPlaylist?.invoke(it.toSongEntity()) }
-                                            }
-
-                                            QueueItemAction.START_RADIO -> {
-                                                track?.let {
-                                                    radioViewModel.onUIEvent(
-                                                        NowPlayingBottomSheetUIEvent.StartRadio(
-                                                            videoId = it.videoId,
-                                                            name = "\"${it.title}\" $radioWord",
-                                                        ),
-                                                    )
-                                                }
-                                            }
-
-                                            QueueItemAction.SHARE -> {
-                                                track?.let { shareUrl(shareTitle, "https://music.youtube.com/watch?v=${it.videoId}") }
-                                            }
-                                        }
-                                    },
+                                    .height(65.dp)
+                                    .padding(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
+                            val thumb = track.thumbnails?.lastOrNull()?.url
+                            AsyncImage(
+                                model =
+                                    ImageRequest
+                                        .Builder(LocalPlatformContext.current)
+                                        .data(thumb)
+                                        .diskCachePolicy(CachePolicy.ENABLED)
+                                        .diskCacheKey(thumb)
+                                        .crossfade(550)
+                                        .build(),
+                                placeholder = rememberHolderPainter(),
+                                error = rememberHolderPainter(),
+                                contentDescription = null,
+                                contentScale = ContentScale.Inside,
                                 modifier =
                                     Modifier
-                                        .padding(20.dp)
-                                        .align(Alignment.CenterStart),
+                                        .clip(SonoraShapes.Media)
+                                        .size(60.dp),
+                            )
+                            Spacer(modifier = Modifier.width(20.dp))
+                            Column(
+                                verticalArrangement = Arrangement.Center,
+                                modifier = Modifier.weight(1f),
                             ) {
-                                when (action) {
-                                    QueueItemAction.UP -> {
-                                        Icon(
-                                            imageVector = SonoraIcons.KeyboardDoubleArrowUp,
-                                            contentDescription = "Move up",
-                                            tint = rememberSurfaceDarkColors().content,
-                                        )
-                                    }
-
-                                    QueueItemAction.DOWN -> {
-                                        Icon(
-                                            imageVector = SonoraIcons.KeyboardDoubleArrowDown,
-                                            contentDescription = "Move down",
-                                            tint = rememberSurfaceDarkColors().content,
-                                        )
-                                    }
-
-                                    QueueItemAction.DELETE -> {
-                                        Icon(
-                                            imageVector = SonoraIcons.Delete,
-                                            contentDescription = "Delete",
-                                            tint = rememberSurfaceDarkColors().content,
-                                        )
-                                    }
-
-                                    QueueItemAction.PLAY_NEXT -> {
-                                        Icon(SonoraIcons.PlayArrow, null, tint = rememberSurfaceDarkColors().content)
-                                    }
-
-                                    QueueItemAction.ADD_TO_PLAYLIST -> {
-                                        Icon(SonoraIcons.PlaylistAdd, null, tint = rememberSurfaceDarkColors().content)
-                                    }
-
-                                    QueueItemAction.START_RADIO -> {
-                                        Icon(SonoraIcons.Sensors, null, tint = rememberSurfaceDarkColors().content)
-                                    }
-
-                                    QueueItemAction.SHARE -> {
-                                        Icon(SonoraIcons.Share, null, tint = rememberSurfaceDarkColors().content)
-                                    }
-                                }
-                                Spacer(modifier = Modifier.width(10.dp))
                                 Text(
-                                    text =
-                                        stringResource(
-                                            when (action) {
-                                                QueueItemAction.UP -> Res.string.move_up
-                                                QueueItemAction.DOWN -> Res.string.move_down
-                                                QueueItemAction.DELETE -> Res.string.delete
-                                                QueueItemAction.PLAY_NEXT -> Res.string.play_next
-                                                QueueItemAction.ADD_TO_PLAYLIST -> Res.string.add_to_a_playlist
-                                                QueueItemAction.START_RADIO -> Res.string.start_radio
-                                                QueueItemAction.SHARE -> Res.string.share
-                                            },
-                                        ),
-                                    style = typo().labelSmall,
+                                    text = track.title,
+                                    style = typo().labelMedium,
+                                    color = rememberSurfaceDarkColors().content,
+                                    maxLines = 1,
+                                    modifier = Modifier.titleMarquee(animationMode = MarqueeAnimationMode.Immediately),
+                                )
+                                Text(
+                                    text = track.artists.toListName().connectArtists(),
+                                    style = typo().bodyMedium,
+                                    color = rememberSurfaceDarkColors().subtitle,
+                                    maxLines = 1,
+                                    modifier = Modifier.titleMarquee(animationMode = MarqueeAnimationMode.Immediately),
                                 )
                             }
+                            // Like acts on the song the menu model holds, so it waits for that to be
+                            // this row's song.
+                            if (loaded != null) {
+                                Spacer(modifier = Modifier.width(12.dp))
+                                HeartCheckBox(checked = loaded.liked, size = 32) {
+                                    radioViewModel.onUIEvent(NowPlayingBottomSheetUIEvent.ToggleLike)
+                                }
+                            }
                         }
+                        Spacer(modifier = Modifier.height(5.dp))
+                        HorizontalDivider(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                            thickness = 1.dp,
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
                     }
-                    item {
-                        EndOfModalBottomSheet()
+                    LazyColumn {
+                        val queueSize =
+                            musicServiceHandler.queueData.value
+                                ?.data
+                                ?.listTracks
+                                ?.size ?: 0
+                        val canMoveUp = index > 0 && index < queueSize
+                        val canMoveDown = index >= 0 && index < queueSize - 1
+                        items(listAction) { action ->
+                            val hidden =
+                                when (action) {
+                                    // Already playing, or already next.
+                                    QueueItemAction.PLAY_NEXT -> index == currentIndex || index == currentIndex + 1 || currentIndex < 0
+                                    QueueItemAction.ADD_TO_PLAYLIST -> track == null || onAddToPlaylist == null
+                                    QueueItemAction.GO_TO_ARTIST -> navController == null || artists.isEmpty()
+                                    QueueItemAction.GO_TO_ALBUM -> navController == null || albumId == null
+                                    QueueItemAction.START_RADIO, QueueItemAction.SHARE -> track == null
+                                    QueueItemAction.MOVE -> !canMoveUp && !canMoveDown
+                                    // The playing song is skipped, not taken out from under itself.
+                                    QueueItemAction.REMOVE -> isCurrent
+                                }
+                            if (hidden) return@items
+                            if (action == QueueItemAction.MOVE) {
+                                // One row for both directions, set off from the actions above it.
+                                HorizontalDivider(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                                    thickness = 1.dp,
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(SonoraIcons.SwapVert, null, tint = rememberSurfaceDarkColors().content)
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    Text(
+                                        text = stringResource(Res.string.queue_move),
+                                        style = typo().labelSmall,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    QueueCapsule(
+                                        label = stringResource(Res.string.queue_move_up_short),
+                                        enabled = canMoveUp,
+                                        icon = SonoraIcons.KeyboardDoubleArrowUp,
+                                        onClickLabel = stringResource(Res.string.move_up),
+                                    ) {
+                                        hideModalBottomSheet()
+                                        coroutineScope.launch {
+                                            musicServiceHandler.moveItemUp(index)
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    QueueCapsule(
+                                        label = stringResource(Res.string.queue_move_down_short),
+                                        enabled = canMoveDown,
+                                        icon = SonoraIcons.KeyboardDoubleArrowDown,
+                                        onClickLabel = stringResource(Res.string.move_down),
+                                    ) {
+                                        hideModalBottomSheet()
+                                        coroutineScope.launch {
+                                            musicServiceHandler.moveItemDown(index)
+                                        }
+                                    }
+                                }
+                                return@items
+                            }
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            when (action) {
+                                                QueueItemAction.REMOVE -> {
+                                                    hideModalBottomSheet()
+                                                    musicServiceHandler.removeMediaItem(index)
+                                                }
+
+                                                QueueItemAction.PLAY_NEXT -> {
+                                                    hideModalBottomSheet()
+                                                    // Taking a row out from above the current song shifts it up one.
+                                                    val target = if (index > currentIndex) currentIndex + 1 else currentIndex
+                                                    coroutineScope.launch {
+                                                        musicServiceHandler.swap(index, target)
+                                                    }
+                                                }
+
+                                                QueueItemAction.ADD_TO_PLAYLIST -> {
+                                                    hideModalBottomSheet()
+                                                    track?.let { onAddToPlaylist?.invoke(it.toSongEntity()) }
+                                                }
+
+                                                // The two rows that leave the queue do not slide this
+                                                // menu away first: navigating closes the queue under it.
+                                                QueueItemAction.GO_TO_ARTIST -> {
+                                                    // A picker with one row is a wasted tap.
+                                                    if (onlyArtistId != null) {
+                                                        onNavigateToOtherScreen()
+                                                        navController?.navigate(ArtistDestination(onlyArtistId))
+                                                    } else {
+                                                        pickArtist = true
+                                                    }
+                                                }
+
+                                                QueueItemAction.GO_TO_ALBUM -> {
+                                                    if (albumId != null) {
+                                                        onNavigateToOtherScreen()
+                                                        navController?.navigate(AlbumDestination(browseId = albumId))
+                                                    }
+                                                }
+
+                                                QueueItemAction.START_RADIO -> {
+                                                    hideModalBottomSheet()
+                                                    track?.let {
+                                                        radioViewModel.onUIEvent(
+                                                            NowPlayingBottomSheetUIEvent.StartRadio(
+                                                                videoId = it.videoId,
+                                                                name = "\"${it.title}\" $radioWord",
+                                                            ),
+                                                        )
+                                                    }
+                                                }
+
+                                                QueueItemAction.SHARE -> {
+                                                    hideModalBottomSheet()
+                                                    track?.let { shareUrl(shareTitle, "https://music.youtube.com/watch?v=${it.videoId}") }
+                                                }
+
+                                                QueueItemAction.MOVE -> {}
+                                            }
+                                        },
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier =
+                                        Modifier
+                                            .padding(20.dp)
+                                            .align(Alignment.CenterStart),
+                                ) {
+                                    Icon(
+                                        imageVector =
+                                            when (action) {
+                                                QueueItemAction.PLAY_NEXT -> SonoraIcons.PlayArrow
+                                                QueueItemAction.ADD_TO_PLAYLIST -> SonoraIcons.PlaylistAdd
+                                                QueueItemAction.GO_TO_ARTIST -> SonoraIcons.PeopleAlt
+                                                QueueItemAction.GO_TO_ALBUM -> SonoraIcons.Album
+                                                QueueItemAction.START_RADIO -> SonoraIcons.Sensors
+                                                QueueItemAction.SHARE -> SonoraIcons.Share
+                                                QueueItemAction.MOVE -> SonoraIcons.SwapVert
+                                                QueueItemAction.REMOVE -> SonoraIcons.Delete
+                                            },
+                                        contentDescription = null,
+                                        tint = rememberSurfaceDarkColors().content,
+                                    )
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    Text(
+                                        text =
+                                            stringResource(
+                                                when (action) {
+                                                    QueueItemAction.PLAY_NEXT -> Res.string.play_next
+                                                    QueueItemAction.ADD_TO_PLAYLIST -> Res.string.add_to_a_playlist
+                                                    QueueItemAction.GO_TO_ARTIST -> if (onlyArtistId != null) Res.string.go_to_artist else Res.string.artists
+                                                    QueueItemAction.GO_TO_ALBUM -> Res.string.go_to_album
+                                                    QueueItemAction.START_RADIO -> Res.string.start_radio
+                                                    QueueItemAction.SHARE -> Res.string.share
+                                                    QueueItemAction.MOVE -> Res.string.queue_move
+                                                    QueueItemAction.REMOVE -> Res.string.queue_remove_from_queue
+                                                },
+                                            ),
+                                        style = typo().labelSmall,
+                                    )
+                                }
+                            }
+                        }
+                        item {
+                            EndOfModalBottomSheet()
+                        }
                     }
                 }
             }
@@ -1742,6 +2039,11 @@ fun NowPlayingBottomSheet(
     var isBottomSheetVisible by rememberSaveable { mutableStateOf(false) }
     var changePlaybackSpeedPitch by remember { mutableStateOf(false) }
     val mediaPlayerHandler = koinInject<MediaPlayerHandler>()
+    val nowPlayingTrack by mediaPlayerHandler.nowPlayingState.collectAsStateWithLifecycle()
+    // A null song means the menu was opened for whatever is playing.
+    val isCurrentSong =
+        song == null ||
+            song.videoId == (nowPlayingTrack.songEntity?.videoId ?: nowPlayingTrack.track?.videoId)
     val equalizerLauncher = openEqResult(mediaPlayerHandler.player.audioSessionId)
     val crossfadeEnabled by dataStoreManager.crossfadeEnabled.collectAsState(DataStoreManager.FALSE)
 
@@ -2124,19 +2426,22 @@ fun NowPlayingBottomSheet(
                         viewModel.resetPlaylists()
                         addToAPlaylist = true
                     }
-                    ActionButton(
-                        icon = SonoraIcons.PlayArrow,
-                        text = Res.string.play_next,
-                    ) {
-                        viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.PlayNext)
-                        hideModalBottomSheet()
-                    }
-                    ActionButton(
-                        icon = SonoraIcons.QueueMusic,
-                        text = Res.string.add_to_queue,
-                    ) {
-                        viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.AddToQueue)
-                        hideModalBottomSheet()
+                    // Left out for the playing song, which has no place to be queued behind itself.
+                    if (!isCurrentSong) {
+                        ActionButton(
+                            icon = SonoraIcons.PlayArrow,
+                            text = Res.string.play_next,
+                        ) {
+                            viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.PlayNext)
+                            hideModalBottomSheet()
+                        }
+                        ActionButton(
+                            icon = SonoraIcons.QueueMusic,
+                            text = Res.string.add_to_queue,
+                        ) {
+                            viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.AddToQueue)
+                            hideModalBottomSheet()
+                        }
                     }
                     // Hidden rather than disabled when the item carried no artist or album, which
                     // search suggestions often do: a row that cannot do anything is noise.
@@ -2401,9 +2706,10 @@ fun HeartCheckBox(
         Crossfade(targetState = checked, modifier = Modifier.fillMaxSize()) {
             if (it) {
                 Image(
-                    painter = painterResource(Res.drawable.baseline_favorite_24),
+                    imageVector = SonoraIcons.Favorite,
                     contentDescription = "Favorite checked",
                     modifier = Modifier.fillMaxSize().padding(4.dp),
+                    colorFilter = ColorFilter.tint(Color(0xFFD10000)),
                 )
             } else {
                 Image(

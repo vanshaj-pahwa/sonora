@@ -225,6 +225,9 @@ internal class MediaServiceHandlerImpl(
     private val _castState = MutableStateFlow(GenericCastState.NOT_CASTING)
     override val castState: StateFlow<GenericCastState> = _castState.asStateFlow()
 
+    private val _userQueuedAheadCount = MutableStateFlow(0)
+    override val userQueuedAheadCount: StateFlow<Int> = _userQueuedAheadCount.asStateFlow()
+
     // List of Specific variables
 
     private var loudnessEnhancer: LoudnessEnhancer? = null
@@ -2030,6 +2033,10 @@ internal class MediaServiceHandlerImpl(
     // there the old placement stands.
     private var playNextAhead = 0
     private var queuedAhead = 0
+        set(value) {
+            field = value
+            _userQueuedAheadCount.value = value
+        }
     private var userQueueAnchor = -1
 
     private fun syncUserQueue() {
