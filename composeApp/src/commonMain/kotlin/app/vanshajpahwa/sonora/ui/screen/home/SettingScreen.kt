@@ -332,6 +332,10 @@ import app.vanshajpahwa.sonora.resources.playback
 import app.vanshajpahwa.sonora.resources.player_cache
 import app.vanshajpahwa.sonora.resources.proxy
 import app.vanshajpahwa.sonora.resources.proxy_description
+import app.vanshajpahwa.sonora.resources.artist_logo_lookup_description
+import app.vanshajpahwa.sonora.resources.artist_logo_lookup_title
+import app.vanshajpahwa.sonora.resources.song_stats_lookup_description
+import app.vanshajpahwa.sonora.resources.song_stats_lookup_title
 import app.vanshajpahwa.sonora.resources.proxy_host
 import app.vanshajpahwa.sonora.resources.proxy_host_message
 import app.vanshajpahwa.sonora.resources.proxy_password
@@ -500,6 +504,8 @@ fun SettingScreen(
     val keepYoutubePlaylistOffline by viewModel.keepYouTubePlaylistOffline.collectAsStateWithLifecycle()
     val localTrackingEnabled by viewModel.localTrackingEnabled.collectAsStateWithLifecycle(initialValue = false)
     val blogNotificationEnabled by viewModel.blogNotificationEnabled.collectAsStateWithLifecycle()
+    val songStatsLookupEnabled by viewModel.songStatsLookupEnabled.collectAsStateWithLifecycle()
+    val artistLogoLookupEnabled by viewModel.artistLogoLookupEnabled.collectAsStateWithLifecycle()
     val combineLocalAndYouTubeLiked by viewModel.combineLocalAndYouTubeLiked.collectAsStateWithLifecycle()
     val videoQuality by viewModel.videoQuality.collectAsStateWithLifecycle()
     val sendData by remember { viewModel.sendBackToGoogle.map { it == TRUE } }.collectAsStateWithLifecycle(initialValue = false)
@@ -1176,6 +1182,16 @@ fun SettingScreen(
                     title = stringResource(Res.string.proxy),
                     subtitle = stringResource(Res.string.proxy_description),
                     switch = (usingProxy to { viewModel.setUsingProxy(it) }),
+                )
+                SettingItem(
+                    title = stringResource(Res.string.song_stats_lookup_title),
+                    subtitle = stringResource(Res.string.song_stats_lookup_description),
+                    switch = (songStatsLookupEnabled to { viewModel.setSongStatsLookupEnabled(it) }),
+                )
+                SettingItem(
+                    title = stringResource(Res.string.artist_logo_lookup_title),
+                    subtitle = stringResource(Res.string.artist_logo_lookup_description),
+                    switch = (artistLogoLookupEnabled to { viewModel.setArtistLogoLookupEnabled(it) }),
                 )
             }
         }

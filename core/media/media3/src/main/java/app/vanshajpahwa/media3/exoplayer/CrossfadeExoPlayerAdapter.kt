@@ -370,6 +370,14 @@ internal class CrossfadeExoPlayerAdapter(
                 override fun seekToPrevious(): Unit = this@CrossfadeExoPlayerAdapter.seekToPrevious()
 
                 override fun seekToPreviousMediaItem(): Unit = this@CrossfadeExoPlayerAdapter.seekToPreviousMediaItem()
+
+                override fun play(): Unit = this@CrossfadeExoPlayerAdapter.play()
+
+                override fun pause(): Unit = this@CrossfadeExoPlayerAdapter.pause()
+
+                override fun setPlayWhenReady(playWhenReady: Boolean) {
+                    this@CrossfadeExoPlayerAdapter.playWhenReady = playWhenReady
+                }
             }
     }
 
@@ -533,6 +541,13 @@ internal class CrossfadeExoPlayerAdapter(
                 InternalState.READY, InternalState.ENDED, InternalState.PAUSED -> {
                     currentPlayer?.let { player ->
                         requestAudioFocusInternal()
+                        // At the end of the queue `play()` only sets playWhenReady, which does
+                        // nothing while the player sits in STATE_ENDED — the press would look
+                        // ignored. Rewind first so the last track replays.
+                        if (internalState == InternalState.ENDED) {
+                            Logger.d(TAG, "Play: replaying from the start after end of queue")
+                            player.seekTo(0L)
+                        }
                         player.play()
                         transitionToState(InternalState.PLAYING)
                         internalPlayWhenReady = true
@@ -1008,25 +1023,36 @@ internal class CrossfadeExoPlayerAdapter(
 
     // ========== Navigation ==========
 
+    // Repeat One only loops a track that ends on its own (handleTrackEndInternal); Next and
+    // Previous move through the queue as they do with repeat off.
     override fun hasNextMediaItem(): Boolean =
         when (internalRepeatMode) {
-            PlayerConstants.REPEAT_MODE_ONE -> true
             PlayerConstants.REPEAT_MODE_ALL -> true
-            else -> localCurrentMediaItemIndex < playlist.size - 1
+            else ->
+                if (internalShuffleModeEnabled && shuffleOrder.isNotEmpty()) {
+                    val currentShufflePos =
+                        shuffleIndices.getOrNull(localCurrentMediaItemIndex) ?: -1
+                    currentShufflePos >= 0 && currentShufflePos < shuffleOrder.lastIndex
+                } else {
+                    localCurrentMediaItemIndex < playlist.size - 1
+                }
         }
 
     override fun hasPreviousMediaItem(): Boolean =
         when (internalRepeatMode) {
-            PlayerConstants.REPEAT_MODE_ONE -> true
             PlayerConstants.REPEAT_MODE_ALL -> true
-            else -> localCurrentMediaItemIndex > 0
+            else ->
+                if (internalShuffleModeEnabled && shuffleOrder.isNotEmpty()) {
+                    val currentShufflePos =
+                        shuffleIndices.getOrNull(localCurrentMediaItemIndex) ?: -1
+                    currentShufflePos > 0
+                } else {
+                    localCurrentMediaItemIndex > 0
+                }
         }
 
     private fun getNextMediaItemIndex(): Int =
         when (internalRepeatMode) {
-            PlayerConstants.REPEAT_MODE_ONE -> {
-                localCurrentMediaItemIndex
-            }
             PlayerConstants.REPEAT_MODE_ALL -> {
                 if (internalShuffleModeEnabled && shuffleOrder.isNotEmpty()) {
                     val currentShufflePos = shuffleIndices.getOrNull(localCurrentMediaItemIndex) ?: 0
@@ -1057,9 +1083,6 @@ internal class CrossfadeExoPlayerAdapter(
 
     private fun getPreviousMediaItemIndex(): Int =
         when (internalRepeatMode) {
-            PlayerConstants.REPEAT_MODE_ONE -> {
-                localCurrentMediaItemIndex
-            }
             PlayerConstants.REPEAT_MODE_ALL -> {
                 if (internalShuffleModeEnabled && shuffleOrder.isNotEmpty()) {
                     val currentShufflePos = shuffleIndices.getOrNull(localCurrentMediaItemIndex) ?: 0
@@ -1474,7 +1497,8 @@ internal class CrossfadeExoPlayerAdapter(
                     when (playbackState) {
                         Player.STATE_ENDED -> {
                             Logger.d(TAG, "End of stream reached")
-                            if (hasNextMediaItem()) {
+                            // Repeat One replays this track, so its end is not the end of playback.
+                            if (hasNextMediaItem() || internalRepeatMode == PlayerConstants.REPEAT_MODE_ONE) {
                                 forwardingPlayer.suppressPlaybackEnded = true
                                 transitionToState(InternalState.PREPARING)
                             } else {
@@ -1755,6 +1779,8 @@ internal class CrossfadeExoPlayerAdapter(
         // Check if crossfade should be used
         val shouldCrossfade =
             crossfadeEnabled &&
+                // Repeat One loops this track through the branch below instead of fading into the next.
+                internalRepeatMode != PlayerConstants.REPEAT_MODE_ONE &&
                 hasNextMediaItem() &&
                 !isCrossfading &&
                 !isNextTrackVideo()
@@ -1776,7 +1802,7 @@ internal class CrossfadeExoPlayerAdapter(
                 }
 
                 else -> {
-                    if (localCurrentMediaItemIndex < playlist.size - 1) {
+                    if (hasNextMediaItem()) {
                         seekToNext()
                     } else {
                         notifyEqualizerIntent(false)
@@ -2608,6 +2634,7 @@ internal class CrossfadeExoPlayerAdapter(
                                 // is NOT precached, URL resolution + buffering time doesn't
                                 // eat into the audible crossfade window.
                                 if (crossfadeEnabled &&
+                                    internalRepeatMode != PlayerConstants.REPEAT_MODE_ONE &&
                                     !isCrossfading &&
                                     player.isPlaying &&
                                     dur > 0 &&

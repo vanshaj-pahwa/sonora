@@ -177,10 +177,11 @@ internal class StreamRepositoryImpl(
                     var tidalBpm: Int? = null
                     var tidalMusicKey: String? = null
                     var tidalKeyScale: String? = null
-                    // Same gate as the launch fetch: with DJ mode off there is no lookup, so no
-                    // per-track request either.
+                    // Same gate as the launch fetch: without crossfade and DJ mode both on there is
+                    // no lookup, so no per-track request either.
                     val beatMatchEnabled =
-                        dataStoreManager.crossfadeDjMode.first() == DataStoreManager.TRUE
+                        dataStoreManager.crossfadeEnabled.first() == DataStoreManager.TRUE &&
+                            dataStoreManager.crossfadeDjMode.first() == DataStoreManager.TRUE
                     if (beatMatchEnabled && !isVideo && durationSecond != null && data.third == MediaType.Song) {
                         val title = response.videoDetails?.title ?: ""
                         val author = response.videoDetails?.author ?: ""

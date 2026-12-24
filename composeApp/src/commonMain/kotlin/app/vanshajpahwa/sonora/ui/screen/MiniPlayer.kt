@@ -2,6 +2,7 @@ package app.vanshajpahwa.sonora.ui.screen
 
 import app.vanshajpahwa.common.MERGING_DATA_TYPE
 import app.vanshajpahwa.domain.utils.toSongEntity
+import androidx.navigation.NavController
 import androidx.compose.animation.Animatable
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import androidx.compose.animation.AnimatedContent
@@ -177,6 +178,7 @@ fun MiniPlayer(
     onClose: () -> Unit,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
+    navController: NavController? = null,
 ) {
     val isLiquidGlassEnabled by sharedViewModel.getEnableLiquidGlass().collectAsStateWithLifecycle(DataStoreManager.FALSE)
     val isTranslucentMiniPlayer by sharedViewModel
@@ -722,6 +724,7 @@ fun MiniPlayer(
                 onDismiss = {
                     showQueueBottomSheet = false
                 },
+                navController = navController,
             )
         }
         Box(

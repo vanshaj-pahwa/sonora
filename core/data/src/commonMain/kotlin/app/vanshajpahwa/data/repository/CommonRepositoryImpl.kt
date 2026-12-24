@@ -177,15 +177,14 @@ internal class CommonRepositoryImpl(
             // Fetch job: pull the latest TIDAL credentials from GitHub raw on each launch
             // (async, non-blocking). On success we persist into DataStore; the observe job
             // above then propagates the new values into YouTube reactively.
-            // Gated on the existing DJ mode toggle: that feature is the only consumer of this
-            // config, so fetching it while DJ mode is off was a request nothing could use.
-            // With DJ mode off this job returns before any network call is made.
+            // Crossfade with DJ mode is the only consumer of this config, so the job waits until
+            // both are on and makes no network call before that. DJ mode defaults to on while
+            // crossfade defaults to off, which is why the pair is checked and not DJ mode alone.
             val tidalRemoteConfigJob =
                 launch {
-                    if (dataStoreManager.crossfadeDjMode.first() != DataStoreManager.TRUE) {
-                        Logger.d("RemoteConfig", "DJ mode off, skipping remote config fetch")
-                        return@launch
-                    }
+                    combine(dataStoreManager.crossfadeEnabled, dataStoreManager.crossfadeDjMode) { crossfade, djMode ->
+                        crossfade == DataStoreManager.TRUE && djMode == DataStoreManager.TRUE
+                    }.first { it }
                     youTube
                         .getTidalRemoteConfig()
                         .onSuccess { config ->
@@ -203,6 +202,11 @@ internal class CommonRepositoryImpl(
                             Logger.e("RemoteConfig", "TIDAL remote config fetch failed: ${it.message}")
                         }
                 }
+            launch {
+                dataStoreManager.songStatsLookupEnabled.collectLatest {
+                    youTube.songStatsLookupEnabled = it == DataStoreManager.TRUE
+                }
+            }
             val aiClientProviderJob =
                 launch {
                     dataStoreManager.aiProvider.collectLatest { provider ->

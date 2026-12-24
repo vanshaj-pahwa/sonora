@@ -106,11 +106,9 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.kmpalette.loader.rememberNetworkLoader
 import com.kmpalette.rememberDominantColorState
-import app.vanshajpahwa.common.CHART_SUPPORTED_COUNTRY
 import app.vanshajpahwa.common.Config
 import app.vanshajpahwa.domain.data.model.browse.album.Track
 import app.vanshajpahwa.domain.data.model.home.HomeItem
-import app.vanshajpahwa.domain.data.model.home.chart.Chart
 import app.vanshajpahwa.domain.data.model.mood.Mood
 import app.vanshajpahwa.domain.extension.now
 import app.vanshajpahwa.domain.mediaservice.handler.PlaylistType
@@ -144,13 +142,10 @@ import app.vanshajpahwa.sonora.ui.component.SpeedDialGrid
 import app.vanshajpahwa.sonora.ui.component.SpeedDialHeader
 import app.vanshajpahwa.sonora.ui.component.SpeedDialTile
 import app.vanshajpahwa.sonora.ui.component.Chip
-import app.vanshajpahwa.sonora.ui.component.DropdownButton
 import app.vanshajpahwa.sonora.ui.component.EndOfPage
-import app.vanshajpahwa.sonora.ui.component.MoodCategoryCard
 import app.vanshajpahwa.sonora.ui.component.HomeItem
 import app.vanshajpahwa.sonora.ui.component.HomeItemContentPlaylist
 import app.vanshajpahwa.sonora.ui.component.HomeShimmer
-import app.vanshajpahwa.sonora.ui.component.ItemArtistChart
 import app.vanshajpahwa.sonora.ui.component.OfflineErrorState
 import app.vanshajpahwa.sonora.ui.component.NowPlayingBottomSheet
 import app.vanshajpahwa.sonora.ui.component.QuickPicksItem
@@ -220,7 +215,6 @@ import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.all
 import app.vanshajpahwa.sonora.resources.app_name
 import app.vanshajpahwa.sonora.resources.cancel
-import app.vanshajpahwa.sonora.resources.chart
 import app.vanshajpahwa.sonora.resources.commute
 import app.vanshajpahwa.sonora.resources.energize
 import app.vanshajpahwa.sonora.resources.feel_good
@@ -258,7 +252,6 @@ import app.vanshajpahwa.sonora.resources.relax
 import app.vanshajpahwa.sonora.resources.romance
 import app.vanshajpahwa.sonora.resources.sad
 import app.vanshajpahwa.sonora.resources.sleep
-import app.vanshajpahwa.sonora.resources.top_artists
 import app.vanshajpahwa.sonora.resources.welcome_back
 import app.vanshajpahwa.sonora.resources.workout
 
@@ -296,14 +289,10 @@ fun HomeScreen(
     val accountInfo by viewModel.accountInfo.collectAsStateWithLifecycle()
     val homeData by viewModel.homeItemList.collectAsStateWithLifecycle()
     val newRelease by viewModel.newRelease.collectAsStateWithLifecycle()
-    val chart by viewModel.chart.collectAsStateWithLifecycle()
-    val moodMomentAndGenre by viewModel.exploreMoodItem.collectAsStateWithLifecycle()
-    val chartLoading by viewModel.loadingChart.collectAsStateWithLifecycle()
     val loading by viewModel.loading.collectAsStateWithLifecycle()
     var accountShow by rememberSaveable {
         mutableStateOf(false)
     }
-    val regionChart by viewModel.regionCodeChart.collectAsStateWithLifecycle()
     val reloadDestination by sharedViewModel.reloadDestination.collectAsStateWithLifecycle()
     val pullToRefreshState = rememberPullToRefreshState()
     var isRefreshing by remember { mutableStateOf(false) }
@@ -380,7 +369,6 @@ fun HomeScreen(
     // glass surface here would be nested in the layer it samples: a render feedback loop that takes
     // the RuntimeShader down. This is a Home local backdrop instead, sourced from the artwork
     // gradient behind the header, with the glass surfaces as siblings of it.
-    val moodArtwork by viewModel.moodArtwork.collectAsStateWithLifecycle()
     val liquidGlassSetting by sharedViewModel.getEnableLiquidGlass().collectAsStateWithLifecycle(DataStoreManager.FALSE)
     val useGlass = liquidGlassSetting == DataStoreManager.TRUE && getPlatform() == Platform.Android
     val homeBackdrop = rememberBackdrop(backgroundColor)
@@ -914,76 +902,6 @@ fun HomeScreen(
                                     )
                                 }
                             }
-                            item {
-                                AnimatedVisibility(
-                                    visible = moodMomentAndGenre != null,
-                                ) {
-                                    Box {
-                                        moodMomentAndGenre?.let {
-                                            MoodMomentAndGenre(
-                                                mood = it,
-                                                navController = navController,
-                                                moodArtwork = moodArtwork,
-                                                onRequestArtwork = viewModel::loadMoodArtwork,
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                            item {
-                                Column(
-                                    Modifier
-                                        .padding(vertical = 10.dp)
-                                        .padding(horizontal = 16.dp),
-                                    verticalArrangement = Arrangement.SpaceBetween,
-                                ) {
-                                    Row(
-                                        Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        ChartTitle(Modifier.weight(1f))
-                                        regionChart?.let {
-                                            DropdownButton(
-                                                items = CHART_SUPPORTED_COUNTRY.itemsData.toList(),
-                                                defaultSelected =
-                                                    CHART_SUPPORTED_COUNTRY.itemsData.getOrNull(
-                                                        CHART_SUPPORTED_COUNTRY.items.indexOf(it),
-                                                    )
-                                                        ?: CHART_SUPPORTED_COUNTRY.itemsData[1],
-                                            ) {
-                                                viewModel.exploreChart(
-                                                    CHART_SUPPORTED_COUNTRY.items[
-                                                        CHART_SUPPORTED_COUNTRY.itemsData.indexOf(
-                                                            it,
-                                                        ),
-                                                    ],
-                                                )
-                                            }
-                                        }
-                                    }
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    Crossfade(
-                                        targetState = chartLoading,
-                                        label = "Chart",
-                                    ) { loading ->
-                                        if (!loading) {
-                                            chart?.let {
-                                                ChartData(
-                                                    chart = it,
-                                                    navController = navController,
-                                                )
-                                            }
-                                        } else {
-                                            CenterLoadingBox(
-                                                modifier =
-                                                    Modifier
-                                                        .fillMaxWidth()
-                                                        .height(400.dp),
-                                            )
-                                        }
-                                    }
-                                }
-                            }
                         }
                         item {
                             EndOfPage(height = 72.dp)
@@ -1375,174 +1293,6 @@ fun QuickPicks(
                         widthDp = widthDp,
                     )
                 }
-            }
-        }
-    }
-}
-
-@Composable
-fun MoodMomentAndGenre(
-    mood: Mood,
-    navController: NavController,
-    moodArtwork: Map<String, String>,
-    onRequestArtwork: (String) -> Unit,
-) {
-    Column(
-        Modifier
-            .padding(vertical = 8.dp),
-    ) {
-        Text(
-            text = stringResource(Res.string.let_s_pick_a_playlist_for_you),
-            style = typo().bodyMedium,
-            modifier = Modifier.padding(horizontal = HomeGutter),
-        )
-        // One block per section YouTube returned, headed by ITS OWN title. Hard-coding
-        // "Moods & moment" / "Genre" here (and reading mood.moodsMoments / mood.genres by
-        // index) mislabelled every row as soon as a signed-in account got an extra
-        // "For you" section, and hid the real Genres section altogether.
-        mood.sections.forEachIndexed { sectionIndex, section ->
-            val gridState = rememberLazyGridState()
-            val flingBehavior = rememberSnapFlingBehavior(SnapLayoutInfoProvider(lazyGridState = gridState))
-            Text(
-                text = section.title,
-                style = typo().headlineMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 1,
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = HomeGutter, vertical = 5.dp),
-            )
-            LazyHorizontalGrid(
-                // 3 rows of the shared 2:1 tile at 158.dp wide, so 79.dp tall plus its padding.
-                // That width is what a Search tile measures in its two column grid on this device,
-                // so the two screens show the same size card rather than merely the same design.
-                rows = GridCells.Fixed(3),
-                modifier = Modifier.height(273.dp),
-                // Edge to edge, with each tile's own 6dp bringing the first column to the gutter.
-                contentPadding = PaddingValues(horizontal = HomeGutter - 6.dp),
-                state = gridState,
-                flingBehavior = flingBehavior,
-            ) {
-                itemsIndexed(section.items, key = { _, it -> it.params }) { itemIndex, item ->
-                    // Composed only inside the viewport, so a category never scrolled to never
-                    // costs a browse. The store is shared with Search, so it may already be here.
-                    LaunchedEffect(item.params) {
-                        onRequestArtwork(item.params)
-                    }
-                    MoodCategoryCard(
-                        title = item.title,
-                        artworkUrl = moodArtwork[item.params],
-                        colorIndex = sectionIndex * 5 + itemIndex,
-                        modifier = Modifier.width(158.dp).padding(6.dp),
-                    ) {
-                        navController.navigate(
-                            MoodDestination(
-                                item.params,
-                            ),
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun ChartTitle(modifier: Modifier = Modifier) {
-    Text(
-        text = stringResource(Res.string.chart),
-        style = typo().headlineMedium,
-        color = MaterialTheme.colorScheme.onBackground,
-        maxLines = 1,
-        modifier = modifier.padding(vertical = 5.dp),
-    )
-}
-
-@Composable
-fun ChartData(
-    chart: Chart,
-    navController: NavController,
-) {
-    var gridWidthDp by remember {
-        mutableStateOf(0.dp)
-    }
-    val density = LocalDensity.current
-
-    val lazyListState2 = rememberLazyGridState()
-    val snapperFlingBehavior2 = rememberSnapFlingBehavior(SnapLayoutInfoProvider(lazyGridState = lazyListState2))
-
-    Column(
-        Modifier.onGloballyPositioned { coordinates ->
-            with(density) {
-                gridWidthDp = (coordinates.size.width).toDp()
-            }
-        },
-    ) {
-        chart.listChartItem.forEach { item ->
-            Text(
-                text = item.title,
-                style = typo().headlineMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 1,
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 10.dp),
-            )
-            val lazyListState = rememberLazyListState()
-            val snapperFlingBehavior = rememberSnapFlingBehavior(SnapLayoutInfoProvider(lazyListState = lazyListState))
-            LazyRow(flingBehavior = snapperFlingBehavior) {
-                items(item.playlists.size, key = { index ->
-                    val data = item.playlists[index]
-                    data.id + data.title + index
-                }) {
-                    HomeItemContentPlaylist(
-                        onClick = {
-                            navController.navigate(
-                                PlaylistDestination(
-                                    playlistId = item.playlists[it].id,
-                                    isYourYouTubePlaylist = false,
-                                ),
-                            )
-                        },
-                        data = item.playlists[it],
-                    )
-                }
-            }
-        }
-        Text(
-            text = stringResource(Res.string.top_artists),
-            style = typo().headlineMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-            maxLines = 1,
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 10.dp),
-        )
-        LazyHorizontalGrid(
-            rows = GridCells.Fixed(3),
-            modifier = Modifier.height(240.dp),
-            state = lazyListState2,
-            flingBehavior = snapperFlingBehavior2,
-        ) {
-            items(chart.artists.itemArtists.size, key = { index ->
-                val item = chart.artists.itemArtists[index]
-                item.title + item.browseId + index
-            }) {
-                val data = chart.artists.itemArtists[it]
-                ItemArtistChart(
-                    onClick = {
-                        navController.navigate(
-                            ArtistDestination(
-                                channelId = data.browseId,
-                            ),
-                        )
-                    },
-                    data = data,
-                    widthDp = gridWidthDp,
-                )
             }
         }
     }

@@ -1501,13 +1501,39 @@ internal class DataStoreManagerImpl(
 
     override val blogNotificationEnabled: Flow<String> =
         settingsDataStore.data.map { preferences ->
-            preferences[BLOG_NOTIFICATION_ENABLED] ?: TRUE
+            preferences[BLOG_NOTIFICATION_ENABLED] ?: FALSE
         }
 
     override suspend fun setBlogNotificationEnabled(enabled: Boolean) {
         withContext(Dispatchers.IO) {
             settingsDataStore.edit { settings ->
                 settings[BLOG_NOTIFICATION_ENABLED] = if (enabled) TRUE else FALSE
+            }
+        }
+    }
+
+    override val songStatsLookupEnabled: Flow<String> =
+        settingsDataStore.data.map { preferences ->
+            preferences[SONG_STATS_LOOKUP_ENABLED] ?: TRUE
+        }
+
+    override suspend fun setSongStatsLookupEnabled(enabled: Boolean) {
+        withContext(Dispatchers.IO) {
+            settingsDataStore.edit { settings ->
+                settings[SONG_STATS_LOOKUP_ENABLED] = if (enabled) TRUE else FALSE
+            }
+        }
+    }
+
+    override val artistLogoLookupEnabled: Flow<String> =
+        settingsDataStore.data.map { preferences ->
+            preferences[ARTIST_LOGO_LOOKUP_ENABLED] ?: TRUE
+        }
+
+    override suspend fun setArtistLogoLookupEnabled(enabled: Boolean) {
+        withContext(Dispatchers.IO) {
+            settingsDataStore.edit { settings ->
+                settings[ARTIST_LOGO_LOOKUP_ENABLED] = if (enabled) TRUE else FALSE
             }
         }
     }
@@ -1670,6 +1696,8 @@ internal class DataStoreManagerImpl(
         val LOCAL_TRACKING_ENABLED = stringPreferencesKey("local_tracking_enabled")
 
         val BLOG_NOTIFICATION_ENABLED = stringPreferencesKey("blog_notification_enabled")
+        val SONG_STATS_LOOKUP_ENABLED = stringPreferencesKey("song_stats_lookup_enabled")
+        val ARTIST_LOGO_LOOKUP_ENABLED = stringPreferencesKey("artist_logo_lookup_enabled")
 
         // Auto Backup
         val AUTO_BACKUP_ENABLED = stringPreferencesKey("auto_backup_enabled")

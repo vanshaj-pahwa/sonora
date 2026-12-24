@@ -402,6 +402,7 @@ fun App(
                                                         .height(56.dp)
                                                         .padding(bottom = 4.dp),
                                                     backdrop = backdrop,
+                                                    navController = navController,
                                                     onClick = {
                                                         viewModel.setNowPlayingOpen(true)
                                                     },
@@ -528,6 +529,7 @@ fun App(
                                             }
                                     },
                                     backdrop = backdrop,
+                                    navController = navController,
                                     onClick = {
                                         viewModel.setNowPlayingOpen(true)
                                     },

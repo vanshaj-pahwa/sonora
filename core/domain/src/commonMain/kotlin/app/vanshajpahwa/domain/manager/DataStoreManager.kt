@@ -407,6 +407,14 @@ interface DataStoreManager {
 
     suspend fun setBlogNotificationEnabled(enabled: Boolean)
 
+    val songStatsLookupEnabled: Flow<String>
+
+    suspend fun setSongStatsLookupEnabled(enabled: Boolean)
+
+    val artistLogoLookupEnabled: Flow<String>
+
+    suspend fun setArtistLogoLookupEnabled(enabled: Boolean)
+
     // Auto Backup
     val autoBackupEnabled: Flow<String>
 

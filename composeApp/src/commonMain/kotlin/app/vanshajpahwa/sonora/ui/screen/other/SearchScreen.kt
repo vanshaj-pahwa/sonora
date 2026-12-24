@@ -169,7 +169,10 @@ import app.vanshajpahwa.sonora.resources.artists
 import app.vanshajpahwa.sonora.resources.clear_search_history
 import app.vanshajpahwa.sonora.resources.search_failed
 import app.vanshajpahwa.sonora.resources.did_you_mean
-import app.vanshajpahwa.sonora.resources.everything_you_need
+import app.vanshajpahwa.sonora.resources.search_placeholder
+import app.vanshajpahwa.sonora.ui.navigation.destination.home.ChartsDestination
+import app.vanshajpahwa.sonora.ui.navigation.destination.home.MoodsGenresDestination
+import app.vanshajpahwa.sonora.ui.navigation.destination.list.CatalogDestination
 import app.vanshajpahwa.sonora.resources.in_search
 import app.vanshajpahwa.sonora.resources.in_your_library
 import app.vanshajpahwa.sonora.resources.no_results_found
@@ -181,7 +184,6 @@ import app.vanshajpahwa.sonora.resources.songs
 import app.vanshajpahwa.sonora.resources.podcasts
 import app.vanshajpahwa.sonora.resources.retry
 import app.vanshajpahwa.sonora.resources.search_for
-import app.vanshajpahwa.sonora.resources.search_for_songs_artists_albums_playlists_and_more
 import app.vanshajpahwa.sonora.resources.song
 import app.vanshajpahwa.sonora.resources.album
 import app.vanshajpahwa.sonora.resources.artist
@@ -228,6 +230,8 @@ fun SearchScreen(
     val recentlyOpened by searchViewModel.recentlyOpened.collectAsStateWithLifecycle()
     val moodAndGenres by searchViewModel.moodAndGenres.collectAsStateWithLifecycle()
     val moodArtwork by searchViewModel.moodArtwork.collectAsStateWithLifecycle()
+    val newReleaseCovers by searchViewModel.newReleaseCovers.collectAsStateWithLifecycle()
+    val chartRegion by searchViewModel.chartRegion.collectAsStateWithLifecycle()
 
     var searchUIType by searchViewModel.searchUITypeState
     var searchText by searchViewModel.searchTextState
@@ -241,17 +245,10 @@ fun SearchScreen(
     // The bar floats OVER the content (a Box, not a Column) so there is something behind it to
     // blur — same arrangement HomeScreen uses. Each branch owns a scroll state, hoisted here so
     // the bar can tell whether the branch currently on screen is scrolled away from the top.
-    // Two columns only on a phone held upright. Anywhere wider — tablet, landscape, desktop — two
-    // columns stretch each tile to half the window, and since the tile keeps a 2:1 ratio it grows
-    // absurdly tall with it.
-    val screenInfo = getScreenSizeInfo()
-    val isMobilePortrait = getPlatform() == Platform.Android && screenInfo.wDP < screenInfo.hDP
-    val moodGridColumns = if (isMobilePortrait) 2 else 4
-
     val hazeState = rememberHazeState(blurEnabled = true)
     val suggestionsState = rememberLazyListState()
     val historyState = rememberLazyListState()
-    val moodGridState = rememberLazyGridState()
+    val exploreState = rememberLazyListState()
     val resultsState = rememberLazyListState()
     var searchBarHeightPx by remember { mutableIntStateOf(0) }
     val searchBarHeight = with(LocalDensity.current) { searchBarHeightPx.toDp() }
@@ -259,7 +256,7 @@ fun SearchScreen(
         derivedStateOf {
             when (searchUIType) {
                 SearchUIType.EMPTY ->
-                    moodGridState.firstVisibleItemIndex == 0 && moodGridState.firstVisibleItemScrollOffset == 0
+                    exploreState.firstVisibleItemIndex == 0 && exploreState.firstVisibleItemScrollOffset == 0
                 SearchUIType.SEARCH_HISTORY ->
                     historyState.firstVisibleItemIndex == 0 && historyState.firstVisibleItemScrollOffset == 0
                 SearchUIType.SEARCH_SUGGESTIONS ->
@@ -267,37 +264,6 @@ fun SearchScreen(
                 SearchUIType.SEARCH_RESULTS ->
                     resultsState.firstVisibleItemIndex == 0 && resultsState.firstVisibleItemScrollOffset == 0
             }
-        }
-    }
-
-    val searchForString = stringResource(Res.string.search_for)
-    val songString = stringResource(Res.string.song).lowercase()
-    val artistString = stringResource(Res.string.artists).lowercase()
-    val albumString = stringResource(Res.string.albums).lowercase()
-    val playlistString = stringResource(Res.string.playlists).lowercase()
-    val videoString = stringResource(Res.string.videos).lowercase()
-    val podcastString = stringResource(Res.string.podcasts).lowercase()
-
-    // Animated Placeholder
-    val placeholderTexts =
-        remember {
-            listOf(
-                "$searchForString $songString...",
-                "$searchForString $artistString...",
-                "$searchForString $albumString...",
-                "$searchForString $playlistString...",
-                "$searchForString $videoString...",
-                "$searchForString $podcastString...",
-            )
-        }
-
-    var currentPlaceholderIndex by remember { mutableIntStateOf(0) }
-
-    // Animate placeholder - pause when focused
-    LaunchedEffect(isFocused) {
-        while (!isFocused) {
-            delay(3000) // Change every 3 seconds
-            currentPlaceholderIndex = (currentPlaceholderIndex + 1) % placeholderTexts.size
         }
     }
 
@@ -472,6 +438,8 @@ fun SearchScreen(
                                     }
                                 },
                                 onItemClick = { item ->
+                                    focusManager.clearFocus()
+                                    keyboardController?.hide()
                                     // Record the query here too, not only on submit.
                                     //
                                     // This branch is the one that opens a suggested song, artist,
@@ -717,103 +685,29 @@ fun SearchScreen(
                 }
 
                 SearchUIType.EMPTY -> {
-                    val mood = moodAndGenres
-                    if (mood == null) {
-                        // First run only: the repository serves its cached copy before hitting the
-                        // network, so this spinner is never seen again after the first fetch.
-                        CenterLoadingBox(Modifier.fillMaxSize())
-                    } else {
-                        // Capped and centred: on a wide desktop window the grid would otherwise
-                        // span the whole width, stretching four tiles into long bars. 1100.dp
-                        // keeps a tile near 250.dp, which is its natural size.
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.TopCenter,
-                        ) {
-                        LazyVerticalGrid(
-                            columns = GridCells.Fixed(moodGridColumns),
-                            modifier =
-                                Modifier
-                                    .fillMaxHeight()
-                                    .widthIn(max = 1100.dp)
-                                    .padding(horizontal = 16.dp),
-                            state = moodGridState,
-                            contentPadding = PaddingValues(top = searchBarHeight),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            item(span = { GridItemSpan(maxLineSpan) }) {
-                                Column(
-                                    modifier =
-                                        Modifier
-                                            .fillMaxWidth()
-                                            // Breathing room on both sides of this block: above it
-                                            // sits the floating search bar, below it the tile grid.
-                                            .padding(top = 36.dp, bottom = 20.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                ) {
-                                    Text(
-                                        text = stringResource(Res.string.everything_you_need),
-                                        style = typo().titleMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        textAlign = TextAlign.Center,
-                                        modifier = Modifier.fillMaxWidth(),
-                                    )
-                                    Spacer(modifier = Modifier.height(10.dp))
-                                    Text(
-                                        text = stringResource(Res.string.search_for_songs_artists_albums_playlists_and_more),
-                                        style = typo().bodyMedium,
-                                        textAlign = TextAlign.Center,
-                                        modifier = Modifier.fillMaxWidth(),
-                                    )
-                                }
-                            }
-                            mood.sections.forEachIndexed { index, section ->
-                                // First section runs straight on from the header block above it,
-                                // so its own heading would just be a second title in a row.
-                                if (index > 0) {
-                                    item(span = { GridItemSpan(maxLineSpan) }) {
-                                        Text(
-                                            // Section titles come from YouTube already localised,
-                                            // so there is no string resource to pick here.
-                                            text = section.title,
-                                            style = typo().titleMedium,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onBackground,
-                                            modifier = Modifier.padding(top = 8.dp),
-                                        )
-                                    }
-                                }
-                                // Key must include the section: every section lives in this ONE
-                                // grid, and "For you" repeats categories that also appear under
-                                // Moods or Genres, so params alone collides.
-                                itemsIndexed(
-                                    section.items,
-                                    key = { _, it -> "${section.title}/${it.params}" },
-                                ) { itemIndex, item ->
-                                    // LazyVerticalGrid only composes tiles inside the viewport, so
-                                    // putting the request here IS the laziness — a category the
-                                    // user never scrolls to never costs a browse.
-                                    LaunchedEffect(item.params) {
-                                        searchViewModel.loadMoodArtwork(item.params)
-                                    }
-                                    MoodCategoryCard(
-                                        title = item.title,
-                                        artworkUrl = moodArtwork[item.params],
-                                        // Offset per section so the second section does not restart
-                                        // on the same hue the first one opened with.
-                                        colorIndex = index * 5 + itemIndex,
-                                    ) {
-                                        navController.navigate(MoodDestination(item.params))
-                                    }
-                                }
-                            }
-                            item(span = { GridItemSpan(maxLineSpan) }) {
-                                EndOfPage()
-                            }
-                        }
-                        }
-                    }
+                    LaunchedEffect(Unit) { searchViewModel.loadExplore() }
+                    SearchExplore(
+                        state = exploreState,
+                        topPadding = searchBarHeight,
+                        history = searchHistory,
+                        mood = moodAndGenres,
+                        moodArtwork = moodArtwork,
+                        onRequestArtwork = searchViewModel::loadMoodArtwork,
+                        newReleaseCovers = newReleaseCovers,
+                        chartRegion = chartRegion,
+                        onSearch = { query ->
+                            searchText = query
+                            focusManager.clearFocus()
+                            isSearchSubmitted = true
+                            searchViewModel.insertSearchHistory(query)
+                            searchByType(searchScreenState.searchType, query)
+                        },
+                        onDeleteHistory = searchViewModel::deleteSearchHistoryItem,
+                        onClearHistory = searchViewModel::deleteSearchHistory,
+                        onOpenNewReleases = { navController.navigate(CatalogDestination(type = CatalogDestination.NEW_RELEASES)) },
+                        onOpenCharts = { navController.navigate(ChartsDestination) },
+                        onOpenMoodsGenres = { navController.navigate(MoodsGenresDestination) },
+                    )
                 }
 
                 SearchUIType.SEARCH_RESULTS -> {
@@ -1344,25 +1238,10 @@ fun SearchScreen(
                     onExpandedChange = {},
                     enabled = true,
                     placeholder = {
-                        // Animated placeholder text
-                        AnimatedContent(
-                            targetState = currentPlaceholderIndex,
-                            transitionSpec = {
-                                (
-                                    fadeIn(animationSpec = tween(500)) +
-                                        slideInVertically { height -> height }
-                                ).togetherWith(
-                                    fadeOut(animationSpec = tween(500)) +
-                                        slideOutVertically { height -> -height },
-                                )
-                            },
-                            label = "placeholder_animation",
-                        ) { index ->
-                            Text(
-                                text = placeholderTexts[index],
-                                style = typo().labelMedium,
-                            )
-                        }
+                        Text(
+                            text = stringResource(Res.string.search_placeholder),
+                            style = typo().labelMedium,
+                        )
                     },
                     leadingIcon = {
                         Icon(

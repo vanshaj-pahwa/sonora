@@ -17,6 +17,10 @@ import app.vanshajpahwa.sonora.resources.radio
 import org.jetbrains.compose.resources.getString
 import androidx.lifecycle.viewModelScope
 import app.vanshajpahwa.common.SELECTED_LANGUAGE
+import app.vanshajpahwa.common.CHART_SUPPORTED_COUNTRY
+import app.vanshajpahwa.sonora.resources.song
+import app.vanshajpahwa.sonora.resources.view_count
+import kotlinx.coroutines.flow.firstOrNull
 import app.vanshajpahwa.domain.data.entities.SearchHistory
 import app.vanshajpahwa.domain.data.model.searchResult.albums.AlbumsResult
 import app.vanshajpahwa.domain.data.model.searchResult.artists.ArtistsResult
@@ -41,6 +45,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -192,6 +197,37 @@ class SearchViewModel(
     // Backed by the shared store, so a cover fetched on Home is already here and vice versa.
     val moodArtwork: StateFlow<Map<String, String>> get() = moodArtworkStore.artwork
 
+    /** A few covers from YouTube's new releases, for the Explore card on the empty search screen. */
+    private val _newReleaseCovers = MutableStateFlow<List<String>>(emptyList())
+    val newReleaseCovers: StateFlow<List<String>> get() = _newReleaseCovers.asStateFlow()
+
+    /** The chart the Charts page opens on: the content region when YouTube has one for it, else Global. */
+    val chartRegion: StateFlow<String?> =
+        dataStoreManager.location
+            .map { supportedChartRegion(it) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    private var newReleasesJob: kotlinx.coroutines.Job? = null
+
+    fun loadExplore() {
+        // Retried on the next visit until it has something, so one failed request does not leave
+        // the card bare for the rest of the session.
+        if (_newReleaseCovers.value.isNotEmpty() || newReleasesJob?.isActive == true) return
+        newReleasesJob =
+            viewModelScope.launch {
+                _newReleaseCovers.value =
+                    homeRepository
+                        .getBrowseShelves(NEW_RELEASES_BROWSE_ID, getString(Res.string.view_count), getString(Res.string.song))
+                        .firstOrNull()
+                        ?.data
+                        .orEmpty()
+                        // Albums only. The videos shelf is told apart by its contents, as its title is translated.
+                        .filterNot { shelf -> shelf.contents.all { !it?.videoId.isNullOrEmpty() } }
+                        .flatMap { it.contents }
+                        .mapNotNull { it?.thumbnails?.lastOrNull()?.url }
+                        .take(3)
+            }
+    }
 
     var regionCode: String? = null
     var language: String? = null
@@ -746,3 +782,8 @@ data class ArtistSpotlight(
     val topSongs: List<Track>,
     val shuffle: YouTubeWatchEndpoint?,
 )
+
+private const val NEW_RELEASES_BROWSE_ID = "FEmusic_new_releases"
+
+/** YouTube publishes charts for a fixed list of countries; anywhere else falls back to Global. */
+fun supportedChartRegion(location: String): String = if (location in CHART_SUPPORTED_COUNTRY.items) location else "ZZ"

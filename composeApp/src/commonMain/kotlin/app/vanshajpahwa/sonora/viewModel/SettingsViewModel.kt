@@ -196,8 +196,14 @@ class SettingsViewModel(
     private val _localTrackingEnabled = MutableStateFlow<Boolean>(false)
     val localTrackingEnabled: StateFlow<Boolean> = _localTrackingEnabled
 
-    private val _blogNotificationEnabled = MutableStateFlow(true)
+    private val _blogNotificationEnabled = MutableStateFlow(false)
     val blogNotificationEnabled: StateFlow<Boolean> = _blogNotificationEnabled
+
+    private val _songStatsLookupEnabled = MutableStateFlow(true)
+    val songStatsLookupEnabled: StateFlow<Boolean> = _songStatsLookupEnabled
+
+    private val _artistLogoLookupEnabled = MutableStateFlow(true)
+    val artistLogoLookupEnabled: StateFlow<Boolean> = _artistLogoLookupEnabled
 
     // Auto Backup
     private val _autoBackupEnabled = MutableStateFlow<Boolean>(false)
@@ -298,6 +304,7 @@ class SettingsViewModel(
         getVideoDownloadQuality()
         getLocalTrackingEnabled()
         getBlogNotificationEnabled()
+        getNetworkLookupSwitches()
         getAutoBackupEnabled()
         getAutoBackupFrequency()
         getAutoBackupMaxFiles()
@@ -332,6 +339,23 @@ class SettingsViewModel(
                 _blogNotificationEnabled.value = enabled == DataStoreManager.TRUE
             }
         }
+    }
+
+    private fun getNetworkLookupSwitches() {
+        viewModelScope.launch {
+            dataStoreManager.songStatsLookupEnabled.collect { _songStatsLookupEnabled.value = it == DataStoreManager.TRUE }
+        }
+        viewModelScope.launch {
+            dataStoreManager.artistLogoLookupEnabled.collect { _artistLogoLookupEnabled.value = it == DataStoreManager.TRUE }
+        }
+    }
+
+    fun setSongStatsLookupEnabled(enabled: Boolean) {
+        viewModelScope.launch { dataStoreManager.setSongStatsLookupEnabled(enabled) }
+    }
+
+    fun setArtistLogoLookupEnabled(enabled: Boolean) {
+        viewModelScope.launch { dataStoreManager.setArtistLogoLookupEnabled(enabled) }
     }
 
     fun setBlogNotificationEnabled(enabled: Boolean) {

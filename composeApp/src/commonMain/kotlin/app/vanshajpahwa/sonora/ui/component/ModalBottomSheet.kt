@@ -110,6 +110,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
+import app.vanshajpahwa.sonora.expect.ui.layerBackdrop
 import app.vanshajpahwa.sonora.expect.ui.rememberBackdrop
 import app.vanshajpahwa.sonora.ui.screen.MiniPlayer
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -145,6 +146,7 @@ import coil3.request.crossfade
 import app.vanshajpahwa.domain.data.entities.DownloadState
 import app.vanshajpahwa.domain.data.entities.LocalPlaylistEntity
 import app.vanshajpahwa.domain.data.entities.SongEntity
+import app.vanshajpahwa.domain.utils.toSongEntity
 import app.vanshajpahwa.domain.data.model.download.DownloadProgress
 import app.vanshajpahwa.domain.data.model.searchResult.playlists.PlaylistsResult
 import app.vanshajpahwa.domain.data.model.searchResult.songs.Artist
@@ -220,6 +222,8 @@ import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.add_to_a_playlist
+import app.vanshajpahwa.sonora.resources.cancel_download
+import app.vanshajpahwa.sonora.resources.remove_download
 import app.vanshajpahwa.sonora.resources.add_to_queue
 import app.vanshajpahwa.sonora.resources.album
 import app.vanshajpahwa.sonora.resources.artists
@@ -936,6 +940,8 @@ fun InfoPlayerBottomSheet(
 @Composable
 fun QueueBottomSheet(
     onDismiss: () -> Unit,
+    // The playlist picker needs one. Without it the row menu leaves Add to a playlist out.
+    navController: NavController? = null,
     sharedViewModel: SharedViewModel = koinInject(),
     musicServiceHandler: MediaPlayerHandler = koinInject<MediaPlayerHandler>(),
     dataStoreManager: DataStoreManager = koinInject(),
@@ -963,8 +969,8 @@ fun QueueBottomSheet(
     val screenDataState by sharedViewModel.nowPlayingScreenData.collectAsStateWithLifecycle()
     val songEntity by sharedViewModel.nowPlayingState.map { it?.songEntity }.collectAsState(null)
     val queueData by musicServiceHandler.queueData.collectAsStateWithLifecycle()
-    // The sheet paints its own dark surface, so the player's glass samples that rather than whatever
-    // happens to be behind the sheet.
+    // The sheet is its own window, so the player's glass cannot sample the app's backdrop. It samples
+    // the queue list over the sheet's surface colour instead, which is what blurs the rows under it.
     val queueBackdrop = rememberBackdrop(rememberSurfaceDarkColors().container)
     val queue by remember {
         derivedStateOf {
@@ -1017,11 +1023,22 @@ fun QueueBottomSheet(
         shouldShowQueueItemBottomSheet = true
     }
 
+    var saveSong by remember { mutableStateOf<SongEntity?>(null) }
     if (shouldShowQueueItemBottomSheet) {
         QueueItemBottomSheet(
             onDismiss = { shouldShowQueueItemBottomSheet = false },
             index = clickMoreIndex,
             musicServiceHandler = musicServiceHandler,
+            onAddToPlaylist = navController?.let { { song: SongEntity -> saveSong = song } },
+        )
+    }
+    val songToSave = saveSong
+    if (navController != null && songToSave != null) {
+        NowPlayingBottomSheet(
+            onDismiss = { saveSong = null },
+            navController = navController,
+            song = songToSave,
+            startInAddToPlaylist = true,
         )
     }
 
@@ -1077,7 +1094,7 @@ fun QueueBottomSheet(
             Box(modifier = Modifier.fillMaxSize()) {
             Column(
                 modifier =
-                    Modifier.padding(
+                    Modifier.layerBackdrop(queueBackdrop).padding(
                         top =
                             with(localDensity) {
                                 windowInsets.getTop(localDensity).toDp()
@@ -1404,8 +1421,12 @@ fun QueueBottomSheet(
 }
 
 private enum class QueueItemAction {
+    PLAY_NEXT,
     UP,
     DOWN,
+    ADD_TO_PLAYLIST,
+    START_RADIO,
+    SHARE,
     DELETE,
 }
 
@@ -1415,7 +1436,18 @@ fun QueueItemBottomSheet(
     onDismiss: () -> Unit,
     index: Int,
     musicServiceHandler: MediaPlayerHandler = koinInject<MediaPlayerHandler>(),
+    radioViewModel: NowPlayingBottomSheetViewModel = koinViewModel(),
+    onAddToPlaylist: ((SongEntity) -> Unit)? = null,
 ) {
+    val track =
+        musicServiceHandler.queueData.value
+            ?.data
+            ?.listTracks
+            ?.getOrNull(index)
+    // The queue lists tracks in play order, so positions are compared in that order too.
+    val currentIndex = musicServiceHandler.currentOrderIndex()
+    val radioWord = stringResource(Res.string.radio)
+    val shareTitle = stringResource(Res.string.share_url)
     val coroutineScope = rememberCoroutineScope()
     val modelBottomSheetState =
         rememberModalBottomSheetState(
@@ -1428,12 +1460,7 @@ fun QueueItemBottomSheet(
                 onDismiss()
             }
         }
-    val listAction =
-        listOf(
-            QueueItemAction.UP,
-            QueueItemAction.DOWN,
-            QueueItemAction.DELETE,
-        )
+    val listAction = QueueItemAction.entries
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = modelBottomSheetState,
@@ -1467,6 +1494,59 @@ fun QueueItemBottomSheet(
                     shape = SonoraShapes.Capsule,
                 ) {}
                 Spacer(modifier = Modifier.height(5.dp))
+                if (track != null) {
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .height(65.dp)
+                                .padding(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        val thumb = track.thumbnails?.lastOrNull()?.url
+                        AsyncImage(
+                            model =
+                                ImageRequest
+                                    .Builder(LocalPlatformContext.current)
+                                    .data(thumb)
+                                    .diskCachePolicy(CachePolicy.ENABLED)
+                                    .diskCacheKey(thumb)
+                                    .crossfade(550)
+                                    .build(),
+                            placeholder = rememberHolderPainter(),
+                            error = rememberHolderPainter(),
+                            contentDescription = null,
+                            contentScale = ContentScale.Inside,
+                            modifier =
+                                Modifier
+                                    .clip(SonoraShapes.Media)
+                                    .size(60.dp),
+                        )
+                        Spacer(modifier = Modifier.width(20.dp))
+                        Column(verticalArrangement = Arrangement.Center) {
+                            Text(
+                                text = track.title,
+                                style = typo().labelMedium,
+                                color = rememberSurfaceDarkColors().content,
+                                maxLines = 1,
+                                modifier = Modifier.titleMarquee(animationMode = MarqueeAnimationMode.Immediately),
+                            )
+                            Text(
+                                text = track.artists.toListName().connectArtists(),
+                                style = typo().bodyMedium,
+                                color = rememberSurfaceDarkColors().subtitle,
+                                maxLines = 1,
+                                modifier = Modifier.titleMarquee(animationMode = MarqueeAnimationMode.Immediately),
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(5.dp))
+                    HorizontalDivider(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                        thickness = 1.dp,
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                }
                 LazyColumn {
                     val canMoveUp =
                         index > 0 &&
@@ -1489,6 +1569,10 @@ fun QueueItemBottomSheet(
                             when (action) {
                                 QueueItemAction.UP -> !canMoveUp
                                 QueueItemAction.DOWN -> !canMoveDown
+                                // Already playing, or already next.
+                                QueueItemAction.PLAY_NEXT -> index == currentIndex || index == currentIndex + 1 || currentIndex < 0
+                                QueueItemAction.ADD_TO_PLAYLIST -> track == null || onAddToPlaylist == null
+                                QueueItemAction.START_RADIO, QueueItemAction.SHARE -> track == null
                                 QueueItemAction.DELETE -> false
                             }
                         if (disable) return@items
@@ -1513,6 +1597,33 @@ fun QueueItemBottomSheet(
 
                                             QueueItemAction.DELETE -> {
                                                 musicServiceHandler.removeMediaItem(index)
+                                            }
+
+                                            QueueItemAction.PLAY_NEXT -> {
+                                                // Taking a row out from above the current song shifts it up one.
+                                                val target = if (index > currentIndex) currentIndex + 1 else currentIndex
+                                                coroutineScope.launch {
+                                                    musicServiceHandler.swap(index, target)
+                                                }
+                                            }
+
+                                            QueueItemAction.ADD_TO_PLAYLIST -> {
+                                                track?.let { onAddToPlaylist?.invoke(it.toSongEntity()) }
+                                            }
+
+                                            QueueItemAction.START_RADIO -> {
+                                                track?.let {
+                                                    radioViewModel.onUIEvent(
+                                                        NowPlayingBottomSheetUIEvent.StartRadio(
+                                                            videoId = it.videoId,
+                                                            name = "\"${it.title}\" $radioWord",
+                                                        ),
+                                                    )
+                                                }
+                                            }
+
+                                            QueueItemAction.SHARE -> {
+                                                track?.let { shareUrl(shareTitle, "https://music.youtube.com/watch?v=${it.videoId}") }
                                             }
                                         }
                                     },
@@ -1548,6 +1659,22 @@ fun QueueItemBottomSheet(
                                             tint = rememberSurfaceDarkColors().content,
                                         )
                                     }
+
+                                    QueueItemAction.PLAY_NEXT -> {
+                                        Icon(SonoraIcons.PlayCircle, null, tint = rememberSurfaceDarkColors().content)
+                                    }
+
+                                    QueueItemAction.ADD_TO_PLAYLIST -> {
+                                        Icon(SonoraIcons.PlaylistAdd, null, tint = rememberSurfaceDarkColors().content)
+                                    }
+
+                                    QueueItemAction.START_RADIO -> {
+                                        Icon(SonoraIcons.Sensors, null, tint = rememberSurfaceDarkColors().content)
+                                    }
+
+                                    QueueItemAction.SHARE -> {
+                                        Icon(SonoraIcons.Share, null, tint = rememberSurfaceDarkColors().content)
+                                    }
                                 }
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Text(
@@ -1557,6 +1684,10 @@ fun QueueItemBottomSheet(
                                                 QueueItemAction.UP -> Res.string.move_up
                                                 QueueItemAction.DOWN -> Res.string.move_down
                                                 QueueItemAction.DELETE -> Res.string.delete
+                                                QueueItemAction.PLAY_NEXT -> Res.string.play_next
+                                                QueueItemAction.ADD_TO_PLAYLIST -> Res.string.add_to_a_playlist
+                                                QueueItemAction.START_RADIO -> Res.string.start_radio
+                                                QueueItemAction.SHARE -> Res.string.share
                                             },
                                         ),
                                     style = typo().labelSmall,
@@ -1977,9 +2108,10 @@ fun NowPlayingBottomSheet(
                         text =
                             when (uiState.songUIState.downloadState) {
                                 DownloadState.STATE_NOT_DOWNLOADED -> Res.string.download
-                                DownloadState.STATE_DOWNLOADING -> Res.string.downloading
-                                DownloadState.STATE_DOWNLOADED -> Res.string.downloaded
-                                DownloadState.STATE_PREPARING -> Res.string.downloading
+                                // Named for what a tap does, not for the state the icon already shows.
+                                DownloadState.STATE_DOWNLOADING -> Res.string.cancel_download
+                                DownloadState.STATE_DOWNLOADED -> Res.string.remove_download
+                                DownloadState.STATE_PREPARING -> Res.string.cancel_download
                                 else -> Res.string.download
                             },
                     ) {

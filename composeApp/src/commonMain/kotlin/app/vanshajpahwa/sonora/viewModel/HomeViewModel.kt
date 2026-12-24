@@ -10,7 +10,6 @@ import app.vanshajpahwa.domain.data.player.GenericMediaItem
 import app.vanshajpahwa.domain.data.model.browse.album.Track
 import app.vanshajpahwa.domain.extension.now
 import app.vanshajpahwa.domain.data.model.home.HomeItem
-import app.vanshajpahwa.domain.data.model.home.chart.Chart
 import app.vanshajpahwa.domain.data.model.mood.Mood
 import app.vanshajpahwa.domain.manager.DataStoreManager
 import app.vanshajpahwa.domain.manager.DataStoreManager.Values.TRUE
@@ -651,19 +650,13 @@ class HomeViewModel(
     val accountInfo: StateFlow<Pair<String?, String?>?> = _accountInfo
 
     private var homeJob: Job? = null
-    private var chartJob: Job? = null
-    @Volatile private var chartOk = false
 
     val showSnackBarErrorState = MutableSharedFlow<String>()
 
-    private val _chart: MutableStateFlow<Chart?> = MutableStateFlow(null)
-    val chart: StateFlow<Chart?> = _chart
     private val _newRelease: MutableStateFlow<List<HomeItem>> = MutableStateFlow(arrayListOf())
     val newRelease: StateFlow<List<HomeItem>> = _newRelease
-    var regionCodeChart: MutableStateFlow<String?> = MutableStateFlow(null)
 
     val loading = MutableStateFlow<Boolean>(true)
-    val loadingChart = MutableStateFlow<Boolean>(true)
     private var regionCode: String = ""
     private var language: String = ""
 
@@ -700,8 +693,6 @@ class HomeViewModel(
             remoteFeedHealth.retries.collect { getHomeItemList(params.value) }
         }
         viewModelScope.launch {
-            regionCodeChart.value = dataStoreManager.chartKey.first()
-            exploreChart(regionCodeChart.value ?: "ZZ")
             language = dataStoreManager.getString(SELECTED_LANGUAGE).first()
                 ?: SUPPORTED_LANGUAGE.codes.first()
             //  refresh when region change
@@ -792,19 +783,6 @@ class HomeViewModel(
                     ?: SUPPORTED_LANGUAGE.codes.first()
             }
         regionCode = runBlocking { dataStoreManager.location.first() }
-        // The chart loads on its own: inside the combine below it waited for the whole feed.
-        chartJob?.cancel()
-        chartOk = false
-        chartJob =
-            viewModelScope.launch {
-                homeRepository.getChartData(dataStoreManager.chartKey.first()).collect { chart ->
-                    if (chart is Resource.Success) {
-                        chartOk = true
-                        _chart.value = chart.data
-                    }
-                    loadingChart.value = false
-                }
-            }
         homeJob?.cancel()
         homeJob =
             viewModelScope.launch {
@@ -874,14 +852,12 @@ class HomeViewModel(
                     // Mood is deliberately excluded. getMoodAndMomentsData emits its DataStore cache
                     // before it touches the network, so it reports Success with no connection at
                     // all. Including it made a total failure impossible once that cache existed,
-                    // and the bar never appeared. The other three have no cache and only succeed
+                    // and the bar never appeared. The other two have no cache and only succeed
                     // when a request actually returned.
                     remoteFeedHealth.report(
                         home !is Resource.Success &&
-                            !chartOk &&
                             newRelease !is Resource.Success,
                     )
-                    regionCodeChart.value = dataStoreManager.chartKey.first()
                     Logger.d("HomeViewModel", "getHomeItemList: $result")
                     dataStoreManager.cookie.first().let {
                         if (it != "") {
@@ -942,29 +918,6 @@ class HomeViewModel(
                         }
                     }
             }
-        }
-    }
-
-    fun exploreChart(region: String) {
-        viewModelScope.launch {
-            loadingChart.value = true
-            homeRepository
-                .getChartData(
-                    region,
-                ).collect { values ->
-                    regionCodeChart.value = region
-                    dataStoreManager.setChartKey(region)
-                    when (values) {
-                        is Resource.Success -> {
-                            _chart.value = values.data
-                        }
-
-                        else -> {
-                            _chart.value = null
-                        }
-                    }
-                    loadingChart.value = false
-                }
         }
     }
 

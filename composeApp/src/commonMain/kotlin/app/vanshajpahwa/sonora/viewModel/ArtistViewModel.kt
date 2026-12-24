@@ -1,6 +1,7 @@
 package app.vanshajpahwa.sonora.viewModel
 
 import org.jetbrains.compose.resources.getString
+import org.koin.core.component.inject
 import app.vanshajpahwa.sonora.resources.view_count
 import app.vanshajpahwa.domain.repository.PlaylistRepository
 import androidx.lifecycle.viewModelScope
@@ -31,8 +32,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
+import app.vanshajpahwa.domain.manager.DataStoreManager
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.popular
 import app.vanshajpahwa.sonora.resources.radio
@@ -44,6 +47,8 @@ class ArtistViewModel(
     private val lyricsCanvasRepository: LyricsCanvasRepository,
     private val playlistRepository: PlaylistRepository,
 ) : BaseViewModel() {
+    private val dataStoreManager: DataStoreManager by inject()
+
     // It is dynamic and can be changed by the user, so separate it from the ArtistScreenData
     private var _canvasUrl: MutableStateFlow<Pair<String, SongEntity>?> = MutableStateFlow(null)
     var canvasUrl: StateFlow<Pair<String, SongEntity>?> = _canvasUrl
@@ -151,6 +156,7 @@ class ArtistViewModel(
         channelId: String,
         artistName: String,
     ) {
+        if (dataStoreManager.artistLogoLookupEnabled.first() != DataStoreManager.TRUE) return
         lyricsCanvasRepository.getArtistLogo(artistName).collectLatest { res ->
             if (res is Resource.Success) {
                 val logo = res.data ?: return@collectLatest

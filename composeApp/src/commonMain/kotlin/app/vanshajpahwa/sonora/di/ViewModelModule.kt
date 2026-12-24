@@ -4,6 +4,7 @@ import app.vanshajpahwa.sonora.viewModel.AlbumViewModel
 import app.vanshajpahwa.sonora.viewModel.AnalyticsViewModel
 import app.vanshajpahwa.sonora.viewModel.ArtistViewModel
 import app.vanshajpahwa.sonora.viewModel.CatalogViewModel
+import app.vanshajpahwa.sonora.viewModel.ChartsViewModel
 import app.vanshajpahwa.sonora.viewModel.HomeViewModel
 import app.vanshajpahwa.sonora.viewModel.MoodArtworkStore
 import app.vanshajpahwa.sonora.viewModel.LocalFilesViewModel
@@ -83,6 +84,7 @@ val viewModelModule =
                 get(),
                 get(),
                 get(),
+                get(),
             )
         }
         viewModel {
@@ -99,6 +101,9 @@ val viewModelModule =
         }
         viewModel {
             LocalFilesViewModel()
+        }
+        viewModel {
+            ChartsViewModel(get(), get())
         }
         viewModel {
             CatalogViewModel(

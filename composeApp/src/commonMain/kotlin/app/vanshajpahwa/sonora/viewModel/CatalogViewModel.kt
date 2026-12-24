@@ -2,6 +2,7 @@ package app.vanshajpahwa.sonora.viewModel
 
 import androidx.lifecycle.viewModelScope
 import app.vanshajpahwa.domain.data.entities.AlbumEntity
+import app.vanshajpahwa.domain.data.model.home.Content
 import app.vanshajpahwa.domain.data.model.home.HomeItem
 import app.vanshajpahwa.domain.manager.DataStoreManager
 import app.vanshajpahwa.domain.repository.AlbumRepository
@@ -21,7 +22,7 @@ private const val PODCASTS_BROWSE_ID = "FEmusic_podcasts"
 private const val NEW_RELEASES_BROWSE_ID = "FEmusic_new_releases"
 
 /**
- * Backs the Albums and Podcasts catalog pages opened from Library.
+ * Backs the Albums, Podcasts and New releases catalog pages.
  *
  * Both come back as ordinary [HomeItem] shelves, so the screen renders them with the same components
  * the feed uses and nothing new had to be parsed.
@@ -53,6 +54,10 @@ class CatalogViewModel(
     private val _shelves: MutableStateFlow<List<HomeItem>> = MutableStateFlow(emptyList())
     val shelves: StateFlow<List<HomeItem>> = _shelves
 
+    /** The new music videos shelf, kept apart from [shelves] because it is listed and sorted. */
+    private val _videos: MutableStateFlow<HomeItem?> = MutableStateFlow(null)
+    val videos: StateFlow<HomeItem?> = _videos
+
     private val _isLoading: MutableStateFlow<Boolean> = MutableStateFlow(true)
     val isLoading: StateFlow<Boolean> = _isLoading
 
@@ -76,11 +81,16 @@ class CatalogViewModel(
             val browseId =
                 if (type == CatalogDestination.PODCASTS) PODCASTS_BROWSE_ID else NEW_RELEASES_BROWSE_ID
             val result = homeRepository.getBrowseShelves(browseId, viewString, songString).firstOrNull()
+            val returned = result?.data.orEmpty().filter { it.contents.isNotEmpty() }
+            // Recognised by what it holds rather than by its title, which arrives translated.
+            val videoShelf =
+                returned
+                    .takeIf { type == CatalogDestination.NEW_RELEASES }
+                    ?.firstOrNull { shelf -> shelf.contents.all { !it?.videoId.isNullOrEmpty() } }
+            _videos.value = videoShelf
             val shelves =
-                result
-                    ?.data
-                    .orEmpty()
-                    .filter { it.contents.isNotEmpty() }
+                returned
+                    .filter { it !== videoShelf }
                     .let { all ->
                         // The new releases page carries a music videos shelf beside the albums one,
                         // and videos are not albums. Matched on the returned wording rather than the
@@ -93,7 +103,7 @@ class CatalogViewModel(
                             all
                         }
                     }
-            if (shelves.isEmpty()) {
+            if (shelves.isEmpty() && videoShelf == null) {
                 _errorMessage.value = result?.message
                 _shelves.value = emptyList()
             } else {
@@ -102,4 +112,25 @@ class CatalogViewModel(
             _isLoading.value = false
         }
     }
+}
+
+/**
+ * The number in a view count such as "553K views" or "1,204 views", for sorting.
+ *
+ * Null when the text does not start with a number: YouTube sends no count for some videos, and a
+ * count written out in another language's words cannot be ranked from here.
+ */
+internal fun viewCountOf(text: String?): Long? {
+    val trimmed = text?.trim().orEmpty()
+    val end = trimmed.indexOfFirst { !it.isDigit() && it != '.' && it != ',' }.let { if (it == -1) trimmed.length else it }
+    if (end == 0) return null
+    val digits = trimmed.substring(0, end)
+    val unit =
+        when (trimmed.getOrNull(end)?.uppercaseChar()) {
+            'K' -> 1_000L
+            'M' -> 1_000_000L
+            'B' -> 1_000_000_000L
+            else -> return digits.filter { it.isDigit() }.toLongOrNull()
+        }
+    return digits.replace(',', '.').toDoubleOrNull()?.let { (it * unit).toLong() }
 }

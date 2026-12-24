@@ -3,7 +3,8 @@ package app.vanshajpahwa.sonora.expect
 /**
  * Opens the system's output picker.
  *
- * The system already owns this sheet and lists every route the device can reach, so building our own
- * would duplicate it worse and drift from it. Does nothing where no such picker exists.
+ * Only the system can move audio between routes or pair a new one, so the app's own output sheet
+ * hands over to this for anything other than the current device. Does nothing where no such picker
+ * exists.
  */
 expect fun openOutputSwitcher()

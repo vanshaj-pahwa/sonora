@@ -1,6 +1,18 @@
 package app.vanshajpahwa.sonora.ui.screen.library
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.material3.IconButton
+import app.vanshajpahwa.sonora.resources.cancel
+import app.vanshajpahwa.sonora.resources.n_selected
+import app.vanshajpahwa.sonora.resources.remove_download
+import app.vanshajpahwa.sonora.resources.select_all
+import app.vanshajpahwa.sonora.ui.component.rememberSelectionState
+import app.vanshajpahwa.sonora.ui.icon.Check
+import app.vanshajpahwa.sonora.ui.icon.Delete
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -57,6 +69,7 @@ import app.vanshajpahwa.domain.utils.LocalResource
 import app.vanshajpahwa.domain.utils.toArrayListTrack
 import app.vanshajpahwa.domain.utils.toTrack
 import app.vanshajpahwa.logger.Logger
+import app.vanshajpahwa.sonora.extension.bytesToMB
 import app.vanshajpahwa.sonora.extension.getStringBlocking
 import app.vanshajpahwa.sonora.ui.component.ArtistFullWidthItems
 import app.vanshajpahwa.sonora.ui.component.EndOfPage
@@ -149,6 +162,9 @@ fun LibraryDynamicPlaylistScreen(
     var tempMostPlayed by remember { mutableStateOf(emptyList<SongEntity>()) }
     val downloaded by viewModel.listDownloadedSong.collectAsStateWithLifecycle()
     var tempDownloaded by remember { mutableStateOf(emptyList<SongEntity>()) }
+    val downloadedBytes by viewModel.downloadedBytes.collectAsStateWithLifecycle()
+    // Only the Downloaded page selects: removing downloads is the one batch action these pages have.
+    val selection = rememberSelectionState()
     val analyticsUIState by analyticsViewModel.analyticsUIState.collectAsStateWithLifecycle()
     var tempTopTracks by remember { mutableStateOf(analyticsUIState.topTracks.data ?: emptyList()) }
     var tempTopArtists by remember { mutableStateOf(analyticsUIState.topArtists.data ?: emptyList()) }
@@ -547,6 +563,14 @@ fun LibraryDynamicPlaylistScreen(
                             arrayListOf(song.toTrack()),
                         )
                     },
+                    selectionActive = selection.isActive,
+                    selected = selection.isSelected(song.videoId),
+                    onLongClick =
+                        if (type == LibraryDynamicPlaylistType.Downloaded) {
+                            { selection.toggle(it) }
+                        } else {
+                            null
+                        },
                 )
             }
             }
@@ -603,7 +627,10 @@ fun LibraryDynamicPlaylistScreen(
                 LibraryDynamicPlaylistType.MostPlayed ->
                     pluralStringResource(Res.plurals.n_song, mostPlayed.size, mostPlayed.size)
                 LibraryDynamicPlaylistType.Downloaded ->
-                    pluralStringResource(Res.plurals.n_song, downloaded.size, downloaded.size)
+                    listOfNotNull(
+                        pluralStringResource(Res.plurals.n_song, downloaded.size, downloaded.size),
+                        downloadedBytes?.takeIf { downloaded.isNotEmpty() }?.let { "${it.bytesToMB()} MB" },
+                    ).joinToString(" · ")
                 LibraryDynamicPlaylistType.Followed ->
                     "${followed.size} ${stringResource(Res.string.artists)}"
                 else -> null
@@ -735,6 +762,44 @@ fun LibraryDynamicPlaylistScreen(
                         containerColor = Color.Transparent,
                     ),
             )
+            // Drawn over the normal bar while rows are selected, so the count is the topmost thing.
+            androidx.compose.animation.AnimatedVisibility(
+                visible = selection.isActive,
+                enter = fadeIn() + slideInVertically(),
+                exit = fadeOut() + slideOutVertically(),
+            ) {
+                TopAppBar(
+                    title = {
+                        Text(
+                            text = stringResource(Res.string.n_selected, selection.count),
+                            style = typo().titleMedium,
+                            maxLines = 1,
+                        )
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = { selection.clear() }) {
+                            Icon(SonoraIcons.Close, contentDescription = stringResource(Res.string.cancel))
+                        }
+                    },
+                    actions = {
+                        IconButton(onClick = { selection.selectAll(downloaded.map { it.videoId }) }) {
+                            Icon(SonoraIcons.Check, contentDescription = stringResource(Res.string.select_all))
+                        }
+                        IconButton(
+                            onClick = {
+                                viewModel.removeDownloads(selection.selected.toList())
+                                selection.clear()
+                            },
+                        ) {
+                            Icon(SonoraIcons.Delete, contentDescription = stringResource(Res.string.remove_download))
+                        }
+                    },
+                    colors =
+                        TopAppBarDefaults.topAppBarColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        ),
+                )
+            }
         }
         androidx.compose.animation.AnimatedVisibility(visible = showSearchBar) {
             SearchBar(

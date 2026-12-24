@@ -13,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.getSystemService
+import androidx.lifecycle.compose.LifecycleResumeEffect
 
 @Composable
 actual fun rememberOutputDevice(): OutputDevice {
@@ -37,6 +38,13 @@ actual fun rememberOutputDevice(): OutputDevice {
             }
         manager.registerAudioDeviceCallback(callback, null)
         onDispose { manager.unregisterAudioDeviceCallback(callback) }
+    }
+    // The device callback only fires when something connects or disconnects. Picking another
+    // output in the system panel while both stay connected changes the route without either, and
+    // the panel pauses this screen, so coming back is the moment to read it again.
+    LifecycleResumeEffect(audioManager) {
+        device = audioManager.currentOutput()
+        onPauseOrDispose { }
     }
     return device
 }
@@ -67,9 +75,12 @@ private fun AudioManager?.currentOutput(): OutputDevice {
                 .sortedBy { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
                 .firstOrNull()
         } ?: return OutputDevice(OutputKind.Phone)
+    return routed.asOutputDevice()
+}
 
+internal fun AudioDeviceInfo.asOutputDevice(): OutputDevice {
     val kind =
-        when (routed.type) {
+        when (type) {
             AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
             AudioDeviceInfo.TYPE_WIRED_HEADSET,
             AudioDeviceInfo.TYPE_USB_HEADSET,
@@ -77,6 +88,10 @@ private fun AudioManager?.currentOutput(): OutputDevice {
 
             AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
             AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
+            AudioDeviceInfo.TYPE_BLE_HEADSET,
+            AudioDeviceInfo.TYPE_BLE_SPEAKER,
+            AudioDeviceInfo.TYPE_BLE_BROADCAST,
+            AudioDeviceInfo.TYPE_HEARING_AID,
             -> OutputKind.Bluetooth
 
             AudioDeviceInfo.TYPE_USB_DEVICE,
@@ -89,11 +104,12 @@ private fun AudioManager?.currentOutput(): OutputDevice {
 
             AudioDeviceInfo.TYPE_HDMI,
             AudioDeviceInfo.TYPE_HDMI_ARC,
+            AudioDeviceInfo.TYPE_HDMI_EARC,
             -> OutputKind.Cast
 
             else -> OutputKind.Phone
         }
     // The built in speaker needs no name, and naming it would only add a second thing to read.
-    val name = if (kind == OutputKind.Phone) "" else routed.productName?.toString().orEmpty()
+    val name = if (kind == OutputKind.Phone) "" else productName?.toString().orEmpty()
     return OutputDevice(kind = kind, name = name)
 }

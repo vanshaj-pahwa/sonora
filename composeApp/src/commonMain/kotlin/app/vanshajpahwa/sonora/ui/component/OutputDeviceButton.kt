@@ -8,24 +8,25 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.vanshajpahwa.sonora.resources.Res
+import app.vanshajpahwa.sonora.resources.change_output
 import app.vanshajpahwa.sonora.resources.playing_on_device
+import app.vanshajpahwa.sonora.resources.this_phone
 import app.vanshajpahwa.sonora.ui.theme.typo
 import org.jetbrains.compose.resources.stringResource
 import app.vanshajpahwa.sonora.expect.OutputKind
-import app.vanshajpahwa.sonora.expect.openOutputSwitcher
 import app.vanshajpahwa.sonora.expect.rememberOutputDevice
-import app.vanshajpahwa.sonora.ui.icon.Bluetooth
-import app.vanshajpahwa.sonora.ui.icon.Cast
-import app.vanshajpahwa.sonora.ui.icon.DirectionsCar
-import app.vanshajpahwa.sonora.ui.icon.Headphones
-import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
-import app.vanshajpahwa.sonora.ui.icon.Speaker
-import app.vanshajpahwa.sonora.ui.icon.VolumeUp
 
 /**
  * Where the sound is going, next to the control for how you feel about it.
@@ -46,29 +47,24 @@ fun OutputDeviceButton(
     box: Int = 30,
 ) {
     val device = rememberOutputDevice()
-    val icon =
-        when (device.kind) {
-            OutputKind.Phone -> SonoraIcons.VolumeUp
-            OutputKind.Wired -> SonoraIcons.Headphones
-            OutputKind.Bluetooth -> SonoraIcons.Bluetooth
-            OutputKind.Speaker -> SonoraIcons.Speaker
-            OutputKind.Cast -> SonoraIcons.Cast
-            OutputKind.Car -> SonoraIcons.DirectionsCar
-        }
+    var showSheet by remember { mutableStateOf(false) }
+    if (showSheet) OutputSheet(onDismiss = { showSheet = false })
+    val where = device.name.takeIf { device.kind != OutputKind.Phone && it.isNotBlank() } ?: stringResource(Res.string.this_phone)
+    val label = stringResource(Res.string.playing_on_device, where)
     Box(
         modifier =
             modifier
                 .size(box.dp)
                 .clip(CircleShape)
-                .clickable { openOutputSwitcher() },
+                .clickable(onClickLabel = stringResource(Res.string.change_output), role = Role.Button) { showSheet = true }
+                .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            imageVector = icon,
-            // The device names itself, so the label is accurate even where the icon has to be
-            // general: Android reports every Bluetooth route the same way whether it is earbuds, a
-            // speaker or a car.
-            contentDescription = device.name.takeIf { it.isNotBlank() },
+            imageVector = device.kind.icon(),
+            // The box carries the label, naming the device even where the icon has to be general:
+            // Android reports every Bluetooth route the same way, earbuds, speaker or car.
+            contentDescription = null,
             tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(size.dp),
         )
@@ -80,11 +76,13 @@ fun OutputDeviceButton(
 fun OutputDeviceCaption(modifier: Modifier = Modifier) {
     val device = rememberOutputDevice()
     if (device.kind == OutputKind.Phone || device.name.isBlank()) return
+    var showSheet by remember { mutableStateOf(false) }
+    if (showSheet) OutputSheet(onDismiss = { showSheet = false })
     Text(
         text = stringResource(Res.string.playing_on_device, device.name),
         style = typo().bodySmall,
         color = MaterialTheme.colorScheme.primary,
         maxLines = 1,
-        modifier = modifier.clickable { openOutputSwitcher() },
+        modifier = modifier.clickable { showSheet = true },
     )
 }

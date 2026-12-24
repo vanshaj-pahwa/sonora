@@ -26,6 +26,31 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextOverflow
+import app.vanshajpahwa.common.Config
+import app.vanshajpahwa.domain.data.model.home.Content
+import app.vanshajpahwa.domain.mediaservice.handler.PlaylistType
+import app.vanshajpahwa.domain.mediaservice.handler.QueueData
+import app.vanshajpahwa.domain.utils.connectArtists
+import app.vanshajpahwa.domain.utils.toListName
+import app.vanshajpahwa.domain.utils.toSongEntity
+import app.vanshajpahwa.domain.utils.toTrack
+import app.vanshajpahwa.sonora.extension.toShortViewCount
+import app.vanshajpahwa.sonora.resources.most_viewed
+import app.vanshajpahwa.sonora.resources.new_releases
+import app.vanshajpahwa.sonora.ui.component.Chip
+import app.vanshajpahwa.sonora.ui.component.NowPlayingBottomSheet
+import app.vanshajpahwa.sonora.ui.component.rememberHolderPainter
+import app.vanshajpahwa.sonora.ui.component.songClickable
+import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
+import app.vanshajpahwa.sonora.viewModel.viewCountOf
+import coil3.compose.AsyncImage
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
@@ -58,7 +83,7 @@ import app.vanshajpahwa.sonora.resources.song
 import app.vanshajpahwa.sonora.resources.view_count
 
 /**
- * The Albums and Podcasts catalog pages.
+ * The Albums, Podcasts and New releases catalog pages.
  *
  * Both render whatever shelves the browse returned, using the same [HomeItem] component the feed
  * uses, so a shelf here looks and behaves exactly as it does on Home.
@@ -75,6 +100,26 @@ fun CatalogScreen(
     val errorMessage by viewModel.errorMessage.collectAsStateWithLifecycle()
     val savedAlbums by viewModel.savedAlbums.collectAsStateWithLifecycle()
     val recentAlbums by viewModel.recentAlbums.collectAsStateWithLifecycle()
+    val videoShelf by viewModel.videos.collectAsStateWithLifecycle()
+
+    // The user's own albums belong to the page Library opens, not to a list of what is new.
+    val showLocal = type == CatalogDestination.ALBUMS
+    var mostViewed by rememberSaveable { mutableStateOf(false) }
+    var menuFor by remember { mutableStateOf<Content?>(null) }
+    val videos =
+        remember(videoShelf, mostViewed) {
+            val listed = videoShelf?.contents.orEmpty().filterNotNull()
+            // Videos with no count keep YouTube's order at the end of the list.
+            if (mostViewed) listed.sortedByDescending { viewCountOf(it.views) ?: -1L } else listed
+        }
+
+    menuFor?.let { video ->
+        NowPlayingBottomSheet(
+            onDismiss = { menuFor = null },
+            song = video.toTrack().toSongEntity(),
+            navController = navController,
+        )
+    }
 
     val viewString = stringResource(Res.string.view_count)
     val songString = stringResource(Res.string.song)
@@ -113,10 +158,10 @@ fun CatalogScreen(
             Spacer(Modifier.width(4.dp))
             Text(
                 text =
-                    if (type == CatalogDestination.PODCASTS) {
-                        stringResource(Res.string.podcasts)
-                    } else {
-                        stringResource(Res.string.albums)
+                    when (type) {
+                        CatalogDestination.PODCASTS -> stringResource(Res.string.podcasts)
+                        CatalogDestination.NEW_RELEASES -> stringResource(Res.string.new_releases)
+                        else -> stringResource(Res.string.albums)
                     },
                 style = typo().titleMedium,
                 color = MaterialTheme.colorScheme.onBackground,
@@ -124,9 +169,9 @@ fun CatalogScreen(
         }
 
         when {
-            isLoading && shelves.isEmpty() -> CenterLoadingBox(modifier = Modifier.fillMaxSize())
+            isLoading && shelves.isEmpty() && videos.isEmpty() -> CenterLoadingBox(modifier = Modifier.fillMaxSize())
 
-            shelves.isEmpty() ->
+            shelves.isEmpty() && videos.isEmpty() ->
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(
                         text = errorMessage ?: stringResource(Res.string.error_occurred),
@@ -151,7 +196,7 @@ fun CatalogScreen(
             // The grid is the fallback for a page that would otherwise be one lonely row: a single
             // browse shelf AND no local albums yet. Once there is anything local to show, rows win,
             // because then the page has real sections rather than one carousel and empty space.
-            shelves.size <= 1 && savedAlbums.isEmpty() && recentAlbums.isEmpty() -> {
+            shelves.size <= 1 && videos.isEmpty() && (!showLocal || (savedAlbums.isEmpty() && recentAlbums.isEmpty())) -> {
                 val albums = shelves.flatMap { it.contents.filterNotNull() }
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(2),
@@ -181,7 +226,7 @@ fun CatalogScreen(
                 LazyColumn(modifier = Modifier.fillMaxSize()) {
                     // Local sections first. Each is skipped entirely when empty, so there is never
                     // a heading with nothing under it.
-                    if (type == CatalogDestination.ALBUMS && savedAlbums.isNotEmpty()) {
+                    if (showLocal && savedAlbums.isNotEmpty()) {
                         item {
                             AlbumRowSection(
                                 title = stringResource(Res.string.favorite),
@@ -190,7 +235,7 @@ fun CatalogScreen(
                             )
                         }
                     }
-                    if (type == CatalogDestination.ALBUMS && recentAlbums.isNotEmpty()) {
+                    if (showLocal && recentAlbums.isNotEmpty()) {
                         item {
                             AlbumRowSection(
                                 title = stringResource(Res.string.recently_added),
@@ -203,8 +248,98 @@ fun CatalogScreen(
                         HomeItem(navController = navController, data = shelf)
                         Spacer(Modifier.padding(vertical = 8.dp))
                     }
+                    if (videos.isNotEmpty()) {
+                        item {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = videoShelf?.title.orEmpty(),
+                                    style = typo().headlineMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Chip(
+                                    isSelected = mostViewed,
+                                    text = stringResource(Res.string.most_viewed),
+                                    onClick = { mostViewed = !mostViewed },
+                                )
+                            }
+                        }
+                        items(videos, key = { it.videoId ?: it.title }) { video ->
+                            NewVideoRow(
+                                video = video,
+                                modifier = Modifier.animateItem(),
+                                onClick = {
+                                    val track = video.toTrack()
+                                    viewModel.setQueueData(
+                                        QueueData.Data(
+                                            listTracks = arrayListOf(track),
+                                            firstPlayedTrack = track,
+                                            playlistId = "RDAMVM${video.videoId}",
+                                            playlistName = video.title,
+                                            playlistType = PlaylistType.RADIO,
+                                            continuation = null,
+                                        ),
+                                    )
+                                    viewModel.loadMediaItem(track, Config.SONG_CLICK)
+                                },
+                                onLongClick = { menuFor = video },
+                            )
+                        }
+                    }
                     item { EndOfPage() }
                 }
+        }
+    }
+}
+
+/** One new music video: its frame, title, artists and view count. */
+@Composable
+private fun NewVideoRow(
+    video: Content,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+) {
+    Row(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .songClickable(onClick = onClick, onLongClick = onLongClick)
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AsyncImage(
+            model = video.thumbnails.lastOrNull()?.url,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            placeholder = rememberHolderPainter(isVideo = true),
+            error = rememberHolderPainter(isVideo = true),
+            modifier = Modifier.width(128.dp).aspectRatio(16f / 9f).clip(SonoraShapes.Media),
+        )
+        Column(modifier = Modifier.weight(1f).padding(start = 12.dp)) {
+            Text(
+                text = video.title,
+                style = typo().titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text =
+                    listOfNotNull(
+                        video.artists.toListName().connectArtists().takeIf { it.isNotBlank() },
+                        video.views?.takeIf { it.isNotBlank() }?.toShortViewCount(),
+                    ).joinToString(" • "),
+                style = typo().bodySmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 2.dp),
+            )
         }
     }
 }
