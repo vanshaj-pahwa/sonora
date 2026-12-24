@@ -1,7 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  Placed as a 4x1 strip, resizable up to 4x4. A launcher turns the dp limits into cells by
+  rounding up against its own cell size, so the limits are set generously: a width limit that
+  rounds down to three cells on a wide grid would also override the four cell target.
+-->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/app_name"
     android:previewImage="@mipmap/ic_launcher"
+    android:minWidth="250dp"
+    android:minHeight="40dp"
+    android:minResizeWidth="250dp"
+    android:minResizeHeight="40dp"
+    android:maxResizeWidth="420dp"
+    android:maxResizeHeight="456dp"
     android:resizeMode="horizontal|vertical"
     android:targetCellWidth="4"
     android:targetCellHeight="1"
