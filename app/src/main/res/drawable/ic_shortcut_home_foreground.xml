@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!--
+      Phosphor "house", regular weight, on its own 256 grid. The group draws that grid 48dp wide in
+      the middle of the 108dp adaptive canvas, which keeps the glyph inside the 66dp safe zone.
+    -->
+    <group
+        android:scaleX="0.1875"
+        android:scaleY="0.1875"
+        android:translateX="30"
+        android:translateY="30">
+        <path
+            android:fillColor="@color/shortcut_icon_glyph"
+            android:pathData="M219.31,108.68l-80-80a16,16,0,0,0-22.62,0l-80,80A15.87,15.87,0,0,0,32,120v96a8,8,0,0,0,8,8h64a8,8,0,0,0,8-8V160h32v56a8,8,0,0,0,8,8h64a8,8,0,0,0,8-8V120A15.87,15.87,0,0,0,219.31,108.68ZM208,208H160V152a8,8,0,0,0-8-8H104a8,8,0,0,0-8,8v56H48V120l80-80,80,80Z" />
+    </group>
+</vector>

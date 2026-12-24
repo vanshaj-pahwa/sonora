@@ -2148,6 +2148,19 @@ class SharedViewModel(
         _reloadDestination.value = null
     }
 
+    // Held as state, not sent as an event: the Search shortcut raises it before the search screen
+    // is composed, and the screen clears it when it takes the request, so it is acted on once.
+    private val _searchFocusRequest = MutableStateFlow(false)
+    val searchFocusRequest: StateFlow<Boolean> = _searchFocusRequest.asStateFlow()
+
+    fun requestSearchFocus() {
+        _searchFocusRequest.value = true
+    }
+
+    fun searchFocusRequestHandled() {
+        _searchFocusRequest.value = false
+    }
+
     fun shouldCheckForUpdate(): Boolean = runBlocking { dataStoreManager.autoCheckForUpdates.first() == TRUE }
 
     private var _downloadFileProgress = MutableStateFlow<DownloadProgress>(DownloadProgress.INIT)

@@ -83,6 +83,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import app.vanshajpahwa.sonora.expect.ui.ObserveNetwork
 import app.vanshajpahwa.sonora.viewModel.ConnectionStatus
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import app.vanshajpahwa.sonora.ui.component.AppBottomNavigationBar
 import app.vanshajpahwa.sonora.ui.component.AppSnackbar
 import app.vanshajpahwa.sonora.ui.component.AppSnackbarHost
@@ -90,7 +91,10 @@ import app.vanshajpahwa.sonora.ui.component.AppNavigationRail
 import app.vanshajpahwa.sonora.ui.component.LiquidGlassAppBottomNavigationBar
 import app.vanshajpahwa.sonora.ui.icon.ArrowForwardIos
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
+import app.vanshajpahwa.sonora.ui.navigation.destination.home.HomeDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.home.NotificationDestination
+import app.vanshajpahwa.sonora.ui.navigation.destination.library.LibraryDestination
+import app.vanshajpahwa.sonora.ui.navigation.destination.search.SearchDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.AlbumDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.ArtistDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.PlaylistDestination
@@ -144,6 +148,22 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import app.vanshajpahwa.sonora.ui.icon.Close
 import app.vanshajpahwa.sonora.resources.update
+
+private const val SHORTCUT_ACTION_HOME = "app.vanshajpahwa.sonora.action.HOME"
+private const val SHORTCUT_ACTION_SEARCH = "app.vanshajpahwa.sonora.action.SEARCH"
+private const val SHORTCUT_ACTION_LIBRARY = "app.vanshajpahwa.sonora.action.LIBRARY"
+
+// The actions are the ones declared in the app module's shortcuts.xml. They are plain strings and
+// do not follow the applicationId, so every build type sends the same three.
+private fun appShortcutTab(action: String?): Any? =
+    when (action) {
+        SHORTCUT_ACTION_HOME -> HomeDestination
+        SHORTCUT_ACTION_SEARCH -> SearchDestination
+        SHORTCUT_ACTION_LIBRARY -> LibraryDestination
+        else -> null
+    }
+
+fun isAppShortcutAction(action: String?): Boolean = appShortcutTab(action) != null
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalTime::class, ExperimentalFoundationApi::class)
 @Composable
@@ -218,6 +238,27 @@ fun App(
 
     LaunchedEffect(intent) {
         val intent = intent ?: return@LaunchedEffect
+        val shortcutTab = appShortcutTab(intent.action)
+        if (shortcutTab != null) {
+            // On a cold start this runs before the graph holds its start destination, and
+            // navigating then throws. The intent is cleared only after the wait, because clearing
+            // it restarts this effect.
+            navController.currentBackStackEntryFlow.first()
+            viewModel.setIntent(null)
+            viewModel.setNowPlayingOpen(false)
+            val isOnTab = navController.currentBackStackEntry?.destination?.hasRoute(shortcutTab::class) == true
+            if (!isOnTab) {
+                navController.navigate(shortcutTab) {
+                    popUpTo(navController.graph.startDestinationId) { saveState = true }
+                    launchSingleTop = true
+                    // Search has to end on the search page itself, where the field is, and not on
+                    // a page that was left open inside the tab.
+                    restoreState = shortcutTab != SearchDestination
+                }
+            }
+            if (shortcutTab == SearchDestination) viewModel.requestSearchFocus()
+            return@LaunchedEffect
+        }
         val data = intent.data
         Logger.d("MainActivity", "onCreate: $data")
         if (data != null) {
@@ -352,6 +393,10 @@ fun App(
     var isScrolledToTop by rememberSaveable {
         mutableStateOf(false)
     }
+    // Only the three tabs report their scroll position. Arriving anywhere starts with the full
+    // bar, so a collapsed state from the tab just left does not follow the user onto a page that
+    // will never report.
+    LaunchedEffect(navBackStackEntry?.destination?.route) { isScrolledToTop = true }
     val titleScrolling by viewModel.getTitleScrolling().collectAsStateWithLifecycle(TRUE)
     val isTablet = windowSize.isWidthAtLeastBreakpoint(WIDTH_DP_MEDIUM_LOWER_BOUND)
     val isTabletLandscape = isTablet && currentOrientation() == Orientation.LANDSCAPE
