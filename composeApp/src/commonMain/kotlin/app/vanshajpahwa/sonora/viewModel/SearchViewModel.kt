@@ -18,9 +18,7 @@ import org.jetbrains.compose.resources.getString
 import androidx.lifecycle.viewModelScope
 import app.vanshajpahwa.common.SELECTED_LANGUAGE
 import app.vanshajpahwa.common.CHART_SUPPORTED_COUNTRY
-import app.vanshajpahwa.sonora.resources.song
 import app.vanshajpahwa.sonora.resources.view_count
-import kotlinx.coroutines.flow.firstOrNull
 import app.vanshajpahwa.domain.data.entities.SearchHistory
 import app.vanshajpahwa.domain.data.model.searchResult.albums.AlbumsResult
 import app.vanshajpahwa.domain.data.model.searchResult.artists.ArtistsResult
@@ -66,6 +64,8 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
+import app.vanshajpahwa.domain.repository.PlaylistRepository
+import org.koin.core.component.inject
 
 // State cho tìm kiếm
 data class SearchScreenState(
@@ -173,12 +173,17 @@ class SearchViewModel(
     private val _recentlyOpened: MutableStateFlow<List<RecentlyType>> = MutableStateFlow(emptyList())
     val recentlyOpened: StateFlow<List<RecentlyType>> get() = _recentlyOpened.asStateFlow()
 
-    private fun getRecentlyOpened() {
-        viewModelScope.launch {
-            commonRepository.getAllRecentData().collectLatest { data ->
-                _recentlyOpened.value = data.take(8)
+    private var recentlyOpenedJob: Job? = null
+
+    /** The source is a one-off read, so the landing page asks again each time it is shown. */
+    fun refreshRecentlyOpened() {
+        recentlyOpenedJob?.cancel()
+        recentlyOpenedJob =
+            viewModelScope.launch {
+                commonRepository.getAllRecentData().collectLatest { data ->
+                    _recentlyOpened.value = data.take(8)
+                }
             }
-        }
     }
     private val _searchScreenUIState = MutableStateFlow<SearchScreenUIState>(SearchScreenUIState.Empty)
     val searchScreenUIState: StateFlow<SearchScreenUIState> get() = _searchScreenUIState.asStateFlow()
@@ -197,42 +202,38 @@ class SearchViewModel(
     // Backed by the shared store, so a cover fetched on Home is already here and vice versa.
     val moodArtwork: StateFlow<Map<String, String>> get() = moodArtworkStore.artwork
 
-    /** A few covers from YouTube's new releases, for the Explore card on the empty search screen. */
-    private val _newReleaseCovers = MutableStateFlow<List<String>>(emptyList())
-    val newReleaseCovers: StateFlow<List<String>> get() = _newReleaseCovers.asStateFlow()
+    private val playlistRepository: PlaylistRepository by inject()
 
-    /** The chart the Charts page opens on: the content region when YouTube has one for it, else Global. */
-    val chartRegion: StateFlow<String?> =
-        dataStoreManager.location
-            .map { supportedChartRegion(it) }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    /** The main chart for the user's region, shown as "Trending" on the landing page; null hides the section. */
+    private val _trending = MutableStateFlow<ChartTopTracks?>(null)
+    val trending: StateFlow<ChartTopTracks?> get() = _trending.asStateFlow()
 
-    /** The account photo for the Settings button; null when signed out. Re-read when the cookie changes. */
-    val accountThumbnail: StateFlow<String?> =
-        dataStoreManager.cookie
-            .map { dataStoreManager.getString("AccountThumbUrl").first().takeIf { url -> !url.isNullOrEmpty() } }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    private var trendingJob: Job? = null
 
-    private var newReleasesJob: kotlinx.coroutines.Job? = null
-
-    fun loadExplore() {
-        // Retried on the next visit until it has something, so one failed request does not leave
-        // the card bare for the rest of the session.
-        if (_newReleaseCovers.value.isNotEmpty() || newReleasesJob?.isActive == true) return
-        newReleasesJob =
+    /**
+     * Called when the landing page is shown. Nothing is fetched once the region's chart is held, and
+     * a failed load is tried again on the next visit.
+     */
+    fun loadTrending() {
+        if (trendingJob?.isActive == true) return
+        trendingJob =
             viewModelScope.launch {
-                _newReleaseCovers.value =
-                    homeRepository
-                        .getBrowseShelves(NEW_RELEASES_BROWSE_ID, getString(Res.string.view_count), getString(Res.string.song))
-                        .firstOrNull()
-                        ?.data
-                        .orEmpty()
-                        // Albums only. The videos shelf is told apart by its contents, as its title is translated.
-                        .filterNot { shelf -> shelf.contents.all { !it?.videoId.isNullOrEmpty() } }
-                        .flatMap { it.contents }
-                        .mapNotNull { it?.thumbnails?.lastOrNull()?.url }
-                        .take(3)
+                val region = supportedChartRegion(dataStoreManager.location.first())
+                if (_trending.value?.region == region) return@launch
+                _trending.value =
+                    loadChartTopTracks(
+                        homeRepository = homeRepository,
+                        playlistRepository = playlistRepository,
+                        region = region,
+                        viewString = getString(Res.string.view_count),
+                    )
             }
+    }
+
+    /** Plays the trending chart from [index], with the rest of it queued behind. */
+    fun playTrending(index: Int) {
+        val chart = _trending.value ?: return
+        playChartTracks(chart, index)
     }
 
     var regionCode: String? = null
@@ -242,7 +243,7 @@ class SearchViewModel(
         regionCode = runBlocking { dataStoreManager.location.first() }
         language = runBlocking { dataStoreManager.getString(SELECTED_LANGUAGE).first() }
         getSearchHistory()
-        getRecentlyOpened()
+        refreshRecentlyOpened()
         getMoodAndGenres()
     }
 
@@ -491,7 +492,7 @@ class SearchViewModel(
                         _searchScreenState.update { state ->
                             state.copy(
                                 suggestQueries = suggestData?.queries.orEmpty(),
-                                suggestYTItems = suggestData?.recommendedItems.orEmpty(),
+                                suggestYTItems = preferSongs(suggestData?.recommendedItems.orEmpty()),
                             )
                         }
                     }
@@ -691,8 +692,54 @@ class SearchViewModel(
                             // Settles the card's loading state; without it the skeleton would stay.
                             ArtistSpotlight(channelId, "", null, null, emptyList(), null)
                         }
+                    if (browse is Resource.Success) fillSpotlightDurations(channelId, data?.songs?.browseId)
                 }
             }
+    }
+
+    /**
+     * Running times for the songs in the artist card.
+     *
+     * The artist page lists its songs without one. The song search for the same query usually holds
+     * most of them, and the artist's own songs playlist, one more request, holds the rest.
+     */
+    private suspend fun fillSpotlightDurations(
+        channelId: String,
+        songsPlaylistId: String?,
+    ) {
+        val missing = { _artistSpotlight.value?.takeIf { it.channelId == channelId }?.topSongs.orEmpty().any { !it.hasDuration() } }
+        if (!missing()) return
+        val fromSearch = _searchScreenState.value.searchSongsResult.associate { it.videoId to (it.duration to it.durationSeconds) }
+        applySpotlightDurations(channelId, fromSearch)
+        if (!missing() || songsPlaylistId.isNullOrEmpty()) return
+        var tracks: List<Track>? = null
+        playlistRepository.getPlaylistData(songsPlaylistId, getString(Res.string.view_count)).collect { res ->
+            if (tracks == null && res is Resource.Success) tracks = res.data?.let { it.first.tracks }
+        }
+        applySpotlightDurations(channelId, tracks.orEmpty().associate { it.videoId to (it.duration to it.durationSeconds) })
+    }
+
+    private fun applySpotlightDurations(
+        channelId: String,
+        durations: Map<String, Pair<String?, Int?>>,
+    ) {
+        _artistSpotlight.update { current ->
+            if (current == null || current.channelId != channelId) {
+                current
+            } else {
+                current.copy(
+                    topSongs =
+                        current.topSongs.map { song ->
+                            val found = durations[song.videoId]
+                            if (song.hasDuration() || found == null) {
+                                song
+                            } else {
+                                song.copy(duration = found.first, durationSeconds = found.second)
+                            }
+                        },
+                )
+            }
+        }
     }
 
     /** Start radio on the artist top result: the same radio the artist page starts. */
@@ -789,7 +836,58 @@ data class ArtistSpotlight(
     val shuffle: YouTubeWatchEndpoint?,
 )
 
-private const val NEW_RELEASES_BROWSE_ID = "FEmusic_new_releases"
-
 /** YouTube publishes charts for a fixed list of countries; anywhere else falls back to Global. */
 fun supportedChartRegion(location: String): String = if (location in CHART_SUPPORTED_COUNTRY.items) location else "ZZ"
+
+private fun Track.hasDuration(): Boolean = (durationSeconds ?: 0) > 0 || duration?.contains(':') == true
+
+/**
+ * Suggestions with a video left out when the same track is also there as a song.
+ *
+ * YouTube suggests a song and its music video as separate rows. They read as a duplicate, and the
+ * song is the one to keep: it is the audio master, and the video often opens with a skit.
+ */
+internal fun preferSongs(items: List<SearchResultType>): List<SearchResultType> {
+    val songs = items.filterIsInstance<SongsResult>()
+    if (songs.isEmpty()) return items
+    return items.filterNot { item ->
+        item is VideosResult &&
+            songs.any { song ->
+                val songTitle = matchKey(song.title.orEmpty())
+                songTitle.isNotEmpty() &&
+                    songTitle == matchKey(item.title) &&
+                    song.artists.orEmpty().any { a -> item.artists.orEmpty().any { b -> sameArtistName(a.name, b.name) } }
+            }
+    }
+}
+
+private val BRACKETED_ASIDE = Regex("""\(.*?\)|\[.*?]""")
+private val NOT_LETTER_OR_DIGIT = Regex("""[^\p{L}\p{N}]+""")
+
+/** Lower case letters and digits only, without asides such as "(Official Video)". */
+private fun matchKey(text: String): String = text.lowercase().replace(BRACKETED_ASIDE, "").replace(NOT_LETTER_OR_DIGIT, "")
+
+/**
+ * Whether two credits name the same artist. YouTube spells one artist differently on a song and on
+ * its video often enough (a doubled or dropped letter) that an exact match misses real pairs, so a
+ * name of five letters or more may differ by one character.
+ */
+private fun sameArtistName(
+    first: String,
+    second: String,
+): Boolean {
+    val a = matchKey(first)
+    val b = matchKey(second)
+    if (a.isEmpty() || b.isEmpty()) return false
+    if (a == b) return true
+    val short = if (a.length <= b.length) a else b
+    val long = if (a.length <= b.length) b else a
+    if (short.length < 5 || long.length - short.length > 1) return false
+    var i = 0
+    while (i < short.length && short[i] == long[i]) i++
+    return if (short.length == long.length) {
+        short.substring(i + 1) == long.substring(i + 1)
+    } else {
+        short.substring(i) == long.substring(i + 1)
+    }
+}

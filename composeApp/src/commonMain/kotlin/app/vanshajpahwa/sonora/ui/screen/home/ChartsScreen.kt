@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -25,6 +26,9 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,21 +41,26 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import app.vanshajpahwa.common.CHART_SUPPORTED_COUNTRY
+import app.vanshajpahwa.domain.data.entities.SongEntity
 import app.vanshajpahwa.domain.data.model.home.chart.ItemArtist
+import app.vanshajpahwa.domain.utils.toSongEntity
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.chart
 import app.vanshajpahwa.sonora.resources.error
 import app.vanshajpahwa.sonora.resources.global
 import app.vanshajpahwa.sonora.resources.top_artists
 import app.vanshajpahwa.sonora.ui.component.CenterLoadingBox
+import app.vanshajpahwa.sonora.ui.component.ChartTrackRow
 import app.vanshajpahwa.sonora.ui.component.EndOfPage
 import app.vanshajpahwa.sonora.ui.component.HomeItemContentPlaylist
+import app.vanshajpahwa.sonora.ui.component.NowPlayingBottomSheet
 import app.vanshajpahwa.sonora.ui.component.RippleIconButton
 import app.vanshajpahwa.sonora.ui.icon.ArrowBackIosNew
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.ArtistDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.PlaylistDestination
 import app.vanshajpahwa.sonora.ui.theme.typo
+import app.vanshajpahwa.sonora.viewModel.CHART_TOP_TRACKS_SHOWN
 import app.vanshajpahwa.sonora.viewModel.ChartsViewModel
 import coil3.compose.AsyncImage
 import dev.chrisbanes.haze.hazeEffect
@@ -74,19 +83,32 @@ fun ChartsScreen(
     val selected by viewModel.selected.collectAsStateWithLifecycle()
     val chart by viewModel.chart.collectAsStateWithLifecycle()
     val loading by viewModel.loading.collectAsStateWithLifecycle()
+    val topTracks by viewModel.topTracks.collectAsStateWithLifecycle()
+    val currentVideoId by viewModel.nowPlayingVideoId.collectAsStateWithLifecycle()
+    var sheetSong by remember { mutableStateOf<SongEntity?>(null) }
     val openArtist: (ItemArtist) -> Unit = { navController.navigate(ArtistDestination(channelId = it.browseId)) }
+
+    sheetSong?.let { song ->
+        NowPlayingBottomSheet(
+            onDismiss = { sheetSong = null },
+            navController = navController,
+            song = song,
+        )
+    }
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize().hazeSource(hazeState),
             contentPadding = PaddingValues(top = innerPadding.calculateTopPadding() + 64.dp),
         ) {
+            // The gap under the switch belongs to the switch, so loading, the error and the first
+            // section all start the same distance below it. Without a switch the gap stands alone.
             if (regions.size > 1) {
                 item(key = "tabs") {
                     Row(
                         modifier =
                             Modifier
-                                .padding(horizontal = 16.dp)
+                                .padding(start = 16.dp, end = 16.dp, bottom = SectionGap)
                                 .clip(CircleShape)
                                 .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                                 .padding(4.dp),
@@ -108,6 +130,8 @@ fun ChartsScreen(
                         }
                     }
                 }
+            } else {
+                item(key = "top_gap") { Spacer(Modifier.height(SectionGap)) }
             }
             val data = chart
             when {
@@ -118,13 +142,29 @@ fun ChartsScreen(
                             text = stringResource(Res.string.error),
                             style = typo().bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(16.dp),
+                            modifier = Modifier.padding(horizontal = 16.dp),
                         )
                     }
                 else -> {
-                    data.listChartItem.filter { it.playlists.isNotEmpty() }.forEach { section ->
+                    val top = topTracks
+                    if (top != null) {
+                        item(key = "top_tracks_title") { SectionTitle(top.title) }
+                        itemsIndexed(
+                            top.tracks.take(CHART_TOP_TRACKS_SHOWN),
+                            key = { index, track -> "top_${index}_${track.videoId}" },
+                        ) { index, track ->
+                            ChartTrackRow(
+                                rank = index + 1,
+                                track = track,
+                                isPlaying = track.videoId == currentVideoId,
+                                onClick = { viewModel.playTopTrack(index) },
+                                onMore = { sheetSong = track.toSongEntity() },
+                            )
+                        }
+                    }
+                    data.listChartItem.filter { it.playlists.isNotEmpty() }.forEachIndexed { index, section ->
                         item(key = "pl_${section.title}") {
-                            Column(Modifier.padding(top = 20.dp)) {
+                            Column(Modifier.padding(top = if (index == 0 && top == null) 0.dp else SectionGap)) {
                                 SectionTitle(section.title)
                                 LazyRow(
                                     contentPadding = PaddingValues(horizontal = 8.dp),
@@ -187,6 +227,9 @@ fun ChartsScreen(
         )
     }
 }
+
+/** The space between one block of the page and the next. */
+private val SectionGap = 20.dp
 
 @Composable
 private fun regionName(code: String): String {

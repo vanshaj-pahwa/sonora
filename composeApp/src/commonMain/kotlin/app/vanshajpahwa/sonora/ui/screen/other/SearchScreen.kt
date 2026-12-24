@@ -75,7 +75,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -90,11 +89,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
-import coil3.compose.AsyncImage
-import coil3.compose.LocalPlatformContext
-import coil3.request.CachePolicy
-import coil3.request.ImageRequest
-import coil3.request.crossfade
 import app.vanshajpahwa.common.Config
 import app.vanshajpahwa.domain.data.entities.AlbumEntity
 import app.vanshajpahwa.domain.data.entities.ArtistEntity
@@ -106,6 +100,7 @@ import app.vanshajpahwa.domain.data.model.searchResult.artists.ArtistsResult
 import app.vanshajpahwa.domain.data.model.searchResult.playlists.PlaylistsResult
 import app.vanshajpahwa.domain.data.model.searchResult.songs.SongsResult
 import app.vanshajpahwa.domain.data.model.searchResult.videos.VideosResult
+import app.vanshajpahwa.domain.data.type.RecentlyType
 import app.vanshajpahwa.domain.data.type.SearchResultType
 import app.vanshajpahwa.domain.mediaservice.handler.PlaylistType
 import app.vanshajpahwa.domain.mediaservice.handler.QueueData
@@ -118,25 +113,29 @@ import app.vanshajpahwa.sonora.getPlatform
 import app.vanshajpahwa.sonora.ui.component.RecentEntityRow
 import app.vanshajpahwa.sonora.ui.component.CenterLoadingBox
 import app.vanshajpahwa.sonora.ui.component.MoodCategoryCard
-import app.vanshajpahwa.sonora.ui.component.rememberHolderPainter
 import app.vanshajpahwa.sonora.extension.getStringBlocking
 import app.vanshajpahwa.sonora.ui.component.ArtistFullWidthItems
-import app.vanshajpahwa.sonora.ui.component.AccountSettingsButton
 import app.vanshajpahwa.sonora.ui.component.Chip
 import app.vanshajpahwa.sonora.ui.component.EndOfPage
 import app.vanshajpahwa.sonora.ui.component.NowPlayingBottomSheet
 import app.vanshajpahwa.sonora.ui.component.PlaylistFullWidthItems
 import app.vanshajpahwa.sonora.ui.component.ShimmerSearchItem
 import app.vanshajpahwa.sonora.ui.component.SongFullWidthItems
+import app.vanshajpahwa.sonora.ui.component.ThumbnailShape
+import app.vanshajpahwa.sonora.ui.component.ThumbnailSlot
+import app.vanshajpahwa.sonora.ui.component.ThumbnailSlotGlyph
 import app.vanshajpahwa.sonora.ui.component.RippleIconButton
 import app.vanshajpahwa.sonora.ui.component.songClickable
 import app.vanshajpahwa.sonora.ui.icon.MoreVert
-import app.vanshajpahwa.sonora.ui.icon.ArrowOutward
+import app.vanshajpahwa.sonora.ui.icon.ArrowBackIosNew
+import app.vanshajpahwa.sonora.ui.icon.ArrowForwardIos
+import app.vanshajpahwa.sonora.ui.icon.ArrowUpLeft
 import app.vanshajpahwa.sonora.ui.icon.Close
 import app.vanshajpahwa.sonora.ui.icon.Mic
 import app.vanshajpahwa.sonora.expect.ui.rememberVoiceSearchController
 import app.vanshajpahwa.sonora.ui.icon.History
 import app.vanshajpahwa.sonora.ui.icon.Search
+import app.vanshajpahwa.sonora.ui.icon.Settings
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
 import app.vanshajpahwa.sonora.ui.navigation.destination.home.SettingsDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.home.MoodDestination
@@ -211,7 +210,6 @@ fun SearchScreen(
     val correction by searchViewModel.correction.collectAsStateWithLifecycle()
     val uiState by searchViewModel.searchScreenUIState.collectAsStateWithLifecycle()
     val searchHistory by searchViewModel.searchHistory.collectAsStateWithLifecycle()
-    val accountThumbnail by searchViewModel.accountThumbnail.collectAsStateWithLifecycle()
     fun searchByType(
         type: SearchType,
         query: String,
@@ -234,9 +232,7 @@ fun SearchScreen(
     }
     val recentlyOpened by searchViewModel.recentlyOpened.collectAsStateWithLifecycle()
     val moodAndGenres by searchViewModel.moodAndGenres.collectAsStateWithLifecycle()
-    val moodArtwork by searchViewModel.moodArtwork.collectAsStateWithLifecycle()
-    val newReleaseCovers by searchViewModel.newReleaseCovers.collectAsStateWithLifecycle()
-    val chartRegion by searchViewModel.chartRegion.collectAsStateWithLifecycle()
+    val trending by searchViewModel.trending.collectAsStateWithLifecycle()
 
     var searchUIType by searchViewModel.searchUITypeState
     var searchText by searchViewModel.searchTextState
@@ -318,6 +314,29 @@ fun SearchScreen(
             ),
         )
         searchViewModel.loadMediaItem(track, clickType)
+    }
+
+    val openRecent: (RecentlyType) -> Unit = { entity ->
+        when (entity) {
+            is ArtistEntity -> navController.navigate(ArtistDestination(entity.channelId))
+            is AlbumEntity -> navController.navigate(AlbumDestination(entity.browseId))
+            is PlaylistEntity -> navController.navigate(PlaylistDestination(entity.id))
+            is SongEntity -> {
+                val track = entity.toTrack()
+                searchViewModel.setQueueData(
+                    QueueData.Data(
+                        listTracks = arrayListOf(track),
+                        firstPlayedTrack = track,
+                        playlistId = "RDAMVM${entity.videoId}",
+                        playlistName = entity.title,
+                        playlistType = PlaylistType.RADIO,
+                        continuation = null,
+                    ),
+                )
+                searchViewModel.loadMediaItem(track, type = Config.SONG_CLICK)
+            }
+            else -> Unit
+        }
     }
 
     LaunchedEffect(searchText) {
@@ -405,7 +424,6 @@ fun SearchScreen(
             when (it) {
                 SearchUIType.SEARCH_SUGGESTIONS -> {
                     LazyColumn(
-                        Modifier.padding(horizontal = 16.dp),
                         state = suggestionsState,
                         contentPadding = PaddingValues(top = searchBarHeight, bottom = 10.dp),
                     ) {
@@ -690,16 +708,18 @@ fun SearchScreen(
                 }
 
                 SearchUIType.EMPTY -> {
-                    LaunchedEffect(Unit) { searchViewModel.loadExplore() }
+                    LaunchedEffect(Unit) {
+                        searchViewModel.refreshRecentlyOpened()
+                        searchViewModel.loadTrending()
+                    }
                     SearchExplore(
                         state = exploreState,
                         topPadding = searchBarHeight,
                         history = searchHistory,
+                        recentlyOpened = recentlyOpened,
                         mood = moodAndGenres,
-                        moodArtwork = moodArtwork,
-                        onRequestArtwork = searchViewModel::loadMoodArtwork,
-                        newReleaseCovers = newReleaseCovers,
-                        chartRegion = chartRegion,
+                        trending = trending,
+                        currentVideoId = currentVideoId,
                         onSearch = { query ->
                             searchText = query
                             focusManager.clearFocus()
@@ -709,9 +729,13 @@ fun SearchScreen(
                         },
                         onDeleteHistory = searchViewModel::deleteSearchHistoryItem,
                         onClearHistory = searchViewModel::deleteSearchHistory,
+                        onOpenRecent = openRecent,
                         onOpenNewReleases = { navController.navigate(CatalogDestination(type = CatalogDestination.NEW_RELEASES)) },
                         onOpenCharts = { navController.navigate(ChartsDestination) },
                         onOpenMoodsGenres = { navController.navigate(MoodsGenresDestination) },
+                        onOpenMood = { navController.navigate(MoodDestination(it.params)) },
+                        onPlayTrending = searchViewModel::playTrending,
+                        onMoreTrending = { onMoreClick(it.toSongEntity()) },
                     )
                 }
 
@@ -765,6 +789,7 @@ fun SearchScreen(
                                             track = localTrack,
                                             isPlaying = song.videoId == currentVideoId,
                                             showDuration = true,
+                                            thumbnailSlot = ThumbnailShape.Square,
                                             modifier = Modifier,
                                             onMoreClickListener = { onMoreClick(song) },
                                             onClickListener = {
@@ -838,6 +863,7 @@ fun SearchScreen(
                                                             track = result.toTrack(),
                                                             isPlaying = result.videoId == currentVideoId,
                                                             showDuration = true,
+                                                            thumbnailSlot = ThumbnailShape.Square,
                                                             modifier = Modifier,
                                                             onMoreClickListener = {
                                                                 onMoreClick(result.toTrack().toSongEntity())
@@ -874,6 +900,7 @@ fun SearchScreen(
                                                             track = result.toTrack(),
                                                             isPlaying = result.videoId == currentVideoId,
                                                             showDuration = true,
+                                                            thumbnailSlot = ThumbnailShape.Video,
                                                             modifier = Modifier,
                                                             onMoreClickListener = {
                                                                 onMoreClick(result.toTrack().toSongEntity())
@@ -908,6 +935,7 @@ fun SearchScreen(
                                                     is AlbumsResult -> {
                                                         PlaylistFullWidthItems(
                                                             data = result,
+                                                            thumbnailSlot = ThumbnailShape.Square,
                                                             onClickListener = {
                                                                 navController.navigate(
                                                                     AlbumDestination(
@@ -921,6 +949,7 @@ fun SearchScreen(
                                                     is ArtistsResult -> {
                                                         ArtistFullWidthItems(
                                                             data = result,
+                                                            useThumbnailSlot = true,
                                                             onClickListener = {
                                                                 navController.navigate(
                                                                     ArtistDestination(
@@ -934,6 +963,7 @@ fun SearchScreen(
                                                     is PlaylistsResult -> {
                                                         PlaylistFullWidthItems(
                                                             data = result,
+                                                            thumbnailSlot = ThumbnailShape.Square,
                                                             onClickListener = {
                                                                 if (result.resultType == "Podcast") {
                                                                     navController.navigate(
@@ -1230,10 +1260,14 @@ fun SearchScreen(
         if (showVoiceSheet && voiceSearch != null) {
             VoiceSearchSheet(voice = voiceSearch, onDismiss = { showVoiceSheet = false })
         }
-        // The account button shares the row only while the field is idle, so typing gets the
-        // full width.
-        val showAccountButton = searchText.isEmpty() && !isFocused
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        // Back out of a search: drop the keyboard and the query and return to the landing page.
+        val leaveSearch: () -> Unit = {
+            focusManager.clearFocus()
+            keyboardController?.hide()
+            searchText = ""
+            isSearchSubmitted = false
+            isExpanded = false
+        }
         SearchBar(
             inputField = {
                 SearchBarDefaults.InputField(
@@ -1252,14 +1286,28 @@ fun SearchScreen(
                         )
                     },
                     leadingIcon = {
-                        Icon(
-                            imageVector = SonoraIcons.Search,
-                            contentDescription = "Search",
-                        )
+                        // Anything but the landing page needs a visible way back to it. isExpanded covers
+                        // the history list, which stays up after the field loses focus.
+                        if (isFocused || isExpanded || searchText.isNotEmpty()) {
+                            IconButton(
+                                modifier = Modifier.clip(CircleShape),
+                                onClick = leaveSearch,
+                            ) {
+                                Icon(
+                                    imageVector = SonoraIcons.ArrowBackIosNew,
+                                    contentDescription = "Back",
+                                )
+                            }
+                        } else {
+                            Icon(
+                                imageVector = SonoraIcons.Search,
+                                contentDescription = "Search",
+                            )
+                        }
                     },
                     trailingIcon = {
                         // Clear while typing. The mic shows only while the field is empty, which is
-                        // the only time speaking a query makes sense.
+                        // the only time speaking a query makes sense, and Settings sits beside it.
                         if (searchText.isNotEmpty()) {
                             IconButton(
                                 modifier = Modifier.clip(CircleShape),
@@ -1273,15 +1321,28 @@ fun SearchScreen(
                                     contentDescription = "Clear search",
                                 )
                             }
-                        } else if (voiceSearch != null) {
-                            IconButton(
-                                modifier = Modifier.clip(CircleShape),
-                                onClick = { showVoiceSheet = true },
-                            ) {
-                                Icon(
-                                    imageVector = SonoraIcons.Mic,
-                                    contentDescription = "Voice search",
-                                )
+                        } else {
+                            Row {
+                                if (voiceSearch != null) {
+                                    IconButton(
+                                        modifier = Modifier.clip(CircleShape),
+                                        onClick = { showVoiceSheet = true },
+                                    ) {
+                                        Icon(
+                                            imageVector = SonoraIcons.Mic,
+                                            contentDescription = "Voice search",
+                                        )
+                                    }
+                                }
+                                IconButton(
+                                    modifier = Modifier.clip(CircleShape),
+                                    onClick = { navController.navigate(SettingsDestination) },
+                                ) {
+                                    Icon(
+                                        imageVector = SonoraIcons.Settings,
+                                        contentDescription = "Settings",
+                                    )
+                                }
                             }
                         }
                     },
@@ -1291,21 +1352,14 @@ fun SearchScreen(
             onExpandedChange = {},
             modifier =
                 Modifier
-                    .weight(1f)
+                    .fillMaxWidth()
                     .focusRequester(focusRequester)
                     .onFocusChanged {
                         isFocused = it.isFocused
-                    }.padding(start = 16.dp, end = if (showAccountButton) 4.dp else 16.dp),
+                    }.padding(horizontal = 16.dp),
             shape = SonoraShapes.Capsule,
             content = {},
         )
-        if (showAccountButton) {
-            AccountSettingsButton(
-                avatarUrl = accountThumbnail,
-                modifier = Modifier.padding(end = 8.dp),
-            ) { navController.navigate(SettingsDestination) }
-        }
-        }
                 // Filter chips ride along inside the blurred block instead of sitting in the
                 // results branch. That way searchBarHeight covers them too, results scroll
                 // underneath the whole thing, and the glass has something to blur.
@@ -1353,96 +1407,42 @@ fun SuggestItemRow(
             Modifier
                 .fillMaxWidth()
                 .songClickable(onClick = { onItemClick(searchResult) }, onLongClick = moreClick)
-                .padding(vertical = 8.dp, horizontal = 16.dp),
+                // Starts on the search field's left edge. The trailing button brings 12dp of its
+                // own around the glyph, hence the smaller end.
+                .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val url =
             when (searchResult) {
-                is SongsResult -> {
-                    searchResult.thumbnails?.lastOrNull()?.url
-                }
-
-                is AlbumsResult -> {
-                    searchResult.thumbnails.lastOrNull()?.url
-                }
-
-                is ArtistsResult -> {
-                    searchResult.thumbnails.lastOrNull()?.url
-                }
-
-                is PlaylistsResult -> {
-                    searchResult.thumbnails.lastOrNull()?.url
-                }
-
-                is VideosResult -> {
-                    searchResult.thumbnails?.lastOrNull()?.url
-                }
-
-                else -> {
-                    null
-                }
+                is SongsResult -> searchResult.thumbnails?.lastOrNull()?.url
+                is AlbumsResult -> searchResult.thumbnails.lastOrNull()?.url
+                is ArtistsResult -> searchResult.thumbnails.lastOrNull()?.url
+                is PlaylistsResult -> searchResult.thumbnails.lastOrNull()?.url
+                is VideosResult -> searchResult.thumbnails?.lastOrNull()?.url
+                else -> null
             }
 
-        Box(
-            modifier =
-                Modifier
-                    .size(40.dp)
-                    .clip(SonoraShapes.Media),
-        ) {
-            AsyncImage(
-                model =
-                    ImageRequest
-                        .Builder(LocalPlatformContext.current)
-                        .data(url)
-                        .diskCachePolicy(CachePolicy.ENABLED)
-                        .diskCacheKey(url)
-                        .crossfade(true)
-                        .build(),
-                placeholder = rememberHolderPainter(),
-                error = rememberHolderPainter(),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier =
-                    Modifier
-                        .size(40.dp)
-                        .clip(
-                            if (searchResult is ArtistsResult) {
-                                CircleShape
-                            } else {
-                                SonoraShapes.Container
-                            },
-                        ),
-            )
-        }
+        ThumbnailSlot(
+            url = url,
+            shape =
+                when (searchResult) {
+                    is ArtistsResult -> ThumbnailShape.Circle
+                    is VideosResult -> ThumbnailShape.Video
+                    else -> ThumbnailShape.Square
+                },
+        )
 
-        Spacer(modifier = Modifier.padding(horizontal = 12.dp))
+        Spacer(modifier = Modifier.width(12.dp))
 
         Column(modifier = Modifier.weight(1f)) {
             val title =
                 when (searchResult) {
-                    is SongsResult -> {
-                        searchResult.title
-                    }
-
-                    is AlbumsResult -> {
-                        searchResult.title
-                    }
-
-                    is ArtistsResult -> {
-                        searchResult.artist
-                    }
-
-                    is PlaylistsResult -> {
-                        searchResult.title
-                    }
-
-                    is VideosResult -> {
-                        searchResult.title
-                    }
-
-                    else -> {
-                        null
-                    }
+                    is SongsResult -> searchResult.title
+                    is AlbumsResult -> searchResult.title
+                    is ArtistsResult -> searchResult.artist
+                    is PlaylistsResult -> searchResult.title
+                    is VideosResult -> searchResult.title
+                    else -> null
                 } ?: "Unknown"
 
             Text(
@@ -1455,11 +1455,11 @@ fun SuggestItemRow(
 
             val subtitle =
                 when (searchResult) {
-                    is SongsResult -> typed(stringResource(Res.string.song), searchResult.artists?.map { it.name }?.connectArtists())
-                    is AlbumsResult -> typed(stringResource(Res.string.album), searchResult.artists.map { it.name }.connectArtists())
-                    is PlaylistsResult -> typed(stringResource(Res.string.playlist), searchResult.author.ifEmpty { "YouTube Music" })
+                    is SongsResult -> typeLine(stringResource(Res.string.song), searchResult.artists?.map { it.name }?.connectArtists())
+                    is AlbumsResult -> typeLine(stringResource(Res.string.album), searchResult.artists.map { it.name }.connectArtists())
+                    is PlaylistsResult -> typeLine(stringResource(Res.string.playlist), searchResult.author.ifEmpty { "YouTube Music" })
                     is ArtistsResult -> stringResource(Res.string.artist)
-                    is VideosResult -> typed(stringResource(Res.string.video), searchResult.artists?.map { it.name }?.connectArtists())
+                    is VideosResult -> typeLine(stringResource(Res.string.video), searchResult.artists?.map { it.name }?.connectArtists())
                     else -> null
                 } ?: ""
 
@@ -1473,12 +1473,26 @@ fun SuggestItemRow(
                 )
             }
         }
-        if (moreClick != null) {
-            RippleIconButton(
-                imageVector = SonoraIcons.MoreVert,
-                tint = MaterialTheme.colorScheme.onSurface,
-                onClick = moreClick,
-            )
+        when {
+            moreClick != null ->
+                RippleIconButton(
+                    imageVector = SonoraIcons.MoreVert,
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    onClick = moreClick,
+                )
+
+            // An artist row opens a page, so it points onward where a track row offers its menu.
+            searchResult is ArtistsResult ->
+                Box(modifier = Modifier.width(48.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = SonoraIcons.ArrowForwardIos,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+
+            else -> Spacer(modifier = Modifier.width(12.dp))
         }
     }
 }
@@ -1489,10 +1503,12 @@ enum class SearchUIType {
     SEARCH_SUGGESTIONS,
     SEARCH_RESULTS,
 }
-private fun typed(
+
+/** A row's second line: what the thing is, then who made it. "Song, Karan Aujla"; just "Artist" with no detail. */
+internal fun typeLine(
     type: String,
     detail: String?,
-): String = if (detail.isNullOrBlank()) type else "$type \u2022 $detail"
+): String = if (detail.isNullOrBlank()) type else "$type, $detail"
 
 @Composable
 private fun SuggestQueryRow(
@@ -1518,18 +1534,12 @@ private fun SuggestQueryRow(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .clip(SonoraShapes.Container)
                 .clickable(onClick = onClick)
                 .padding(start = 16.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            imageVector = if (isHistory) SonoraIcons.History else SonoraIcons.Search,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(20.dp),
-        )
-        Spacer(modifier = Modifier.width(16.dp))
+        ThumbnailSlotGlyph(imageVector = if (isHistory) SonoraIcons.History else SonoraIcons.Search)
+        Spacer(modifier = Modifier.width(12.dp))
         Text(
             text = label,
             style = typo().bodyMedium,
@@ -1538,9 +1548,10 @@ private fun SuggestQueryRow(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
+        // Points at the field because it puts the query there for editing instead of running it.
         IconButton(onClick = onFill) {
             Icon(
-                imageVector = SonoraIcons.ArrowOutward,
+                imageVector = SonoraIcons.ArrowUpLeft,
                 contentDescription = "Search suggestion",
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(20.dp),

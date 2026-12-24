@@ -58,6 +58,7 @@ import app.vanshajpahwa.sonora.expect.ui.layerBackdrop
 import app.vanshajpahwa.sonora.expect.ui.rememberBackdrop
 import app.vanshajpahwa.sonora.ui.component.ShimmerSearchItem
 import app.vanshajpahwa.sonora.ui.component.SongFullWidthItems
+import app.vanshajpahwa.sonora.ui.component.ThumbnailShape
 import app.vanshajpahwa.sonora.ui.component.RippleIconButton
 import app.vanshajpahwa.sonora.ui.component.songClickable
 import app.vanshajpahwa.sonora.ui.icon.MoreVert
@@ -144,6 +145,15 @@ data class SearchSection(
     val items: List<SearchResultType>,
     val limit: Int,
 )
+
+/**
+ * Where the card's content starts, measured from the card's own edge. With the card 16dp in from
+ * the screen this puts its artwork on the same line as the artwork of the result rows under it.
+ */
+private val CardInset = 12.dp
+
+/** How far a square or round thumbnail sits inside its slot: half of what the slot has spare. */
+private val ThumbnailSlotInset = 8.dp
 
 /** Fills the top result card for whichever kind of result won. */
 @Composable
@@ -237,7 +247,7 @@ private fun SearchTrackTopResult(
 ) {
     TopResultContainer(artwork = thumbnail, glass = glass, modifier = modifier.songClickable(onClick = onPlay, onLongClick = onMore)) {
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp),
+            modifier = Modifier.padding(horizontal = CardInset),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             AsyncImage(
@@ -315,7 +325,7 @@ private fun SearchArtistTopResult(
                 Modifier
                     .fillMaxWidth()
                     .clickable(onClick = onOpen)
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                    .padding(horizontal = CardInset, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             AsyncImage(
@@ -386,6 +396,8 @@ private fun SearchArtistTopResult(
                             track = track,
                             isPlaying = track.videoId == currentVideoId,
                             showDuration = true,
+                            thumbnailSlot = ThumbnailShape.Square,
+                            horizontalPadding = CardInset - ThumbnailSlotInset,
                             modifier = Modifier,
                             onClickListener = { onPlaySong(loaded, index) },
                             onMoreClickListener = { onMoreSong(track) },
@@ -445,7 +457,7 @@ private fun TopResultContainer(
 @Composable
 private fun TopResultActions(content: @Composable RowScope.() -> Unit) {
     Row(
-        modifier = Modifier.padding(horizontal = 16.dp),
+        modifier = Modifier.padding(horizontal = CardInset),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         content = content,
     )

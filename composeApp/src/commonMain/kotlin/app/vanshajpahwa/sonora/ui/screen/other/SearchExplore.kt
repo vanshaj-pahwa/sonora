@@ -1,9 +1,6 @@
 package app.vanshajpahwa.sonora.ui.screen.other
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -12,87 +9,115 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.vanshajpahwa.common.CHART_SUPPORTED_COUNTRY
+import app.vanshajpahwa.domain.data.entities.AlbumEntity
+import app.vanshajpahwa.domain.data.entities.ArtistEntity
+import app.vanshajpahwa.domain.data.entities.PlaylistEntity
+import app.vanshajpahwa.domain.data.entities.SongEntity
+import app.vanshajpahwa.domain.data.model.browse.album.Track
 import app.vanshajpahwa.domain.data.model.mood.Mood
 import app.vanshajpahwa.domain.data.model.mood.MoodItem
 import app.vanshajpahwa.domain.data.model.mood.MoodSection
+import app.vanshajpahwa.domain.data.type.RecentlyType
 import app.vanshajpahwa.domain.extension.now
+import app.vanshajpahwa.domain.utils.connectArtists
 import app.vanshajpahwa.sonora.resources.Res
-import app.vanshajpahwa.sonora.resources.albums_and_singles
+import app.vanshajpahwa.sonora.resources.album
+import app.vanshajpahwa.sonora.resources.artist
 import app.vanshajpahwa.sonora.resources.chart
 import app.vanshajpahwa.sonora.resources.clear
-import app.vanshajpahwa.sonora.resources.global
-import app.vanshajpahwa.sonora.resources.monochrome
+import app.vanshajpahwa.sonora.resources.hide
 import app.vanshajpahwa.sonora.resources.moods_and_genres
 import app.vanshajpahwa.sonora.resources.new_releases
-import app.vanshajpahwa.sonora.resources.recent_searches
+import app.vanshajpahwa.sonora.resources.play_all
+import app.vanshajpahwa.sonora.resources.playlist
+import app.vanshajpahwa.sonora.resources.search_browse
+import app.vanshajpahwa.sonora.resources.search_recent
+import app.vanshajpahwa.sonora.resources.search_trending_in
+import app.vanshajpahwa.sonora.resources.song
+import app.vanshajpahwa.sonora.resources.trending
+import app.vanshajpahwa.sonora.ui.component.ChartTrackRow
+import app.vanshajpahwa.sonora.ui.component.Chip
 import app.vanshajpahwa.sonora.ui.component.EndOfPage
 import app.vanshajpahwa.sonora.ui.component.HomeGutter
-import app.vanshajpahwa.sonora.ui.component.HomeSectionHeader
+import app.vanshajpahwa.sonora.ui.component.PlayAllCapsule
+import app.vanshajpahwa.sonora.ui.component.RippleIconButton
+import app.vanshajpahwa.sonora.ui.component.rememberHolderPainter
 import app.vanshajpahwa.sonora.ui.icon.Close
+import app.vanshajpahwa.sonora.ui.icon.Search
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
-import app.vanshajpahwa.sonora.ui.theme.seed
+import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import app.vanshajpahwa.sonora.ui.theme.typo
+import app.vanshajpahwa.sonora.viewModel.CHART_TOP_TRACKS_SHOWN
+import app.vanshajpahwa.sonora.viewModel.ChartTopTracks
 import coil3.compose.AsyncImage
-import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
+/** Rows under "Recent" on the landing page, opened items and typed searches together. */
+private const val RECENT_ROWS = 3
+
 /**
- * The search screen before anything is typed: recent searches and the way into New releases, Charts
- * and Moods & genres.
+ * The search screen before anything is typed: what was opened or searched last, the way into New
+ * releases, Charts and Moods & genres, the moods themselves as chips, and the chart for the
+ * user's region.
  */
 @Composable
 fun SearchExplore(
     state: LazyListState,
     topPadding: Dp,
     history: List<String>,
+    recentlyOpened: List<RecentlyType>,
     mood: Mood?,
-    moodArtwork: Map<String, String>,
-    onRequestArtwork: (String) -> Unit,
-    newReleaseCovers: List<String>,
-    chartRegion: String?,
+    trending: ChartTopTracks?,
+    currentVideoId: String?,
     onSearch: (String) -> Unit,
     onDeleteHistory: (String) -> Unit,
     onClearHistory: () -> Unit,
+    onOpenRecent: (RecentlyType) -> Unit,
     onOpenNewReleases: () -> Unit,
     onOpenCharts: () -> Unit,
     onOpenMoodsGenres: () -> Unit,
+    onOpenMood: (MoodItem) -> Unit,
+    onPlayTrending: (Int) -> Unit,
+    onMoreTrending: (Track) -> Unit,
 ) {
     val moods = remember(mood) { moodsForHour(mood, now().time.hour) }
-    val cardMoods = moods.take(3)
-    cardMoods.forEach { item -> LaunchedEffect(item.params) { onRequestArtwork(item.params) } }
+    // Opened items lead, but one row is held back for a typed search when there is one, so the
+    // list shows both kinds and Clear always has something visible to clear.
+    val opened =
+        remember(recentlyOpened, history.isEmpty()) {
+            recentlyOpened
+                .filter { it is ArtistEntity || it is AlbumEntity || it is PlaylistEntity || it is SongEntity }
+                .take(if (history.isEmpty()) RECENT_ROWS else RECENT_ROWS - 1)
+        }
+    val queries = history.take(RECENT_ROWS - opened.size)
 
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         // No item keys: sections arrive at different times, and keyed items would hold the scroll
@@ -102,62 +127,157 @@ fun SearchExplore(
             modifier = Modifier.fillMaxSize().widthIn(max = 720.dp),
             contentPadding = PaddingValues(top = topPadding + 12.dp, bottom = 24.dp),
         ) {
-            if (history.isNotEmpty()) {
+            if (opened.isNotEmpty() || queries.isNotEmpty()) {
                 item {
-                    HomeSectionHeader(
-                        title = stringResource(Res.string.recent_searches),
-                        actionLabel = stringResource(Res.string.clear),
-                        onAction = onClearHistory,
+                    LandingHeader(
+                        title = stringResource(Res.string.search_recent),
+                        modifier = Modifier.padding(bottom = 6.dp),
+                    ) {
+                        // Clears typed searches, so it is only offered when there are some.
+                        if (history.isNotEmpty()) {
+                            Text(
+                                text = stringResource(Res.string.clear),
+                                style = typo().bodySmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                modifier =
+                                    Modifier
+                                        .clip(SonoraShapes.Container)
+                                        .clickable(onClick = onClearHistory)
+                                        .padding(horizontal = 6.dp, vertical = 4.dp),
+                            )
+                        }
+                    }
+                    opened.forEach { entity ->
+                        // No remove button on these: nothing deletes one entry from the opened
+                        // list without also deleting the item or its play count.
+                        when (entity) {
+                            is ArtistEntity ->
+                                RecentRow(
+                                    title = entity.name,
+                                    subtitle = stringResource(Res.string.artist),
+                                    onClick = { onOpenRecent(entity) },
+                                ) { RecentArt(entity.thumbnails, circular = true) }
+
+                            is AlbumEntity ->
+                                RecentRow(
+                                    title = entity.title,
+                                    subtitle = typeLine(stringResource(Res.string.album), entity.artistName?.connectArtists()),
+                                    onClick = { onOpenRecent(entity) },
+                                ) { RecentArt(entity.thumbnails, circular = false) }
+
+                            is PlaylistEntity ->
+                                RecentRow(
+                                    title = entity.title,
+                                    subtitle = typeLine(stringResource(Res.string.playlist), entity.author),
+                                    onClick = { onOpenRecent(entity) },
+                                ) { RecentArt(entity.thumbnails, circular = false) }
+
+                            is SongEntity ->
+                                RecentRow(
+                                    title = entity.title,
+                                    subtitle = typeLine(stringResource(Res.string.song), entity.artistName?.connectArtists()),
+                                    onClick = { onOpenRecent(entity) },
+                                ) { RecentArt(entity.thumbnails, circular = false) }
+
+                            else -> Unit
+                        }
+                    }
+                    queries.forEach { query ->
+                        RecentRow(
+                            title = query,
+                            subtitle = null,
+                            onClick = { onSearch(query) },
+                            onRemove = { onDeleteHistory(query) },
+                        ) {
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .size(RecentArtSize)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = SonoraIcons.Search,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(18.dp))
+                }
+            }
+            item {
+                LandingHeader(
+                    title = stringResource(Res.string.search_browse),
+                    modifier = Modifier.padding(bottom = 10.dp),
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = HomeGutter),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    BrowseTile(
+                        title = stringResource(Res.string.new_releases),
+                        colors = listOf(Color(0xFF1D3557), Color(0xFF2B5282)),
+                        onClick = onOpenNewReleases,
+                        modifier = Modifier.weight(1f),
                     )
+                    BrowseTile(
+                        title = stringResource(Res.string.chart),
+                        colors = listOf(Color(0xFF3A1F5D), Color(0xFF5B2F8F)),
+                        onClick = onOpenCharts,
+                        modifier = Modifier.weight(1f),
+                    )
+                    BrowseTile(
+                        title = stringResource(Res.string.moods_and_genres),
+                        colors = listOf(Color(0xFF5A2A1B), Color(0xFF8F4A2F)),
+                        onClick = onOpenMoodsGenres,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+            if (moods.isNotEmpty()) {
+                item {
                     Row(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
                                 .horizontalScroll(rememberScrollState())
-                                .padding(horizontal = HomeGutter, vertical = 10.dp),
+                                .padding(horizontal = HomeGutter)
+                                .padding(top = 12.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        history.take(10).forEach { query ->
-                            HistoryChip(query, onClick = { onSearch(query) }, onDelete = { onDeleteHistory(query) })
+                        moods.forEach { moodItem ->
+                            Chip(text = moodItem.title) { onOpenMood(moodItem) }
                         }
                     }
-                    Spacer(Modifier.height(16.dp))
                 }
             }
-            item {
-                Column(
-                    modifier = Modifier.padding(horizontal = HomeGutter),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    WideCard(
-                        title = stringResource(Res.string.new_releases),
-                        subtitle = stringResource(Res.string.albums_and_singles),
-                        colors = listOf(Color(0xFF1D3557), Color(0xFF2B5282)),
-                        covers = newReleaseCovers,
-                        onClick = onOpenNewReleases,
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        HalfCard(
-                            title = stringResource(Res.string.chart),
-                            subtitle = chartRegion?.let { regionName(it) },
-                            colors = listOf(Color(0xFF3A1F5D), Color(0xFF5B2F8F)),
-                            onClick = onOpenCharts,
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Text(
-                                text = "#1",
-                                style = typo().displaySmall.copy(fontWeight = FontWeight.ExtraBold, letterSpacing = (-1.5).sp),
-                                color = Color.White.copy(alpha = 0.22f),
-                            )
-                        }
-                        HalfCard(
-                            title = stringResource(Res.string.moods_and_genres),
-                            subtitle = cardMoods.joinToString(", ") { it.title }.ifBlank { null },
-                            colors = listOf(Color(0xFF5A2A1B), Color(0xFF8F4A2F)),
-                            onClick = onOpenMoodsGenres,
-                            modifier = Modifier.weight(1f),
-                        ) { CoverStack(cardMoods.mapNotNull { moodArtwork[it.params] }, size = 44.dp, step = 16.dp) }
+            if (trending != null) {
+                item {
+                    LandingHeader(
+                        title =
+                            if (trending.region == GLOBAL_REGION) {
+                                stringResource(Res.string.trending)
+                            } else {
+                                stringResource(Res.string.search_trending_in, regionName(trending.region))
+                            },
+                        modifier = Modifier.padding(top = 22.dp, bottom = 6.dp),
+                    ) {
+                        PlayAllCapsule(label = stringResource(Res.string.play_all)) { onPlayTrending(0) }
                     }
+                }
+                itemsIndexed(trending.tracks.take(CHART_TOP_TRACKS_SHOWN)) { index, track ->
+                    ChartTrackRow(
+                        rank = index + 1,
+                        track = track,
+                        isPlaying = track.videoId == currentVideoId,
+                        onClick = { onPlayTrending(index) },
+                        onMore = { onMoreTrending(track) },
+                    )
                 }
             }
             item { EndOfPage() }
@@ -165,171 +285,129 @@ fun SearchExplore(
     }
 }
 
-@Composable
+private const val GLOBAL_REGION = "ZZ"
+
+/** The country's own name for a chart region code; the code itself when it is not in the list. */
 private fun regionName(code: String): String {
-    if (code == "ZZ") return stringResource(Res.string.global)
     val index = CHART_SUPPORTED_COUNTRY.items.indexOf(code)
-    return CHART_SUPPORTED_COUNTRY.itemsData.getOrNull(index) ?: stringResource(Res.string.global)
+    return CHART_SUPPORTED_COUNTRY.itemsData.getOrNull(index) ?: code
 }
 
+/** A section heading on the landing page, with room for one control at its right. */
 @Composable
-private fun HistoryChip(
-    query: String,
-    onClick: () -> Unit,
-    onDelete: () -> Unit,
+private fun LandingHeader(
+    title: String,
+    modifier: Modifier = Modifier,
+    trailing: @Composable () -> Unit = {},
 ) {
     Row(
-        modifier =
-            Modifier
-                .height(36.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                .border(BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)), CircleShape)
-                .clickable(onClick = onClick)
-                .padding(start = 14.dp),
+        modifier = modifier.fillMaxWidth().padding(horizontal = HomeGutter),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = query,
-            style = typo().bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface,
+            text = title,
+            style = typo().titleMedium.copy(fontWeight = FontWeight.Bold),
+            color = MaterialTheme.colorScheme.onBackground,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.widthIn(max = 180.dp),
+            modifier = Modifier.weight(1f).padding(end = 12.dp),
         )
-        Box(
-            modifier = Modifier.size(36.dp).clip(CircleShape).clickable(onClick = onDelete),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = SonoraIcons.Close,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(14.dp),
-            )
-        }
+        trailing()
     }
 }
 
+private val RecentArtSize = 40.dp
+
 @Composable
-private fun CardText(
+private fun RecentArt(
+    url: String?,
+    circular: Boolean,
+) {
+    AsyncImage(
+        model = url,
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        placeholder = rememberHolderPainter(),
+        error = rememberHolderPainter(),
+        modifier = Modifier.size(RecentArtSize).clip(if (circular) CircleShape else SonoraShapes.Media),
+    )
+}
+
+/** One recent entry. [onRemove] is null where the entry cannot be removed on its own. */
+@Composable
+private fun RecentRow(
     title: String,
     subtitle: String?,
-) {
-    Text(
-        text = title,
-        style = typo().titleMedium.copy(fontWeight = FontWeight.ExtraBold),
-        color = Color.White,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-    )
-    if (subtitle != null) {
-        Text(
-            text = subtitle,
-            style = typo().bodySmall,
-            color = Color.White.copy(alpha = 0.75f),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 2.dp),
-        )
-    }
-}
-
-/** Text on the left, covers on the right, side by side so neither can sit over the other. */
-@Composable
-private fun WideCard(
-    title: String,
-    subtitle: String,
-    colors: List<Color>,
-    covers: List<String>,
     onClick: () -> Unit,
+    onRemove: (() -> Unit)? = null,
+    art: @Composable () -> Unit,
 ) {
     Row(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .height(112.dp)
-                .clip(RoundedCornerShape(20.dp))
-                .background(Brush.linearGradient(colors))
                 .clickable(onClick = onClick)
-                .padding(16.dp),
+                // The remove button brings 12dp of its own around the glyph, which lands the
+                // glyph on the gutter.
+                .padding(start = HomeGutter, end = if (onRemove != null) 4.dp else HomeGutter)
+                .height(56.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f).fillMaxHeight()) {
-            CardText(title, subtitle)
-            Spacer(Modifier.weight(1f))
-            SonoraMark()
-        }
+        art()
         Spacer(Modifier.width(12.dp))
-        CoverStack(covers)
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = typo().titleSmall,
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = subtitle,
+                    style = typo().bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        if (onRemove != null) {
+            RippleIconButton(
+                imageVector = SonoraIcons.Close,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                contentDescription = stringResource(Res.string.hide),
+                onClick = onRemove,
+            )
+        }
     }
 }
 
-/** Text at the top, art at the bottom right, stacked so neither can sit over the other. */
+/** A short tile into one of the browse pages, with its label at the top left. */
 @Composable
-private fun HalfCard(
+private fun BrowseTile(
     title: String,
-    subtitle: String?,
     colors: List<Color>,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    art: @Composable () -> Unit,
 ) {
-    Column(
+    Box(
         modifier =
             modifier
-                .height(136.dp)
-                .clip(RoundedCornerShape(20.dp))
+                .height(64.dp)
+                .clip(SonoraShapes.Container)
                 .background(Brush.linearGradient(colors))
                 .clickable(onClick = onClick)
-                .padding(16.dp),
+                .padding(horizontal = 10.dp, vertical = 8.dp),
     ) {
-        CardText(title, subtitle)
-        Spacer(Modifier.weight(1f))
-        Row(verticalAlignment = Alignment.Bottom) {
-            SonoraMark()
-            Spacer(Modifier.weight(1f))
-            art()
-        }
-    }
-}
-
-/**
- * The Sonora mark, as on the mood tiles. The drawable is the themed launcher icon, authored black with
- * its own margin, so it is tinted here and pulled back by that margin to line up with the text.
- */
-@Composable
-private fun SonoraMark() {
-    Image(
-        painter = painterResource(Res.drawable.monochrome),
-        contentDescription = null,
-        colorFilter = ColorFilter.tint(seed),
-        modifier = Modifier.offset(x = (-6).dp, y = 6.dp).size(30.dp),
-    )
-}
-
-/** Up to three covers overlapping from the left, the newest on top. */
-@Composable
-private fun CoverStack(
-    urls: List<String>,
-    size: Dp = 64.dp,
-    step: Dp = 22.dp,
-) {
-    val shown = urls.take(3)
-    Box(Modifier.width(size + step * 2).height(size), contentAlignment = Alignment.CenterEnd) {
-        shown.forEachIndexed { index, url ->
-            AsyncImage(
-                model = url,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier =
-                    Modifier
-                        .offset(x = -step * (shown.size - 1 - index))
-                        .size(size)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(Color.Black.copy(alpha = 0.2f)),
-            )
-        }
+        Text(
+            text = title,
+            style = typo().titleSmall.copy(fontWeight = FontWeight.SemiBold),
+            color = Color.White,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

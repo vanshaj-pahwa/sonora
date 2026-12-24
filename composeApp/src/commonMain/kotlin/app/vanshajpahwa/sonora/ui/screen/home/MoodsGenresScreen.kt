@@ -64,7 +64,7 @@ fun MoodsGenresScreen(
     val mood by searchViewModel.moodAndGenres.collectAsStateWithLifecycle()
     val sections = remember(mood) { moodPageSections(mood, now().time.hour) }
     val moodArtwork by searchViewModel.moodArtwork.collectAsStateWithLifecycle()
-    // Two columns only on a phone held upright; wider windows stretch a 2:1 tile far too tall.
+    // Two columns on a phone held upright. Anything wider takes four, so a tile is not mostly empty.
     val screenInfo = getScreenSizeInfo()
     val columns = if (getPlatform() == Platform.Android && screenInfo.wDP < screenInfo.hDP) 2 else 4
 

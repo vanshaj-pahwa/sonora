@@ -53,6 +53,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
@@ -135,11 +136,18 @@ fun SongFullWidthItems(
     onLongClick: ((videoId: String) -> Unit)? = null,
     // Off where a long press already starts a drag to reorder; the three dots still open the menu.
     longPressOpensMenu: Boolean = true,
+    // Off on a list where every row is downloaded and the badge would say nothing.
+    showDownloadBadge: Boolean = true,
+    // Set where songs, videos, artists and albums share one list: the art goes into the fixed
+    // [ThumbnailSlot] so every title starts at the same x. Null keeps the 48dp square.
+    thumbnailSlot: ThumbnailShape? = null,
+    // Smaller inside a card that already insets its content, so the row lines up with rows outside it.
+    horizontalPadding: Dp = 16.dp,
 ) {
     val contentColor = if (forceDark) Color.White else MaterialTheme.colorScheme.onSurface
     val subtitleColor = if (forceDark) Color(0xC4FFFFFF) else MaterialTheme.colorScheme.onSurfaceVariant
-    // The current track needs to be findable in a list of hundreds. The equalizer bars alone sit in
-    // the artwork slot and are easy to miss while scrolling, so the title takes the brand accent and
+    // The current track needs to be findable in a list of hundreds. The equalizer bars alone sit
+    // over the artwork and are easy to miss while scrolling, so the title takes the brand accent and
     // the row takes a wash of it. 8% keeps the row legible on both themes and never fights the text.
     val titleColor = if (isPlaying) MaterialTheme.colorScheme.primary else contentColor
     // A selected row outranks the now playing wash. You can only be looking at one of these at a
@@ -266,83 +274,103 @@ fun SongFullWidthItems(
         ) {
             Row(
                 Modifier
-                    .padding(vertical = 6.dp, horizontal = 16.dp)
+                    .padding(vertical = 6.dp, horizontal = horizontalPadding)
                     .fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Spacer(modifier = Modifier.width(8.dp))
+                // The slot carries its own side room around a square, so it starts at the gutter.
+                if (thumbnailSlot == null) Spacer(modifier = Modifier.width(8.dp))
                 Box(
-                    // A numbered row is an album track: every cover would be the same one.
-                    modifier = if (index != null) Modifier.width(32.dp).height(48.dp) else Modifier.size(48.dp),
+                    modifier =
+                        when {
+                            thumbnailSlot != null -> Modifier.width(ThumbnailSlotWidth).height(48.dp)
+                            // A numbered row is an album track: every cover would be the same one.
+                            index != null -> Modifier.width(32.dp).height(48.dp)
+                            else -> Modifier.size(48.dp)
+                        },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Crossfade(isPlaying) {
-                        if (selectionActive) {
-                            // The artwork slot becomes the checkbox rather than the row growing a
-                            // new column. Reusing the slot means rows do not reflow when the mode
-                            // turns on, so a list of fifty does not jump under the thumb that just
-                            // long pressed it.
-                            Box(
-                                modifier =
-                                    Modifier
-                                        .size(24.dp)
-                                        .clip(CircleShape)
-                                        .background(
+                    if (selectionActive) {
+                        // The artwork slot becomes the checkbox rather than the row growing a
+                        // new column. Reusing the slot means rows do not reflow when the mode
+                        // turns on, so a list of fifty does not jump under the thumb that just
+                        // long pressed it.
+                        Box(
+                            modifier =
+                                Modifier
+                                    .size(24.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (selected) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            Color.Transparent
+                                        },
+                                    ).border(
+                                        width = 2.dp,
+                                        color =
                                             if (selected) {
                                                 MaterialTheme.colorScheme.primary
                                             } else {
-                                                Color.Transparent
+                                                subtitleColor
                                             },
-                                        ).border(
-                                            width = 2.dp,
-                                            color =
-                                                if (selected) {
-                                                    MaterialTheme.colorScheme.primary
-                                                } else {
-                                                    subtitleColor
-                                                },
-                                            shape = CircleShape,
-                                        ),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                if (selected) {
-                                    Icon(
-                                        imageVector = SonoraIcons.Check,
-                                        contentDescription = null,
-                                        tint = Color.Black,
-                                        modifier = Modifier.size(16.dp),
+                                        shape = CircleShape,
+                                    ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (selected) {
+                                Icon(
+                                    imageVector = SonoraIcons.Check,
+                                    contentDescription = null,
+                                    tint = Color.Black,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
+                        }
+                    } else if (thumbnailSlot != null) {
+                        ThumbnailSlot(
+                            url = track?.thumbnails?.lastOrNull()?.url ?: songEntity?.thumbnails,
+                            shape = thumbnailSlot,
+                            isPlaying = isPlaying,
+                        )
+                    } else if (index == null) {
+                        // The playing row keeps its artwork, so a song stays recognisable while it
+                        // plays; the bars sit over it.
+                        val thumb = track?.thumbnails?.lastOrNull()?.url ?: songEntity?.thumbnails
+                        AsyncImage(
+                            model =
+                                ImageRequest
+                                    .Builder(LocalPlatformContext.current)
+                                    .data(thumb)
+                                    .diskCachePolicy(CachePolicy.ENABLED)
+                                    .diskCacheKey(thumb)
+                                    .crossfade(true)
+                                    .build(),
+                            placeholder = rememberHolderPainter(),
+                            error = rememberHolderPainter(),
+                            contentDescription = null,
+                            contentScale = ContentScale.FillWidth,
+                            modifier =
+                                Modifier
+                                    .fillMaxSize()
+                                    .clip(SonoraShapes.Media),
+                        )
+                        if (isPlaying) {
+                            NowPlayingArtOverlay(Modifier.fillMaxSize().clip(SonoraShapes.Media))
+                        }
+                    } else {
+                        // No artwork on a numbered row, so the bars take the number's place.
+                        Crossfade(isPlaying) { playing ->
+                            if (playing) {
+                                NowPlayingIndicator()
+                            } else {
+                                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = (index + 1).toString(),
+                                        color = subtitleColor,
+                                        style = typo().titleSmall,
                                     )
                                 }
-                            }
-                        } else if (it) {
-                            NowPlayingIndicator()
-                        } else if (index == null) {
-                            val thumb = track?.thumbnails?.lastOrNull()?.url ?: songEntity?.thumbnails
-                            AsyncImage(
-                                model =
-                                    ImageRequest
-                                        .Builder(LocalPlatformContext.current)
-                                        .data(thumb)
-                                        .diskCachePolicy(CachePolicy.ENABLED)
-                                        .diskCacheKey(thumb)
-                                        .crossfade(true)
-                                        .build(),
-                                placeholder = rememberHolderPainter(),
-                                error = rememberHolderPainter(),
-                                contentDescription = null,
-                                contentScale = ContentScale.FillWidth,
-                                modifier =
-                                    Modifier
-                                        .fillMaxSize()
-                                        .clip(SonoraShapes.Media),
-                            )
-                        } else {
-                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Text(
-                                    text = (index + 1).toString(),
-                                    color = subtitleColor,
-                                    style = typo().titleSmall,
-                                )
                             }
                         }
                     }
@@ -368,7 +396,7 @@ fun SongFullWidthItems(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         AnimatedVisibility(
                             visible =
-                                if (songEntity != null || track != null) {
+                                if (showDownloadBadge && (songEntity != null || track != null)) {
                                     downloadState == DownloadState.STATE_DOWNLOADED
                                 } else {
                                     false
@@ -466,11 +494,14 @@ fun SongFullWidthItems(
                     enter = fadeIn() + expandHorizontally(),
                     exit = fadeOut() + shrinkHorizontally(),
                 ) {
+                    // No start padding: the three dots button already carries 12dp of its own
+                    // around the glyph, and the handle must stay inside the trailing 48dp that
+                    // the queue treats as its drag zone.
                     Icon(
                         SonoraIcons.DragHandle,
                         contentDescription = null,
                         tint = contentColor,
-                        modifier = Modifier.padding(horizontal = 8.dp),
+                        modifier = Modifier.padding(end = 8.dp),
                     )
                 }
             }
@@ -581,6 +612,8 @@ fun PlaylistFullWidthItems(
     rightView: @Composable (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     forceDark: Boolean = LocalForceDarkText.current,
+    // See SongFullWidthItems: the fixed slot for a list that mixes row types.
+    thumbnailSlot: ThumbnailShape? = null,
 ) {
     val contentColor = if (forceDark) Color.White else MaterialTheme.colorScheme.onSurface
     val subtitleColor = if (forceDark) Color(0xC4FFFFFF) else MaterialTheme.colorScheme.onSurfaceVariant
@@ -656,26 +689,30 @@ fun PlaylistFullWidthItems(
                 .fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Spacer(modifier = Modifier.width(8.dp))
-            Box(modifier = Modifier.size(48.dp)) {
-                AsyncImage(
-                    model =
-                        ImageRequest
-                            .Builder(LocalPlatformContext.current)
-                            .data(thumb)
-                            .diskCachePolicy(CachePolicy.ENABLED)
-                            .diskCacheKey(thumb)
-                            .crossfade(true)
-                            .build(),
-                    placeholder = rememberHolderPainter(),
-                    error = rememberHolderPainter(),
-                    contentDescription = null,
-                    contentScale = ContentScale.FillWidth,
-                    modifier =
-                        Modifier
-                            .fillMaxSize()
-                            .clip(SonoraShapes.Media),
-                )
+            if (thumbnailSlot != null) {
+                ThumbnailSlot(url = thumb, shape = thumbnailSlot)
+            } else {
+                Spacer(modifier = Modifier.width(8.dp))
+                Box(modifier = Modifier.size(48.dp)) {
+                    AsyncImage(
+                        model =
+                            ImageRequest
+                                .Builder(LocalPlatformContext.current)
+                                .data(thumb)
+                                .diskCachePolicy(CachePolicy.ENABLED)
+                                .diskCacheKey(thumb)
+                                .crossfade(true)
+                                .build(),
+                        placeholder = rememberHolderPainter(),
+                        error = rememberHolderPainter(),
+                        contentDescription = null,
+                        contentScale = ContentScale.FillWidth,
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .clip(SonoraShapes.Media),
+                    )
+                }
             }
             Column(
                 Modifier
@@ -748,6 +785,8 @@ fun ArtistFullWidthItems(
     rightView: @Composable (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     forceDark: Boolean = LocalForceDarkText.current,
+    // True puts the portrait in the fixed slot, for a list that mixes row types.
+    useThumbnailSlot: Boolean = false,
 ) {
     val contentColor = if (forceDark) Color.White else MaterialTheme.colorScheme.onSurface
     val subtitleColor = if (forceDark) Color(0xC4FFFFFF) else MaterialTheme.colorScheme.onSurfaceVariant
@@ -769,26 +808,30 @@ fun ArtistFullWidthItems(
                 .fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Spacer(modifier = Modifier.width(8.dp))
-            Box(modifier = Modifier.size(48.dp)) {
-                AsyncImage(
-                    model =
-                        ImageRequest
-                            .Builder(LocalPlatformContext.current)
-                            .data(thumbnails)
-                            .diskCachePolicy(CachePolicy.ENABLED)
-                            .diskCacheKey(thumbnails)
-                            .crossfade(true)
-                            .build(),
-                    placeholder = rememberHolderPainter(),
-                    error = rememberHolderPainter(),
-                    contentDescription = null,
-                    contentScale = ContentScale.FillHeight,
-                    modifier =
-                        Modifier
-                            .fillMaxSize()
-                            .clip(CircleShape),
-                )
+            if (useThumbnailSlot) {
+                ThumbnailSlot(url = thumbnails, shape = ThumbnailShape.Circle)
+            } else {
+                Spacer(modifier = Modifier.width(8.dp))
+                Box(modifier = Modifier.size(48.dp)) {
+                    AsyncImage(
+                        model =
+                            ImageRequest
+                                .Builder(LocalPlatformContext.current)
+                                .data(thumbnails)
+                                .diskCachePolicy(CachePolicy.ENABLED)
+                                .diskCacheKey(thumbnails)
+                                .crossfade(true)
+                                .build(),
+                        placeholder = rememberHolderPainter(),
+                        error = rememberHolderPainter(),
+                        contentDescription = null,
+                        contentScale = ContentScale.FillHeight,
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .clip(CircleShape),
+                    )
+                }
             }
             Column(
                 Modifier
