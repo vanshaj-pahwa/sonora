@@ -20,6 +20,7 @@ import app.vanshajpahwa.domain.manager.DataStoreManager
 import app.vanshajpahwa.logger.Logger
 import app.vanshajpahwa.sonora.di.viewModelModule
 import app.vanshajpahwa.sonora.service.backup.AutoBackupScheduler
+import app.vanshajpahwa.sonora.ui.widget.WidgetUpdater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -63,6 +64,9 @@ class SonoraApplication :
 
         // initialize WorkManager
         WorkManager.initialize(this, workConfig)
+
+        // Keeps the home screen widgets on the current song while no widget composition is running.
+        WidgetUpdater.start(this)
 
         // Initialize and start AutoBackupScheduler
         autoBackupScheduler = AutoBackupScheduler(this, dataStoreManager)

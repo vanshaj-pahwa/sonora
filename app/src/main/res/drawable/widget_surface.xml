@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The body of the 4x2 and 4x4 widgets. White, so the widget tints it from the cover at the call
+  site. A tint replaces the colour and keeps this alpha, which is why the glass variant is a
+  second file and not a translucent tint on this one.
+-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <corners android:radius="24dp" />
+    <solid android:color="#FFFFFFFF" />
+</shape>

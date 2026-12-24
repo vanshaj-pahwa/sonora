@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Elapsed time on the 4x4 widget. A Chronometer counts on its own, without a widget update. -->
+<Chronometer xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_elapsed"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:textColor="#B3FFFFFF"
+    android:textSize="12sp" />

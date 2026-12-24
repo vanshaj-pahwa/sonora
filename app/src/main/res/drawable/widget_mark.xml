@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The five bars of ic_launcher_foreground without the launcher's safe zone around them, so the
+  mark lines up with the text beside it. Keep the bars in sync with that file.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="52"
+    android:viewportHeight="52">
+    <group
+        android:translateX="-28"
+        android:translateY="-28">
+        <path
+            android:pathData="M32,46.7 L32,61.3"
+            android:strokeColor="#00A4FF"
+            android:strokeWidth="7"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M43,40 L43,68"
+            android:strokeColor="#00A4FF"
+            android:strokeWidth="7"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M54,36 L54,72"
+            android:strokeColor="#00A4FF"
+            android:strokeWidth="7"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M65,40 L65,68"
+            android:strokeColor="#00A4FF"
+            android:strokeWidth="7"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M76,46.7 L76,61.3"
+            android:strokeColor="#00A4FF"
+            android:strokeWidth="7"
+            android:strokeLineCap="round" />
+    </group>
+</vector>
