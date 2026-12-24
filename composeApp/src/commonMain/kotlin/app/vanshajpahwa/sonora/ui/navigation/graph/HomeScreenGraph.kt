@@ -13,6 +13,7 @@ import app.vanshajpahwa.sonora.ui.navigation.destination.home.LocalFilesDestinat
 import app.vanshajpahwa.sonora.ui.navigation.destination.home.MoodDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.home.NotificationDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.home.RecentlySongsDestination
+import app.vanshajpahwa.sonora.ui.navigation.destination.home.SettingsCategoryDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.home.SettingsDestination
 import app.vanshajpahwa.sonora.ui.screen.home.ChartsScreen
 import app.vanshajpahwa.sonora.ui.screen.home.LocalFilesScreen
@@ -21,6 +22,7 @@ import app.vanshajpahwa.sonora.ui.screen.home.MoodScreen
 import app.vanshajpahwa.sonora.ui.screen.home.NotificationScreen
 import app.vanshajpahwa.sonora.ui.screen.home.RecentlySongsScreen
 import app.vanshajpahwa.sonora.ui.screen.home.SettingScreen
+import app.vanshajpahwa.sonora.ui.screen.home.SettingsCategory
 import app.vanshajpahwa.sonora.ui.screen.home.analytics.AnalyticsScreen
 import app.vanshajpahwa.sonora.ui.screen.other.CreditScreen
 
@@ -68,6 +70,13 @@ fun NavGraphBuilder.homeScreenGraph(
         SettingScreen(
             navController = navController,
             innerPadding = innerPadding,
+        )
+    }
+    composable<SettingsCategoryDestination> { entry ->
+        SettingScreen(
+            navController = navController,
+            innerPadding = innerPadding,
+            category = SettingsCategory.fromId(entry.toRoute<SettingsCategoryDestination>().category),
         )
     }
     composable<AnalyticsDestination> {
