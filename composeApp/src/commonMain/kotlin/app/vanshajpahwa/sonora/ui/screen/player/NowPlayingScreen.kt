@@ -137,6 +137,7 @@ import app.vanshajpahwa.sonora.Platform
 import app.vanshajpahwa.sonora.expect.toggleMiniPlayer
 import app.vanshajpahwa.sonora.expect.ui.MediaPlayerView
 import app.vanshajpahwa.sonora.expect.ui.MediaPlayerViewWithSubtitle
+import app.vanshajpahwa.sonora.expect.ui.isLiquidGlassSupported
 import app.vanshajpahwa.sonora.expect.ui.layerBackdrop
 import app.vanshajpahwa.sonora.expect.ui.rememberBackdrop
 import app.vanshajpahwa.sonora.expect.ui.toImageBitmap
@@ -177,7 +178,6 @@ import app.vanshajpahwa.sonora.ui.component.PlayPauseButton
 import app.vanshajpahwa.sonora.ui.component.PlayerControlLayout
 import app.vanshajpahwa.sonora.ui.component.QueueBottomSheet
 import app.vanshajpahwa.sonora.ui.component.VoteLyricsDialog
-import app.vanshajpahwa.sonora.ui.component.liquidGlass
 import app.vanshajpahwa.sonora.ui.component.rememberHolderPainter
 import app.vanshajpahwa.sonora.ui.icon.Fullscreen
 import app.vanshajpahwa.sonora.ui.icon.Info
@@ -237,7 +237,7 @@ private const val MAX_ARTWORK_GAP_DP = 28
 
 // The same cap on the liquid-glass layout, which retunes the vertical rhythm: at 28 the title read
 // as stranded well below the art while the waveform and transport below it were packed together, and
-// the glass capsule sharpened that by giving the transport a visible edge. The 8dp taken back here
+// the glass discs sharpen that by giving the transport a visible edge. The 8dp taken back here
 // is handed to the spacers under the title. The default layout keeps 28 and is not touched.
 private const val MAX_ARTWORK_GAP_GLASS_DP = 20
 
@@ -345,7 +345,10 @@ fun NowPlayingScreenContent(
     // way) and the JVM `liquidGlass` is a no-op clip, so the platform check keeps Desktop off the
     // whole code path rather than relying on that fallback.
     val liquidGlassSetting by sharedViewModel.getEnableLiquidGlass().collectAsStateWithLifecycle(DataStoreManager.FALSE)
-    val useGlass = liquidGlassSetting == DataStoreManager.TRUE && getPlatform() == Platform.Android
+    val useGlass =
+        liquidGlassSetting == DataStoreManager.TRUE &&
+            getPlatform() == Platform.Android &&
+            isLiquidGlassSupported()
 
     // Backdrop the glass surfaces refract.
     //
@@ -1431,8 +1434,8 @@ fun NowPlayingScreenContent(
                         // nothing, so its size only ever read as a touch target.
                         //
                         // The 16.dp is on top of the 4.dp the top bar already puts in front of this
-                        // slot, landing the disc on the same 20.dp gutter as the title, the waveform
-                        // and the control capsule. Without it the disc sat 4.dp off the screen edge
+                        // slot, landing the disc on the same 20.dp gutter as the title and the
+                        // waveform. Without it the disc sat 4.dp off the screen edge
                         // and was the only thing on the screen that did.
                         if (useGlass) {
                             LiquidGlassIconButton(
@@ -1720,7 +1723,11 @@ fun NowPlayingScreenContent(
                                             sharedViewModel.onUIEvent(UIEvent.ToggleLike)
                                         }
                                         Spacer(modifier = Modifier.size(8.dp))
-                                        OutputDeviceButton(size = 24, box = 32)
+                                        OutputDeviceButton(
+                                            size = 24,
+                                            box = 32,
+                                            backdrop = playerBackdrop.takeIf { useGlass },
+                                        )
                                     }
                                     // The current lyric line, under the artist. The row keeps its height
                                     // for as long as the track has synced lyrics, so the seek bar below
@@ -1853,9 +1860,8 @@ fun NowPlayingScreenContent(
                                             )
                                         }
 
-                                        // 18 rather than 5 on the glass layout: the waveform and the
-                                        // transport row were effectively touching, which the capsule
-                                        // made obvious by giving the transport a visible edge.
+                                        // 18 rather than 5 on the glass layout: the glass discs have a
+                                        // visible edge, and at 5 they crowd the seek bar above them.
                                         Spacer(
                                             modifier =
                                                 Modifier
@@ -1864,36 +1870,14 @@ fun NowPlayingScreenContent(
                                         )
                                         // Control Button Layout
                                         //
-                                        // interactive = false on purpose. The press response scales
-                                        // the surface by 1.12 and blooms a glow under the finger,
-                                        // which suits a single button; on a capsule this wide it
-                                        // lurches, and it would fire on all five transport taps.
-                                        // The buttons keep their own feedback either way, since the
-                                        // glass gesture never consumes events.
-                                        if (useGlass) {
-                                            Box(
-                                                modifier =
-                                                    Modifier
-                                                        .padding(horizontal = 16.dp)
-                                                        .fillMaxWidth()
-                                                        .liquidGlass(
-                                                            backdrop = playerBackdrop,
-                                                            shape = SonoraShapes.Container,
-                                                            interactive = false,
-                                                        ),
-                                            ) {
-                                                PlayerControlLayout(
-                                                    controllerState,
-                                                ) {
-                                                    sharedViewModel.onUIEvent(it)
-                                                }
-                                            }
-                                        } else {
-                                            PlayerControlLayout(
-                                                controllerState,
-                                            ) {
-                                                sharedViewModel.onUIEvent(it)
-                                            }
+                                        // No surface around the row. With glass on, previous and next
+                                        // are glass discs and play stays the solid white button, the
+                                        // one filled control on the screen.
+                                        PlayerControlLayout(
+                                            controllerState,
+                                            backdrop = playerBackdrop.takeIf { useGlass },
+                                        ) {
+                                            sharedViewModel.onUIEvent(it)
                                         }
                                     } else {
                                         Spacer(Modifier.height(16.dp))

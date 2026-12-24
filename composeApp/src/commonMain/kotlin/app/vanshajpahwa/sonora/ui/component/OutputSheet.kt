@@ -24,8 +24,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -166,10 +164,10 @@ fun OutputSheet(
         scrimColor = Color.Black.copy(alpha = .5f),
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
     ) {
-        Card(
+        GlassSheetCard(
             modifier = Modifier.fillMaxWidth().wrapContentHeight(),
             shape = SonoraShapes.SheetTop,
-            colors = CardDefaults.cardColors().copy(containerColor = colors.container),
+            solidColor = colors.container,
         ) {
             Column(
                 modifier =

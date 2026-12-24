@@ -1,5 +1,6 @@
 package app.vanshajpahwa.sonora.ui.component
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
@@ -117,6 +119,12 @@ fun NewPlaylistSheet(
             NewPlaylistSource.Queue -> sources.queueCount
             NewPlaylistSource.LikedSongs -> sources.likedCount
         }
+    val sourceCovers =
+        when (source) {
+            NewPlaylistSource.Empty -> emptyList<String>()
+            NewPlaylistSource.Queue -> sources.queueCovers
+            NewPlaylistSource.LikedSongs -> sources.likedCovers
+        }
     val canCreate = name.isNotBlank()
 
     val hide: () -> Unit = {
@@ -148,13 +156,13 @@ fun NewPlaylistSheet(
         dragHandle = null,
         scrimColor = Color.Black.copy(alpha = .5f),
     ) {
-        Card(
+        GlassSheetCard(
             modifier =
                 Modifier
                     .fillMaxWidth()
                     .wrapContentHeight(),
             shape = SonoraShapes.SheetTop,
-            colors = CardDefaults.cardColors().copy(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+            solidColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
             Column(modifier = Modifier.navigationBarsPadding().imePadding()) {
                 Spacer(modifier = Modifier.height(10.dp))
@@ -180,7 +188,7 @@ fun NewPlaylistSheet(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    NewPlaylistCoverPreview(name = name.trim())
+                    NewPlaylistCoverPreview(name = name.trim(), covers = sourceCovers)
                     Spacer(modifier = Modifier.width(14.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
@@ -336,36 +344,58 @@ fun NewPlaylistSheet(
     }
 }
 
-/** A flat colour taken from the name with its first letter, or a neutral tile before any is typed. */
+/**
+ * The artwork the playlist starts with: the covers of the songs it will hold, drawn as the library
+ * draws them. With none it is a flat colour taken from the name with its first letter, or a neutral
+ * tile before any is typed.
+ */
 @Composable
-private fun NewPlaylistCoverPreview(name: String) {
+private fun NewPlaylistCoverPreview(
+    name: String,
+    covers: List<String>,
+) {
     val background =
         if (name.isEmpty()) {
             MaterialTheme.colorScheme.surfaceContainerHighest
         } else {
             playlistTitleGradient(name).first()
         }
-    Box(
+    Crossfade(
+        targetState = covers,
         modifier =
             Modifier
                 .size(72.dp)
-                .clip(SonoraShapes.Container)
-                .background(background),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (name.isEmpty()) {
-            Icon(
-                imageVector = SonoraIcons.QueueMusic,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(28.dp),
+                .clip(SonoraShapes.Container),
+    ) { shown ->
+        if (shown.isNotEmpty()) {
+            PlaylistCollageArtwork(
+                customCover = null,
+                covers = shown,
+                modifier = Modifier.fillMaxSize(),
             )
         } else {
-            Text(
-                text = name.take(1).uppercase(),
-                style = typo().titleLarge,
-                color = Color.White,
-            )
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .background(background),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (name.isEmpty()) {
+                    Icon(
+                        imageVector = SonoraIcons.QueueMusic,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(28.dp),
+                    )
+                } else {
+                    Text(
+                        text = name.take(1).uppercase(),
+                        style = typo().titleLarge,
+                        color = Color.White,
+                    )
+                }
+            }
         }
     }
 }
@@ -408,7 +438,8 @@ private fun StartWithCard(
                 )
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy((-8).dp)) {
-                    covers.forEach { url ->
+                    // Three fit beside the check mark, however many the source carries.
+                    covers.take(3).forEach { url ->
                         AsyncImage(
                             model = url,
                             contentDescription = null,

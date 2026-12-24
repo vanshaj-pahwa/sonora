@@ -377,7 +377,9 @@ fun MiniPlayer(
                 modifier
                     .then(
                         if (isLiquidGlassEnabled == DataStoreManager.TRUE) {
-                            Modifier.liquidGlass(backdrop, layer, luminanceAnimation.value, SonoraShapes.Container)
+                            // The capsule of the glass nav bar it floats above, and the shape the
+                            // card already clips its content to in this mode.
+                            Modifier.liquidGlass(backdrop, layer, luminanceAnimation.value, SonoraShapes.Capsule)
                         } else {
                             Modifier
                         },

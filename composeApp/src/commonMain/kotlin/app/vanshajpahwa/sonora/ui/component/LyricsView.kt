@@ -81,6 +81,7 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.TextUnit
@@ -107,6 +108,7 @@ import app.vanshajpahwa.sonora.ui.icon.QueueMusic
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.ArtistDestination
 import app.vanshajpahwa.sonora.ui.theme.typo
+import app.vanshajpahwa.sonora.viewModel.LyricsProvider
 import app.vanshajpahwa.sonora.viewModel.NowPlayingScreenData
 import app.vanshajpahwa.sonora.viewModel.SharedViewModel
 import app.vanshajpahwa.sonora.viewModel.UIEvent
@@ -118,6 +120,12 @@ import org.jetbrains.compose.resources.stringResource
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.close
 import app.vanshajpahwa.sonora.resources.crossfading
+import app.vanshajpahwa.sonora.resources.lyrics_provider_betterlyrics
+import app.vanshajpahwa.sonora.resources.lyrics_provider_lrc
+import app.vanshajpahwa.sonora.resources.lyrics_provider_sonora
+import app.vanshajpahwa.sonora.resources.lyrics_provider_youtube
+import app.vanshajpahwa.sonora.resources.offline_mode
+import app.vanshajpahwa.sonora.resources.spotify_lyrics_provider
 import app.vanshajpahwa.sonora.resources.unavailable
 import kotlin.math.PI
 import kotlin.math.abs
@@ -1215,6 +1223,31 @@ fun FullscreenLyricsSheet(
                                         },
                                     ) {
                                         Icon(imageVector = SonoraIcons.Info, tint = Color.White, contentDescription = "")
+                                    }
+                                    val lyricsSource =
+                                        when (screenDataState.lyricsData?.lyricsProvider) {
+                                            LyricsProvider.SONORA -> stringResource(Res.string.lyrics_provider_sonora)
+                                            LyricsProvider.LRCLIB -> stringResource(Res.string.lyrics_provider_lrc)
+                                            LyricsProvider.YOUTUBE -> stringResource(Res.string.lyrics_provider_youtube)
+                                            LyricsProvider.SPOTIFY -> stringResource(Res.string.spotify_lyrics_provider)
+                                            LyricsProvider.OFFLINE -> stringResource(Res.string.offline_mode)
+                                            LyricsProvider.BETTER_LYRICS -> stringResource(Res.string.lyrics_provider_betterlyrics)
+                                            else -> ""
+                                        }
+                                    if (lyricsSource.isNotEmpty()) {
+                                        // Padded clear of the button at each end, so a long name
+                                        // ends in an ellipsis between them.
+                                        Text(
+                                            text = lyricsSource,
+                                            style = typo().bodySmall,
+                                            color = Color.White.copy(alpha = 0.7f),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier =
+                                                Modifier
+                                                    .align(Alignment.CenterStart)
+                                                    .padding(start = 32.dp, end = 40.dp),
+                                        )
                                     }
                                     Row(
                                         Modifier.align(Alignment.CenterEnd),

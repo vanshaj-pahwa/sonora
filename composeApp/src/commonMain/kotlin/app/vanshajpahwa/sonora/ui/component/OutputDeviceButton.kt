@@ -34,6 +34,7 @@ import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import app.vanshajpahwa.sonora.ui.theme.typo
 import org.jetbrains.compose.resources.stringResource
 import app.vanshajpahwa.sonora.expect.OutputKind
+import app.vanshajpahwa.sonora.expect.ui.PlatformBackdrop
 import app.vanshajpahwa.sonora.expect.rememberOutputDevice
 
 /**
@@ -48,6 +49,10 @@ import app.vanshajpahwa.sonora.expect.rememberOutputDevice
  *
  * Always accented. It is the one control in the row reporting a fact rather than offering an action,
  * and the accent is what separates the two at a glance.
+ *
+ * [backdrop] draws the named capsule as glass in place of the accent fill. Pass it only while
+ * liquid glass is on and supported, from a source this button is not inside of. The bare phone
+ * speaker icon has no surface, so it is the same either way.
  */
 @Composable
 fun OutputDeviceButton(
@@ -56,6 +61,7 @@ fun OutputDeviceButton(
     // Matches the footprint of whatever sits beside it. Equal gaps come from equal boxes, not from
     // equal spacers: a narrower box with the same spacer either side reads as a wider gap.
     box: Int = 30,
+    backdrop: PlatformBackdrop? = null,
 ) {
     val device = rememberOutputDevice()
     var showSheet by remember { mutableStateOf(false) }
@@ -68,13 +74,22 @@ fun OutputDeviceButton(
         }
     val label = stringResource(Res.string.playing_on_device, name ?: stringResource(Res.string.this_phone))
     val accent = MaterialTheme.colorScheme.primary
+    // interactive = false: the sheet this opens is the response to a tap, and the press animation
+    // would scale the capsule into the heart beside it.
+    val surface =
+        when {
+            name == null -> Modifier
+            backdrop != null -> Modifier.liquidGlass(backdrop, SonoraShapes.Capsule, interactive = false)
+            else -> Modifier.clip(SonoraShapes.Capsule).background(accent.copy(alpha = 0.14f))
+        }
     Row(
         modifier =
             modifier
                 .height(box.dp)
                 .widthIn(min = box.dp)
+                .then(surface)
+                // Clipped after the surface as well, so the ripple stays inside the capsule.
                 .clip(SonoraShapes.Capsule)
-                .then(if (name != null) Modifier.background(accent.copy(alpha = 0.14f)) else Modifier)
                 .clickable(onClickLabel = stringResource(Res.string.change_output), role = Role.Button) { showSheet = true }
                 .clearAndSetSemantics { contentDescription = label }
                 .padding(horizontal = if (name != null) 10.dp else 0.dp),

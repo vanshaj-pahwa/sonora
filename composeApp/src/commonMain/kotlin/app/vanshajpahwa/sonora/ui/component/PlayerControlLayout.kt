@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import app.vanshajpahwa.domain.mediaservice.handler.ControlState
 import app.vanshajpahwa.domain.mediaservice.handler.RepeatState
+import app.vanshajpahwa.sonora.expect.ui.PlatformBackdrop
 import app.vanshajpahwa.sonora.ui.icon.PauseCircle
 import app.vanshajpahwa.sonora.ui.icon.PlayCircle
 import app.vanshajpahwa.sonora.ui.icon.Repeat
@@ -32,13 +33,28 @@ import app.vanshajpahwa.sonora.ui.icon.SkipPrevious
 import app.vanshajpahwa.sonora.ui.theme.seed
 import app.vanshajpahwa.sonora.viewModel.UIEvent
 
+/**
+ * The transport row: shuffle, previous, play or pause, next, repeat.
+ *
+ * @param backdrop when not null, previous and next are drawn as glass circles sampling it. The
+ * caller passes it only while liquid glass is on and supported, and this row must sit beside the
+ * backdrop's source, never inside it. Null draws the row with no surface behind any button.
+ */
 @Composable
 fun PlayerControlLayout(
     controllerState: ControlState,
     isSmallSize: Boolean = false,
     contentColor: Color = Color.White,
+    backdrop: PlatformBackdrop? = null,
     onUIEvent: (UIEvent) -> Unit,
 ) {
+    // The glass takes the touch target's own circle, so turning it on moves nothing in the row.
+    val skipSurface =
+        if (backdrop != null) {
+            Modifier.liquidGlass(backdrop, CircleShape)
+        } else {
+            Modifier.background(Color.Transparent)
+        }
     val height = if (isSmallSize) 56.dp else 96.dp
     // Each pair is (drawn icon size, touch target size).
     //
@@ -102,9 +118,9 @@ fun PlayerControlLayout(
             Box(
                 modifier =
                     Modifier
-                        .background(Color.Transparent)
                         .size(mediumIcon.second)
                         .aspectRatio(1f)
+                        .then(skipSurface)
                         .clip(
                             CircleShape,
                         )
@@ -161,9 +177,9 @@ fun PlayerControlLayout(
             Box(
                 modifier =
                     Modifier
-                        .background(Color.Transparent)
                         .size(mediumIcon.second)
                         .aspectRatio(1f)
+                        .then(skipSurface)
                         .clip(
                             CircleShape,
                         )

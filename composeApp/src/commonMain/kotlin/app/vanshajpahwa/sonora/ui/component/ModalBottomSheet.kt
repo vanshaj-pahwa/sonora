@@ -117,9 +117,11 @@ import app.vanshajpahwa.sonora.ui.screen.MiniPlayer
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -1021,11 +1023,15 @@ private fun queueMoveFor(
     return if (to == from || to < 0) null else Pair(from, to)
 }
 
-/** A heading over one part of the queue list. [trailing] carries the switch on the radio row. */
+/**
+ * A heading over one part of the queue list. [trailing] carries the switch on the radio row.
+ * [filled] is false on the glass sheet, where a heading has no fill of its own.
+ */
 @Composable
 private fun QueueSectionHeader(
     title: String?,
     subtitle: String? = null,
+    filled: Boolean = true,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val colors = rememberSurfaceDarkColors()
@@ -1033,7 +1039,7 @@ private fun QueueSectionHeader(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .background(colors.container)
+                .then(if (filled) Modifier.background(colors.container) else Modifier)
                 .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1085,6 +1091,9 @@ private fun QueueCapsule(
     }
 }
 
+/** Room left above the glass queue sheet, under the status bar: a top bar and a little air. */
+private val QueueGlassTopGap = 80.dp
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalCoroutinesApi::class, ExperimentalCoroutinesApi::class, ExperimentalFoundationApi::class)
 @Composable
 fun QueueBottomSheet(
@@ -1118,6 +1127,9 @@ fun QueueBottomSheet(
     // The sheet is its own window, so the player's glass cannot sample the app's backdrop. It samples
     // the queue list over the sheet's surface colour instead, which is what blurs the rows under it.
     val queueBackdrop = rememberBackdrop(rememberSurfaceDarkColors().container)
+    // With the glass theme on the queue is a glass sheet under the header of the screen it opened
+    // from: no bar of its own, no fill behind its rows, and no mini player floating over them.
+    val glassTheme = rememberGlassTheme(sharedViewModel)
     val queue by remember {
         derivedStateOf {
             queueData?.data?.listTracks ?: emptyList()
@@ -1299,86 +1311,119 @@ fun QueueBottomSheet(
         onDismissRequest = {
             onDismiss()
         },
-        containerColor = rememberSurfaceDarkColors().container,
+        containerColor = if (glassTheme) Color.Transparent else rememberSurfaceDarkColors().container,
         contentColor = Color.Transparent,
         dragHandle = {},
         scrimColor = Color.Black.copy(alpha = .5f),
         sheetState = sheetState,
-        modifier = Modifier.fillMaxHeight(),
+        modifier =
+            Modifier
+                .fillMaxHeight()
+                .then(
+                    if (glassTheme) {
+                        // The glass sheet stops short of the top, so the header of the screen
+                        // underneath stays in view above it. The padding is outside the sheet, so
+                        // a tap there lands on the scrim and closes the queue.
+                        Modifier.padding(
+                            top = with(localDensity) { windowInsets.getTop(localDensity).toDp() } + QueueGlassTopGap,
+                        )
+                    } else {
+                        Modifier
+                    },
+                ),
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         shape = RectangleShape,
     ) {
-        Card(
+        GlassSheetCard(
             modifier =
                 Modifier
                     .fillMaxWidth()
                     .fillMaxHeight(),
-            shape = RectangleShape,
-            colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().container),
+            shape = if (glassTheme) SonoraShapes.SheetTop else RectangleShape,
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
             Column(
                 modifier =
-                    Modifier.layerBackdrop(queueBackdrop).padding(
-                        top =
-                            with(localDensity) {
-                                windowInsets.getTop(localDensity).toDp()
-                            },
-                    ),
-            ) {
-                TopAppBar(
-                    windowInsets = WindowInsets(0, 0, 0, 0),
-                    colors =
-                        TopAppBarDefaults.topAppBarColors().copy(
-                            containerColor = Color.Transparent,
-                        ),
-                    title = {
-                        // Left aligned, eyebrow over title, the shape every other header in the app
-                        // uses. Centred text with the source beneath it read as a dialog rather than
-                        // as a screen.
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            Text(
-                                text = stringResource(Res.string.player_playing_from),
-                                style = typo().bodySmall,
-                                color = rememberSurfaceDarkColors().content.copy(alpha = 0.6f),
-                                maxLines = 1,
-                            )
-                            Text(
-                                text = screenDataState.playlistName,
-                                style = typo().titleMedium,
-                                color = rememberSurfaceDarkColors().content,
-                                maxLines = 1,
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .wrapContentHeight(align = Alignment.CenterVertically)
-                                        .titleMarquee(
-                                            iterations = Int.MAX_VALUE,
-                                            animationMode = MarqueeAnimationMode.Immediately,
-                                        ).focusable(),
-                            )
-                        }
-                    },
-                    navigationIcon = {
-                        IconButton(onClick = {
-                            coroutineScope.launch {
-                                sheetState.hide()
-                                onDismiss()
-                            }
-                        }) {
-                            Icon(
-                                imageVector = SonoraIcons.KeyboardArrowDown,
-                                contentDescription = "",
-                                tint = rememberSurfaceDarkColors().content,
-                            )
-                        }
-                    },
-                    actions = {
-                        Box(
-                            modifier = Modifier.size(32.dp),
+                    if (glassTheme) {
+                        // No backdrop source: its only reader is the mini player, which the glass
+                        // sheet does not show.
+                        Modifier
+                    } else {
+                        Modifier.layerBackdrop(queueBackdrop).padding(
+                            top =
+                                with(localDensity) {
+                                    windowInsets.getTop(localDensity).toDp()
+                                },
                         )
                     },
-                )
+            ) {
+                if (glassTheme) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Box(
+                        modifier =
+                            Modifier
+                                .align(Alignment.CenterHorizontally)
+                                .width(60.dp)
+                                .height(4.dp)
+                                .clip(SonoraShapes.Capsule)
+                                .background(rememberSurfaceDarkColors().handle),
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                } else {
+                    TopAppBar(
+                        windowInsets = WindowInsets(0, 0, 0, 0),
+                        colors =
+                            TopAppBarDefaults.topAppBarColors().copy(
+                                containerColor = Color.Transparent,
+                            ),
+                        title = {
+                            // Left aligned, eyebrow over title, the shape every other header in the
+                            // app uses. Centred text with the source beneath it read as a dialog
+                            // rather than as a screen.
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Text(
+                                    text = stringResource(Res.string.player_playing_from),
+                                    style = typo().bodySmall,
+                                    color = rememberSurfaceDarkColors().content.copy(alpha = 0.6f),
+                                    maxLines = 1,
+                                )
+                                Text(
+                                    text = screenDataState.playlistName,
+                                    style = typo().titleMedium,
+                                    color = rememberSurfaceDarkColors().content,
+                                    maxLines = 1,
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .wrapContentHeight(align = Alignment.CenterVertically)
+                                            .titleMarquee(
+                                                iterations = Int.MAX_VALUE,
+                                                animationMode = MarqueeAnimationMode.Immediately,
+                                            ).focusable(),
+                                )
+                            }
+                        },
+                        navigationIcon = {
+                            IconButton(onClick = {
+                                coroutineScope.launch {
+                                    sheetState.hide()
+                                    onDismiss()
+                                }
+                            }) {
+                                Icon(
+                                    imageVector = SonoraIcons.KeyboardArrowDown,
+                                    contentDescription = "",
+                                    tint = rememberSurfaceDarkColors().content,
+                                )
+                            }
+                        },
+                        actions = {
+                            Box(
+                                modifier = Modifier.size(32.dp),
+                            )
+                        },
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(12.dp))
                 Row(
@@ -1505,9 +1550,15 @@ fun QueueBottomSheet(
                     ) { rowIndex, trackIndex ->
                         val track = queue.getOrNull(trackIndex)
                         if (trackIndex == QUEUE_ROW_NOW_PLAYING) {
-                            QueueSectionHeader(title = stringResource(Res.string.queue_section_now_playing))
+                            QueueSectionHeader(
+                                title = stringResource(Res.string.queue_section_now_playing),
+                                filled = !glassTheme,
+                            )
                         } else if (trackIndex == QUEUE_ROW_NEXT_IN_QUEUE) {
-                            QueueSectionHeader(title = stringResource(Res.string.queue_next_in_queue))
+                            QueueSectionHeader(
+                                title = stringResource(Res.string.queue_next_in_queue),
+                                filled = !glassTheme,
+                            )
                         } else if (trackIndex == QUEUE_ROW_RADIO) {
                             QueueSectionHeader(
                                 title =
@@ -1517,6 +1568,7 @@ fun QueueBottomSheet(
                                         null
                                     },
                                 subtitle = stringResource(Res.string.endless_queue),
+                                filled = !glassTheme,
                             ) {
                                 Switch(
                                     checked = endlessQueueEnable,
@@ -1532,8 +1584,9 @@ fun QueueBottomSheet(
                                 dragDropState = dragDropState,
                                 index = rowIndex,
                                 modifier = Modifier,
-                            ) { _ ->
+                            ) { isDragging ->
                                 val isCurrent = trackIndex == currentIndex
+                                val rowFill = rememberSurfaceDarkColors().container
                                 val dismissState =
                                     rememberSwipeToDismissBoxState(
                                         confirmValueChange = { value ->
@@ -1562,7 +1615,25 @@ fun QueueBottomSheet(
                                             modifier =
                                                 Modifier
                                                     .fillMaxSize()
-                                                    .background(MaterialTheme.colorScheme.errorContainer)
+                                                    .then(
+                                                        if (glassTheme) {
+                                                            // A row on the glass sheet has no fill
+                                                            // to cover this, so it is drawn only
+                                                            // while the row is being swiped.
+                                                            Modifier.graphicsLayer {
+                                                                alpha =
+                                                                    if (dismissState.dismissDirection ==
+                                                                        SwipeToDismissBoxValue.EndToStart
+                                                                    ) {
+                                                                        1f
+                                                                    } else {
+                                                                        0f
+                                                                    }
+                                                            }
+                                                        } else {
+                                                            Modifier
+                                                        },
+                                                    ).background(MaterialTheme.colorScheme.errorContainer)
                                                     .padding(horizontal = 24.dp),
                                             contentAlignment = Alignment.CenterEnd,
                                         ) {
@@ -1574,15 +1645,42 @@ fun QueueBottomSheet(
                                         }
                                     },
                                 ) {
+                                    // A video's artwork is wider than it is tall, or is one of
+                                    // YouTube's 16:9 frame files; a song's is square.
+                                    val art = track.thumbnails?.lastOrNull()
+                                    val isVideoArt =
+                                        art != null &&
+                                            (
+                                                art.width > art.height ||
+                                                    art.url.contains("hq720") ||
+                                                    art.url.contains("maxresdefault")
+                                            )
                                     SongFullWidthItems(
                                         track = track,
                                         isPlaying = isCurrent,
                                         showDuration = true,
                                         shouldShowDragHandle = true,
+                                        thumbnailSlot = if (isVideoArt) ThumbnailShape.Video else ThumbnailShape.Square,
                                         modifier =
                                             Modifier
                                                 .fillMaxWidth()
-                                                .background(rememberSurfaceDarkColors().container),
+                                                .then(
+                                                    if (glassTheme) {
+                                                        // Plain on the glass sheet. A row that is
+                                                        // lifted or swiped takes the fill back, to
+                                                        // cover the rows and the delete colour it
+                                                        // passes over.
+                                                        Modifier.drawBehind {
+                                                            if (isDragging ||
+                                                                dismissState.dismissDirection == SwipeToDismissBoxValue.EndToStart
+                                                            ) {
+                                                                drawRect(rowFill)
+                                                            }
+                                                        }
+                                                    } else {
+                                                        Modifier.background(rowFill)
+                                                    },
+                                                ),
                                         onClickListener = { videoId ->
                                             if (videoId == track.videoId) {
                                                 musicServiceHandler.playMediaItemInMediaSource(trackIndex)
@@ -1616,33 +1714,36 @@ fun QueueBottomSheet(
             // Floated over the list rather than placed after it, so the controls stay reachable
             // while scrolling a long queue. Tapping it closes the sheet, which returns to the player
             // it was opened from rather than stacking another copy of the same screen on top.
-            MiniPlayer(
-                modifier =
-                    Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .padding(horizontal = 12.dp, vertical = 10.dp)
-                        .height(56.dp),
-                backdrop = queueBackdrop,
-                onClick = {
-                    coroutineScope.launch {
-                        sheetState.hide()
+            if (!glassTheme) {
+                MiniPlayer(
+                    modifier =
+                        Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .padding(horizontal = 12.dp, vertical = 10.dp)
+                            .height(56.dp),
+                    backdrop = queueBackdrop,
+                    onClick = {
+                        coroutineScope.launch {
+                            sheetState.hide()
+                            onDismiss()
+                        }
+                    },
+                    onClose = {
+                        sharedViewModel.stopPlayer()
                         onDismiss()
-                    }
-                },
-                onClose = {
-                    sharedViewModel.stopPlayer()
-                    onDismiss()
-                },
-            )
-            // The sheet is its own window, so Undo has to be shown in it, above the mini player.
+                    },
+                )
+            }
+            // The sheet is its own window, so Undo has to be shown in it, above the mini player
+            // when there is one.
             AppSnackbarHost(
                 modifier =
                     Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()
-                        .padding(bottom = 72.dp),
+                        .padding(bottom = if (glassTheme) 12.dp else 72.dp),
             )
             }
         }
@@ -1731,13 +1832,12 @@ fun QueueItemBottomSheet(
             scrimColor = Color.Black.copy(alpha = .5f),
             contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         ) {
-            Card(
+            GlassSheetCard(
                 modifier =
                     Modifier
                         .fillMaxWidth()
                         .wrapContentHeight(),
                 shape = SonoraShapes.SheetTop,
-                colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().container),
             ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -2270,13 +2370,12 @@ fun NowPlayingBottomSheet(
             scrimColor = Color.Black.copy(alpha = .5f),
             contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         ) {
-            Card(
+            GlassSheetCard(
                 modifier =
                     Modifier
                         .fillMaxWidth()
                         .wrapContentHeight(),
                 shape = SonoraShapes.SheetTop,
-                colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().container),
             ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -2399,11 +2498,10 @@ fun NowPlayingBottomSheet(
                                 DownloadState.STATE_PREPARING -> SonoraIcons.Downloading
                                 else -> SonoraIcons.DownloadForOfflineOutlined
                             },
-                        // The old baseline_downloaded.xml carried #FF00A0CB baked in; the shared
-                        // symbol is neutral, so the "done" state has to say the colour out loud.
+                        // The symbol is neutral, so the downloaded state names its own colour.
                         iconColor =
                             if (uiState.songUIState.downloadState == DownloadState.STATE_DOWNLOADED) {
-                                Color(0xFF00A0CB)
+                                MaterialTheme.colorScheme.primary
                             } else {
                                 Color.Unspecified
                             },
@@ -2742,10 +2840,9 @@ fun PlaybackSpeedPitchBottomSheet(
         scrimColor = Color.Black.copy(alpha = .5f),
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
     ) {
-        Card(
+        GlassSheetCard(
             modifier = Modifier.fillMaxWidth().wrapContentHeight(),
             shape = SonoraShapes.SheetTop,
-            colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().container),
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -2913,10 +3010,9 @@ fun SleepTimerBottomSheet(
         scrimColor = Color.Black.copy(alpha = .5f),
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
     ) {
-        Card(
+        GlassSheetCard(
             modifier = Modifier.fillMaxWidth().wrapContentHeight(),
             shape = SonoraShapes.SheetTop,
-            colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().container),
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -3188,14 +3284,13 @@ fun AddToPlaylistModalBottomSheet(
             scrimColor = Color.Black.copy(alpha = .5f),
             contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         ) {
-            Card(
+            GlassSheetCard(
                 modifier =
                     Modifier
                         .padding(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding())
                         .fillMaxWidth()
                         .wrapContentHeight(),
                 shape = BottomSheetDefaults.ExpandedShape,
-                colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().container),
             ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -3437,10 +3532,9 @@ fun ArtistModalBottomSheet(
             scrimColor = Color.Black.copy(alpha = .5f),
             contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         ) {
-            Card(
+            GlassSheetCard(
                 modifier = Modifier.fillMaxWidth().wrapContentHeight(),
                 shape = SonoraShapes.SheetTop,
-                colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().container),
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Spacer(modifier = Modifier.height(5.dp))
@@ -3530,10 +3624,9 @@ fun PlaylistBottomSheet(
             scrimColor = Color.Black.copy(alpha = .5f),
             contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         ) {
-            Card(
+            GlassSheetCard(
                 modifier = Modifier.fillMaxWidth().wrapContentHeight(),
                 shape = SonoraShapes.SheetTop,
-                colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().container),
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Spacer(modifier = Modifier.height(5.dp))
@@ -3586,10 +3679,9 @@ fun PlaylistBottomSheet(
         scrimColor = Color.Black.copy(alpha = .5f),
         contentWindowInsets = { WindowInsets(0) },
     ) {
-        Card(
+        GlassSheetCard(
             modifier = Modifier.fillMaxWidth().wrapContentHeight(),
             shape = SonoraShapes.SheetTop,
-            colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().container),
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Spacer(modifier = Modifier.height(5.dp))
@@ -3691,10 +3783,9 @@ fun LocalPlaylistBottomSheet(
             scrimColor = Color.Black.copy(alpha = .5f),
             contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         ) {
-            Card(
+            GlassSheetCard(
                 modifier = Modifier.fillMaxWidth().wrapContentHeight(),
                 shape = SonoraShapes.SheetTop,
-                colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().container),
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Spacer(modifier = Modifier.height(5.dp))
@@ -3741,10 +3832,9 @@ fun LocalPlaylistBottomSheet(
             scrimColor = Color.Black.copy(alpha = .5f),
             contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         ) {
-            Card(
+            GlassSheetCard(
                 modifier = Modifier.fillMaxWidth().wrapContentHeight(),
                 shape = SonoraShapes.SheetTop,
-                colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().container),
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Spacer(modifier = Modifier.height(5.dp))
@@ -3834,10 +3924,9 @@ fun SortPlaylistBottomSheet(
         scrimColor = Color.Black.copy(alpha = .5f),
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
     ) {
-        Card(
+        GlassSheetCard(
             modifier = Modifier.fillMaxWidth().wrapContentHeight(),
             shape = SonoraShapes.SheetTop,
-            colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().container),
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Spacer(modifier = Modifier.height(5.dp))
@@ -3915,10 +4004,9 @@ fun DevLogInBottomSheet(
         scrimColor = Color.Black.copy(alpha = .5f),
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
     ) {
-        Card(
+        GlassSheetCard(
             modifier = Modifier.fillMaxWidth().wrapContentHeight(),
             shape = SonoraShapes.SheetTop,
-            colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().container),
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Spacer(modifier = Modifier.height(5.dp))
@@ -3979,10 +4067,9 @@ fun DevCookieLogInBottomSheet(
         scrimColor = Color.Black.copy(alpha = .5f),
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
     ) {
-        Card(
+        GlassSheetCard(
             modifier = Modifier.fillMaxWidth().wrapContentHeight(),
             shape = SonoraShapes.SheetTop,
-            colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().container),
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Spacer(modifier = Modifier.height(5.dp))
