@@ -433,6 +433,11 @@ internal class LocalDataSource(
         offset,
     )
 
+    suspend fun getPlaylistCoverThumbnails(
+        playlistId: Long,
+        limit: Int,
+    ) = databaseDao.getPlaylistCoverThumbnails(playlistId, limit)
+
     suspend fun getPlaylistPairSongByListPosition(
         playlistId: Long,
         listPosition: List<Int>,
@@ -542,6 +547,8 @@ internal class LocalDataSource(
     suspend fun insertNotification(notificationEntity: NotificationEntity) = databaseDao.insertNotification(notificationEntity)
 
     suspend fun getAllNotification() = databaseDao.getAllNotification()
+
+    fun observeAllNotification() = databaseDao.observeAllNotification()
 
     suspend fun countNotificationByLink(link: String) = databaseDao.countNotificationByLink(link)
 

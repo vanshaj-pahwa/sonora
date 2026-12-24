@@ -21,6 +21,7 @@ import app.vanshajpahwa.domain.repository.SongRepository
 import app.vanshajpahwa.domain.utils.LocalResource
 import app.vanshajpahwa.domain.utils.Resource
 import app.vanshajpahwa.domain.utils.isRadioPlaylistId
+import app.vanshajpahwa.domain.utils.toSongEntity
 import app.vanshajpahwa.sonora.viewModel.base.BaseViewModel
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -101,6 +102,13 @@ class LibraryViewModel(
     private val _yourLocalPlaylist: MutableStateFlow<LocalResource<List<LocalPlaylistEntity>>> =
         MutableStateFlow(LocalResource.Loading())
     val yourLocalPlaylist: StateFlow<LocalResource<List<LocalPlaylistEntity>>> get() = _yourLocalPlaylist.asStateFlow()
+
+    // Up to four song covers per local playlist id, for the collage on each playlist tile.
+    private val _localPlaylistCovers: MutableStateFlow<Map<Long, List<String>>> = MutableStateFlow(emptyMap())
+    val localPlaylistCovers: StateFlow<Map<Long, List<String>>> get() = _localPlaylistCovers.asStateFlow()
+
+    private val _newPlaylistSources: MutableStateFlow<NewPlaylistSources> = MutableStateFlow(NewPlaylistSources())
+    val newPlaylistSources: StateFlow<NewPlaylistSources> get() = _newPlaylistSources.asStateFlow()
 
     private val _youTubePlaylist: MutableStateFlow<LocalResource<List<PlaylistsResult>>> =
         MutableStateFlow(LocalResource.Loading())
@@ -278,6 +286,11 @@ class LibraryViewModel(
         viewModelScope.launch {
             localPlaylistRepository.getAllLocalPlaylists().collect { values ->
 //                    _listLocalPlaylist.postValue(values)
+                // Covers first, so a tile never draws its empty state before its collage.
+                _localPlaylistCovers.value =
+                    values.associate { playlist ->
+                        playlist.id to localPlaylistRepository.getPlaylistCoverThumbnails(playlist.id, COLLAGE_COVERS)
+                    }
                 _yourLocalPlaylist.value = LocalResource.Success(values.reversed())
             }
         }
@@ -291,17 +304,57 @@ class LibraryViewModel(
         }
     }
 
-    fun createPlaylist(title: String) {
+    /** Reads what a new playlist could start from: the current queue and the liked songs. */
+    fun loadNewPlaylistSources() {
         viewModelScope.launch {
-            val localPlaylistEntity = LocalPlaylistEntity(title = title)
-            localPlaylistRepository
-                .insertLocalPlaylist(
-                    localPlaylistEntity,
-                    getString(Res.string.added_local_playlist),
-                ).lastOrNull()
-                ?.let {
-                    log("Created playlist with id: $it")
+            val queue = queueSongs()
+            val liked = songRepository.getLikedSongs().first()
+            _newPlaylistSources.value =
+                NewPlaylistSources(
+                    queueCount = queue.size,
+                    queueCovers = queue.previewCovers(),
+                    likedCount = liked.size,
+                    likedCovers = liked.previewCovers(),
+                )
+        }
+    }
+
+    private fun queueSongs(): List<SongEntity> =
+        mediaPlayerHandler.queueData.value
+            ?.data
+            ?.listTracks
+            .orEmpty()
+            .map { it.toSongEntity() }
+            .distinctBy { it.videoId }
+
+    private fun List<SongEntity>.previewCovers(): List<String> =
+        mapNotNull { it.thumbnails?.takeIf { url -> url.isNotBlank() } }.distinct().take(SOURCE_PREVIEW_COVERS)
+
+    fun createPlaylist(
+        title: String,
+        source: NewPlaylistSource = NewPlaylistSource.Empty,
+    ) {
+        viewModelScope.launch {
+            val songs: List<SongEntity> =
+                when (source) {
+                    NewPlaylistSource.Empty -> emptyList()
+                    NewPlaylistSource.Queue -> queueSongs()
+                    NewPlaylistSource.LikedSongs -> songRepository.getLikedSongs().first()
                 }
+            if (songs.isEmpty()) {
+                val localPlaylistEntity = LocalPlaylistEntity(title = title)
+                localPlaylistRepository
+                    .insertLocalPlaylist(
+                        localPlaylistEntity,
+                        getString(Res.string.added_local_playlist),
+                    ).lastOrNull()
+                    ?.let {
+                        log("Created playlist with id: $it")
+                    }
+            } else {
+                val id = localPlaylistRepository.insertLocalPlaylistWithTracks(title, songs)
+                log("Created playlist with id: $id and ${songs.size} songs")
+            }
             getLocalPlaylist()
         }
     }
@@ -315,4 +368,24 @@ class LibraryViewModel(
             getRecentlyAdded()
         }
     }
+
+    private companion object {
+        const val COLLAGE_COVERS = 4
+        const val SOURCE_PREVIEW_COVERS = 3
+    }
 }
+
+/** What a new playlist is filled with when it is created. */
+enum class NewPlaylistSource {
+    Empty,
+    Queue,
+    LikedSongs,
+}
+
+/** Counts and a few covers for each non-empty way to start a playlist. */
+data class NewPlaylistSources(
+    val queueCount: Int = 0,
+    val queueCovers: List<String> = emptyList(),
+    val likedCount: Int = 0,
+    val likedCovers: List<String> = emptyList(),
+)

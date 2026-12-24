@@ -6,11 +6,13 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.ui.text.style.TextOverflow
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -32,12 +34,11 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
@@ -50,8 +51,8 @@ import app.vanshajpahwa.domain.data.type.ChartItem
 import app.vanshajpahwa.domain.data.type.PlaylistType
 import app.vanshajpahwa.domain.utils.LocalResource
 import app.vanshajpahwa.logger.Logger
+import app.vanshajpahwa.sonora.extension.barExpandedFlow
 import app.vanshajpahwa.sonora.extension.angledGradientBackground
-import app.vanshajpahwa.sonora.extension.isScrollingUp
 import app.vanshajpahwa.sonora.ui.icon.Add
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.AlbumDestination
@@ -61,9 +62,12 @@ import app.vanshajpahwa.sonora.ui.navigation.destination.list.PodcastDestination
 import app.vanshajpahwa.sonora.ui.theme.seed
 import app.vanshajpahwa.sonora.ui.theme.typo
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.create
+import app.vanshajpahwa.sonora.resources.n_song
+import app.vanshajpahwa.sonora.resources.no_songs_yet
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -74,17 +78,15 @@ internal inline fun <reified T> GridLibraryPlaylist(
     emptyText: StringResource,
     noinline onScrolling: (onTop: Boolean) -> Unit = { _ -> },
     noinline createNewPlaylist: (() -> Unit)? = null,
+    // Song covers for each local playlist id, drawn as its tile's collage.
+    localPlaylistCovers: Map<Long, List<String>> = emptyMap(),
     noinline onReload: () -> Unit,
 ) {
     Logger.w("GridLibraryPlaylist", "Generic Type: ${T::class.simpleName}")
     val state = rememberLazyGridState()
-    val isScrollingUp by state.isScrollingUp()
 
     LaunchedEffect(state) {
-        // Direction is read inside the flow so the bar returns on the first upward movement,
-        // not only once a different item reaches the top of the list.
-        snapshotFlow { state.firstVisibleItemIndex <= 1 || isScrollingUp }
-            .collect { onScrolling.invoke(it) }
+        state.barExpandedFlow().collect { onScrolling.invoke(it) }
     }
     val pullToRefreshState = rememberPullToRefreshState()
     PullToRefreshBox(
@@ -111,10 +113,24 @@ internal inline fun <reified T> GridLibraryPlaylist(
         Crossfade(targetState = data) { data ->
             val list = (data as? LocalResource.Success)?.data ?: emptyList()
             if ((data is LocalResource.Success && list.isNotEmpty()) || createNewPlaylist != null) {
+                BoxWithConstraints(Modifier.fillMaxSize()) {
+                // Every tile pads its own artwork by 8dp, so an 8dp grid edge puts the first cover
+                // on the 16dp gutter the chip row above uses, with 16dp between covers.
+                val layoutDirection = LocalLayoutDirection.current
+                val startInset = contentPadding.calculateStartPadding(layoutDirection)
+                val endInset = contentPadding.calculateEndPadding(layoutDirection)
+                val gridWidth = maxWidth - startInset - endInset - 16.dp
+                val columnCount = (gridWidth / 172.dp).toInt().coerceAtLeast(2)
+                val tileSize = gridWidth / columnCount - 16.dp
                 LazyVerticalGrid(
-                    columns = GridCells.FixedSize(size = 132.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    contentPadding = contentPadding,
+                    columns = GridCells.Fixed(columnCount),
+                    contentPadding =
+                        PaddingValues(
+                            start = startInset + 8.dp,
+                            top = contentPadding.calculateTopPadding(),
+                            end = endInset + 8.dp,
+                            bottom = contentPadding.calculateBottomPadding(),
+                        ),
                     state = state,
                 ) {
                     if (createNewPlaylist != null) {
@@ -133,7 +149,7 @@ internal inline fun <reified T> GridLibraryPlaylist(
                                 ) {
                                     Box(
                                         Modifier
-                                            .size(132.dp)
+                                            .size(tileSize)
                                             .aspectRatio(1f)
                                             .clip(SonoraShapes.Container)
                                             .background(MaterialTheme.colorScheme.surfaceContainerHigh),
@@ -157,7 +173,7 @@ internal inline fun <reified T> GridLibraryPlaylist(
                                         overflow = TextOverflow.Ellipsis,
                                         modifier =
                                             Modifier
-                                                .width(132.dp)
+                                                .width(tileSize)
                                                 .wrapContentHeight(align = Alignment.CenterVertically)
                                                 .padding(top = 8.dp),
                                     )
@@ -169,6 +185,8 @@ internal inline fun <reified T> GridLibraryPlaylist(
                         if (item !is PlaylistType) {
                             return@items
                         }
+                        val localPlaylist = item as? LocalPlaylistEntity
+                        val localSongCount = localPlaylist?.tracks?.size ?: 0
                         HomeItemContentPlaylist(
                             onClick = {
                                 when (item) {
@@ -224,13 +242,22 @@ internal inline fun <reified T> GridLibraryPlaylist(
                                 }
                             },
                             data = item,
-                            thumbSize = 132.dp,
+                            thumbSize = tileSize,
+                            collageCovers = localPlaylist?.let { localPlaylistCovers[it.id].orEmpty() },
+                            subtitleOverride =
+                                when {
+                                    localPlaylist == null -> null
+                                    localSongCount == 0 -> stringResource(Res.string.no_songs_yet)
+                                    else -> pluralStringResource(Res.plurals.n_song, localSongCount, localSongCount)
+                                },
+                            plainEmptyCover = localPlaylist != null,
                         )
                     }
 
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         EndOfPage()
                     }
+                }
                 }
             } else if (data is LocalResource.Loading) {
                 CenterLoadingBox(

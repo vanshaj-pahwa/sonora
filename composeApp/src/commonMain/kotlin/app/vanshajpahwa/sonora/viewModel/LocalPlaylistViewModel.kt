@@ -41,6 +41,8 @@ import app.vanshajpahwa.sonora.pagination.PagingActions
 import app.vanshajpahwa.sonora.viewModel.base.BaseViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -48,6 +50,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.lastOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.singleOrNull
@@ -76,6 +79,12 @@ import app.vanshajpahwa.sonora.resources.unsyncing
 import app.vanshajpahwa.sonora.resources.updated
 import app.vanshajpahwa.sonora.resources.updated_to_youtube_playlist
 import app.vanshajpahwa.sonora.resources.updating
+
+// An empty playlist shows this many suggested songs at once, found from this many library songs,
+// with up to this many kept to swap in.
+private const val STARTER_SUGGESTIONS = 5
+private const val STARTER_SEEDS = 4
+private const val STARTER_POOL = 30
 
 class LocalPlaylistViewModel(
     private val dataStoreManager: DataStoreManager,
@@ -180,6 +189,7 @@ class LocalPlaylistViewModel(
                             it.id
                         }.distinctUntilChanged()
                         .collectLatest {
+                            clearHistorySuggestions()
                             _uiState.update {
                                 it.copy(
                                     suggestions = null,
@@ -303,6 +313,99 @@ class LocalPlaylistViewModel(
                 },
             )
         }
+    }
+
+    // Suggestions for a playlist YouTube holds no copy of: songs related to what the listener plays
+    // and likes. The whole pool is kept, so showing different songs needs no second request.
+    private var historyPool: List<Track> = emptyList()
+    private var historyWindowStart = 0
+    private var historySuggestionJob: Job? = null
+
+    private fun clearHistorySuggestions() {
+        historySuggestionJob?.cancel()
+        historyPool = emptyList()
+        historyWindowStart = 0
+    }
+
+    private fun publishHistoryWindow() {
+        val pool = historyPool
+        val songs =
+            if (pool.size <= STARTER_SUGGESTIONS) {
+                pool
+            } else {
+                List(STARTER_SUGGESTIONS) { pool[(historyWindowStart + it) % pool.size] }
+            }
+        _uiState.update {
+            it.copy(
+                suggestions =
+                    if (songs.isEmpty()) {
+                        null
+                    } else {
+                        LocalPlaylistState.SuggestionSongs(
+                            reloadParams = "",
+                            songs = songs,
+                            canShowDifferent = pool.size > STARTER_SUGGESTIONS,
+                        )
+                    },
+            )
+        }
+    }
+
+    /**
+     * Loads songs to start an empty playlist with. A playlist synced with YouTube asks YouTube;
+     * any other is seeded from the most played and liked songs. Nothing is published when neither
+     * has anything to offer.
+     */
+    fun getStarterSuggestions() {
+        val state = uiState.value
+        if (!state.suggestions?.songs.isNullOrEmpty() || historySuggestionJob?.isActive == true) return
+        if (!state.ytPlaylistId.isNullOrEmpty() && state.syncState != LocalPlaylistEntity.YouTubeSyncState.NotSynced) {
+            getSuggestions(state.id)
+            return
+        }
+        val playlistId = state.id
+        historySuggestionJob =
+            viewModelScope.launch {
+                val seeds =
+                    (songRepository.getMostPlayedSongs().first() + songRepository.getLikedSongs().first())
+                        .distinctBy { it.videoId }
+                        .take(STARTER_SEEDS)
+                val related =
+                    seeds
+                        .map { seed ->
+                            async {
+                                runCatching {
+                                    songRepository
+                                        .getRelatedData(seed.videoId)
+                                        .firstOrNull()
+                                        ?.data
+                                        ?.first
+                                        .orEmpty()
+                                }.getOrDefault(emptyList())
+                            }
+                        }.awaitAll()
+                // One song from each seed in turn, so the first few shown do not all follow one song.
+                val longest = related.maxOfOrNull { it.size } ?: 0
+                val pool =
+                    (0 until longest)
+                        .flatMap { index -> related.mapNotNull { it.getOrNull(index) } }
+                        .distinctBy { it.videoId }
+                        .take(STARTER_POOL)
+                if (uiState.value.id != playlistId) return@launch
+                historyPool = pool
+                historyWindowStart = 0
+                publishHistoryWindow()
+            }
+    }
+
+    /** Swaps the suggested songs for other ones. */
+    fun showDifferentSuggestions() {
+        if (historyPool.isEmpty()) {
+            reloadSuggestion()
+            return
+        }
+        historyWindowStart = (historyWindowStart + STARTER_SUGGESTIONS) % historyPool.size
+        publishHistoryWindow()
     }
 
     fun reloadSuggestion() {
@@ -686,6 +789,7 @@ class LocalPlaylistViewModel(
     }
 
     fun removeListSuggestion() {
+        clearHistorySuggestions()
         _uiState.update { it.copy(suggestions = null) }
     }
 
@@ -698,6 +802,11 @@ class LocalPlaylistViewModel(
                             songs = state.suggestions.songs.filter { it.videoId != track.videoId },
                         ),
                 )
+            }
+            if (historyPool.isNotEmpty()) {
+                // The next song in the pool takes the place of the one just added.
+                historyPool = historyPool.filter { it.videoId != track.videoId }
+                publishHistoryWindow()
             }
             _uiState.value.id.let { id ->
                 localPlaylistRepository
@@ -715,6 +824,8 @@ class LocalPlaylistViewModel(
                                     // Add to UI
                                     onApplyActions(PagingActions.Insert(track.toSongEntity() to pair))
                                 }
+                                // The header's count, length and covers come from the stored playlist.
+                                updatePlaylistState(id)
                             }
                         },
                         onError = {
@@ -1113,6 +1224,8 @@ data class LocalPlaylistState(
     data class SuggestionSongs(
         val reloadParams: String,
         val songs: List<Track>,
+        // False when there is nothing else to swap the shown songs for.
+        val canShowDifferent: Boolean = true,
     )
 
     companion object {

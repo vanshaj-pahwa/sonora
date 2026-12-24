@@ -173,6 +173,11 @@ internal class LocalPlaylistRepositoryImpl(
         return playlist?.tracks ?: emptyList()
     }
 
+    override suspend fun getPlaylistCoverThumbnails(
+        id: Long,
+        limit: Int,
+    ): List<String> = withContext(Dispatchers.IO) { localDataSource.getPlaylistCoverThumbnails(id, limit) }
+
     override fun insertLocalPlaylist(
         localPlaylist: LocalPlaylistEntity,
         successMessage: String,
@@ -181,6 +186,26 @@ internal class LocalPlaylistRepositoryImpl(
             successMessage = successMessage,
         ) {
             localDataSource.insertLocalPlaylist(localPlaylist)
+        }
+
+    override suspend fun insertLocalPlaylistWithTracks(
+        title: String,
+        songs: List<SongEntity>,
+    ): Long =
+        withContext(Dispatchers.IO) {
+            val distinctSongs = songs.distinctBy { it.videoId }
+            // The pair table has a foreign key to song, so every row has to exist before the pairs.
+            localDataSource.insertSongs(distinctSongs)
+            val videoIds = distinctSongs.map { it.videoId }
+            localDataSource.insertLocalPlaylistWithTracks(
+                localPlaylist =
+                    LocalPlaylistEntity(
+                        title = title,
+                        thumbnail = distinctSongs.firstNotNullOfOrNull { it.thumbnails?.takeIf { url -> url.isNotBlank() } },
+                        tracks = videoIds,
+                    ),
+                videoIds = videoIds,
+            )
         }
 
     override fun deleteLocalPlaylist(

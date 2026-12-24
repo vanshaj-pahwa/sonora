@@ -21,12 +21,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import app.vanshajpahwa.sonora.ui.icon.PauseFilled
 import app.vanshajpahwa.sonora.ui.icon.PlayArrowFilled
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
 import app.vanshajpahwa.sonora.ui.theme.typo
+
+/**
+ * The dark floor under a white control that sits on artwork or on a tinted bar, so it stays
+ * readable over a pale cover. Pages with liquid glass on draw the glass in its place.
+ */
+fun Modifier.artworkControlScrim(shape: Shape = CircleShape): Modifier =
+    clip(shape).background(Color.Black.copy(alpha = 0.35f))
 
 /**
  * The action cluster every detail page carries: a primary pill flanked by circular secondaries.

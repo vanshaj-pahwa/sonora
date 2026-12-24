@@ -90,18 +90,17 @@ import app.vanshajpahwa.sonora.extension.toImmersiveBackground
 import app.vanshajpahwa.sonora.getPlatform
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.album
-import app.vanshajpahwa.sonora.resources.baseline_downloaded
 import app.vanshajpahwa.sonora.resources.downloaded
 import app.vanshajpahwa.sonora.resources.downloading
 import app.vanshajpahwa.sonora.resources.n_song
 import app.vanshajpahwa.sonora.resources.search
 import app.vanshajpahwa.sonora.resources.you_might_also_like
-import app.vanshajpahwa.sonora.resources.year_and_category
 import app.vanshajpahwa.sonora.ui.component.CenterLoadingBox
 import app.vanshajpahwa.sonora.ui.component.ArtistChip
 import app.vanshajpahwa.sonora.ui.component.DescriptionView
 import app.vanshajpahwa.sonora.ui.component.DetailActionRow
 import app.vanshajpahwa.sonora.ui.component.DetailCircleButton
+import app.vanshajpahwa.sonora.ui.component.artworkControlScrim
 import app.vanshajpahwa.sonora.ui.component.EndOfPage
 import app.vanshajpahwa.sonora.ui.component.HeartCheckBox
 import app.vanshajpahwa.sonora.ui.component.HomeItemContentPlaylist
@@ -116,7 +115,7 @@ import app.vanshajpahwa.sonora.ui.component.titleMarquee
 import app.vanshajpahwa.sonora.ui.icon.ArrowBackIosNew
 import app.vanshajpahwa.sonora.ui.icon.Close
 import app.vanshajpahwa.sonora.ui.icon.Search
-import app.vanshajpahwa.sonora.ui.icon.DownloadForOffline
+import app.vanshajpahwa.sonora.ui.icon.Download
 import app.vanshajpahwa.sonora.ui.icon.MoreVert
 import app.vanshajpahwa.sonora.ui.icon.Pause
 import app.vanshajpahwa.sonora.ui.icon.PauseCircle
@@ -152,7 +151,6 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
-import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -329,6 +327,7 @@ fun AlbumScreen(
                                     ) {
                                         RippleIconButton(
                                             imageVector = SonoraIcons.ArrowBackIosNew,
+                                            modifier = Modifier.artworkControlScrim(),
                                         ) {
                                             navController.navigateUp()
                                         }
@@ -417,12 +416,7 @@ fun AlbumScreen(
                                                     )
                                                     Spacer(modifier = Modifier.height(8.dp))
                                                     Text(
-                                                        text =
-                                                            stringResource(
-                                                                Res.string.year_and_category,
-                                                                uiState.year,
-                                                                stringResource(Res.string.album),
-                                                            ),
+                                                        text = albumDetailsLine(uiState.year, uiState.trackCount, uiState.length),
                                                         style = typo().bodyMedium,
                                                         color = Color(0xC4FFFFFF),
                                                     )
@@ -459,7 +453,7 @@ fun AlbumScreen(
                                                 } else {
                                                     IconButton(
                                                         onClick = { navController.navigateUp() },
-                                                        modifier = Modifier.size(48.dp),
+                                                        modifier = Modifier.size(48.dp).artworkControlScrim(),
                                                     ) {
                                                         Icon(
                                                             imageVector = SonoraIcons.ArrowBackIosNew,
@@ -478,7 +472,7 @@ fun AlbumScreen(
                                                                 if (glassOn) {
                                                                     Modifier.liquidGlass(artworkBackdrop, SonoraShapes.Capsule)
                                                                 } else {
-                                                                    Modifier
+                                                                    Modifier.artworkControlScrim(SonoraShapes.Capsule)
                                                                 },
                                                             ),
                                                     verticalAlignment = Alignment.CenterVertically,
@@ -558,8 +552,8 @@ fun AlbumScreen(
                                                                         contentAlignment = Alignment.Center,
                                                                     ) {
                                                                         Icon(
-                                                                            painter = painterResource(Res.drawable.baseline_downloaded),
-                                                                            tint = Color(0xFF00A0CB),
+                                                                            imageVector = SonoraIcons.Download,
+                                                                            tint = MaterialTheme.colorScheme.primary,
                                                                             contentDescription = "",
                                                                             modifier = Modifier.size(22.dp),
                                                                         )
@@ -601,7 +595,7 @@ fun AlbumScreen(
                                                                         contentAlignment = Alignment.Center,
                                                                     ) {
                                                                         Icon(
-                                                                            imageVector = SonoraIcons.DownloadForOffline,
+                                                                            imageVector = SonoraIcons.Download,
                                                                             tint = Color.White,
                                                                             contentDescription = "Download",
                                                                             modifier = Modifier.size(22.dp),
@@ -662,8 +656,8 @@ fun AlbumScreen(
                                                                         },
                                                             ) {
                                                                 Icon(
-                                                                    painter = painterResource(Res.drawable.baseline_downloaded),
-                                                                    tint = Color(0xFF00A0CB),
+                                                                    imageVector = SonoraIcons.Download,
+                                                                    tint = MaterialTheme.colorScheme.primary,
                                                                     contentDescription = "",
                                                                     modifier =
                                                                         Modifier
@@ -703,7 +697,8 @@ fun AlbumScreen(
                                                         else -> {
                                                             RippleIconButton(
                                                                 fillMaxSize = true,
-                                                                imageVector = SonoraIcons.DownloadForOffline,
+                                                                imageVector = SonoraIcons.Download,
+                                                                contentDescription = "Download",
                                                                 modifier = Modifier.size(36.dp),
                                                             ) {
                                                                 viewModel.downloadFullAlbum()
@@ -749,21 +744,15 @@ fun AlbumScreen(
                                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                                         )
                                         }
-                                        Text(
-                                            text =
-                                                pluralStringResource(
-                                                    Res.plurals.n_song,
-                                                    uiState.trackCount,
-                                                    uiState.trackCount,
-                                                ) +
-                                                    // Only joined when there is something to
-                                                    // join to. Passing an empty second value
-                                                    // left the line ending in a stray separator.
-                                                    uiState.length.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty(),
-                                            color = Color.White,
-                                            style = typo().bodyMedium,
-                                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                                        )
+                                        // The portrait header already carries this line over the artwork.
+                                        if (!isMobilePortrait) {
+                                            Text(
+                                                text = albumDetailsLine(uiState.year, uiState.trackCount, uiState.length),
+                                                color = Color.White,
+                                                style = typo().bodyMedium,
+                                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -841,7 +830,7 @@ fun AlbumScreen(
                                                 )
                                             },
                                             data = album,
-                                            thumbSize = 180.dp,
+                                            thumbSize = 140.dp,
                                         )
                                     }
                                 }
@@ -879,7 +868,8 @@ fun AlbumScreen(
                                 RippleIconButton(
                                     SonoraIcons.ArrowBackIosNew,
                                     Modifier
-                                        .size(32.dp),
+                                        .size(32.dp)
+                                        .artworkControlScrim(),
                                     true,
                                 ) {
                                     navController.navigateUp()
@@ -1018,3 +1008,17 @@ fun AlbumScreen(
         }
     }
 }
+
+/** The details under an album title on one line, leaving out whatever is not known. */
+@Composable
+private fun albumDetailsLine(
+    year: String,
+    trackCount: Int,
+    length: String,
+): String =
+    listOf(
+        stringResource(Res.string.album),
+        year,
+        pluralStringResource(Res.plurals.n_song, trackCount, trackCount),
+        length,
+    ).filter { it.isNotBlank() }.joinToString(", ")

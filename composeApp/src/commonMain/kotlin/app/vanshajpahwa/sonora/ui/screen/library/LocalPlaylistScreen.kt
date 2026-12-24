@@ -13,12 +13,17 @@ import app.vanshajpahwa.sonora.resources.duration_minutes
 import app.vanshajpahwa.sonora.resources.duration_hours_minutes
 import app.vanshajpahwa.sonora.resources.add_songs
 import app.vanshajpahwa.sonora.resources.no_songs_yet
+import app.vanshajpahwa.sonora.resources.playlist_show_different_songs
+import app.vanshajpahwa.sonora.resources.playlist_suggested
+import app.vanshajpahwa.sonora.resources.playlist_suggested_from_history
+import app.vanshajpahwa.domain.data.model.browse.album.Track
+import app.vanshajpahwa.sonora.ui.icon.Sync
 import androidx.compose.material3.MaterialTheme
 import app.vanshajpahwa.sonora.ui.icon.Add
 import app.vanshajpahwa.sonora.ui.icon.QueueMusic
-import androidx.compose.foundation.layout.fillMaxHeight
-import app.vanshajpahwa.sonora.ui.component.rememberHolderPainter
 import app.vanshajpahwa.sonora.ui.component.DetailCircleButton
+import app.vanshajpahwa.sonora.ui.component.PlaylistCollageArtwork
+import app.vanshajpahwa.sonora.ui.component.artworkControlScrim
 import app.vanshajpahwa.sonora.ui.component.DetailActionRow
 import app.vanshajpahwa.sonora.ui.navigation.destination.search.SearchDestination
 import app.vanshajpahwa.domain.manager.DataStoreManager
@@ -158,7 +163,7 @@ import app.vanshajpahwa.sonora.ui.component.liquidGlass
 import app.vanshajpahwa.sonora.ui.component.painterPlaylistThumbnail
 import app.vanshajpahwa.sonora.ui.component.rememberDragDropState
 import app.vanshajpahwa.sonora.ui.icon.ArrowBackIosNew
-import app.vanshajpahwa.sonora.ui.icon.DownloadForOffline
+import app.vanshajpahwa.sonora.ui.icon.Download
 import app.vanshajpahwa.sonora.ui.icon.MoreVert
 import app.vanshajpahwa.sonora.ui.icon.Pause
 import app.vanshajpahwa.sonora.ui.icon.PauseCircle
@@ -198,14 +203,12 @@ import kotlinx.datetime.format
 import kotlinx.datetime.format.MonthNames
 import kotlinx.datetime.format.char
 import org.jetbrains.compose.resources.getString
-import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.n_song
-import app.vanshajpahwa.sonora.resources.baseline_downloaded
 import app.vanshajpahwa.sonora.resources.cancel
 import app.vanshajpahwa.sonora.resources.created_at
 import app.vanshajpahwa.sonora.resources.downloaded
@@ -423,6 +426,15 @@ fun LocalPlaylistScreen(
     val mutedPaletteBg = paletteState.palette.toImmersiveBackground()
     // uiState.id matches once this playlist has loaded, so a fresh page does not flash empty.
     val isEmptyPlaylist = uiState.id == id && uiState.trackCount == 0
+    // Songs to start an empty playlist with. Once shown the section stays for the visit, so adding
+    // the first song does not take the rest of them away.
+    var showStarterSuggestions by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(isEmptyPlaylist) {
+        if (isEmptyPlaylist) {
+            showStarterSuggestions = true
+            viewModel.getStarterSuggestions()
+        }
+    }
 
     // Loading dialog
     val showLoadingDialog by viewModel.showLoadingDialog.collectAsStateWithLifecycle()
@@ -554,6 +566,7 @@ fun LocalPlaylistScreen(
                         ) {
                             RippleIconButton(
                                 imageVector = SonoraIcons.ArrowBackIosNew,
+                                modifier = Modifier.artworkControlScrim(),
                             ) {
                                 navController.navigateUp()
                             }
@@ -593,7 +606,7 @@ fun LocalPlaylistScreen(
                                 } else {
                                 // Inner Box — backdrop SOURCE (artwork + overlays only, NO glass)
                                 Box(modifier = Modifier.fillMaxSize().layerBackdrop(artworkBackdrop)) {
-                                    PlaylistHeaderArtwork(
+                                    PlaylistCollageArtwork(
                                         customCover = uiState.thumbnail,
                                         covers = uiState.coverThumbnails,
                                         onArtworkLoaded = { bitmap = it },
@@ -663,7 +676,7 @@ fun LocalPlaylistScreen(
                                     } else {
                                         IconButton(
                                             onClick = { navController.navigateUp() },
-                                            modifier = Modifier.size(48.dp),
+                                            modifier = Modifier.size(48.dp).artworkControlScrim(),
                                         ) {
                                             Icon(
                                                 imageVector = SonoraIcons.ArrowBackIosNew,
@@ -682,7 +695,7 @@ fun LocalPlaylistScreen(
                                                     if (glassOn && !isEmptyPlaylist) {
                                                         Modifier.liquidGlass(artworkBackdrop, SonoraShapes.Capsule)
                                                     } else {
-                                                        Modifier
+                                                        Modifier.artworkControlScrim(SonoraShapes.Capsule)
                                                     },
                                                 ),
                                         verticalAlignment = Alignment.CenterVertically,
@@ -864,8 +877,8 @@ fun LocalPlaylistScreen(
                                                             contentAlignment = Alignment.Center,
                                                         ) {
                                                             Icon(
-                                                                painter = painterResource(Res.drawable.baseline_downloaded),
-                                                                tint = Color(0xFF00A0CB),
+                                                                imageVector = SonoraIcons.Download,
+                                                                tint = MaterialTheme.colorScheme.primary,
                                                                 contentDescription = "",
                                                                 modifier = Modifier.size(22.dp),
                                                             )
@@ -908,7 +921,7 @@ fun LocalPlaylistScreen(
                                                             contentAlignment = Alignment.Center,
                                                         ) {
                                                             Icon(
-                                                                imageVector = SonoraIcons.DownloadForOffline,
+                                                                imageVector = SonoraIcons.Download,
                                                                 tint = Color.White,
                                                                 contentDescription = "Download",
                                                                 modifier = Modifier.size(22.dp),
@@ -963,8 +976,8 @@ fun LocalPlaylistScreen(
                                                                 },
                                                     ) {
                                                         Icon(
-                                                            painter = painterResource(Res.drawable.baseline_downloaded),
-                                                            tint = Color(0xFF00A0CB),
+                                                            imageVector = SonoraIcons.Download,
+                                                            tint = MaterialTheme.colorScheme.primary,
                                                             contentDescription = "",
                                                             modifier =
                                                                 Modifier
@@ -1000,7 +1013,8 @@ fun LocalPlaylistScreen(
                                                 else -> {
                                                     RippleIconButton(
                                                         fillMaxSize = true,
-                                                        imageVector = SonoraIcons.DownloadForOffline,
+                                                        imageVector = SonoraIcons.Download,
+                                                        contentDescription = "Download",
                                                         modifier = Modifier.size(36.dp),
                                                     ) {
                                                         Logger.w("PlaylistScreen", "downloadState: $downloadState")
@@ -1080,12 +1094,7 @@ fun LocalPlaylistScreen(
                                     }
                                 }
                                 if (!isMobilePortrait) Text(
-                                    text =
-                                        pluralStringResource(
-                                            Res.plurals.n_song,
-                                            uiState.trackCount,
-                                            uiState.trackCount,
-                                        ),
+                                    text = playlistSummary(uiState.trackCount, uiState.totalSeconds),
                                     color = Color.White,
                                     style = typo().bodyMedium,
                                     modifier = Modifier.padding(vertical = 8.dp),
@@ -1162,6 +1171,19 @@ fun LocalPlaylistScreen(
                                         )
                                         Spacer(modifier = Modifier.size(8.dp))
                                     }
+                                }
+                                if (showStarterSuggestions && !shouldShowSuggestions && suggestedTracks.isNotEmpty()) {
+                                    StarterSuggestions(
+                                        tracks = suggestedTracks,
+                                        fromHistory = uiState.suggestions?.reloadParams?.isEmpty() == true,
+                                        canShowDifferent = uiState.suggestions?.canShowDifferent == true,
+                                        playingVideoId = playingTrack?.videoId,
+                                        onAdd = { viewModel.addSuggestTrackToListTrack(it) },
+                                        onPlay = {
+                                            viewModel.onUIEvent(LocalPlaylistUIEvent.SuggestionsItemClick(it.videoId))
+                                        },
+                                        onShowDifferent = { viewModel.showDifferentSuggestions() },
+                                    )
                                 }
                                 if (isMobilePortrait) {
                                     if (!isEmptyPlaylist) {
@@ -1488,7 +1510,8 @@ fun LocalPlaylistScreen(
                     RippleIconButton(
                         SonoraIcons.ArrowBackIosNew,
                         Modifier
-                            .size(32.dp),
+                            .size(32.dp)
+                            .artworkControlScrim(),
                         true,
                     ) {
                         navController.navigateUp()
@@ -1513,60 +1536,70 @@ fun LocalPlaylistScreen(
         )
     }
 }
-/**
- * The header artwork: the playlist's own cover when it has one, otherwise a 2x2 collage of the
- * first four different song covers, otherwise the first song's cover. The palette for the page
- * background comes from the first image shown.
- */
+/** Songs offered to start a playlist with, each with its own add button. */
 @Composable
-private fun PlaylistHeaderArtwork(
-    customCover: String?,
-    covers: List<String>,
-    onArtworkLoaded: (ImageBitmap) -> Unit,
-    modifier: Modifier = Modifier,
+private fun StarterSuggestions(
+    tracks: List<Track>,
+    fromHistory: Boolean,
+    canShowDifferent: Boolean,
+    playingVideoId: String?,
+    onAdd: (Track) -> Unit,
+    onPlay: (Track) -> Unit,
+    onShowDifferent: () -> Unit,
 ) {
-    @Composable
-    fun Cover(
-        url: String?,
-        reportsPalette: Boolean,
-        coverModifier: Modifier,
-    ) {
-        AsyncImage(
-            model =
-                ImageRequest
-                    .Builder(LocalPlatformContext.current)
-                    .data(url)
-                    .diskCachePolicy(CachePolicy.ENABLED)
-                    .memoryCachePolicy(CachePolicy.ENABLED)
-                    .diskCacheKey(url)
-                    .memoryCacheKey(url)
-                    .crossfade(false)
-                    .build(),
-            placeholder = rememberHolderPainter(),
-            error = rememberHolderPainter(),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            onSuccess = {
-                if (reportsPalette) onArtworkLoaded(it.result.image.toImageBitmap())
-            },
-            modifier = coverModifier,
+    Column(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+        Text(
+            text = stringResource(Res.string.playlist_suggested),
+            style = typo().labelMedium,
+            color = Color.White,
         )
-    }
-
-    when {
-        customCover != null -> Cover(customCover, true, modifier)
-        covers.size >= 4 ->
-            Column(modifier) {
-                for (row in 0 until 2) {
-                    Row(Modifier.weight(1f).fillMaxWidth()) {
-                        for (col in 0 until 2) {
-                            val index = row * 2 + col
-                            Cover(covers[index], index == 0, Modifier.weight(1f).fillMaxHeight())
-                        }
-                    }
+        if (fromHistory) {
+            Text(
+                text = stringResource(Res.string.playlist_suggested_from_history),
+                style = typo().bodySmall,
+                color = Color(0xC4FFFFFF),
+                modifier = Modifier.padding(top = 2.dp),
+            )
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        tracks.forEach { track ->
+            SuggestItems(
+                forceDark = true,
+                track = track,
+                isPlaying = playingVideoId == track.videoId,
+                onAddClickListener = { onAdd(track) },
+                onClickListener = { onPlay(track) },
+            )
+        }
+        if (canShowDifferent) {
+            Box(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Row(
+                    modifier =
+                        Modifier
+                            .clip(SonoraShapes.Capsule)
+                            .background(Color.White.copy(alpha = 0.12f))
+                            .clickable { onShowDifferent() }
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = SonoraIcons.Sync,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(Res.string.playlist_show_different_songs),
+                        style = typo().labelLarge,
+                        color = Color.White,
+                    )
                 }
             }
-        else -> Cover(covers.firstOrNull(), true, modifier)
+        }
     }
 }
 

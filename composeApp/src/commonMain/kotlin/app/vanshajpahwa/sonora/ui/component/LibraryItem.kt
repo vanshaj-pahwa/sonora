@@ -116,7 +116,8 @@ fun LibraryItem(
         }
         Column {
             Row(
-                modifier = Modifier.padding(top = 15.dp, start = 10.dp, end = 10.dp),
+                // The shortcut cards above sit on a 16dp gutter, and the heading shares their edge.
+                modifier = Modifier.padding(top = 15.dp, start = 16.dp, end = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(

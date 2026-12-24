@@ -422,6 +422,11 @@ fun HomeItemContentPlaylist(
     data: HomeContentType,
     thumbSize: Dp = 160.dp,
     forceDark: Boolean = LocalForceDarkText.current,
+    // Set by the Library playlist grid only. Four or more song covers draw as a 2x2 collage, and
+    // with plainEmptyCover a playlist that has no cover to show gets a flat tile, not its name.
+    collageCovers: List<String>? = null,
+    subtitleOverride: String? = null,
+    plainEmptyCover: Boolean = false,
 ) {
     val titleColor = if (forceDark) Color.White else MaterialTheme.colorScheme.onSurface
     Box(
@@ -460,23 +465,48 @@ fun HomeItemContentPlaylist(
                     is AlbumsResult -> data.thumbnails.lastOrNull()?.url
                     else -> null
                 }
+            val songCovers = collageCovers.orEmpty()
+            // A cover picked from the device is a content uri; one copied from a song is a web url.
+            // Only the picked one outranks the collage.
+            val pickedCover = thumb?.takeIf { it.isNotBlank() && !it.startsWith("http") }
+            val artworkModifier =
+                Modifier
+                    .size(thumbSize)
+                    .aspectRatio(1f)
+                    .clip(
+                        SonoraShapes.Container,
+                    )
+            if (pickedCover == null && songCovers.size >= 4) {
+                PlaylistCollageArtwork(
+                    customCover = null,
+                    covers = songCovers,
+                    modifier = artworkModifier,
+                )
+            } else if (plainEmptyCover && pickedCover == null && songCovers.isEmpty()) {
+                PlaylistPlainCover(modifier = artworkModifier)
+            } else {
+            val cover = pickedCover ?: songCovers.firstOrNull() ?: thumb
             AsyncImage(
                 model =
                     ImageRequest
                         .Builder(LocalPlatformContext.current)
-                        .data(thumb)
+                        .data(cover)
                         .diskCachePolicy(CachePolicy.ENABLED)
-                        .diskCacheKey(thumb)
+                        .diskCacheKey(cover)
                         .crossfade(550)
                         .build(),
                 placeholder =
                     when (data) {
                         is LocalPlaylistEntity -> {
-                            painterPlaylistThumbnail(
-                                data.title,
-                                style = typo().bodySmall,
-                                thumbSize * 0.9f to thumbSize * 0.9f,
-                            )
+                            if (plainEmptyCover) {
+                                rememberHolderPainter()
+                            } else {
+                                painterPlaylistThumbnail(
+                                    data.title,
+                                    style = typo().bodySmall,
+                                    thumbSize * 0.9f to thumbSize * 0.9f,
+                                )
+                            }
                         }
 
                         is ChartItem -> {
@@ -494,11 +524,15 @@ fun HomeItemContentPlaylist(
                 error =
                     when (data) {
                         is LocalPlaylistEntity -> {
-                            painterPlaylistThumbnail(
-                                data.title,
-                                style = typo().bodySmall,
-                                thumbSize * 0.9f to thumbSize * 0.9f,
-                            )
+                            if (plainEmptyCover) {
+                                rememberHolderPainter()
+                            } else {
+                                painterPlaylistThumbnail(
+                                    data.title,
+                                    style = typo().bodySmall,
+                                    thumbSize * 0.9f to thumbSize * 0.9f,
+                                )
+                            }
                         }
 
                         is ChartItem -> {
@@ -515,14 +549,9 @@ fun HomeItemContentPlaylist(
                     },
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier =
-                    Modifier
-                        .size(thumbSize)
-                        .aspectRatio(1f)
-                        .clip(
-                            SonoraShapes.Container,
-                        ),
+                modifier = artworkModifier,
             )
+            }
             Text(
                 text =
                     when (data) {
@@ -553,7 +582,7 @@ fun HomeItemContentPlaylist(
             )
             Text(
                 text =
-                    when (data) {
+                    subtitleOverride ?: when (data) {
                         is Content -> {
                             data.description
                                 ?: if (data.playlistId == null) {

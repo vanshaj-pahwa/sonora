@@ -111,6 +111,7 @@ import app.vanshajpahwa.sonora.ui.component.ArtistChip
 import app.vanshajpahwa.sonora.ui.component.DescriptionView
 import app.vanshajpahwa.sonora.ui.component.DetailActionRow
 import app.vanshajpahwa.sonora.ui.component.DetailCircleButton
+import app.vanshajpahwa.sonora.ui.component.artworkControlScrim
 import app.vanshajpahwa.sonora.ui.component.EndOfPage
 import app.vanshajpahwa.sonora.ui.component.HeartCheckBox
 import app.vanshajpahwa.domain.manager.DataStoreManager
@@ -126,6 +127,7 @@ import app.vanshajpahwa.sonora.ui.icon.ArrowBackIosNew
 import app.vanshajpahwa.sonora.ui.icon.Close
 import app.vanshajpahwa.sonora.ui.icon.Favorite
 import app.vanshajpahwa.sonora.ui.icon.Check
+import app.vanshajpahwa.sonora.ui.icon.Download
 import app.vanshajpahwa.sonora.ui.icon.DownloadForOffline
 import app.vanshajpahwa.sonora.ui.icon.MoreVert
 import app.vanshajpahwa.sonora.ui.icon.Pause
@@ -161,14 +163,12 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
-import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.n_song
-import app.vanshajpahwa.sonora.resources.baseline_downloaded
 import app.vanshajpahwa.sonora.resources.downloaded
 import app.vanshajpahwa.sonora.resources.downloading
 import app.vanshajpahwa.sonora.resources.error
@@ -460,11 +460,13 @@ fun PlaylistScreen(
                                         ) {
                                             RippleIconButton(
                                                 imageVector = SonoraIcons.ArrowBackIosNew,
+                                                modifier = Modifier.artworkControlScrim(),
                                             ) {
                                                 navController.navigateUp()
                                             }
                                             Spacer(Modifier.weight(1f))
                                             IconButton(
+                                                modifier = Modifier.artworkControlScrim(),
                                                 onClick = {
                                                     showSearchBar = !showSearchBar
                                                 },
@@ -553,13 +555,7 @@ fun PlaylistScreen(
                                                         }
                                                         Spacer(modifier = Modifier.height(2.dp))
                                                         Text(
-                                                            text = "${
-                                                                if (data.isRadio) {
-                                                                    stringResource(Res.string.radio)
-                                                                } else {
-                                                                    stringResource(Res.string.playlist)
-                                                                }
-                                                            } • ${data.year}",
+                                                            text = playlistDetailsLine(data.isRadio, data.year, data.trackCount),
                                                             style = typo().bodyMedium,
                                                             color = Color(0xC4FFFFFF),
                                                             textAlign = TextAlign.Center,
@@ -592,7 +588,7 @@ fun PlaylistScreen(
                                                     } else {
                                                         IconButton(
                                                             onClick = { navController.navigateUp() },
-                                                            modifier = Modifier.size(48.dp),
+                                                            modifier = Modifier.size(48.dp).artworkControlScrim(),
                                                         ) {
                                                             Icon(
                                                                 imageVector = SonoraIcons.ArrowBackIosNew,
@@ -715,13 +711,7 @@ fun PlaylistScreen(
                                                         }
                                                         Spacer(modifier = Modifier.size(4.dp))
                                                         Text(
-                                                            text = "${
-                                                                if (data.isRadio) {
-                                                                    stringResource(Res.string.radio)
-                                                                } else {
-                                                                    stringResource(Res.string.playlist)
-                                                                }
-                                                            } • ${data.year}",
+                                                            text = playlistDetailsLine(data.isRadio, data.year, data.trackCount),
                                                             style = typo().bodyMedium,
                                                         )
                                                     }
@@ -779,8 +769,8 @@ fun PlaylistScreen(
                                                                                     contentAlignment = Alignment.Center,
                                                                                 ) {
                                                                                     Icon(
-                                                                                        painter = painterResource(Res.drawable.baseline_downloaded),
-                                                                                        tint = Color(0xFF00A0CB),
+                                                                                        imageVector = SonoraIcons.Download,
+                                                                                        tint = MaterialTheme.colorScheme.primary,
                                                                                         contentDescription = "",
                                                                                         modifier = Modifier.size(22.dp),
                                                                                     )
@@ -826,7 +816,7 @@ fun PlaylistScreen(
                                                                                     contentAlignment = Alignment.Center,
                                                                                 ) {
                                                                                     Icon(
-                                                                                        imageVector = SonoraIcons.DownloadForOffline,
+                                                                                        imageVector = SonoraIcons.Download,
                                                                                         tint = Color.White,
                                                                                         contentDescription = "Download",
                                                                                         modifier = Modifier.size(22.dp),
@@ -888,8 +878,8 @@ fun PlaylistScreen(
                                                                                     },
                                                                         ) {
                                                                             Icon(
-                                                                                painter = painterResource(Res.drawable.baseline_downloaded),
-                                                                                tint = Color(0xFF00A0CB),
+                                                                                imageVector = SonoraIcons.Download,
+                                                                                tint = MaterialTheme.colorScheme.primary,
                                                                                 contentDescription = "",
                                                                                 modifier =
                                                                                     Modifier
@@ -925,7 +915,8 @@ fun PlaylistScreen(
                                                                     else -> {
                                                                         RippleIconButton(
                                                                             fillMaxSize = true,
-                                                                            imageVector = SonoraIcons.DownloadForOffline,
+                                                                            imageVector = SonoraIcons.Download,
+                                                                            contentDescription = "Download",
                                                                             modifier = Modifier.size(36.dp),
                                                                         ) {
                                                                             Logger.w("PlaylistScreen", "downloadState: $downloadState")
@@ -985,21 +976,6 @@ fun PlaylistScreen(
                                                     },
                                                 )
                                                 }
-                                                Text(
-                                                    text =
-                                                        if (data.isRadio) {
-                                                            stringResource(Res.string.unlimited)
-                                                        } else {
-                                                            pluralStringResource(
-                                                                Res.plurals.n_song,
-                                                                data.trackCount,
-                                                                data.trackCount,
-                                                            )
-                                                        },
-                                                    color = Color.White,
-                                                    style = typo().bodyMedium,
-                                                    modifier = Modifier.padding(vertical = 8.dp),
-                                                )
                                             }
                                         }
                                     }
@@ -1275,7 +1251,8 @@ fun PlaylistScreen(
                                 RippleIconButton(
                                     SonoraIcons.ArrowBackIosNew,
                                     Modifier
-                                        .size(32.dp),
+                                        .size(32.dp)
+                                        .artworkControlScrim(),
                                     true,
                                 ) {
                                     navController.navigateUp()
@@ -1283,34 +1260,40 @@ fun PlaylistScreen(
                             }
                         },
                         actions = {
-                            IconButton(
-                                onClick = {
-                                    showSearchBar = !showSearchBar
-                                },
+                            // One capsule for the pair, the same shape the header gives its actions.
+                            Row(
+                                modifier = Modifier.padding(end = 8.dp).artworkControlScrim(SonoraShapes.Capsule),
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Icon(SonoraIcons.Search, null, tint = Color.White)
-                            }
-                            // The primary action pins into the collapsed bar, so a long track list
-                            // never puts the control the page exists for out of reach.
-                            IconButton(
-                                onClick = {
-                                    if (isPlaying && playingPlaylistId == data.id) {
-                                        sharedViewModel.onUIEvent(UIEvent.PlayPause)
-                                    } else {
-                                        viewModel.onUIEvent(PlaylistUIEvent.PlayAll)
-                                    }
-                                },
-                            ) {
-                                Icon(
-                                    imageVector =
+                                IconButton(
+                                    onClick = {
+                                        showSearchBar = !showSearchBar
+                                    },
+                                ) {
+                                    Icon(SonoraIcons.Search, null, tint = Color.White)
+                                }
+                                // The primary action pins into the collapsed bar, so a long track list
+                                // never puts the control the page exists for out of reach.
+                                IconButton(
+                                    onClick = {
                                         if (isPlaying && playingPlaylistId == data.id) {
-                                            SonoraIcons.Pause
+                                            sharedViewModel.onUIEvent(UIEvent.PlayPause)
                                         } else {
-                                            SonoraIcons.PlayArrow
-                                        },
-                                    contentDescription = "Play",
-                                    tint = MaterialTheme.colorScheme.primary,
-                                )
+                                            viewModel.onUIEvent(PlaylistUIEvent.PlayAll)
+                                        }
+                                    },
+                                ) {
+                                    Icon(
+                                        imageVector =
+                                            if (isPlaying && playingPlaylistId == data.id) {
+                                                SonoraIcons.Pause
+                                            } else {
+                                                SonoraIcons.PlayArrow
+                                            },
+                                        contentDescription = "Play",
+                                        tint = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
                             }
                         },
                         colors =
@@ -1421,3 +1404,20 @@ fun PlaylistScreen(
         }
     }
 }
+
+/** The details under a playlist title on one line: its kind, its year when known, then its size. */
+@Composable
+private fun playlistDetailsLine(
+    isRadio: Boolean,
+    year: String,
+    trackCount: Int,
+): String =
+    listOf(
+        stringResource(if (isRadio) Res.string.radio else Res.string.playlist),
+        year,
+        if (isRadio) {
+            stringResource(Res.string.unlimited)
+        } else {
+            pluralStringResource(Res.plurals.n_song, trackCount, trackCount)
+        },
+    ).filter { it.isNotBlank() }.joinToString(", ")

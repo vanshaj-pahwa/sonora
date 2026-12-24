@@ -83,6 +83,7 @@ fun ListControlsRow(
                 ),
             onSelect = onSortChange,
             contentColor = contentColor,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         )
 
         RippleIconButton(

@@ -17,8 +17,18 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import app.vanshajpahwa.sonora.resources.duration_hours_minutes
+import app.vanshajpahwa.sonora.resources.duration_minutes
+import app.vanshajpahwa.sonora.resources.library_find_more_songs
+import app.vanshajpahwa.sonora.ui.navigation.destination.search.SearchDestination
+import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import app.vanshajpahwa.sonora.ui.component.ListControlsRow
 import app.vanshajpahwa.sonora.ui.component.ListSort
 import app.vanshajpahwa.sonora.ui.component.SongGridItem
@@ -571,8 +581,23 @@ fun LibraryDynamicPlaylistScreen(
                         } else {
                             null
                         },
+                    showDownloadBadge = type != LibraryDynamicPlaylistType.Downloaded,
                 )
             }
+            }
+            // A short list leaves most of the page empty, and Search is where more songs come from.
+            if (sorted.size < FIND_MORE_BELOW && !(query.isNotEmpty() && showSearchBar)) {
+                item {
+                    FindMoreSongsButton(
+                        onClick = {
+                            navController.navigate(SearchDestination) {
+                                popUpTo(navController.graph.startDestinationId) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        },
+                    )
+                }
             }
         }
         item {
@@ -620,15 +645,20 @@ fun LibraryDynamicPlaylistScreen(
                     val playlistsPart = pluralStringResource(Res.plurals.n_playlist, playlistCount, playlistCount)
                     listOfNotNull(
                         songsPart.takeIf { favorite.isNotEmpty() },
+                        totalDurationLabel(favorite),
                         albumsPart.takeIf { albumCount > 0 },
                         playlistsPart.takeIf { playlistCount > 0 },
                     ).joinToString(" · ")
                 }
                 LibraryDynamicPlaylistType.MostPlayed ->
-                    pluralStringResource(Res.plurals.n_song, mostPlayed.size, mostPlayed.size)
+                    listOfNotNull(
+                        pluralStringResource(Res.plurals.n_song, mostPlayed.size, mostPlayed.size),
+                        totalDurationLabel(mostPlayed),
+                    ).joinToString(" · ")
                 LibraryDynamicPlaylistType.Downloaded ->
                     listOfNotNull(
                         pluralStringResource(Res.plurals.n_song, downloaded.size, downloaded.size),
+                        totalDurationLabel(downloaded),
                         downloadedBytes?.takeIf { downloaded.isNotEmpty() }?.let { "${it.bytesToMB()} MB" },
                     ).joinToString(" · ")
                 LibraryDynamicPlaylistType.Followed ->
@@ -897,5 +927,52 @@ sealed class LibraryDynamicPlaylistType {
                 "top_tracks" -> TopTracks
                 else -> throw IllegalArgumentException("Unknown type: $this")
             }
+    }
+}
+
+// Below this many songs the list gets a way to find more under it.
+private const val FIND_MORE_BELOW = 8
+
+/** "4 hr 12 min" or "38 min" for the songs' combined length, or null when none of them has one. */
+@Composable
+private fun totalDurationLabel(songs: List<SongEntity>): String? {
+    val totalSeconds = songs.sumOf { it.durationSeconds.coerceAtLeast(0) }
+    if (totalSeconds <= 0) return null
+    val totalMinutes = (totalSeconds + 30) / 60
+    return if (totalMinutes >= 60) {
+        stringResource(Res.string.duration_hours_minutes, totalMinutes / 60, totalMinutes % 60)
+    } else {
+        stringResource(Res.string.duration_minutes, totalMinutes.coerceAtLeast(1))
+    }
+}
+
+@Composable
+private fun FindMoreSongsButton(onClick: () -> Unit) {
+    Box(
+        modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            modifier =
+                Modifier
+                    .clip(SonoraShapes.Capsule)
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, SonoraShapes.Capsule)
+                    .clickable(role = Role.Button, onClick = onClick)
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = SonoraIcons.Search,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = stringResource(Res.string.library_find_more_songs),
+                style = typo().labelLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+        }
     }
 }

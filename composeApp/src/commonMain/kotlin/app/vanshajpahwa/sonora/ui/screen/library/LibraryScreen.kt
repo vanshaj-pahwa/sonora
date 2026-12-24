@@ -1,13 +1,6 @@
 package app.vanshajpahwa.sonora.ui.screen.library
 
-import androidx.compose.material3.LocalContentColor
-import app.vanshajpahwa.sonora.resources.cancel
-import app.vanshajpahwa.sonora.resources.new_playlist
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.material3.Button
 import androidx.compose.animation.AnimatedVisibility
-import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -19,39 +12,27 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -70,8 +51,8 @@ import coil3.request.crossfade
 import app.vanshajpahwa.common.LibraryChipType
 import app.vanshajpahwa.domain.utils.LocalResource
 import app.vanshajpahwa.logger.Logger
+import app.vanshajpahwa.sonora.extension.barExpandedFlow
 import app.vanshajpahwa.sonora.extension.copy
-import app.vanshajpahwa.sonora.extension.isScrollingUp
 import app.vanshajpahwa.sonora.ui.component.AccountSettingsButton
 import app.vanshajpahwa.sonora.ui.component.Chip
 import app.vanshajpahwa.sonora.ui.component.EndOfPage
@@ -84,6 +65,7 @@ import app.vanshajpahwa.sonora.getPlatform
 import app.vanshajpahwa.sonora.expect.ui.rememberBackdrop
 import app.vanshajpahwa.sonora.expect.ui.layerBackdrop
 import app.vanshajpahwa.sonora.ui.component.LibraryShortcuts
+import app.vanshajpahwa.sonora.ui.component.NewPlaylistSheet
 import app.vanshajpahwa.sonora.ui.navigation.destination.library.LibraryDynamicPlaylistDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.CatalogDestination
 import app.vanshajpahwa.sonora.ui.icon.AutoGraph
@@ -98,7 +80,6 @@ import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
 import dev.chrisbanes.haze.rememberHazeState
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.painterResource
@@ -106,7 +87,6 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.chart
-import app.vanshajpahwa.sonora.resources.create
 import app.vanshajpahwa.sonora.resources.downloaded_playlists
 import app.vanshajpahwa.sonora.resources.favorite_playlists
 import app.vanshajpahwa.sonora.resources.favorite_podcasts
@@ -118,7 +98,6 @@ import app.vanshajpahwa.sonora.resources.no_favorite_podcasts
 import app.vanshajpahwa.sonora.resources.no_mixes_found
 import app.vanshajpahwa.sonora.resources.no_playlists_added
 import app.vanshajpahwa.sonora.resources.no_playlists_downloaded
-import app.vanshajpahwa.sonora.resources.playlist_name
 import app.vanshajpahwa.sonora.resources.playlist_name_cannot_be_empty
 import app.vanshajpahwa.sonora.resources.your_library
 import app.vanshajpahwa.sonora.resources.your_playlists
@@ -141,6 +120,8 @@ fun LibraryScreen(
     val youTubeMixForYou by viewModel.youTubeMixForYou.collectAsStateWithLifecycle()
     val listCanvasSong by viewModel.listCanvasSong.collectAsStateWithLifecycle()
     val yourLocalPlaylist by viewModel.yourLocalPlaylist.collectAsStateWithLifecycle()
+    val localPlaylistCovers by viewModel.localPlaylistCovers.collectAsStateWithLifecycle()
+    val newPlaylistSources by viewModel.newPlaylistSources.collectAsStateWithLifecycle()
     val favoritePlaylist by viewModel.favoritePlaylist.collectAsStateWithLifecycle()
     val downloadedPlaylist by viewModel.downloadedPlaylist.collectAsStateWithLifecycle()
     val favoritePodcasts by viewModel.favoritePodcasts.collectAsStateWithLifecycle()
@@ -222,12 +203,8 @@ fun LibraryScreen(
         when (filter) {
             LibraryChipType.YOUR_LIBRARY -> {
                 val state = rememberLazyListState()
-                val isScrollingUp by state.isScrollingUp()
                 LaunchedEffect(state) {
-                    // Direction is read inside the flow so the bar returns on the first upward movement,
-                    // not only once a different item reaches the top of the list.
-                    snapshotFlow { state.firstVisibleItemIndex <= 1 || isScrollingUp }
-                        .collect { onScrolling.invoke(it) }
+                    state.barExpandedFlow().collect { onScrolling.invoke(it) }
                 }
                 LazyColumn(
                     contentPadding =
@@ -371,8 +348,10 @@ fun LibraryScreen(
                     onScrolling = onScrolling,
                     emptyText = Res.string.no_playlists_added,
                     createNewPlaylist = {
+                        viewModel.loadNewPlaylistSources()
                         showAddSheet = true
                     },
+                    localPlaylistCovers = localPlaylistCovers,
                 ) {
                     viewModel.getLocalPlaylist()
                 }
@@ -416,88 +395,12 @@ fun LibraryScreen(
 
         }
     }
-    val coroutineScope = rememberCoroutineScope()
     if (showAddSheet) {
-        var newTitle by remember { mutableStateOf("") }
-        val showAddSheetState =
-            rememberModalBottomSheetState(
-                skipPartiallyExpanded = true,
-            )
-        val hideEditTitleBottomSheet: () -> Unit =
-            {
-                coroutineScope.launch {
-                    showAddSheetState.hide()
-                    showAddSheet = false
-                }
-            }
-        ModalBottomSheet(
-            onDismissRequest = { showAddSheet = false },
-            sheetState = showAddSheetState,
-            containerColor = Color.Transparent,
-            contentColor = Color.Transparent,
-            dragHandle = null,
-            scrimColor = Color.Black.copy(alpha = .5f),
-        ) {
-            Card(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .wrapContentHeight(),
-                shape = SonoraShapes.SheetTop,
-                colors = CardDefaults.cardColors().copy(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-            ) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 24.dp).navigationBarsPadding().imePadding(),
-                ) {
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Card(
-                        modifier =
-                            Modifier
-                                .align(Alignment.CenterHorizontally)
-                                .width(36.dp)
-                                .height(4.dp),
-                        colors =
-                            CardDefaults.cardColors().copy(
-                                containerColor = MaterialTheme.colorScheme.outline,
-                            ),
-                        shape = SonoraShapes.Capsule,
-                    ) {}
-                    Text(
-                        text = stringResource(Res.string.new_playlist),
-                        style = typo().titleLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(top = 16.dp, bottom = 16.dp),
-                    )
-                    OutlinedTextField(
-                        value = newTitle,
-                        onValueChange = { s -> newTitle = s },
-                        label = {
-                            Text(text = stringResource(Res.string.playlist_name))
-                        },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                    ) {
-                        // The app typography carries its own colour, so labels take the button colour explicitly.
-                        TextButton(onClick = hideEditTitleBottomSheet) {
-                            Text(text = stringResource(Res.string.cancel), color = LocalContentColor.current)
-                        }
-                        Button(
-                            enabled = newTitle.isNotBlank(),
-                            onClick = {
-                                viewModel.createPlaylist(newTitle.trim())
-                                hideEditTitleBottomSheet()
-                            },
-                        ) {
-                            Text(text = stringResource(Res.string.create), color = LocalContentColor.current)
-                        }
-                    }
-                }
-            }
-        }
+        NewPlaylistSheet(
+            sources = newPlaylistSources,
+            onDismiss = { showAddSheet = false },
+            onCreate = { name, source -> viewModel.createPlaylist(name, source) },
+        )
     }
     Column(
         Modifier

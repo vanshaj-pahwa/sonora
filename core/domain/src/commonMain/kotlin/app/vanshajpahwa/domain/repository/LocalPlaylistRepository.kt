@@ -90,10 +90,27 @@ interface LocalPlaylistRepository {
 
     suspend fun getListTrackVideoId(id: Long): List<String>
 
+    /** The first [limit] different song covers of a playlist, in playlist order. */
+    suspend fun getPlaylistCoverThumbnails(
+        id: Long,
+        limit: Int,
+    ): List<String>
+
     fun insertLocalPlaylist(
         localPlaylist: LocalPlaylistEntity,
         successMessage: String,
     ): Flow<LocalResource<String>>
+
+    /**
+     * Creates a playlist that already holds [songs], in the order given. Songs the library does
+     * not have yet are stored first, and a song listed twice is kept once.
+     *
+     * @return the new playlist id, or -1 when the playlist was not written.
+     */
+    suspend fun insertLocalPlaylistWithTracks(
+        title: String,
+        songs: List<SongEntity>,
+    ): Long
 
     fun deleteLocalPlaylist(
         id: Long,

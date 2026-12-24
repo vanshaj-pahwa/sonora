@@ -923,6 +923,20 @@ interface DatabaseDao {
         offset: Int,
     ): List<PairSongLocalPlaylist>
 
+    /**
+     * The first [limit] different song covers of a playlist, in playlist order. Grouping on the
+     * cover keeps an album added whole from filling every slot with the same picture.
+     */
+    @Query(
+        "SELECT s.thumbnails FROM pair_song_local_playlist p JOIN song s ON p.songId = s.videoId WHERE" +
+            " p.playlistId = :playlistId AND s.thumbnails IS NOT NULL AND s.thumbnails != ''" +
+            " GROUP BY s.thumbnails ORDER BY MIN(p.position) ASC LIMIT :limit",
+    )
+    suspend fun getPlaylistCoverThumbnails(
+        playlistId: Long,
+        limit: Int,
+    ): List<String>
+
     @Query(
         "DELETE FROM pair_song_local_playlist WHERE songId = :videoId AND playlistId = :playlistId",
     )
@@ -976,6 +990,9 @@ interface DatabaseDao {
 
     @Query("SELECT * FROM notification ORDER BY time DESC LIMIT 100")
     suspend fun getAllNotification(): List<NotificationEntity>
+
+    @Query("SELECT * FROM notification ORDER BY time DESC LIMIT 100")
+    fun observeAllNotification(): Flow<List<NotificationEntity>>
 
     @Query("SELECT COUNT(*) FROM notification WHERE link = :link")
     suspend fun countNotificationByLink(link: String): Int
@@ -1159,11 +1176,12 @@ interface DatabaseDao {
         endTimestamp: LocalDateTime,
     ): List<TopPlayedAlbum>
 
-    @Query("SELECT COUNT(*) FROM playback_event")
-    suspend fun getTotalPlaybackEventCount(): Long
+    @Query("SELECT COUNT(DISTINCT videoId) FROM playback_event")
+    suspend fun getDistinctPlayedSongCount(): Long
 
-    @Query("SELECT COUNT(*) FROM event_artist")
-    suspend fun getTotalEventArtistCount(): Long
+    // event_artist holds one row per artist per play, so artists are counted by id, not by row.
+    @Query("SELECT COUNT(DISTINCT channelId) FROM event_artist")
+    suspend fun getDistinctPlayedArtistCount(): Long
 
     @Query("SELECT SUM(listenedSecond) FROM playback_event")
     suspend fun getTotalListeningTimeInSeconds(): Long

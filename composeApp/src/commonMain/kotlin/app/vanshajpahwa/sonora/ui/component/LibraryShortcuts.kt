@@ -39,7 +39,7 @@ import app.vanshajpahwa.sonora.expect.ui.PlatformBackdrop
 import app.vanshajpahwa.sonora.ui.icon.Album
 import app.vanshajpahwa.sonora.ui.icon.Downloading
 import app.vanshajpahwa.sonora.ui.icon.Favorite
-import app.vanshajpahwa.sonora.ui.icon.Insights
+import app.vanshajpahwa.sonora.ui.icon.PeopleAlt
 import app.vanshajpahwa.sonora.ui.icon.Podcasts
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
 import app.vanshajpahwa.sonora.ui.icon.TrendingUp
@@ -52,61 +52,6 @@ import app.vanshajpahwa.sonora.resources.favorite
 import app.vanshajpahwa.sonora.resources.followed
 import app.vanshajpahwa.sonora.resources.most_played
 import app.vanshajpahwa.sonora.resources.podcasts
-
-/**
- * Category accents, rotated off the theme's own primary rather than hardcoded.
- *
- * The brand hue is reserved for state: the active tab, the mini player, playback controls. If the
- * categories borrowed it too, they would stop being distinguishable from each other AND the brand
- * would stop reading as "active", because it would be on everything.
- *
- * Offsets are fixed, so changing the seed or the custom theme colour rotates the whole set together
- * and keeps both the spacing between categories and the gap around the brand.
- */
-private const val ACCENT_SATURATION = 0.50f
-private const val ACCENT_LIGHTNESS = 0.68f
-
-private fun hueOf(color: Color): Float {
-    val r = color.red
-    val g = color.green
-    val b = color.blue
-    val max = maxOf(r, g, b)
-    val min = minOf(r, g, b)
-    val d = max - min
-    if (d == 0f) return 0f
-    val h =
-        when (max) {
-            r -> ((g - b) / d) % 6f
-            g -> (b - r) / d + 2f
-            else -> (r - g) / d + 4f
-        }
-    return (h * 60f + 360f) % 360f
-}
-
-private fun accent(
-    brand: Color,
-    offset: Float,
-): Color = Color.hsl((hueOf(brand) + offset) % 360f, ACCENT_SATURATION, ACCENT_LIGHTNESS)
-
-/**
- * The offsets are spread evenly rather than picked by eye, and that is not a detail.
- *
- * Hand-picking hues that each looked reasonable on its own produced two pairs only 35 and 47 degrees
- * apart, which at this size is close enough to hesitate over. Placing them evenly instead, across
- * the arc that remains once the 90 degrees around the brand hue is reserved, puts every pair at
- * least 54 degrees apart. That is the widest minimum separation six categories can have while still
- * leaving the brand its own band, so it is the best available rather than merely better.
- *
- * The icon is still the primary distinguisher. The accent reinforces it, it does not carry it alone.
- * Distinguishing six categories by hue alone would be asking colour to do a job it is bad at, in
- * sunlight and for anyone with a colour vision deficiency both.
- */
-private const val OFFSET_DOWNLOADED = 315f
-private const val OFFSET_MOST_PLAYED = 207f
-private const val OFFSET_FAVORITE = 153f
-private const val OFFSET_FOLLOWED = 261f
-private const val OFFSET_ALBUMS = 45f
-private const val OFFSET_PODCASTS = 99f
 
 // Shape and fill come from SonoraCard, shared with the Home mood and genre tiles.
 private val CardShape = SonoraCardShape
@@ -133,7 +78,10 @@ fun LibraryShortcuts(
     onPodcasts: () -> Unit,
     backdrop: PlatformBackdrop? = null,
 ) {
+    // One accented entry and five neutral ones. The icons tell the categories apart, so colour is
+    // left to mark a single card instead of competing across all six.
     val brand = MaterialTheme.colorScheme.primary
+    val neutral = MaterialTheme.colorScheme.onSurfaceVariant
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -141,7 +89,7 @@ fun LibraryShortcuts(
         LibraryPrimaryCard(
             label = stringResource(Res.string.downloaded),
             icon = SonoraIcons.Downloading,
-            accent = accent(brand, OFFSET_DOWNLOADED),
+            accent = brand,
             songs = downloaded,
             backdrop = backdrop,
             showCount = true,
@@ -150,7 +98,7 @@ fun LibraryShortcuts(
         LibraryPrimaryCard(
             label = stringResource(Res.string.most_played),
             icon = SonoraIcons.TrendingUp,
-            accent = accent(brand, OFFSET_MOST_PLAYED),
+            accent = neutral,
             songs = mostPlayed,
             backdrop = backdrop,
             showCount = false,
@@ -160,7 +108,7 @@ fun LibraryShortcuts(
             LibraryCompactCard(
                 label = stringResource(Res.string.favorite),
                 icon = SonoraIcons.Favorite,
-                accent = accent(brand, OFFSET_FAVORITE),
+                accent = neutral,
                 trailing = favoriteCount.takeIf { it > 0 }?.toString(),
                 modifier = Modifier.weight(1f),
                 backdrop = backdrop,
@@ -168,8 +116,8 @@ fun LibraryShortcuts(
             )
             LibraryCompactCard(
                 label = stringResource(Res.string.followed),
-                icon = SonoraIcons.Insights,
-                accent = accent(brand, OFFSET_FOLLOWED),
+                icon = SonoraIcons.PeopleAlt,
+                accent = neutral,
                 trailing = followedCount.takeIf { it > 0 }?.toString(),
                 modifier = Modifier.weight(1f),
                 backdrop = backdrop,
@@ -180,7 +128,7 @@ fun LibraryShortcuts(
             LibraryCompactCard(
                 label = stringResource(Res.string.albums),
                 icon = SonoraIcons.Album,
-                accent = accent(brand, OFFSET_ALBUMS),
+                accent = neutral,
                 trailing = null,
                 modifier = Modifier.weight(1f),
                 backdrop = backdrop,
@@ -189,7 +137,7 @@ fun LibraryShortcuts(
             LibraryCompactCard(
                 label = stringResource(Res.string.podcasts),
                 icon = SonoraIcons.Podcasts,
-                accent = accent(brand, OFFSET_PODCASTS),
+                accent = neutral,
                 trailing = null,
                 modifier = Modifier.weight(1f),
                 backdrop = backdrop,
