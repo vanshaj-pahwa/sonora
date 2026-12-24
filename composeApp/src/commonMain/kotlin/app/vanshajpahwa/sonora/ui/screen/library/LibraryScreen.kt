@@ -9,10 +9,8 @@ import androidx.compose.material3.Button
 import androidx.compose.animation.AnimatedVisibility
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -74,6 +72,7 @@ import app.vanshajpahwa.domain.utils.LocalResource
 import app.vanshajpahwa.logger.Logger
 import app.vanshajpahwa.sonora.extension.copy
 import app.vanshajpahwa.sonora.extension.isScrollingUp
+import app.vanshajpahwa.sonora.ui.component.AccountSettingsButton
 import app.vanshajpahwa.sonora.ui.component.Chip
 import app.vanshajpahwa.sonora.ui.component.EndOfPage
 import app.vanshajpahwa.sonora.ui.component.GridLibraryPlaylist
@@ -88,11 +87,9 @@ import app.vanshajpahwa.sonora.ui.component.LibraryShortcuts
 import app.vanshajpahwa.sonora.ui.navigation.destination.library.LibraryDynamicPlaylistDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.CatalogDestination
 import app.vanshajpahwa.sonora.ui.icon.AutoGraph
-import app.vanshajpahwa.sonora.ui.icon.PeopleAlt
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
 import app.vanshajpahwa.sonora.ui.navigation.destination.home.AnalyticsDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.home.SettingsDestination
-import app.vanshajpahwa.sonora.ui.icon.Settings
 import app.vanshajpahwa.sonora.ui.component.RippleIconButton
 import app.vanshajpahwa.sonora.ui.theme.typo
 import app.vanshajpahwa.sonora.viewModel.LibraryViewModel
@@ -227,14 +224,10 @@ fun LibraryScreen(
                 val state = rememberLazyListState()
                 val isScrollingUp by state.isScrollingUp()
                 LaunchedEffect(state) {
-                    snapshotFlow { state.firstVisibleItemIndex }
-                        .collect {
-                            if (it <= 1) {
-                                onScrolling.invoke(true)
-                            } else {
-                                onScrolling.invoke(isScrollingUp)
-                            }
-                        }
+                    // Direction is read inside the flow so the bar returns on the first upward movement,
+                    // not only once a different item reaches the top of the list.
+                    snapshotFlow { state.firstVisibleItemIndex <= 1 || isScrollingUp }
+                        .collect { onScrolling.invoke(it) }
                 }
                 LazyColumn(
                     contentPadding =
@@ -545,39 +538,10 @@ fun LibraryScreen(
                         Icon(SonoraIcons.AutoGraph, "Analytics", tint = MaterialTheme.colorScheme.onBackground)
                     }
                 }
-                // Settings sits rightmost here, the same slot it occupies on Home, so the gesture
-                // for reaching it does not change with the tab you happen to be on. Getting to
-                // Settings previously meant going back to Home first, which is a trip through an
-                // unrelated screen to reach something global.
-                RippleIconButton(
-                    imageVector = SonoraIcons.Settings,
-                    tint = MaterialTheme.colorScheme.onBackground,
-                ) {
+                // Rightmost, the same slot it occupies on Home and Search, so reaching Settings
+                // does not change with the tab.
+                AccountSettingsButton(avatarUrl = accountThumbnail) {
                     navController.navigate(SettingsDestination)
-                }
-            },
-            navigationIcon = {
-                AnimatedVisibility(
-                    !accountThumbnail.isNullOrEmpty(),
-                    modifier = Modifier.padding(horizontal = 12.dp),
-                    enter = fadeIn() + expandHorizontally(),
-                    exit = fadeOut() + shrinkVertically(),
-                ) {
-                    AsyncImage(
-                        model =
-                            ImageRequest
-                                .Builder(LocalPlatformContext.current)
-                                .data(accountThumbnail)
-                                .crossfade(550)
-                                .build(),
-                        placeholder = rememberVectorPainter(SonoraIcons.PeopleAlt),
-                        error = rememberVectorPainter(SonoraIcons.PeopleAlt),
-                        contentDescription = null,
-                        modifier =
-                            Modifier
-                                .size(26.dp)
-                                .clip(CircleShape),
-                    )
                 }
             },
         )

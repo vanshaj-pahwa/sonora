@@ -81,14 +81,10 @@ internal inline fun <reified T> GridLibraryPlaylist(
     val isScrollingUp by state.isScrollingUp()
 
     LaunchedEffect(state) {
-        snapshotFlow { state.firstVisibleItemIndex }
-            .collect {
-                if (it <= 1) {
-                    onScrolling.invoke(true)
-                } else {
-                    onScrolling.invoke(isScrollingUp)
-                }
-            }
+        // Direction is read inside the flow so the bar returns on the first upward movement,
+        // not only once a different item reaches the top of the list.
+        snapshotFlow { state.firstVisibleItemIndex <= 1 || isScrollingUp }
+            .collect { onScrolling.invoke(it) }
     }
     val pullToRefreshState = rememberPullToRefreshState()
     PullToRefreshBox(

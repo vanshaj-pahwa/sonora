@@ -36,7 +36,7 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import app.vanshajpahwa.sonora.expect.ui.PlatformBackdrop
 import app.vanshajpahwa.sonora.ui.icon.Folder
-import app.vanshajpahwa.sonora.ui.icon.PlayArrow
+import app.vanshajpahwa.sonora.ui.icon.PlayArrowFilled
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
 import app.vanshajpahwa.sonora.ui.theme.typo
 
@@ -142,7 +142,7 @@ fun HomeResumeCard(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                imageVector = SonoraIcons.PlayArrow,
+                imageVector = SonoraIcons.PlayArrowFilled,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onPrimary,
                 modifier = Modifier.size(30.dp),

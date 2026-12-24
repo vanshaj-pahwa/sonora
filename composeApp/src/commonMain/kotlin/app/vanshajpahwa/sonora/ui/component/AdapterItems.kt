@@ -232,13 +232,7 @@ fun HomeItem(
                 )
             }
             if (allSongs) {
-                TextButton(onClick = playAll) {
-                    Text(
-                        text = stringResource(Res.string.play_all),
-                        style = typo().bodySmall,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
+                PlayAllCapsule(label = stringResource(Res.string.play_all), onClick = playAll)
             }
         }
         // The header and the row it belongs to had nothing between them. The gap used to arrive by

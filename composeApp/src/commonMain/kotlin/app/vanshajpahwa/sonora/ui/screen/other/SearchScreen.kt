@@ -121,6 +121,7 @@ import app.vanshajpahwa.sonora.ui.component.MoodCategoryCard
 import app.vanshajpahwa.sonora.ui.component.rememberHolderPainter
 import app.vanshajpahwa.sonora.extension.getStringBlocking
 import app.vanshajpahwa.sonora.ui.component.ArtistFullWidthItems
+import app.vanshajpahwa.sonora.ui.component.AccountSettingsButton
 import app.vanshajpahwa.sonora.ui.component.Chip
 import app.vanshajpahwa.sonora.ui.component.EndOfPage
 import app.vanshajpahwa.sonora.ui.component.NowPlayingBottomSheet
@@ -138,7 +139,6 @@ import app.vanshajpahwa.sonora.ui.icon.History
 import app.vanshajpahwa.sonora.ui.icon.Search
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
 import app.vanshajpahwa.sonora.ui.navigation.destination.home.SettingsDestination
-import app.vanshajpahwa.sonora.ui.icon.Settings
 import app.vanshajpahwa.sonora.ui.navigation.destination.home.MoodDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.AlbumDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.ArtistDestination
@@ -198,7 +198,11 @@ fun SearchScreen(
     searchViewModel: SearchViewModel = koinInject(),
     sharedViewModel: SharedViewModel = koinInject(),
     navController: NavController,
+    onScrolling: (onTop: Boolean) -> Unit = {},
 ) {
+    // Search never collapses the bar. Reporting it here also clears a collapsed state carried
+    // over from the tab the user came from.
+    LaunchedEffect(Unit) { onScrolling(true) }
     val uriHandler = LocalUriHandler.current
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -207,6 +211,7 @@ fun SearchScreen(
     val correction by searchViewModel.correction.collectAsStateWithLifecycle()
     val uiState by searchViewModel.searchScreenUIState.collectAsStateWithLifecycle()
     val searchHistory by searchViewModel.searchHistory.collectAsStateWithLifecycle()
+    val accountThumbnail by searchViewModel.accountThumbnail.collectAsStateWithLifecycle()
     fun searchByType(
         type: SearchType,
         query: String,
@@ -1225,7 +1230,10 @@ fun SearchScreen(
         if (showVoiceSheet && voiceSearch != null) {
             VoiceSearchSheet(voice = voiceSearch, onDismiss = { showVoiceSheet = false })
         }
-        // Search Bar with Animated Placeholder
+        // The account button shares the row only while the field is idle, so typing gets the
+        // full width.
+        val showAccountButton = searchText.isEmpty() && !isFocused
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         SearchBar(
             inputField = {
                 SearchBarDefaults.InputField(
@@ -1250,12 +1258,8 @@ fun SearchScreen(
                         )
                     },
                     trailingIcon = {
-                        // Clear while typing, Settings otherwise. Settings is global but only
-                        // reachable from Home, so getting to it from here meant a trip through an
-                        // unrelated tab. This is the top right corner of the screen, the same
-                        // corner it occupies on Home, and putting it in the slot the clear button
-                        // already uses costs the field no width. The mic sits beside it only while
-                        // the field is empty, which is the only time speaking a query makes sense.
+                        // Clear while typing. The mic shows only while the field is empty, which is
+                        // the only time speaking a query makes sense.
                         if (searchText.isNotEmpty()) {
                             IconButton(
                                 modifier = Modifier.clip(CircleShape),
@@ -1269,28 +1273,15 @@ fun SearchScreen(
                                     contentDescription = "Clear search",
                                 )
                             }
-                        } else {
-                            Row {
-                                if (voiceSearch != null) {
-                                    IconButton(
-                                        modifier = Modifier.clip(CircleShape),
-                                        onClick = { showVoiceSheet = true },
-                                    ) {
-                                        Icon(
-                                            imageVector = SonoraIcons.Mic,
-                                            contentDescription = "Voice search",
-                                        )
-                                    }
-                                }
-                                IconButton(
-                                    modifier = Modifier.clip(CircleShape),
-                                    onClick = { navController.navigate(SettingsDestination) },
-                                ) {
-                                    Icon(
-                                        imageVector = SonoraIcons.Settings,
-                                        contentDescription = "Settings",
-                                    )
-                                }
+                        } else if (voiceSearch != null) {
+                            IconButton(
+                                modifier = Modifier.clip(CircleShape),
+                                onClick = { showVoiceSheet = true },
+                            ) {
+                                Icon(
+                                    imageVector = SonoraIcons.Mic,
+                                    contentDescription = "Voice search",
+                                )
                             }
                         }
                     },
@@ -1300,14 +1291,21 @@ fun SearchScreen(
             onExpandedChange = {},
             modifier =
                 Modifier
-                    .fillMaxWidth()
+                    .weight(1f)
                     .focusRequester(focusRequester)
                     .onFocusChanged {
                         isFocused = it.isFocused
-                    }.padding(horizontal = 16.dp),
+                    }.padding(start = 16.dp, end = if (showAccountButton) 4.dp else 16.dp),
             shape = SonoraShapes.Capsule,
             content = {},
         )
+        if (showAccountButton) {
+            AccountSettingsButton(
+                avatarUrl = accountThumbnail,
+                modifier = Modifier.padding(end = 8.dp),
+            ) { navController.navigate(SettingsDestination) }
+        }
+        }
                 // Filter chips ride along inside the blurred block instead of sitting in the
                 // results branch. That way searchBarHeight covers them too, results scroll
                 // underneath the whole thing, and the glass has something to blur.

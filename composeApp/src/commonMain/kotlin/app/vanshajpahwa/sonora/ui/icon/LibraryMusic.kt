@@ -1,94 +1,25 @@
 package app.vanshajpahwa.sonora.ui.icon
 
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
 
-@Suppress("CheckReturnValue")
 val SonoraIcons.LibraryMusic: ImageVector
-  get() {
-    if (_LibraryMusic != null) {
-      return _LibraryMusic!!
+    get() {
+        _LibraryMusic?.let { return it }
+        return ImageVector
+            .Builder(
+                    name = "LibraryMusic",
+                    defaultWidth = 24.dp,
+                    defaultHeight = 24.dp,
+                    viewportWidth = 256f,
+                    viewportHeight = 256f,
+                )
+                .addPath(pathData = addPathNodes("M231.65,194.55,198.46,36.75a16,16,0,0,0-19-12.39L132.65,34.42a16.08,16.08,0,0,0-12.3,19l33.19,157.8A16,16,0,0,0,169.16,224a16.25,16.25,0,0,0,3.38-.36l46.81-10.06A16.09,16.09,0,0,0,231.65,194.55ZM136,50.15c0-.06,0-.09,0-.09l46.8-10,3.33,15.87L139.33,66Zm6.62,31.47,46.82-10.05,3.34,15.9L146,97.53Zm6.64,31.57,46.82-10.06,13.3,63.24-46.82,10.06ZM216,197.94l-46.8,10-3.33-15.87L212.67,182,216,197.85C216,197.91,216,197.94,216,197.94ZM104,32H56A16,16,0,0,0,40,48V208a16,16,0,0,0,16,16h48a16,16,0,0,0,16-16V48A16,16,0,0,0,104,32ZM56,48h48V64H56Zm0,32h48v96H56Zm48,128H56V192h48v16Z"), fill = SolidColor(Color.Black))
+                .build()
+                .also { _LibraryMusic = it }
     }
-    _LibraryMusic =
-      ImageVector.Builder(
-          name = "LibraryMusic",
-          defaultWidth = 24.dp,
-          defaultHeight = 24.dp,
-          viewportWidth = 24f,
-          viewportHeight = 24f,
-        )
-        .apply {
-          path(
-            fill = SolidColor(Color.Black),
-            fillAlpha = 1f,
-            stroke = null,
-            strokeAlpha = 1f,
-            strokeLineWidth = 1f,
-            strokeLineCap = StrokeCap.Butt,
-            strokeLineJoin = StrokeJoin.Bevel,
-            strokeLineMiter = 1f,
-            pathFillType = PathFillType.Companion.NonZero,
-          ) {
-            moveTo(12.5f, 15f)
-            quadToRelative(1.05f, 0f, 1.78f, -0.73f)
-            reflectiveQuadTo(15f, 12.5f)
-            verticalLineTo(7f)
-            horizontalLineToRelative(2f)
-            quadToRelative(0.43f, 0f, 0.71f, -0.29f)
-            quadTo(18f, 6.43f, 18f, 6f)
-            reflectiveQuadTo(17.71f, 5.29f)
-            reflectiveQuadTo(17f, 5f)
-            horizontalLineTo(15f)
-            quadTo(14.58f, 5f, 14.29f, 5.29f)
-            reflectiveQuadTo(14f, 6f)
-            verticalLineToRelative(4.5f)
-            quadTo(13.68f, 10.25f, 13.3f, 10.13f)
-            reflectiveQuadTo(12.5f, 10f)
-            quadToRelative(-1.05f, 0f, -1.77f, 0.72f)
-            reflectiveQuadTo(10f, 12.5f)
-            reflectiveQuadToRelative(0.73f, 1.77f)
-            reflectiveQuadTo(12.5f, 15f)
-            close()
-            moveTo(8f, 18f)
-            quadTo(7.18f, 18f, 6.59f, 17.41f)
-            reflectiveQuadTo(6f, 16f)
-            verticalLineTo(4f)
-            quadTo(6f, 3.17f, 6.59f, 2.59f)
-            reflectiveQuadTo(8f, 2f)
-            horizontalLineTo(20f)
-            quadToRelative(0.83f, 0f, 1.41f, 0.59f)
-            reflectiveQuadTo(22f, 4f)
-            verticalLineTo(16f)
-            quadToRelative(0f, 0.82f, -0.59f, 1.41f)
-            reflectiveQuadTo(20f, 18f)
-            horizontalLineTo(8f)
-            close()
-            moveTo(4f, 22f)
-            quadTo(3.18f, 22f, 2.59f, 21.41f)
-            reflectiveQuadTo(2f, 20f)
-            verticalLineTo(7f)
-            quadTo(2f, 6.57f, 2.29f, 6.29f)
-            reflectiveQuadTo(3f, 6f)
-            reflectiveQuadTo(3.71f, 6.29f)
-            reflectiveQuadTo(4f, 7f)
-            verticalLineTo(20f)
-            horizontalLineTo(17f)
-            quadToRelative(0.43f, 0f, 0.71f, 0.29f)
-            reflectiveQuadTo(18f, 21f)
-            reflectiveQuadToRelative(-0.29f, 0.71f)
-            reflectiveQuadTo(17f, 22f)
-            horizontalLineTo(4f)
-            close()
-          }
-        }
-        .build()
-    return _LibraryMusic!!
-  }
 
 private var _LibraryMusic: ImageVector? = null

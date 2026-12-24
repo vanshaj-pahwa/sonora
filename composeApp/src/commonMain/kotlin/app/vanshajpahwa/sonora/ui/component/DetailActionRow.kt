@@ -23,8 +23,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
-import app.vanshajpahwa.sonora.ui.icon.Pause
-import app.vanshajpahwa.sonora.ui.icon.PlayArrow
+import app.vanshajpahwa.sonora.ui.icon.PauseFilled
+import app.vanshajpahwa.sonora.ui.icon.PlayArrowFilled
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
 import app.vanshajpahwa.sonora.ui.theme.typo
 
@@ -71,7 +71,7 @@ fun DetailActionRow(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
-                    imageVector = if (isPlaying) SonoraIcons.Pause else SonoraIcons.PlayArrow,
+                    imageVector = if (isPlaying) SonoraIcons.PauseFilled else SonoraIcons.PlayArrowFilled,
                     contentDescription = null,
                     tint = Color.Black,
                     modifier = Modifier.size(22.dp),

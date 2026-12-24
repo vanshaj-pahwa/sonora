@@ -208,7 +208,7 @@ config fetch and no per-track lookup.
 
 ## Adding an icon
 
-Icons are Material Symbols `ImageVector`s under
+Icons are Phosphor `ImageVector`s (regular weight) under
 `composeApp/src/commonMain/kotlin/app/vanshajpahwa/sonora/ui/icon/`, addressed as
 `SonoraIcons.<Name>`. There is no `material-icons-extended` dependency and no XML icon drawable; do
 not add either back. See `.claude/skills/sonora-icons/SKILL.md` for the generator recipe and the

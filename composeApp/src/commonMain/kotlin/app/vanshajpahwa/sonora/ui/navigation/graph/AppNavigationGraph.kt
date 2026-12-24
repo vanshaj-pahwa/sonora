@@ -59,6 +59,7 @@ fun AppNavigationGraph(
         composable<SearchDestination> {
             SearchScreen(
                 navController = navController,
+                onScrolling = onScrolling,
             )
         }
         composable<LibraryDestination> {

@@ -410,14 +410,10 @@ fun HomeScreen(
         )
 
     LaunchedEffect(scrollState) {
-        snapshotFlow { scrollState.firstVisibleItemIndex }
-            .collect {
-                if (it <= 1) {
-                    onScrolling.invoke(true)
-                } else {
-                    onScrolling.invoke(isScrollingUp)
-                }
-            }
+        // Direction is read inside the flow so the bar returns on the first upward movement,
+        // not only once a different item reaches the top of the list.
+        snapshotFlow { scrollState.firstVisibleItemIndex <= 1 || isScrollingUp }
+            .collect { onScrolling.invoke(it) }
     }
 
     val onRefresh: () -> Unit = {

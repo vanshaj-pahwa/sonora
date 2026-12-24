@@ -279,7 +279,7 @@ actual fun LiquidGlassAppBottomNavigationBar(
                             ).clickable { selectTab(collapsedScreen.ordinal) },
                     contentAlignment = Alignment.Center,
                 ) {
-                    collapsedScreen.icon()
+                    collapsedScreen.icon(false)
                 }
             }
         }

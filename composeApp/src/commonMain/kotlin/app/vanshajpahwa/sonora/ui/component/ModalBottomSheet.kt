@@ -184,7 +184,7 @@ import app.vanshajpahwa.sonora.ui.icon.KeyboardDoubleArrowDown
 import app.vanshajpahwa.sonora.ui.icon.KeyboardDoubleArrowUp
 import app.vanshajpahwa.sonora.ui.icon.Lyrics
 import app.vanshajpahwa.sonora.ui.icon.PeopleAlt
-import app.vanshajpahwa.sonora.ui.icon.PlayCircle
+import app.vanshajpahwa.sonora.ui.icon.PlayArrow
 import app.vanshajpahwa.sonora.ui.icon.PlaylistAdd
 import app.vanshajpahwa.sonora.ui.icon.QueueMusic
 import app.vanshajpahwa.sonora.ui.icon.Remove
@@ -1661,7 +1661,7 @@ fun QueueItemBottomSheet(
                                     }
 
                                     QueueItemAction.PLAY_NEXT -> {
-                                        Icon(SonoraIcons.PlayCircle, null, tint = rememberSurfaceDarkColors().content)
+                                        Icon(SonoraIcons.PlayArrow, null, tint = rememberSurfaceDarkColors().content)
                                     }
 
                                     QueueItemAction.ADD_TO_PLAYLIST -> {
@@ -2125,7 +2125,7 @@ fun NowPlayingBottomSheet(
                         addToAPlaylist = true
                     }
                     ActionButton(
-                        icon = SonoraIcons.PlayCircle,
+                        icon = SonoraIcons.PlayArrow,
                         text = Res.string.play_next,
                     ) {
                         viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.PlayNext)

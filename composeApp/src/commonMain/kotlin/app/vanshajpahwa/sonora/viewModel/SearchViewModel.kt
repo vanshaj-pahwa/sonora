@@ -207,6 +207,12 @@ class SearchViewModel(
             .map { supportedChartRegion(it) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    /** The account photo for the Settings button; null when signed out. Re-read when the cookie changes. */
+    val accountThumbnail: StateFlow<String?> =
+        dataStoreManager.cookie
+            .map { dataStoreManager.getString("AccountThumbUrl").first().takeIf { url -> !url.isNullOrEmpty() } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     private var newReleasesJob: kotlinx.coroutines.Job? = null
 
     fun loadExplore() {

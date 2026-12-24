@@ -170,6 +170,41 @@ fun HomeSectionHeader(
 }
 
 /**
+ * "Play all" for a shelf made only of songs. A filled capsule with an icon, so it reads as a
+ * button beside a heading instead of as a second, smaller heading.
+ */
+@Composable
+fun PlayAllCapsule(
+    label: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier =
+            modifier
+                .clip(SonoraShapes.Capsule)
+                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f))
+                .clickable(onClick = onClick)
+                .padding(start = 10.dp, end = 14.dp, top = 7.dp, bottom = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = SonoraIcons.PlayArrow,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.size(16.dp),
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = label,
+            style = typo().bodySmall,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+        )
+    }
+}
+
+/**
  * Square artwork card with the play control on the art itself.
  *
  * Tapping the art plays immediately. Everywhere else in the app, tapping artwork opens a detail

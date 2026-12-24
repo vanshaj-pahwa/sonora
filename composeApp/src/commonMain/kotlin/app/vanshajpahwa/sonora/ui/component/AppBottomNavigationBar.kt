@@ -212,7 +212,7 @@ fun AppBottomNavigationBar(
                 CompositionLocalProvider(
                     LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant,
                 ) {
-                    collapsedScreen.icon()
+                    collapsedScreen.icon(false)
                 }
             }
             if (miniPlayer != null) {
@@ -353,7 +353,7 @@ private fun NavCapsuleItem(
         // BottomNavScreen.icon is a pre-baked composable with no tint parameter, so the colour has
         // to arrive through LocalContentColor, which is what Icon falls back to.
         CompositionLocalProvider(LocalContentColor provides content) {
-            screen.icon()
+            screen.icon(selected)
         }
         Spacer(Modifier.height(2.dp))
         Text(
@@ -410,7 +410,7 @@ fun AppNavigationRail(
         Spacer(Modifier.weight(1f))
         bottomNavScreens.forEachIndexed { index, screen ->
             NavigationRailItem(
-                icon = screen.icon,
+                icon = { screen.icon(selectedIndex == screen.ordinal) },
                 label = {
                     Text(
                         stringResource(screen.title),

@@ -64,8 +64,8 @@ import app.vanshajpahwa.sonora.ui.icon.MoreVert
 import app.vanshajpahwa.sonora.ui.component.liquidGlass
 import app.vanshajpahwa.sonora.ui.component.rememberHolderPainter
 import app.vanshajpahwa.sonora.ui.icon.ArrowForwardIos
-import app.vanshajpahwa.sonora.ui.icon.PlayArrow
-import app.vanshajpahwa.sonora.ui.icon.Pause
+import app.vanshajpahwa.sonora.ui.icon.PlayArrowFilled
+import app.vanshajpahwa.sonora.ui.icon.PauseFilled
 import app.vanshajpahwa.sonora.ui.icon.PlaylistAdd
 import app.vanshajpahwa.sonora.ui.icon.Shuffle
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
@@ -278,11 +278,11 @@ private fun SearchTrackTopResult(
             if (isCurrent) {
                 PrimaryAction(
                     stringResource(if (isPlaying) Res.string.pause else Res.string.play),
-                    if (isPlaying) SonoraIcons.Pause else SonoraIcons.PlayArrow,
+                    if (isPlaying) SonoraIcons.PauseFilled else SonoraIcons.PlayArrowFilled,
                     onPlayPause,
                 )
             } else {
-                PrimaryAction(stringResource(Res.string.play), SonoraIcons.PlayArrow, onPlay)
+                PrimaryAction(stringResource(Res.string.play), SonoraIcons.PlayArrowFilled, onPlay)
             }
             SecondaryAction(stringResource(Res.string.save), SonoraIcons.PlaylistAdd, onSave)
         }
@@ -361,7 +361,7 @@ private fun SearchArtistTopResult(
             Spacer(Modifier.height(16.dp))
             TopResultActions {
                 if (artist.radioId.isNotBlank()) {
-                    PrimaryAction(stringResource(Res.string.start_radio), SonoraIcons.PlayArrow, onStartRadio)
+                    PrimaryAction(stringResource(Res.string.start_radio), SonoraIcons.PlayArrowFilled, onStartRadio)
                 }
                 if (spotlight != null && canShuffle) {
                     SecondaryAction(stringResource(Res.string.shuffle), SonoraIcons.Shuffle) { onShuffle(spotlight) }
