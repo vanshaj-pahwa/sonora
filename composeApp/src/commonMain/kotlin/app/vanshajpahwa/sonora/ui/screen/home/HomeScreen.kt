@@ -115,9 +115,13 @@ import app.vanshajpahwa.sonora.extension.rgbFactor
 import app.vanshajpahwa.sonora.ui.component.CenterLoadingBox
 import app.vanshajpahwa.sonora.expect.ui.rememberBackdrop
 import app.vanshajpahwa.sonora.expect.ui.layerBackdrop
-import app.vanshajpahwa.domain.manager.DataStoreManager
-import app.vanshajpahwa.sonora.Platform
-import app.vanshajpahwa.sonora.getPlatform
+import app.vanshajpahwa.sonora.ui.component.ArtworkGlow
+import app.vanshajpahwa.sonora.ui.component.ArtworkGlowBackground
+import app.vanshajpahwa.sonora.ui.component.GlassTopBarSurface
+import app.vanshajpahwa.sonora.ui.component.glassPanelBackground
+import app.vanshajpahwa.sonora.ui.component.rememberGlassTheme
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.takeOrElse
 import app.vanshajpahwa.sonora.ui.component.HomeGutter
 import app.vanshajpahwa.sonora.ui.component.HomeArtistBubble
 import app.vanshajpahwa.sonora.ui.component.HomeFolderTile
@@ -134,7 +138,6 @@ import app.vanshajpahwa.sonora.ui.component.SpeedDialTile
 import app.vanshajpahwa.sonora.ui.component.Chip
 import app.vanshajpahwa.sonora.ui.component.EndOfPage
 import app.vanshajpahwa.sonora.ui.component.HomeItem
-import app.vanshajpahwa.sonora.ui.component.HomeItemContentPlaylist
 import app.vanshajpahwa.sonora.ui.component.HomeShimmer
 import app.vanshajpahwa.sonora.ui.component.OfflineErrorState
 import app.vanshajpahwa.sonora.ui.component.NowPlayingBottomSheet
@@ -152,7 +155,6 @@ import app.vanshajpahwa.sonora.ui.navigation.destination.home.SettingsDestinatio
 import app.vanshajpahwa.sonora.ui.navigation.destination.library.LibraryDynamicPlaylistDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.ArtistDestination
 import app.vanshajpahwa.sonora.ui.screen.library.LibraryDynamicPlaylistType
-import app.vanshajpahwa.sonora.ui.navigation.destination.list.PlaylistDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.MoreLikeDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.login.LoginDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.home.LocalFilesDestination
@@ -210,6 +212,7 @@ import app.vanshajpahwa.sonora.resources.go_to_log_in_page
 import app.vanshajpahwa.sonora.resources.hide
 import app.vanshajpahwa.sonora.resources.your_top_artists
 import app.vanshajpahwa.sonora.resources.n_play
+import app.vanshajpahwa.sonora.resources.n_song
 import org.jetbrains.compose.resources.pluralStringResource
 import app.vanshajpahwa.sonora.resources.while_youre_offline
 import app.vanshajpahwa.sonora.resources.local_files_subtitle
@@ -261,6 +264,8 @@ import app.vanshajpahwa.sonora.viewModel.SPEED_DIAL_MIN_SONGS
 import app.vanshajpahwa.sonora.ui.navigation.destination.home.ChartsDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.home.NotificationDestination
 import app.vanshajpahwa.sonora.viewModel.ChartsViewModel
+import app.vanshajpahwa.sonora.ui.component.ChartTrackRow
+import app.vanshajpahwa.sonora.viewModel.CHART_TOP_TRACKS_SHOWN
 
 // DataStore key for blog-promo one-shot dialog. Bump the suffix (v2, v3, …) to re-promote.
 
@@ -319,6 +324,7 @@ fun HomeScreen(
     val mostPlayed by viewModel.mostPlayed.collectAsStateWithLifecycle()
     val liked by viewModel.liked.collectAsStateWithLifecycle()
     val downloaded by viewModel.downloaded.collectAsStateWithLifecycle()
+    val downloadedCovers by viewModel.downloadedCovers.collectAsStateWithLifecycle()
     val resumeSong by viewModel.resumeSong.collectAsStateWithLifecycle()
     val resumePositionMs by viewModel.resumePositionMs.collectAsStateWithLifecycle()
     val hasPlayedThisSession by viewModel.hasPlayedThisSession.collectAsStateWithLifecycle()
@@ -401,12 +407,13 @@ fun HomeScreen(
 
     // Home sits INSIDE the app level backdrop source (App.kt wraps the whole nav graph in it), so a
     // glass surface here would be nested in the layer it samples: a render feedback loop that takes
-    // the RuntimeShader down. This is a Home local backdrop instead, sourced from the artwork
-    // gradient behind the header, with the glass surfaces as siblings of it.
-    val liquidGlassSetting by sharedViewModel.getEnableLiquidGlass().collectAsStateWithLifecycle(DataStoreManager.FALSE)
-    val useGlass = liquidGlassSetting == DataStoreManager.TRUE && getPlatform() == Platform.Android
+    // the RuntimeShader down. Home has two backdrops of its own instead. The glow behind the list is
+    // the source for the strips that scroll inside the list, and the list together with the glow is
+    // the source for the bar pinned over both.
+    val useGlass = rememberGlassTheme(sharedViewModel)
     val homeBackdrop = rememberBackdrop(backgroundColor)
     val glassBackdrop = homeBackdrop.takeIf { useGlass }
+    val pageBackdrop = rememberBackdrop(backgroundColor)
     var topHeaderColor by remember {
         mutableStateOf(backgroundColor)
     }
@@ -520,7 +527,16 @@ fun HomeScreen(
         PullToRefreshBox(
             modifier =
                 Modifier
-                    .hazeSource(hazeState),
+                    .hazeSource(hazeState)
+                    // The backdrop draws its source twice. The graphics layer after it makes both a
+                    // replay of one recording, so the list is not drawn a second time.
+                    .then(
+                        if (useGlass) {
+                            Modifier.fillMaxSize().layerBackdrop(pageBackdrop).graphicsLayer()
+                        } else {
+                            Modifier
+                        },
+                    ),
             state = pullToRefreshState,
             onRefresh = onRefresh,
             isRefreshing = isRefreshing,
@@ -538,6 +554,13 @@ fun HomeScreen(
                 )
             },
         ) {
+            if (useGlass) {
+                // Outside the list, so it stands still while the list scrolls over it.
+                HomeGlow(
+                    fallback = { dominantColorState.color },
+                    modifier = Modifier.matchParentSize().layerBackdrop(homeBackdrop),
+                )
+            }
             // Paint what is already on the device straight away.
             //
             // The whole screen used to shimmer until the remote feed came back, even though the
@@ -585,30 +608,31 @@ fun HomeScreen(
                                 // under it whenever the shelves are short, as they are before
                                 // anything has been played. matchParentSize follows the Column
                                 // instead of sizing it, and clipToBounds trims the wash when the
-                                // Column is shorter.
-                                Box(
-                                    modifier =
-                                        Modifier
-                                            .matchParentSize()
-                                            .clipToBounds(),
-                                ) {
+                                // Column is shorter. With glass on the glow behind the list is the
+                                // page's one wash, so this one is not drawn.
+                                if (!useGlass) {
                                     Box(
                                         modifier =
                                             Modifier
-                                                .fillMaxWidth()
-                                                .height(300.dp)
-                                                .then(
-                                                    if (useGlass) Modifier.layerBackdrop(homeBackdrop) else Modifier,
-                                                ).angledGradientBackground(listOf(animatedColor, backgroundColor), 25f),
+                                                .matchParentSize()
+                                                .clipToBounds(),
                                     ) {
                                         Box(
                                             modifier =
                                                 Modifier
                                                     .fillMaxWidth()
-                                                    .height(180.dp)
-                                                    .align(Alignment.BottomCenter)
-                                                    .background(artworkScrimBrush(backgroundColor)),
-                                        )
+                                                    .height(300.dp)
+                                                    .angledGradientBackground(listOf(animatedColor, backgroundColor), 25f),
+                                        ) {
+                                            Box(
+                                                modifier =
+                                                    Modifier
+                                                        .fillMaxWidth()
+                                                        .height(180.dp)
+                                                        .align(Alignment.BottomCenter)
+                                                        .background(artworkScrimBrush(backgroundColor)),
+                                            )
+                                        }
                                     }
                                 }
                                 Column {
@@ -620,6 +644,7 @@ fun HomeScreen(
                                     if (shouldShowLogInAlert && !logInNoteDismissed) {
                                         Box(Modifier.padding(horizontal = HomeGutter)) {
                                             LogInRequiredNote(
+                                                backdrop = glassBackdrop,
                                                 onLogIn = {
                                                     viewModel.doneShowLogInAlert()
                                                     navController.navigate(LoginDestination)
@@ -664,7 +689,6 @@ fun HomeScreen(
                                                     title = song.title,
                                                     subtitle = song.artistName?.joinToString().orEmpty(),
                                                     thumbnail = song.thumbnails,
-                                                    backdrop = glassBackdrop,
                                                     remainingLabel =
                                                         remainingTimeLabel(
                                                             positionMs = resumePositionMs,
@@ -672,6 +696,7 @@ fun HomeScreen(
                                                         ),
                                                     onPlay = { viewModel.resumePlayback() },
                                                     onLongClick = { menuSong = song },
+                                                    glass = useGlass,
                                                 )
                                                 Spacer(Modifier.height(26.dp))
                                             }
@@ -695,6 +720,7 @@ fun HomeScreen(
                                             items = speedDial,
                                             dice = {
                                                 SpeedDialDiceTile(
+                                                    backdrop = glassBackdrop,
                                                     label = stringResource(Res.string.shuffle),
                                                     onClick = { viewModel.shuffleSpeedDial() },
                                                 )
@@ -715,12 +741,17 @@ fun HomeScreen(
                                     if (starterLayout) {
                                         val downloadedLabel = stringResource(Res.string.downloaded)
                                         val recentLabel = stringResource(Res.string.recently_played)
+                                        val downloadedCount =
+                                            pluralStringResource(Res.plurals.n_song, downloaded.size, downloaded.size)
+                                        val lastPlayed = recent.firstOrNull()
                                         val tiles =
                                             buildList<HomeJumpEntry> {
                                                 if (downloaded.isNotEmpty()) {
                                                     add(
                                                         HomeJumpEntry(
                                                             label = downloadedLabel,
+                                                            subtitle = downloadedCount,
+                                                            covers = downloadedCovers,
                                                             icon = SonoraIcons.Download,
                                                             onClick = {
                                                                 navController.navigate(
@@ -732,10 +763,15 @@ fun HomeScreen(
                                                         ),
                                                     )
                                                 }
-                                                if (recent.isNotEmpty()) {
+                                                if (lastPlayed != null) {
                                                     add(
                                                         HomeJumpEntry(
                                                             label = recentLabel,
+                                                            subtitle = lastPlayed.title,
+                                                            covers =
+                                                                listOfNotNull(
+                                                                    lastPlayed.thumbnails?.takeIf { it.isNotBlank() },
+                                                                ),
                                                             icon = SonoraIcons.History,
                                                             onClick = { navController.navigate(RecentlySongsDestination) },
                                                         ),
@@ -743,7 +779,7 @@ fun HomeScreen(
                                                 }
                                             }
                                         if (tiles.isNotEmpty()) {
-                                            HomeJumpBackIn(tiles)
+                                            HomeJumpBackIn(tiles, glass = useGlass)
                                             Spacer(Modifier.height(26.dp))
                                         }
                                     }
@@ -834,7 +870,6 @@ fun HomeScreen(
                                             icon = SonoraIcons.DownloadForOffline,
                                             thumbnails = downloaded.map { it.thumbnails },
                                             wide = true,
-                                            glass = useGlass,
                                             modifier = Modifier.fillMaxWidth().padding(horizontal = HomeGutter),
                                             onClick = {
                                                 navController.navigate(
@@ -852,24 +887,15 @@ fun HomeScreen(
                                             actionLabel = stringResource(Res.string.see_all),
                                             onAction = { navController.navigate(ChartsDestination) },
                                         )
-                                        Spacer(Modifier.height(12.dp))
-                                        LazyRow(
-                                            // Each card carries 8dp of its own, which brings the first one to the gutter.
-                                            contentPadding = PaddingValues(horizontal = HomeGutter - 8.dp),
-                                        ) {
-                                            items(chart.playlists, key = { it.id }) { playlist ->
-                                                HomeItemContentPlaylist(
-                                                    onClick = {
-                                                        navController.navigate(
-                                                            PlaylistDestination(
-                                                                playlistId = playlist.id,
-                                                                isYourYouTubePlaylist = false,
-                                                            ),
-                                                        )
-                                                    },
-                                                    data = playlist,
-                                                )
-                                            }
+                                        Spacer(Modifier.height(6.dp))
+                                        chart.tracks.take(CHART_TOP_TRACKS_SHOWN).forEachIndexed { index, track ->
+                                            ChartTrackRow(
+                                                rank = index + 1,
+                                                track = track,
+                                                isPlaying = track.videoId == nowPlayingVideoId,
+                                                onClick = { viewModel.playTopChart(index) },
+                                                onMore = { menuSong = track.toSongEntity() },
+                                            )
                                         }
                                     }
                                 }
@@ -1003,7 +1029,7 @@ fun HomeScreen(
                                         label = stringResource(Res.string.local_files),
                                         subtitle = stringResource(Res.string.local_files_subtitle),
                                         modifier = Modifier.fillMaxWidth().padding(horizontal = HomeGutter),
-                                        backdrop = glassBackdrop,
+                                        glass = useGlass,
                                         onClick = { navController.navigate(LocalFilesDestination) },
                                     )
                                 }
@@ -1057,14 +1083,18 @@ fun HomeScreen(
                 enter = fadeIn(tween(300)),
                 exit = fadeOut(tween(300)),
             ) {
-                Box(
-                    modifier =
-                        Modifier
-                            .fillMaxSize()
-                            .hazeEffect(hazeState, style = HazeMaterials.ultraThin()) {
-                                blurEnabled = true
-                            },
-                )
+                if (useGlass) {
+                    GlassTopBarSurface(backdrop = pageBackdrop, modifier = Modifier.fillMaxSize()) {}
+                } else {
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .hazeEffect(hazeState, style = HazeMaterials.ultraThin()) {
+                                    blurEnabled = true
+                                },
+                    )
+                }
             }
             HomeTopAppBar(
                 navController = navController,
@@ -1074,6 +1104,18 @@ fun HomeScreen(
             )
         }
     }
+}
+
+/**
+ * The glow behind Home: the artwork that is playing, or before anything has played the colour of
+ * the artwork Home leads with. The colour is read here, so a new track recomposes this alone.
+ */
+@Composable
+private fun HomeGlow(
+    fallback: () -> Color,
+    modifier: Modifier = Modifier,
+) {
+    ArtworkGlowBackground(ArtworkGlow.color.takeOrElse { fallback() }, modifier)
 }
 
 /**
@@ -1387,6 +1429,7 @@ fun QuickPicks(
  */
 @Composable
 private fun LogInRequiredNote(
+    backdrop: PlatformBackdrop?,
     onLogIn: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
@@ -1395,9 +1438,11 @@ private fun LogInRequiredNote(
         modifier =
             modifier
                 .fillMaxWidth()
-                .clip(SonoraShapes.Container)
-                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                .padding(start = 14.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                .glassPanelBackground(
+                    backdrop,
+                    SonoraShapes.Container,
+                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                ).padding(start = 14.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -1463,36 +1508,44 @@ private fun peekingItemWidth(
     max: Dp,
 ): Dp = ((rowWidth - HomeGutter - spacing * visible.toInt()) / visible).coerceIn(56.dp, max)
 
-/** One tile of the starter grid: a list to open, shown as an icon and its name. */
+/**
+ * One tile of the starter row: a list to open, shown as its artwork, its name and a line about
+ * what is inside. [icon] stands in when [covers] is empty.
+ */
 private class HomeJumpEntry(
     val label: String,
+    val subtitle: String?,
+    val covers: List<String>,
     val icon: ImageVector,
     val onClick: () -> Unit,
 )
 
-/** The starter grid: two columns of small tiles under a "Jump back in" heading. */
+/**
+ * The starter row: the tiles side by side under a "Jump back in" heading, sharing the width
+ * equally, so a tile on its own takes all of it.
+ */
 @Composable
-private fun HomeJumpBackIn(entries: List<HomeJumpEntry>) {
+private fun HomeJumpBackIn(
+    entries: List<HomeJumpEntry>,
+    glass: Boolean,
+) {
     Column {
         HomeSectionHeader(title = stringResource(Res.string.home_jump_back_in))
         Spacer(Modifier.height(12.dp))
-        Column(
+        Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = HomeGutter),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            entries.chunked(2).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    row.forEach { entry ->
-                        HomeJumpTile(
-                            label = entry.label,
-                            icon = entry.icon,
-                            modifier = Modifier.weight(1f),
-                            onClick = entry.onClick,
-                        )
-                    }
-                    // A lone tile keeps its half of the row.
-                    if (row.size == 1) Spacer(Modifier.weight(1f))
-                }
+            entries.forEach { entry ->
+                HomeJumpTile(
+                    label = entry.label,
+                    subtitle = entry.subtitle,
+                    covers = entry.covers,
+                    icon = entry.icon,
+                    modifier = Modifier.weight(1f),
+                    glass = glass,
+                    onClick = entry.onClick,
+                )
             }
         }
     }

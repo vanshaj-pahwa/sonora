@@ -3,6 +3,7 @@ package app.vanshajpahwa.sonora.ui.component
 import androidx.compose.foundation.background
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +22,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,7 +37,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
-import app.vanshajpahwa.sonora.expect.ui.PlatformBackdrop
 import app.vanshajpahwa.sonora.ui.icon.Folder
 import app.vanshajpahwa.sonora.ui.icon.PlayArrowFilled
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
@@ -58,19 +59,20 @@ fun HomeResumeCard(
     subtitle: String,
     thumbnail: String?,
     modifier: Modifier = Modifier,
-    backdrop: PlatformBackdrop? = null,
     /** e.g. "1:12 left", or null when the remaining time is unknown. */
     remainingLabel: String? = null,
     onPlay: () -> Unit,
     onLongClick: (() -> Unit)? = null,
+    /** True on a page with the artwork glow behind it: the fill is the page card veil. */
+    glass: Boolean = false,
 ) {
     val shape = SonoraShapes.Media
-    // Glass here and not on the sections further down, because this card is the one surface on Home
-    // that sits over the artwork gradient. Glass over the flat background below it would cost a
-    // shader pass to look identical to a translucent rectangle.
+    val interactionSource = remember { MutableInteractionSource() }
+    // A translucent fill and never glass: glass is for the parts that float over the page, and a
+    // card is part of the page.
     val surface =
-        if (backdrop != null) {
-            Modifier.liquidGlass(backdrop, shape, interactive = false)
+        if (glass) {
+            Modifier.clip(shape).glassPageCardBackground(interactionSource)
         } else {
             Modifier
                 .clip(shape)
@@ -90,8 +92,12 @@ fun HomeResumeCard(
                 .padding(horizontal = HomeGutter)
                 .then(surface)
                 .clip(shape)
-                .songClickable(onClick = onPlay, onLongClick = onLongClick)
-                .padding(12.dp),
+                .songClickable(
+                    onClick = onPlay,
+                    onLongClick = onLongClick,
+                    interactionSource = interactionSource,
+                    indication = pageCardIndication(glass),
+                ).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AsyncImage(
@@ -167,16 +173,10 @@ fun HomeShortcutTile(
     icon: ImageVector,
     tint: Color,
     modifier: Modifier = Modifier,
-    backdrop: PlatformBackdrop? = null,
     onClick: () -> Unit,
 ) {
     val shape = SonoraShapes.Container
-    val surface =
-        if (backdrop != null) {
-            Modifier.liquidGlass(backdrop, shape, interactive = false)
-        } else {
-            Modifier.clip(shape).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
-        }
+    val surface = Modifier.clip(shape).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
     Column(
         modifier =
             modifier
@@ -254,13 +254,15 @@ fun HomeFolderTile(
     label: String,
     subtitle: String,
     modifier: Modifier = Modifier,
-    backdrop: PlatformBackdrop? = null,
+    /** True on a page with the artwork glow behind it: the fill is the page card veil. */
+    glass: Boolean = false,
     onClick: () -> Unit,
 ) {
     val shape = SonoraShapes.Container
+    val interactionSource = remember { MutableInteractionSource() }
     val surface =
-        if (backdrop != null) {
-            Modifier.liquidGlass(backdrop, shape, interactive = false)
+        if (glass) {
+            Modifier.clip(shape).glassPageCardBackground(interactionSource)
         } else {
             Modifier.clip(shape).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
         }
@@ -269,8 +271,11 @@ fun HomeFolderTile(
             modifier
                 .then(surface)
                 .clip(shape)
-                .clickable(onClick = onClick)
-                .padding(vertical = 14.dp, horizontal = 14.dp),
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = pageCardIndication(glass),
+                    onClick = onClick,
+                ).padding(vertical = 14.dp, horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -309,51 +314,96 @@ fun HomeFolderTile(
 }
 
 /**
- * Small shortcut tile for the grid Home shows while the history is short: an icon in a square on
- * the left, the name of the list it opens beside it.
+ * Shortcut tile for the row Home shows while the history is short: artwork flush to the leading
+ * edge, then the name of the list it opens over one line about what is inside.
+ *
+ * [covers] draws as a 2x2 collage when it holds four, otherwise as its first cover alone, and
+ * [icon] stands in only when there is no cover at all. The tile clips the artwork, so the square
+ * takes the tile's corners on its outer edge and stays square on the inner one.
  */
 @Composable
 fun HomeJumpTile(
     label: String,
+    subtitle: String?,
+    covers: List<String>,
     icon: ImageVector,
     modifier: Modifier = Modifier,
+    /** True on a page with the artwork glow behind it: the fill is the page card veil. */
+    glass: Boolean = false,
     onClick: () -> Unit,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     Row(
         modifier =
             modifier
                 .height(JumpTileHeight)
-                .clip(SonoraShapes.Media)
-                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
-                .clickable(onClick = onClick),
+                .clip(JumpTileShape)
+                .then(
+                    if (glass) {
+                        Modifier.glassPageCardBackground(interactionSource)
+                    } else {
+                        Modifier.background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                    },
+                ).clickable(
+                    interactionSource = interactionSource,
+                    indication = pageCardIndication(glass),
+                    onClick = onClick,
+                ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            modifier =
-                Modifier
-                    .size(JumpTileHeight)
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.size(22.dp),
+        if (covers.isNotEmpty()) {
+            PlaylistCollageArtwork(
+                customCover = null,
+                covers = covers,
+                modifier = Modifier.size(JumpTileHeight),
             )
+        } else {
+            Box(
+                modifier =
+                    Modifier
+                        .size(JumpTileHeight)
+                        // With the veil as the tile's fill a solid square would be the one grey
+                        // block on the page, so the glyph sits on the veil alone.
+                        .then(
+                            if (glass) {
+                                Modifier
+                            } else {
+                                Modifier.background(MaterialTheme.colorScheme.surfaceVariant)
+                            },
+                        ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
         }
-        Text(
-            text = label,
-            style = typo().bodyMedium.copy(fontWeight = FontWeight.Medium),
-            color = MaterialTheme.colorScheme.onBackground,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
-        )
+        Column(modifier = Modifier.weight(1f).padding(horizontal = 10.dp)) {
+            Text(
+                text = label,
+                style = typo().bodyMedium.copy(fontWeight = FontWeight.Medium),
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = subtitle,
+                    style = typo().bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
     }
 }
 
-private val JumpTileHeight = 48.dp
+private val JumpTileHeight = 56.dp
+private val JumpTileShape = RoundedCornerShape(12.dp)
 
 /**
  * Circular portrait for the Home top artists row. The row passes [size] so a set number of

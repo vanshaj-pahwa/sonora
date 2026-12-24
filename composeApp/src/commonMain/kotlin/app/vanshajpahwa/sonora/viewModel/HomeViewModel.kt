@@ -8,10 +8,8 @@ import app.vanshajpahwa.domain.data.entities.ArtistEntity
 import app.vanshajpahwa.domain.data.entities.SongEntity
 import app.vanshajpahwa.domain.data.player.GenericMediaItem
 import app.vanshajpahwa.domain.data.model.browse.album.Track
-import app.vanshajpahwa.domain.data.model.browse.artist.ResultPlaylist
 import app.vanshajpahwa.domain.extension.now
 import app.vanshajpahwa.domain.data.model.home.HomeItem
-import app.vanshajpahwa.domain.data.model.home.chart.Chart
 import app.vanshajpahwa.domain.data.model.mood.Mood
 import app.vanshajpahwa.domain.manager.DataStoreManager
 import app.vanshajpahwa.domain.manager.DataStoreManager.Values.TRUE
@@ -20,6 +18,7 @@ import app.vanshajpahwa.domain.mediaservice.handler.PlaylistType
 import app.vanshajpahwa.domain.mediaservice.handler.QueueData
 import app.vanshajpahwa.domain.repository.ArtistRepository
 import app.vanshajpahwa.domain.repository.HomeRepository
+import app.vanshajpahwa.domain.repository.PlaylistRepository
 import app.vanshajpahwa.domain.repository.SongRepository
 import app.vanshajpahwa.domain.utils.toArrayListTrack
 import app.vanshajpahwa.domain.utils.toTrack
@@ -57,6 +56,7 @@ import app.vanshajpahwa.sonora.resources.music_video
 import app.vanshajpahwa.sonora.resources.new_release
 import app.vanshajpahwa.sonora.resources.song
 import app.vanshajpahwa.sonora.resources.view_count
+import org.koin.core.component.inject
 
 private const val TAG = "HomeViewModel"
 
@@ -80,6 +80,9 @@ private const val FEATURED_ARTIST_WEIGHT = 0.25
 
 /** With fewer Speed dial songs than this, Home shows its starter layout under Speed dial. */
 const val SPEED_DIAL_MIN_SONGS = 3
+
+/** A 2x2 collage. */
+private const val DOWNLOADED_COVER_COUNT = 4
 
 private const val HISTORY_MOST_PLAYED = 1
 private const val HISTORY_LIKED = 2
@@ -147,6 +150,22 @@ class HomeViewModel(
     val downloaded: StateFlow<List<SongEntity>> = _downloaded
 
     /**
+     * Covers of the newest downloads, newest first, for the Downloaded tile's collage.
+     *
+     * Each cover once: an album downloaded whole puts the same cover on every one of its songs, and
+     * four copies of it would make a collage of one picture.
+     */
+    val downloadedCovers: StateFlow<List<String>> =
+        _downloaded
+            .map { songs ->
+                songs
+                    .sortedByDescending { it.downloadedAt ?: Config.REMOVED_SONG_DATE_TIME }
+                    .mapNotNull { song -> song.thumbnails?.takeIf { it.isNotBlank() } }
+                    .distinct()
+                    .take(DOWNLOADED_COVER_COUNT)
+            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /**
      * Recently added songs, newest first (the DAO orders getAllSongs by inLibrary DESC).
      *
      * Capped at 50 because this only feeds a count on a shortcut tile and the head of the list for
@@ -164,20 +183,18 @@ class HomeViewModel(
      * Speed dial.
      *
      * Home then shows its starter layout: shortcut tiles in place of the Recently played row and
-     * the Downloaded card, and a chart row so there is music to tap while the history is this short.
+     * the Downloaded card, and the top of the region's chart so there is music to tap while the
+     * history is this short.
      */
     private val _lowHistory = MutableStateFlow(false)
     val lowHistory: StateFlow<Boolean> = _lowHistory
 
-    /** The chart playlists for the starter layout, with the region they were fetched for. */
-    data class HomeTopChart(
-        val region: String,
-        val playlists: List<ResultPlaylist>,
-    )
+    private val playlistRepository: PlaylistRepository by inject()
 
-    // Null until a chart has loaded, and after a request that failed or came back empty.
-    private val _topChart: MutableStateFlow<HomeTopChart?> = MutableStateFlow(null)
-    val topChart: StateFlow<HomeTopChart?> = _topChart
+    // The region's main chart for the starter layout. Null until it has loaded, and after a
+    // request that failed or came back empty.
+    private val _topChart: MutableStateFlow<ChartTopTracks?> = MutableStateFlow(null)
+    val topChart: StateFlow<ChartTopTracks?> = _topChart
     private var topChartJob: Job? = null
 
     private fun loadTopChart(region: String) {
@@ -185,16 +202,20 @@ class HomeViewModel(
         topChartJob?.cancel()
         topChartJob =
             viewModelScope.launch {
-                val chart = homeRepository.getChartData(region).firstOrNull()
-                val playlists =
-                    (chart as? Resource.Success<Chart>)
-                        ?.data
-                        ?.listChartItem
-                        .orEmpty()
-                        .flatMap { it.playlists }
-                        .distinctBy { it.id }
-                _topChart.value = if (playlists.isEmpty()) null else HomeTopChart(region, playlists)
+                _topChart.value =
+                    loadChartTopTracks(
+                        homeRepository = homeRepository,
+                        playlistRepository = playlistRepository,
+                        region = region,
+                        viewString = getString(Res.string.view_count),
+                    )
             }
+    }
+
+    /** Plays the starter layout's chart from [index], with the rest of the chart queued behind it. */
+    fun playTopChart(index: Int) {
+        val chart = _topChart.value ?: return
+        playChartTracks(chart, index)
     }
 
     private fun observeTopChart() {
@@ -539,12 +560,9 @@ class HomeViewModel(
     }
 
     /**
-     * Artists ranked by what was actually played, up to [TOP_ARTIST_LIMIT].
-     *
-     * Each play credits the song's main (first listed) artist in full and featured artists at a
-     * quarter, so a guest verse or a composer credit cannot outrank the artist the song belongs to.
-     * YouTube publishes an artist channel and an auto generated "Topic" channel for the same person,
-     * so credits are merged by name. Followed artists only fill the row when plays name too few.
+     * Artists ranked by what was actually played, up to [TOP_ARTIST_LIMIT]: the [tallyTopArtists]
+     * ranking with each artist resolved to a stored row. Followed artists only fill the row when
+     * plays name too few.
      *
      * Returns each artist with the number of plays of songs they lead.
      */
@@ -552,36 +570,8 @@ class HomeViewModel(
         played: List<SongEntity>,
         followed: List<ArtistEntity>,
     ): List<Pair<ArtistEntity, Int>> {
-        class Tally(
-            val name: String,
-            val ids: MutableList<String>,
-            var score: Double,
-            var leadPlays: Int,
-        )
-        val tallies = LinkedHashMap<String, Tally>()
-        played.filter { it.totalPlayTime > 0 }.forEach { song ->
-            val names = song.artistName.orEmpty()
-            val ids = song.artistId.orEmpty()
-            names.forEachIndexed { index, rawName ->
-                val name = rawName.trim()
-                val id = ids.getOrNull(index)?.takeIf { it.isNotBlank() } ?: return@forEachIndexed
-                if (name.isEmpty()) return@forEachIndexed
-                val tally = tallies.getOrPut(name.lowercase()) { Tally(name, mutableListOf(), 0.0, 0) }
-                if (id !in tally.ids) tally.ids += id
-                val plays = song.totalPlayTime.toInt()
-                if (index == 0) {
-                    tally.score += plays
-                    tally.leadPlays += plays
-                } else {
-                    tally.score += plays * FEATURED_ARTIST_WEIGHT
-                }
-            }
-        }
         val ranked =
-            tallies.values
-                .filter { it.leadPlays > 0 }
-                .sortedByDescending { it.score }
-                .take(TOP_ARTIST_LIMIT)
+            tallyTopArtists(played)
                 .map { tally -> resolveArtist(tally.name, tally.ids) to tally.leadPlays }
         if (ranked.size >= TOP_ARTIST_LIMIT) return ranked
         val names = ranked.map { it.first.name.trim().lowercase() }.toMutableSet()
@@ -1002,6 +992,55 @@ enum class HomeLocalSection(
     Liked("Liked"),
     Downloaded("Offline"),
     Recent("Recently played"),
+}
+
+/** One artist in the listening history: every channel id seen under [name], and the plays of songs they lead. */
+data class TopArtistTally(
+    val name: String,
+    val ids: List<String>,
+    val leadPlays: Int,
+)
+
+/**
+ * The most played artists in [played], best first, up to [TOP_ARTIST_LIMIT]. Works from the songs
+ * alone, so it costs no request.
+ *
+ * Each play credits the song's main (first listed) artist in full and featured artists at a
+ * quarter, so a guest verse or a composer credit cannot outrank the artist the song belongs to.
+ * YouTube publishes an artist channel and an auto generated "Topic" channel for the same person,
+ * so credits are merged by name.
+ */
+fun tallyTopArtists(played: List<SongEntity>): List<TopArtistTally> {
+    class Tally(
+        val name: String,
+        val ids: MutableList<String>,
+        var score: Double,
+        var leadPlays: Int,
+    )
+    val tallies = LinkedHashMap<String, Tally>()
+    played.filter { it.totalPlayTime > 0 }.forEach { song ->
+        val names = song.artistName.orEmpty()
+        val ids = song.artistId.orEmpty()
+        names.forEachIndexed { index, rawName ->
+            val name = rawName.trim()
+            val id = ids.getOrNull(index)?.takeIf { it.isNotBlank() } ?: return@forEachIndexed
+            if (name.isEmpty()) return@forEachIndexed
+            val tally = tallies.getOrPut(name.lowercase()) { Tally(name, mutableListOf(), 0.0, 0) }
+            if (id !in tally.ids) tally.ids += id
+            val plays = song.totalPlayTime.toInt()
+            if (index == 0) {
+                tally.score += plays
+                tally.leadPlays += plays
+            } else {
+                tally.score += plays * FEATURED_ARTIST_WEIGHT
+            }
+        }
+    }
+    return tallies.values
+        .filter { it.leadPlays > 0 }
+        .sortedByDescending { it.score }
+        .take(TOP_ARTIST_LIMIT)
+        .map { TopArtistTally(name = it.name, ids = it.ids, leadPlays = it.leadPlays) }
 }
 
 private fun <T> interleave(

@@ -1,7 +1,5 @@
 package app.vanshajpahwa.sonora.ui.component
 
-import app.vanshajpahwa.sonora.expect.ui.rememberBackdrop
-import app.vanshajpahwa.sonora.expect.ui.layerBackdrop
 import androidx.compose.animation.Crossfade
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import androidx.compose.foundation.background
@@ -45,6 +43,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import app.vanshajpahwa.sonora.expect.ui.PlatformBackdrop
+import app.vanshajpahwa.sonora.expect.ui.isLiquidGlassSupported
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -447,12 +447,13 @@ fun <T : Any> SpeedDialGrid(
 }
 
 /**
- * The dice cell of Speed dial: a die over a gradient, labelled like the tiles around it. Tapping it
- * plays at random.
+ * The dice cell of Speed dial: a die over a gradient, or over glass when a [backdrop] is passed,
+ * labelled like the tiles around it. Tapping it plays at random.
  */
 @Composable
 fun SpeedDialDiceTile(
     label: String,
+    backdrop: PlatformBackdrop? = null,
     onClick: () -> Unit,
 ) {
     val face = MaterialTheme.colorScheme.onPrimaryContainer
@@ -462,15 +463,24 @@ fun SpeedDialDiceTile(
             Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .clip(SonoraShapes.Media)
-                .background(
-                    Brush.linearGradient(
-                        listOf(
-                            MaterialTheme.colorScheme.primary,
-                            MaterialTheme.colorScheme.primaryContainer,
-                            MaterialTheme.colorScheme.tertiaryContainer,
-                        ),
-                    ),
+                .then(
+                    if (backdrop != null && isLiquidGlassSupported()) {
+                        // The accent stays as a wash over the glass, so the tile still reads as
+                        // the one that is not a song.
+                        Modifier
+                            .glassPanelBackground(backdrop, SonoraShapes.Media, Color.Transparent)
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
+                    } else {
+                        Modifier.clip(SonoraShapes.Media).background(
+                            Brush.linearGradient(
+                                listOf(
+                                    MaterialTheme.colorScheme.primary,
+                                    MaterialTheme.colorScheme.primaryContainer,
+                                    MaterialTheme.colorScheme.tertiaryContainer,
+                                ),
+                            ),
+                        )
+                    },
                 ).clickable(onClick = onClick),
     ) {
         Box(
@@ -567,9 +577,6 @@ fun SpeedDialTile(
  * The layout follows the number of distinct covers (one fills the card, two split it, three put one
  * beside a stacked pair, four make a 2x2) so a cover is never repeated to fill space. [wide] lays
  * the covers in one row for a card that has the row to itself.
- *
- * With [glass] the label sits on a liquid glass pill sampling the collage, in place of the dark
- * gradient. The collage is the glass source and a sibling of the pill, never its parent.
  */
 @Composable
 fun HomeCollageCard(
@@ -580,10 +587,8 @@ fun HomeCollageCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     wide: Boolean = false,
-    glass: Boolean = false,
 ) {
     val covers = thumbnails.filterNotNull().distinct().take(4)
-    val backdrop = rememberBackdrop(Color.Black)
     Box(
         modifier =
             modifier
@@ -603,7 +608,7 @@ fun HomeCollageCard(
                     modifier = m.fillMaxSize(),
                 )
             }
-            val source = Modifier.fillMaxSize().then(if (glass) Modifier.layerBackdrop(backdrop) else Modifier)
+            val source = Modifier.fillMaxSize()
             if (wide || covers.size < 3) {
                 Row(modifier = source) {
                     covers.forEach { cover(it, Modifier.weight(1f)) }
@@ -626,34 +631,23 @@ fun HomeCollageCard(
                 }
             }
         }
-        if (!glass) {
-            Box(
-                modifier =
-                    Modifier
-                        .matchParentSize()
-                        .background(
-                            Brush.verticalGradient(
-                                0.35f to Color.Transparent,
-                                1f to Color.Black.copy(alpha = 0.85f),
-                            ),
+        Box(
+            modifier =
+                Modifier
+                    .matchParentSize()
+                    .background(
+                        Brush.verticalGradient(
+                            0.35f to Color.Transparent,
+                            1f to Color.Black.copy(alpha = 0.85f),
                         ),
-            )
-        }
+                    ),
+        )
         Row(
             modifier =
                 Modifier
                     .align(Alignment.BottomStart)
                     .fillMaxWidth()
-                    .then(
-                        if (glass && covers.isNotEmpty()) {
-                            Modifier
-                                .padding(8.dp)
-                                .liquidGlass(backdrop, SonoraShapes.Container, interactive = false)
-                                .padding(horizontal = 10.dp, vertical = 8.dp)
-                        } else {
-                            Modifier.padding(12.dp)
-                        },
-                    ),
+                    .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
