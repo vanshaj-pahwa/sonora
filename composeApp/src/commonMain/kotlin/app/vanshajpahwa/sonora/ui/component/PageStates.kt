@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
@@ -186,6 +187,8 @@ fun EmptyListState(
     modifier: Modifier = Modifier,
     actionLabel: String? = null,
     glass: Boolean = false,
+    // The icon on the button, for an action that is not a search.
+    actionIcon: ImageVector = SonoraIcons.Search,
     onAction: (() -> Unit)? = null,
 ) {
     Column(
@@ -200,7 +203,7 @@ fun EmptyListState(
         )
         if (actionLabel != null && onAction != null) {
             Spacer(Modifier.height(16.dp))
-            FindCapsuleButton(label = actionLabel, glass = glass, onClick = onAction)
+            FindCapsuleButton(label = actionLabel, glass = glass, onClick = onAction, icon = actionIcon)
         }
     }
 }
@@ -215,6 +218,7 @@ fun FindCapsuleButton(
     glass: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    icon: ImageVector = SonoraIcons.Search,
 ) {
     Row(
         modifier =
@@ -231,7 +235,7 @@ fun FindCapsuleButton(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            imageVector = SonoraIcons.Search,
+            imageVector = icon,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.size(18.dp),

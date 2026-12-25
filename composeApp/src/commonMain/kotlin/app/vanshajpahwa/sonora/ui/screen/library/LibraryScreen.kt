@@ -5,7 +5,6 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,12 +14,18 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.Icon
 import app.vanshajpahwa.sonora.ui.component.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -33,6 +38,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -48,14 +54,30 @@ import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.crossfade
-import app.vanshajpahwa.common.LibraryChipType
+import app.vanshajpahwa.common.LibraryPlaylistFilter
+import app.vanshajpahwa.common.LibraryTab
+import app.vanshajpahwa.domain.data.entities.AlbumEntity
+import app.vanshajpahwa.domain.data.entities.LocalPlaylistEntity
+import app.vanshajpahwa.domain.data.entities.PlaylistEntity
+import app.vanshajpahwa.domain.data.model.searchResult.playlists.PlaylistsResult
+import app.vanshajpahwa.domain.data.type.PlaylistType
 import app.vanshajpahwa.domain.utils.LocalResource
 import app.vanshajpahwa.logger.Logger
 import app.vanshajpahwa.sonora.extension.barExpandedFlow
 import app.vanshajpahwa.sonora.extension.copy
 import app.vanshajpahwa.sonora.ui.component.AccountSettingsButton
-import app.vanshajpahwa.sonora.ui.component.Chip
+import app.vanshajpahwa.sonora.ui.component.CenterLoadingBox
+import app.vanshajpahwa.sonora.ui.component.Choice
+import app.vanshajpahwa.sonora.ui.component.ChoiceChipRow
+import app.vanshajpahwa.sonora.ui.component.EmptyListState
 import app.vanshajpahwa.sonora.ui.component.EndOfPage
+import app.vanshajpahwa.sonora.ui.component.LibraryNewPlaylistRow
+import app.vanshajpahwa.sonora.ui.component.LibraryPlaylistListRow
+import app.vanshajpahwa.sonora.ui.component.LibraryPlaylistsNotice
+import app.vanshajpahwa.sonora.ui.component.LoadingDialog
+import app.vanshajpahwa.sonora.ui.component.LocalPlaylistBottomSheet
+import app.vanshajpahwa.sonora.ui.component.SwitchBar
+import app.vanshajpahwa.sonora.ui.component.rememberSurfaceDarkColors
 import app.vanshajpahwa.sonora.ui.component.GridLibraryPlaylist
 import app.vanshajpahwa.sonora.ui.component.LibraryItem
 import app.vanshajpahwa.sonora.ui.component.LibraryItemState
@@ -71,7 +93,12 @@ import app.vanshajpahwa.sonora.ui.component.NewPlaylistSheet
 import app.vanshajpahwa.sonora.ui.navigation.destination.library.LibraryDynamicPlaylistDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.CatalogDestination
 import app.vanshajpahwa.sonora.ui.icon.AutoGraph
+import app.vanshajpahwa.sonora.ui.icon.Person
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
+import app.vanshajpahwa.sonora.ui.navigation.destination.list.AlbumDestination
+import app.vanshajpahwa.sonora.ui.navigation.destination.list.LocalPlaylistDestination
+import app.vanshajpahwa.sonora.ui.navigation.destination.list.PlaylistDestination
+import app.vanshajpahwa.sonora.ui.navigation.destination.login.LoginDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.home.AnalyticsDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.home.SettingsDestination
 import app.vanshajpahwa.sonora.ui.component.RippleIconButton
@@ -88,23 +115,27 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import app.vanshajpahwa.sonora.resources.Res
+import app.vanshajpahwa.sonora.resources.all
 import app.vanshajpahwa.sonora.resources.analytics
+import app.vanshajpahwa.sonora.resources.cancel
+import app.vanshajpahwa.sonora.resources.downloaded
+import app.vanshajpahwa.sonora.resources.go_to_log_in_page
+import app.vanshajpahwa.sonora.resources.library_mixes_signed_out
+import app.vanshajpahwa.sonora.resources.library_playlists_mine
+import app.vanshajpahwa.sonora.resources.library_playlists_youtube
+import app.vanshajpahwa.sonora.resources.library_tab_mixes
+import app.vanshajpahwa.sonora.resources.library_youtube_playlists_missing
+import app.vanshajpahwa.sonora.resources.playlists
+import app.vanshajpahwa.sonora.resources.saved
+import app.vanshajpahwa.sonora.resources.state_error_retry
+import app.vanshajpahwa.sonora.resources.sync_playlist_warning
+import app.vanshajpahwa.sonora.resources.unsync_playlist_warning
+import app.vanshajpahwa.sonora.resources.warning
+import app.vanshajpahwa.sonora.resources.yes
 import app.vanshajpahwa.sonora.resources.chart
-import app.vanshajpahwa.sonora.resources.downloaded_playlists
-import app.vanshajpahwa.sonora.resources.favorite_playlists
-import app.vanshajpahwa.sonora.resources.favorite_podcasts
 import app.vanshajpahwa.sonora.resources.library
-import app.vanshajpahwa.sonora.resources.mix_for_you
-import app.vanshajpahwa.sonora.resources.no_YouTube_playlists
-import app.vanshajpahwa.sonora.resources.no_favorite_playlists
-import app.vanshajpahwa.sonora.resources.no_favorite_podcasts
 import app.vanshajpahwa.sonora.resources.no_mixes_found
-import app.vanshajpahwa.sonora.resources.no_playlists_added
-import app.vanshajpahwa.sonora.resources.no_playlists_downloaded
 import app.vanshajpahwa.sonora.resources.playlist_name_cannot_be_empty
-import app.vanshajpahwa.sonora.resources.your_library
-import app.vanshajpahwa.sonora.resources.your_playlists
-import app.vanshajpahwa.sonora.resources.your_youtube_playlists
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalHazeMaterialsApi::class)
 @Composable
@@ -117,17 +148,15 @@ fun LibraryScreen(
     val density = LocalDensity.current
 
     val localTrackingEnabled by viewModel.localTrackingEnabled.collectAsStateWithLifecycle(initialValue = true)
-    val loggedIn by viewModel.youtubeLoggedIn.collectAsStateWithLifecycle(initialValue = false)
+    // Read once up front, so a signed-in account is not shown the signed-out pages for a frame.
+    val loggedInAtStart = remember { viewModel.getYouTubeLoggedIn() }
+    val loggedIn by viewModel.youtubeLoggedIn.collectAsStateWithLifecycle(initialValue = loggedInAtStart)
     val nowPlaying by viewModel.nowPlayingVideoId.collectAsStateWithLifecycle()
-    val youTubePlaylist by viewModel.youTubePlaylist.collectAsStateWithLifecycle()
     val youTubeMixForYou by viewModel.youTubeMixForYou.collectAsStateWithLifecycle()
     val listCanvasSong by viewModel.listCanvasSong.collectAsStateWithLifecycle()
     val yourLocalPlaylist by viewModel.yourLocalPlaylist.collectAsStateWithLifecycle()
     val localPlaylistCovers by viewModel.localPlaylistCovers.collectAsStateWithLifecycle()
     val newPlaylistSources by viewModel.newPlaylistSources.collectAsStateWithLifecycle()
-    val favoritePlaylist by viewModel.favoritePlaylist.collectAsStateWithLifecycle()
-    val downloadedPlaylist by viewModel.downloadedPlaylist.collectAsStateWithLifecycle()
-    val favoritePodcasts by viewModel.favoritePodcasts.collectAsStateWithLifecycle()
     val recentlyAdded by viewModel.recentlyAdded.collectAsStateWithLifecycle()
     val accountThumbnail by viewModel.accountThumbnail.collectAsStateWithLifecycle()
     val downloadedShortcut by viewModel.downloadedShortcut.collectAsStateWithLifecycle()
@@ -158,54 +187,65 @@ fun LibraryScreen(
         viewModel.getRecentlyAdded()
     }
 
-    val chipRowState = rememberScrollState()
-    val currentFilter by viewModel.currentScreen.collectAsStateWithLifecycle()
+    val currentTab by viewModel.currentTab.collectAsStateWithLifecycle()
+    val chosenFilter by viewModel.playlistFilter.collectAsStateWithLifecycle()
+    val playlistRows by viewModel.playlistRows.collectAsStateWithLifecycle()
+    val youTubeLoading by viewModel.youTubePlaylistLoading.collectAsStateWithLifecycle()
+    val youTubeMissing by viewModel.youTubePlaylistMissing.collectAsStateWithLifecycle()
+    val playlistsRefreshing by viewModel.playlistsRefreshing.collectAsStateWithLifecycle()
 
-    LaunchedEffect(currentFilter) {
-        when (currentFilter) {
-            LibraryChipType.YOUTUBE_MUSIC_PLAYLIST -> {
-                if (youTubePlaylist.data.isNullOrEmpty()) {
-                    viewModel.getYouTubePlaylist()
+    // All is always there. YouTube needs an account, and shows while its list is still being read
+    // so a remembered choice of it is not replaced by All for the length of a request.
+    val availableFilters =
+        remember(playlistRows, loggedIn, youTubeLoading) {
+            LibraryPlaylistFilter.entries.filter { filter ->
+                when (filter) {
+                    LibraryPlaylistFilter.ALL -> true
+                    LibraryPlaylistFilter.YOUTUBE ->
+                        loggedIn && (youTubeLoading || playlistRows.any { filter in it.sources })
+                    else -> playlistRows.any { filter in it.sources }
                 }
             }
+        }
+    val shownFilter = chosenFilter.takeIf { it in availableFilters } ?: LibraryPlaylistFilter.ALL
+    val shownRows =
+        remember(playlistRows, shownFilter) {
+            if (shownFilter == LibraryPlaylistFilter.ALL) playlistRows else playlistRows.filter { shownFilter in it.sources }
+        }
 
-            LibraryChipType.YOUTUBE_MIX_FOR_YOU -> {
-                if (youTubeMixForYou.data.isNullOrEmpty()) {
-                    viewModel.getYouTubeMixedForYou()
-                }
-            }
+    var menuPlaylistId by remember { mutableStateOf<Long?>(null) }
+    // The local playlist id a sync or unsync is being confirmed for, and which of the two it is.
+    var confirmSync by remember { mutableStateOf<Pair<Long, Boolean>?>(null) }
 
-            LibraryChipType.YOUR_LIBRARY -> {
+    LaunchedEffect(currentTab, loggedIn) {
+        when (currentTab) {
+            LibraryTab.LIBRARY -> {
                 viewModel.getCanvasSong()
                 viewModel.getRecentlyAdded()
             }
 
-            LibraryChipType.LOCAL_PLAYLIST -> {
+            LibraryTab.PLAYLISTS -> {
                 viewModel.getLocalPlaylist()
-            }
-
-            LibraryChipType.FAVORITE_PLAYLIST -> {
                 viewModel.getPlaylistFavorite()
-            }
-
-            LibraryChipType.DOWNLOADED_PLAYLIST -> {
                 viewModel.getDownloadedPlaylist()
+                if (loggedIn) viewModel.getYouTubePlaylist(onlyIfEmpty = true) else viewModel.clearYouTubePlaylist()
             }
 
-            LibraryChipType.FAVORITE_PODCAST -> {
-                viewModel.getFavoritePodcasts()
+            LibraryTab.MIXES -> {
+                if (loggedIn && youTubeMixForYou.data.isNullOrEmpty()) {
+                    viewModel.getYouTubeMixedForYou()
+                }
             }
-
         }
     }
 
     GlassPageBody(libraryGlass, libraryBackdrop, Modifier.fillMaxSize()) {
         Crossfade(
             modifier = Modifier.hazeSource(hazeState),
-            targetState = currentFilter,
-        ) { filter ->
-            when (filter) {
-                LibraryChipType.YOUR_LIBRARY -> {
+            targetState = currentTab,
+        ) { tab ->
+            when (tab) {
+                LibraryTab.LIBRARY -> {
                     val state = rememberLazyListState()
                     LaunchedEffect(state) {
                         state.barExpandedFlow().collect { onScrolling.invoke(it) }
@@ -318,90 +358,128 @@ fun LibraryScreen(
                     }
                 }
 
-                LibraryChipType.YOUTUBE_MUSIC_PLAYLIST -> {
-                    GridLibraryPlaylist(
-                        navController,
-                        innerPadding.copy(top = topAppBarHeight),
-                        youTubePlaylist,
-                        emptyText = Res.string.no_YouTube_playlists,
-                        onScrolling = onScrolling,
-                        onContentUnderBar = { contentUnderBar = it },
-                    ) {
-                        viewModel.getYouTubePlaylist()
+                LibraryTab.PLAYLISTS -> {
+                    val state = rememberLazyListState()
+                    LaunchedEffect(state) {
+                        state.barExpandedFlow().collect { onScrolling.invoke(it) }
                     }
-                }
-
-                LibraryChipType.YOUTUBE_MIX_FOR_YOU -> {
-                    GridLibraryPlaylist(
-                        navController,
-                        innerPadding.copy(top = topAppBarHeight),
-                        youTubeMixForYou,
-                        emptyText = Res.string.no_mixes_found,
-                        onScrolling = onScrolling,
-                        onContentUnderBar = { contentUnderBar = it },
-                    ) {
-                        viewModel.getYouTubeMixedForYou()
+                    LaunchedEffect(state) {
+                        snapshotFlow { state.canScrollBackward }.collect { contentUnderBar = it }
                     }
-                }
-
-                LibraryChipType.LOCAL_PLAYLIST -> {
-                    GridLibraryPlaylist(
-                        navController,
-                        innerPadding.copy(top = topAppBarHeight),
-                        yourLocalPlaylist,
-                        onScrolling = onScrolling,
-                        onContentUnderBar = { contentUnderBar = it },
-                        emptyText = Res.string.no_playlists_added,
-                        createNewPlaylist = {
-                            viewModel.loadNewPlaylistSources()
-                            showAddSheet = true
+                    // Another chip is another list, so it starts from its top.
+                    LaunchedEffect(shownFilter) {
+                        state.scrollToItem(0)
+                    }
+                    val listPadding = innerPadding.copy(top = topAppBarHeight)
+                    val pullToRefreshState = rememberPullToRefreshState()
+                    PullToRefreshBox(
+                        modifier = Modifier.fillMaxSize(),
+                        state = pullToRefreshState,
+                        onRefresh = { viewModel.refreshPlaylists() },
+                        isRefreshing = playlistsRefreshing,
+                        indicator = {
+                            PullToRefreshDefaults.Indicator(
+                                state = pullToRefreshState,
+                                isRefreshing = playlistsRefreshing,
+                                modifier =
+                                    Modifier
+                                        .align(Alignment.TopCenter)
+                                        .padding(top = listPadding.calculateTopPadding()),
+                                containerColor = PullToRefreshDefaults.indicatorContainerColor,
+                                color = PullToRefreshDefaults.indicatorColor,
+                                maxDistance = PullToRefreshDefaults.PositionalThreshold,
+                            )
                         },
-                        localPlaylistCovers = localPlaylistCovers,
-                        glass = libraryGlass,
                     ) {
-                        viewModel.getLocalPlaylist()
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = listPadding,
+                            state = state,
+                        ) {
+                            // Only the lists a new playlist would join offer to make one.
+                            if (shownFilter == LibraryPlaylistFilter.ALL || shownFilter == LibraryPlaylistFilter.MINE) {
+                                item(key = "new_playlist") {
+                                    LibraryNewPlaylistRow(
+                                        glass = libraryGlass,
+                                        onClick = {
+                                            viewModel.loadNewPlaylistSources()
+                                            showAddSheet = true
+                                        },
+                                    )
+                                }
+                            }
+                            items(shownRows, key = { it.key }) { row ->
+                                val shownItem = row.sources[row.shownAs(shownFilter)]
+                                LibraryPlaylistListRow(
+                                    row = row,
+                                    filter = shownFilter,
+                                    collageCovers =
+                                        (shownItem as? LocalPlaylistEntity)?.let { localPlaylistCovers[it.id] }.orEmpty(),
+                                    onClick = { item -> openLibraryPlaylist(navController, item) },
+                                    // The menu of a playlist kept on this device. The other kinds
+                                    // have theirs on their own page, where their songs are loaded.
+                                    onMenu =
+                                        if (shownItem is LocalPlaylistEntity) {
+                                            { item -> menuPlaylistId = (item as? LocalPlaylistEntity)?.id }
+                                        } else {
+                                            null
+                                        },
+                                )
+                            }
+                            if (loggedIn && youTubeLoading && shownRows.isEmpty() && shownFilter == LibraryPlaylistFilter.YOUTUBE) {
+                                item(key = "youtube_loading") {
+                                    CenterLoadingBox(Modifier.fillMaxWidth().height(160.dp))
+                                }
+                            }
+                            if (loggedIn && youTubeMissing && !youTubeLoading && shownFilter == LibraryPlaylistFilter.ALL) {
+                                item(key = "youtube_missing") {
+                                    LibraryPlaylistsNotice(
+                                        message = stringResource(Res.string.library_youtube_playlists_missing),
+                                        actionLabel = stringResource(Res.string.state_error_retry),
+                                        onAction = { viewModel.getYouTubePlaylist() },
+                                    )
+                                }
+                            }
+                            item(key = "end_of_page") {
+                                EndOfPage()
+                            }
+                        }
                     }
                 }
 
-                LibraryChipType.FAVORITE_PLAYLIST -> {
-                    GridLibraryPlaylist(
-                        navController,
-                        innerPadding.copy(top = topAppBarHeight),
-                        favoritePlaylist,
-                        emptyText = Res.string.no_favorite_playlists,
-                        onScrolling = onScrolling,
-                        onContentUnderBar = { contentUnderBar = it },
-                    ) {
-                        viewModel.getPlaylistFavorite()
+                LibraryTab.MIXES -> {
+                    if (loggedIn) {
+                        GridLibraryPlaylist(
+                            navController,
+                            innerPadding.copy(top = topAppBarHeight),
+                            youTubeMixForYou,
+                            emptyText = Res.string.no_mixes_found,
+                            onScrolling = onScrolling,
+                            onContentUnderBar = { contentUnderBar = it },
+                        ) {
+                            viewModel.getYouTubeMixedForYou()
+                        }
+                    } else {
+                        // Mixes are built by YouTube for an account, so without one there is
+                        // nothing to list and the page says how to get them.
+                        LaunchedEffect(Unit) {
+                            contentUnderBar = false
+                            onScrolling.invoke(true)
+                        }
+                        Box(
+                            modifier = Modifier.fillMaxSize().padding(innerPadding.copy(top = topAppBarHeight)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            EmptyListState(
+                                message = stringResource(Res.string.library_mixes_signed_out),
+                                actionLabel = stringResource(Res.string.go_to_log_in_page),
+                                glass = libraryGlass,
+                                actionIcon = SonoraIcons.Person,
+                                onAction = { navController.navigate(LoginDestination) },
+                            )
+                        }
                     }
                 }
-
-                LibraryChipType.DOWNLOADED_PLAYLIST -> {
-                    GridLibraryPlaylist(
-                        navController,
-                        innerPadding.copy(top = topAppBarHeight),
-                        downloadedPlaylist,
-                        emptyText = Res.string.no_playlists_downloaded,
-                        onScrolling = onScrolling,
-                        onContentUnderBar = { contentUnderBar = it },
-                    ) {
-                        viewModel.getDownloadedPlaylist()
-                    }
-                }
-
-                LibraryChipType.FAVORITE_PODCAST -> {
-                    GridLibraryPlaylist(
-                        navController,
-                        innerPadding.copy(top = topAppBarHeight),
-                        favoritePodcasts,
-                        emptyText = Res.string.no_favorite_podcasts,
-                        onScrolling = onScrolling,
-                        onContentUnderBar = { contentUnderBar = it },
-                    ) {
-                        viewModel.getFavoritePodcasts()
-                    }
-                }
-
             }
         }
     }
@@ -411,6 +489,58 @@ fun LibraryScreen(
             onDismiss = { showAddSheet = false },
             onCreate = { name, source -> viewModel.createPlaylist(name, source) },
         )
+    }
+    val menuPlaylist = menuPlaylistId?.let { id -> yourLocalPlaylist.data?.firstOrNull { it.id == id } }
+    if (menuPlaylist != null) {
+        LocalPlaylistBottomSheet(
+            isBottomSheetVisible = true,
+            onDismiss = { menuPlaylistId = null },
+            title = menuPlaylist.title,
+            ytPlaylistId = menuPlaylist.youtubePlaylistId,
+            onEditTitle = { newTitle -> viewModel.renameLocalPlaylist(menuPlaylist.id, newTitle) },
+            onEditThumbnail = { uri -> viewModel.setLocalPlaylistCover(menuPlaylist.id, uri) },
+            onAddToQueue = { viewModel.addLocalPlaylistToQueue(menuPlaylist.id) },
+            onSync = {
+                confirmSync =
+                    menuPlaylist.id to (menuPlaylist.syncState == LocalPlaylistEntity.YouTubeSyncState.Synced)
+            },
+            onUpdatePlaylist = { viewModel.updateSyncedLocalPlaylist(menuPlaylist.id) },
+            onDelete = { viewModel.deleteLocalPlaylist(menuPlaylist.id) },
+        )
+    }
+    confirmSync?.let { (playlistId, isSynced) ->
+        AlertDialog(
+            containerColor = rememberSurfaceDarkColors().container,
+            titleContentColor = rememberSurfaceDarkColors().content,
+            textContentColor = rememberSurfaceDarkColors().content,
+            title = { Text(text = stringResource(Res.string.warning)) },
+            text = {
+                Text(
+                    text =
+                        stringResource(
+                            if (isSynced) Res.string.unsync_playlist_warning else Res.string.sync_playlist_warning,
+                        ),
+                )
+            },
+            onDismissRequest = { confirmSync = null },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (isSynced) viewModel.unsyncLocalPlaylist(playlistId) else viewModel.syncLocalPlaylist(playlistId)
+                    confirmSync = null
+                }) {
+                    Text(text = stringResource(Res.string.yes))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmSync = null }) {
+                    Text(text = stringResource(Res.string.cancel))
+                }
+            },
+        )
+    }
+    val loadingDialog by viewModel.showLoadingDialog.collectAsStateWithLifecycle()
+    if (loadingDialog.first) {
+        LoadingDialog(true, loadingDialog.second)
     }
     Box {
         GlassPinnedBar(
@@ -470,37 +600,53 @@ fun LibraryScreen(
                     }
                 },
             )
-            Row(
-                modifier =
-                    Modifier
-                        .horizontalScroll(chipRowState)
-                        .padding(horizontal = 16.dp)
-                        .padding(bottom = 8.dp)
-                        .background(Color.Transparent),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                LibraryChipType.entries.forEach { type ->
-                    if ((type == LibraryChipType.YOUTUBE_MUSIC_PLAYLIST || type == LibraryChipType.YOUTUBE_MIX_FOR_YOU) && !loggedIn) {
-                        return@forEach
-                    }
-                    Chip(
-                        isAnimated = false,
-                        isSelected = type == currentFilter,
-                        text =
-                            when (type) {
-                                LibraryChipType.YOUR_LIBRARY -> stringResource(Res.string.your_library)
-                                LibraryChipType.YOUTUBE_MUSIC_PLAYLIST -> stringResource(Res.string.your_youtube_playlists)
-                                LibraryChipType.YOUTUBE_MIX_FOR_YOU -> stringResource(Res.string.mix_for_you)
-                                LibraryChipType.LOCAL_PLAYLIST -> stringResource(Res.string.your_playlists)
-                                LibraryChipType.FAVORITE_PLAYLIST -> stringResource(Res.string.favorite_playlists)
-                                LibraryChipType.DOWNLOADED_PLAYLIST -> stringResource(Res.string.downloaded_playlists)
-                                LibraryChipType.FAVORITE_PODCAST -> stringResource(Res.string.favorite_podcasts)
-                            },
-                    ) {
-                        viewModel.setCurrentScreen(type)
-                    }
-                }
+            // No backdrop: the bar sits on the pinned header, which is glass once the page has
+            // scrolled under it, and a second glass layer is never drawn on the first.
+            SwitchBar(
+                choices =
+                    listOf(
+                        Choice(LibraryTab.LIBRARY, stringResource(Res.string.library)),
+                        Choice(LibraryTab.PLAYLISTS, stringResource(Res.string.playlists)),
+                        Choice(LibraryTab.MIXES, stringResource(Res.string.library_tab_mixes)),
+                    ),
+                selected = currentTab,
+                onSelect = { viewModel.setCurrentTab(it) },
+                modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp),
+            )
+            if (currentTab == LibraryTab.PLAYLISTS) {
+                ChoiceChipRow(
+                    choices =
+                        availableFilters.map { filter ->
+                            Choice(
+                                filter,
+                                when (filter) {
+                                    LibraryPlaylistFilter.ALL -> stringResource(Res.string.all)
+                                    LibraryPlaylistFilter.MINE -> stringResource(Res.string.library_playlists_mine)
+                                    LibraryPlaylistFilter.YOUTUBE -> stringResource(Res.string.library_playlists_youtube)
+                                    LibraryPlaylistFilter.SAVED -> stringResource(Res.string.saved)
+                                    LibraryPlaylistFilter.DOWNLOADED -> stringResource(Res.string.downloaded)
+                                },
+                            )
+                        },
+                    selected = shownFilter,
+                    onSelect = { viewModel.setPlaylistFilter(it) },
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                )
             }
         }
+    }
+}
+
+/** Opens the page of a playlist list item, by the kind of item it is. */
+private fun openLibraryPlaylist(
+    navController: NavController,
+    item: PlaylistType,
+) {
+    when (item) {
+        is LocalPlaylistEntity -> navController.navigate(LocalPlaylistDestination(item.id))
+        is PlaylistsResult -> navController.navigate(PlaylistDestination(item.browseId, isYourYouTubePlaylist = true))
+        is AlbumEntity -> navController.navigate(AlbumDestination(item.browseId))
+        is PlaylistEntity -> navController.navigate(PlaylistDestination(item.id))
+        else -> Unit
     }
 }

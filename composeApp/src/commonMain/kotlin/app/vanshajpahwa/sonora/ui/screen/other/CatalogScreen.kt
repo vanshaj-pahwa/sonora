@@ -106,6 +106,10 @@ fun CatalogScreen(
 
     // The user's own albums belong to the page Library opens, not to a list of what is new.
     val showLocal = type == CatalogDestination.ALBUMS
+    // The podcasts page is where the favourite podcasts are listed. They come from the database,
+    // so they show before the shelves load and when the shelves cannot be loaded.
+    val favoritePodcasts by viewModel.favoritePodcasts.collectAsStateWithLifecycle()
+    val localPodcasts = if (type == CatalogDestination.PODCASTS) favoritePodcasts else emptyList()
     var mostViewed by rememberSaveable { mutableStateOf(false) }
     var menuFor by remember { mutableStateOf<Content?>(null) }
     val videos =
@@ -177,9 +181,10 @@ fun CatalogScreen(
             }
 
             when {
-                isLoading && shelves.isEmpty() && videos.isEmpty() -> CenterLoadingBox(modifier = Modifier.fillMaxSize())
+                isLoading && shelves.isEmpty() && videos.isEmpty() && localPodcasts.isEmpty() ->
+                    CenterLoadingBox(modifier = Modifier.fillMaxSize())
 
-                shelves.isEmpty() && videos.isEmpty() ->
+                shelves.isEmpty() && videos.isEmpty() && localPodcasts.isEmpty() ->
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         ErrorState(
                             onRetry = { viewModel.load(type, viewString, songString, newReleaseString, musicVideoString) },
@@ -201,7 +206,8 @@ fun CatalogScreen(
                 // The grid is the fallback for a page that would otherwise be one lonely row: a single
                 // browse shelf AND no local albums yet. Once there is anything local to show, rows win,
                 // because then the page has real sections rather than one carousel and empty space.
-                shelves.size <= 1 && videos.isEmpty() && (!showLocal || (savedAlbums.isEmpty() && recentAlbums.isEmpty())) -> {
+                shelves.size <= 1 && videos.isEmpty() && localPodcasts.isEmpty() &&
+                    (!showLocal || (savedAlbums.isEmpty() && recentAlbums.isEmpty())) -> {
                     val albums =
                         shelves
                             .flatMap { it.contents.filterNotNull() }
@@ -234,6 +240,15 @@ fun CatalogScreen(
                     LazyColumn(modifier = Modifier.fillMaxSize()) {
                         // Local sections first. Each is skipped entirely when empty, so there is never
                         // a heading with nothing under it.
+                        if (localPodcasts.isNotEmpty()) {
+                            item {
+                                PodcastRowSection(
+                                    title = stringResource(Res.string.favorite),
+                                    podcasts = localPodcasts,
+                                    navController = navController,
+                                )
+                            }
+                        }
                         if (showLocal && savedAlbums.isNotEmpty()) {
                             item {
                                 AlbumRowSection(
@@ -349,6 +364,39 @@ private fun NewVideoRow(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 2.dp),
             )
+        }
+    }
+}
+
+/** The favourite podcasts shelf, drawn with the same card the browse shelves use. */
+@Composable
+private fun PodcastRowSection(
+    title: String,
+    podcasts: List<app.vanshajpahwa.domain.data.entities.PodcastsEntity>,
+    navController: NavController,
+) {
+    Column(modifier = Modifier.padding(bottom = 8.dp)) {
+        Text(
+            text = title,
+            style = typo().headlineMedium,
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.padding(start = 15.dp, top = 8.dp, bottom = 8.dp),
+        )
+        LazyRow(contentPadding = PaddingValues(horizontal = 11.dp)) {
+            items(podcasts, key = { it.podcastId }) { podcast ->
+                Box(modifier = Modifier.padding(horizontal = 4.dp)) {
+                    HomeItemContentPlaylist(
+                        data = podcast,
+                        onClick = {
+                            navController.navigate(
+                                app.vanshajpahwa.sonora.ui.navigation.destination.list.PodcastDestination(
+                                    podcastId = podcast.podcastId,
+                                ),
+                            )
+                        },
+                    )
+                }
+            }
         }
     }
 }

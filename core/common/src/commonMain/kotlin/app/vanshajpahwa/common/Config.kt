@@ -563,6 +563,11 @@ object MERGING_DATA_TYPE {
     const val VIDEO = "Video"
 }
 
+/**
+ * The single value Library stored under "library_current_screen" when all of its pages sat in one
+ * row. It is only read now, to turn a stored value into a [LibraryTab] and a
+ * [LibraryPlaylistFilter].
+ */
 enum class LibraryChipType {
     YOUR_LIBRARY,
     YOUTUBE_MUSIC_PLAYLIST,
@@ -584,6 +589,23 @@ enum class LibraryChipType {
             FAVORITE_PODCAST -> "favorite_podcast"
         }
 
+    /** Podcasts have no part of their own: they open from the Library part. */
+    fun toTab(): LibraryTab =
+        when (this) {
+            YOUR_LIBRARY, FAVORITE_PODCAST -> LibraryTab.LIBRARY
+            YOUTUBE_MIX_FOR_YOU -> LibraryTab.MIXES
+            LOCAL_PLAYLIST, YOUTUBE_MUSIC_PLAYLIST, FAVORITE_PLAYLIST, DOWNLOADED_PLAYLIST -> LibraryTab.PLAYLISTS
+        }
+
+    fun toPlaylistFilter(): LibraryPlaylistFilter =
+        when (this) {
+            LOCAL_PLAYLIST -> LibraryPlaylistFilter.MINE
+            YOUTUBE_MUSIC_PLAYLIST -> LibraryPlaylistFilter.YOUTUBE
+            FAVORITE_PLAYLIST -> LibraryPlaylistFilter.SAVED
+            DOWNLOADED_PLAYLIST -> LibraryPlaylistFilter.DOWNLOADED
+            YOUR_LIBRARY, YOUTUBE_MIX_FOR_YOU, FAVORITE_PODCAST -> LibraryPlaylistFilter.ALL
+        }
+
     companion object {
         fun fromStringValue(value: String): LibraryChipType? =
             when (value) {
@@ -596,5 +618,35 @@ enum class LibraryChipType {
                 "favorite_podcast" -> FAVORITE_PODCAST
                 else -> null
             }
+    }
+}
+
+/** The three parts of the Library page. [stored] is what is written to the data store. */
+enum class LibraryTab(
+    val stored: String,
+) {
+    LIBRARY("library"),
+    PLAYLISTS("playlists"),
+    MIXES("mixes"),
+    ;
+
+    companion object {
+        fun fromStored(value: String?): LibraryTab? = entries.firstOrNull { it.stored == value }
+    }
+}
+
+/** Which playlists the Playlists part lists. [stored] is what is written to the data store. */
+enum class LibraryPlaylistFilter(
+    val stored: String,
+) {
+    ALL("all"),
+    MINE("mine"),
+    YOUTUBE("youtube"),
+    SAVED("saved"),
+    DOWNLOADED("downloaded"),
+    ;
+
+    companion object {
+        fun fromStored(value: String?): LibraryPlaylistFilter? = entries.firstOrNull { it.stored == value }
     }
 }

@@ -2,11 +2,13 @@ package app.vanshajpahwa.sonora.viewModel
 
 import androidx.lifecycle.viewModelScope
 import app.vanshajpahwa.domain.data.entities.AlbumEntity
+import app.vanshajpahwa.domain.data.entities.PodcastsEntity
 import app.vanshajpahwa.domain.data.model.home.Content
 import app.vanshajpahwa.domain.data.model.home.HomeItem
 import app.vanshajpahwa.domain.manager.DataStoreManager
 import app.vanshajpahwa.domain.repository.AlbumRepository
 import app.vanshajpahwa.domain.repository.HomeRepository
+import app.vanshajpahwa.domain.repository.PodcastRepository
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.CatalogDestination
 import app.vanshajpahwa.sonora.viewModel.base.BaseViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,6 +18,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
+import org.koin.core.component.inject
 
 /** Verified against the live API: both return 200 with carousel shelves parseMixedContent handles. */
 private const val PODCASTS_BROWSE_ID = "FEmusic_podcasts"
@@ -49,6 +52,15 @@ class CatalogViewModel(
         albumRepository
             .getAllAlbums(20)
             .map { albums -> albums.sortedByDescending { it.inLibrary } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    private val podcastRepository: PodcastRepository by inject()
+
+    /** The podcasts marked as favourite, newest first. Only the Podcasts page lists them. */
+    val favoritePodcasts: StateFlow<List<PodcastsEntity>> =
+        podcastRepository
+            .getFavoritePodcasts()
+            .map { podcasts -> podcasts.sortedByDescending { it.favoriteTime } }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private val _shelves: MutableStateFlow<List<HomeItem>> = MutableStateFlow(emptyList())

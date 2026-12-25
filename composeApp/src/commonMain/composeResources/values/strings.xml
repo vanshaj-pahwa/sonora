@@ -959,4 +959,11 @@ Read this to learn how to log in on desktop:
         <item quantity="other">Added %1$d songs to %2$s</item>
     </plurals>
     <string name="save_queue_all_already_in">All songs are already in %1$s</string>
+    <string name="library_tab_mixes">Mixes</string>
+    <string name="library_playlists_mine">Mine</string>
+    <string name="library_playlists_youtube" translatable="false">YouTube</string>
+    <string name="library_playlist_type_and_count">%1$s, %2$s</string>
+    <string name="library_playlist_menu">More options for %1$s</string>
+    <string name="library_mixes_signed_out">Mixes made for you from your YouTube Music account show here.</string>
+    <string name="library_youtube_playlists_missing">Your YouTube playlists are not showing right now.</string>
 </resources>
