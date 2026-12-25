@@ -161,7 +161,7 @@ class LibraryViewModel(
     private val _youTubePlaylistLoading: MutableStateFlow<Boolean> = MutableStateFlow(false)
     val youTubePlaylistLoading: StateFlow<Boolean> get() = _youTubePlaylistLoading.asStateFlow()
 
-    /** True after a load that returned nothing: the request failed or the account has no playlists. */
+    /** True after a load that failed. An account with no playlists is not a failure. */
     private val _youTubePlaylistMissing: MutableStateFlow<Boolean> = MutableStateFlow(false)
     val youTubePlaylistMissing: StateFlow<Boolean> get() = _youTubePlaylistMissing.asStateFlow()
 
@@ -311,9 +311,9 @@ class LibraryViewModel(
                 var received = false
                 playlistRepository.getLibraryPlaylist().collect { data ->
                     received = true
-                    // Null is a failed or an empty answer: the list read before is kept.
+                    // Null is a failed answer: the list read before is kept.
                     if (data != null) _youTubePlaylist.value = data
-                    _youTubePlaylistMissing.value = data.isNullOrEmpty()
+                    _youTubePlaylistMissing.value = data == null
                     _youTubePlaylistLoading.value = false
                 }
                 if (!received) _youTubePlaylistMissing.value = true

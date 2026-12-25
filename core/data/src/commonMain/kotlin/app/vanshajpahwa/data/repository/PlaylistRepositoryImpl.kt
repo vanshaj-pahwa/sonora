@@ -593,9 +593,12 @@ internal class PlaylistRepositoryImpl(
 
     override fun getLibraryPlaylist(): Flow<List<PlaylistsResult>?> =
         flow {
-            youTube
-                .getLibraryPlaylists()
-                .also { YouTubeSession.report(it.signedInAnswer()) }
+            val answer = youTube.getLibraryPlaylists()
+            val signedIn = answer.signedInAnswer()
+            YouTubeSession.report(signedIn)
+            // A signed-in account can have no playlists. That is an answer, not a failure.
+            val noPlaylists = if (signedIn == true) emptyList<PlaylistsResult>() else null
+            answer
                 .onSuccess { data ->
                     val input =
                         data.contents
@@ -614,7 +617,7 @@ internal class PlaylistRepositoryImpl(
                     val listItem = mutableListOf<PlaylistsResult>()
                     if (input.isNullOrEmpty()) {
                         Logger.w("Library", "No playlists found")
-                        emit(null)
+                        emit(noPlaylists)
                         return@onSuccess
                     }
                     listItem.addAll(
@@ -666,7 +669,7 @@ internal class PlaylistRepositoryImpl(
                             )
                         }
                     } else {
-                        emit(null)
+                        emit(noPlaylists)
                     }
                 }.onFailure { e ->
                     Logger.e("Library", "Error: ${e.message}")
