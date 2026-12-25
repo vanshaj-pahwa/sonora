@@ -17,15 +17,15 @@ Sonora is a free, open source music player for Android. No ads, and signing in i
 <br>
 
 <p align="center">
-<img src="docs/readme/panel-home.jpg" alt="Home with Speed dial and the last played song ready in the mini player." width="32%">
-<img src="docs/readme/panel-player.jpg" alt="The player, with the next song shown under the controls." width="32%">
+<img src="docs/readme/panel-home.jpg" alt="Home with mixes and songs from the artists you picked." width="32%">
+<img src="docs/readme/panel-player.jpg" alt="The player, with the current lyric line and the next song." width="32%">
 <img src="docs/readme/panel-artist.jpg" alt="An artist page with a list of popular songs." width="32%">
 </p>
 
 <p align="center">
 <img src="docs/readme/panel-lyrics.jpg" alt="Full screen synced lyrics with the current line highlighted." width="32%">
 <img src="docs/readme/panel-downloads.jpg" alt="A list of songs downloaded to the phone." width="32%">
-<img src="docs/readme/panel-glass.jpg" alt="Home with the liquid glass look turned on." width="32%">
+<img src="docs/readme/panel-glass.jpg" alt="Home in the liquid glass look and in the classic look, side by side." width="32%">
 </p>
 
 </div>

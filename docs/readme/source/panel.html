@@ -9,8 +9,11 @@
   .headline { position: absolute; left: 88px; right: 88px; top: 140px; font-size: 112px; white-space: pre-line; }
   .phone { --w: 700px; left: 190px; top: 540px; transform-origin: 50% 100%; }
   .tilt .phone { transform: rotate(-7deg); left: 210px; top: 570px; }
-  /* Larger, so the bottom edge cuts the list above the app's copyright footer. */
-  .big .phone { --w: 860px; left: 150px; top: 860px; }
+  /* Two whole phones, so the bars at the bottom, where the looks differ most, both show. */
+  .pair .phone { --w: 496px; left: 28px; top: 620px; }
+  .pair .phone.second { left: 556px; }
+  /* Ends the screen just under the tab bar, before the next list starts. */
+  .pair .phone img { aspect-ratio: 1080 / 2262; object-fit: cover; object-position: top; }
 </style>
 </head>
 <body>
@@ -22,23 +25,29 @@
 <script>
   // One page renders every panel: panel.html?id=home and so on.
   const PANELS = {
-    home: { theme: "blue", tilt: false, shot: "home", text: "Pick up where\nyou left off" },
+    home: { theme: "blue", tilt: false, shot: "home", text: "Start with\nyour picks" },
     player: { theme: "dark", tilt: true, shot: "player", text: "See what\nplays next" },
     artist: { theme: "blue", tilt: false, shot: "artist", text: "Find any artist's\ntop songs" },
     lyrics: { theme: "dark", tilt: false, shot: "lyrics", text: "Sing along,\nline by line" },
-    downloads: { theme: "blue", tilt: true, big: true, shot: "downloads", text: "Download it,\nplay it offline" },
-    glass: { theme: "dark", tilt: false, shot: "glass", text: "Switch on\nliquid glass" },
+    downloads: { theme: "blue", tilt: true, shot: "downloads", text: "Download it,\nplay it offline" },
+    glass: { theme: "dark", tilt: false, shot: "home", second: "classic", text: "Liquid glass\nor classic" },
   };
   const p = PANELS[new URLSearchParams(location.search).get("id")] || PANELS.home;
   document.getElementById("panel").classList.add(p.theme);
   if (p.tilt) document.getElementById("panel").classList.add("tilt");
-  if (p.big) document.getElementById("panel").classList.add("big");
   // Mirror the bar row on alternate panels so neighbours in the grid do not repeat.
   const heights = [700, 1200, 1660, 1900, 1760, 1880, 1540, 1080, 620];
   const odd = Object.keys(PANELS).indexOf(new URLSearchParams(location.search).get("id")) % 2 === 1;
   document.getElementById("bars").dataset.heights = (odd ? heights.reverse() : heights).join(",");
   document.getElementById("headline").textContent = p.text;
   document.getElementById("shot").src = "shots/" + p.shot + ".jpg";
+  if (p.second) {
+    const second = document.querySelector(".phone").cloneNode(true);
+    second.classList.add("second");
+    second.querySelector("img").src = "shots/" + p.second + ".jpg";
+    document.getElementById("panel").classList.add("pair");
+    document.getElementById("panel").appendChild(second);
+  }
 </script>
 <script src="bars.js"></script>
 </body>
