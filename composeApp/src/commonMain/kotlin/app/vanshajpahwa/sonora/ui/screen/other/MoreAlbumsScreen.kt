@@ -37,6 +37,7 @@ import app.vanshajpahwa.sonora.ui.component.ArtworkGlow
 import app.vanshajpahwa.sonora.ui.component.ArtworkGlowBackground
 import app.vanshajpahwa.sonora.ui.component.CenterLoadingBox
 import app.vanshajpahwa.sonora.ui.component.EndOfPage
+import app.vanshajpahwa.sonora.ui.component.ErrorState
 import app.vanshajpahwa.sonora.ui.component.GlassPageBody
 import app.vanshajpahwa.sonora.ui.component.GlassPinnedBar
 import app.vanshajpahwa.sonora.ui.component.HomeItemContentPlaylist
@@ -71,21 +72,18 @@ fun MoreAlbumsScreen(
     val pageBackdrop = rememberBackdrop(MaterialTheme.colorScheme.background)
     val gridState = rememberLazyGridState()
 
-    LaunchedEffect(id, type) {
-        Logger.w("MoreAlbumsScreen", "id: $id, type: $type")
+    val load = {
         if (id != null) {
-            if (type != null) {
-                when (type) {
-                    MoreAlbumsDestination.ALBUM_TYPE -> {
-                        viewModel.getAlbumMore(id)
-                    }
-
-                    MoreAlbumsDestination.SINGLE_TYPE -> {
-                        viewModel.getSingleMore(id)
-                    }
-                }
+            when (type) {
+                MoreAlbumsDestination.ALBUM_TYPE -> viewModel.getAlbumMore(id)
+                MoreAlbumsDestination.SINGLE_TYPE -> viewModel.getSingleMore(id)
             }
         }
+    }
+
+    LaunchedEffect(id, type) {
+        Logger.w("MoreAlbumsScreen", "id: $id, type: $type")
+        load()
     }
 
     Crossfade(targetState = uiState) { state ->
@@ -177,8 +175,14 @@ fun MoreAlbumsScreen(
                 )
             }
 
-            is MoreAlbumsUIState.Error -> {
-                viewModel.makeToast(state.message)
+            MoreAlbumsUIState.Error -> {
+                if (glassTheme) {
+                    ArtworkGlowBackground(ArtworkGlow.color, Modifier.fillMaxSize())
+                }
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    ErrorState(onRetry = load)
+                }
+                SonoraTopBar(title = "", onBack = { navController.navigateUp() })
             }
 
             MoreAlbumsUIState.Loading -> {

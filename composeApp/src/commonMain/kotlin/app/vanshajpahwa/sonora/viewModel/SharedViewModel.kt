@@ -122,6 +122,7 @@ import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.added_to_queue
 import app.vanshajpahwa.sonora.resources.added_to_youtube_liked
 import app.vanshajpahwa.sonora.resources.error
+import app.vanshajpahwa.sonora.resources.state_error_title
 import app.vanshajpahwa.sonora.resources.login_success
 import app.vanshajpahwa.sonora.resources.play_next
 import app.vanshajpahwa.sonora.resources.removed_from_youtube_liked
@@ -787,7 +788,7 @@ class SharedViewModel(
 
                         else -> {
                             log("Load shared media item error: ${response.message}", LogLevel.WARN)
-                            makeToast("${getString(Res.string.error)}: ${response.message}")
+                            makeToast(getString(Res.string.state_error_title))
                         }
                     }
                 }

@@ -4,6 +4,7 @@ import app.vanshajpahwa.sonora.resources.playing_next
 import app.vanshajpahwa.sonora.resources.undo
 import app.vanshajpahwa.sonora.ui.component.AppSnackbarMessage
 import app.vanshajpahwa.sonora.ui.component.AppSnackbar
+import app.vanshajpahwa.logger.Logger
 import androidx.lifecycle.viewModelScope
 import app.vanshajpahwa.common.Config
 import app.vanshajpahwa.domain.data.entities.DownloadState
@@ -51,6 +52,7 @@ import app.vanshajpahwa.sonora.resources.added_to_youtube_playlist
 import app.vanshajpahwa.sonora.resources.delete_song_from_playlist
 import app.vanshajpahwa.sonora.resources.downloading
 import app.vanshajpahwa.sonora.resources.error
+import app.vanshajpahwa.sonora.resources.state_error_title
 import app.vanshajpahwa.sonora.resources.error_occurred
 import app.vanshajpahwa.sonora.resources.removed_download
 import app.vanshajpahwa.sonora.resources.removed_from_YouTube_playlist
@@ -396,7 +398,8 @@ class NowPlayingBottomSheetViewModel(
                                 }
 
                                 else -> {
-                                    makeToast(res.message ?: getString(Res.string.error))
+                                    Logger.w("NowPlayingBottomSheet", "Radio did not load: ${res.message}")
+                                    makeToast(getString(Res.string.state_error_title))
                                 }
                             }
                         }
