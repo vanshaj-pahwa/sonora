@@ -12,7 +12,7 @@ const ICONS = {
   Barbell: "barbell", Bluetooth: "bluetooth", CalendarToday: "calendar-blank", Cast: "screencast", Check: "check",
   CheckCircle: "check-circle", Close: "x", CloudOff: "cloud-slash", CloudRain: "cloud-rain", CloudUpload: "cloud-arrow-up",
   Confetti: "confetti", ContentCopy: "copy",
-  Cookie: "cookie", Delete: "trash", DirectionsCar: "car", Done: "check",
+  Cookie: "cookie", Delete: "trash", DeviceMobile: "device-mobile", DirectionsCar: "car", Done: "check",
   Download: "download-simple", DownloadForOffline: "arrow-circle-down",
   DownloadForOfflineOutlined: "download-simple", Downloading: "cloud-arrow-down",
   DragHandle: "dots-six-vertical", Edit: "pencil-simple", Error: "warning-circle",

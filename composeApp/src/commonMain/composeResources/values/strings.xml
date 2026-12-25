@@ -688,9 +688,8 @@ Read this to learn how to log in on desktop:
     <string name="in_your_library">In your library</string>
     <string name="home_offline_subtitle">This can be a dropped connection or a hiccup at the other end. Try again, or play something you have downloaded.</string>
     <string name="listen_to_downloaded">Listen to downloaded music</string>
-    <string name="playing_on_device">Playing on %1$s</string>
+    <string name="playing_on_device">Playing on %1$s, change device</string>
     <string name="this_phone">this phone</string>
-    <string name="change_output">Change output</string>
     <string name="output_playing_on">Playing on</string>
     <string name="output_this_phone">This phone</string>
     <string name="output_phone_speaker">Phone speaker</string>

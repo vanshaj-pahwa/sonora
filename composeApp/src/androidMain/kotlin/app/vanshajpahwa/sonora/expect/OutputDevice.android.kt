@@ -5,15 +5,22 @@ import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.car.app.connection.CarConnection
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.getSystemService
+import androidx.lifecycle.Observer
 import androidx.lifecycle.compose.LifecycleResumeEffect
+
+/** The list of devices can change a moment before the route does, so the route is read twice. */
+private const val ROUTE_SETTLE_MS = 400L
 
 @Composable
 actual fun rememberOutputDevice(): OutputDevice {
@@ -26,18 +33,25 @@ actual fun rememberOutputDevice(): OutputDevice {
     // forever for something that changes a handful of times a session.
     DisposableEffect(audioManager) {
         val manager = audioManager ?: return@DisposableEffect onDispose { }
+        val handler = Handler(Looper.getMainLooper())
+        val read = Runnable { device = manager.currentOutput() }
         val callback =
             object : AudioDeviceCallback() {
-                override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>?) {
-                    device = manager.currentOutput()
-                }
+                override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>?) = readTwice()
 
-                override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>?) {
-                    device = manager.currentOutput()
+                override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>?) = readTwice()
+
+                private fun readTwice() {
+                    read.run()
+                    handler.removeCallbacks(read)
+                    handler.postDelayed(read, ROUTE_SETTLE_MS)
                 }
             }
         manager.registerAudioDeviceCallback(callback, null)
-        onDispose { manager.unregisterAudioDeviceCallback(callback) }
+        onDispose {
+            manager.unregisterAudioDeviceCallback(callback)
+            handler.removeCallbacks(read)
+        }
     }
     // The device callback only fires when something connects or disconnects. Picking another
     // output in the system panel while both stay connected changes the route without either, and
@@ -46,7 +60,15 @@ actual fun rememberOutputDevice(): OutputDevice {
         device = audioManager.currentOutput()
         onPauseOrDispose { }
     }
-    return device
+    var inCar by remember { mutableStateOf(false) }
+    DisposableEffect(context) {
+        val connection = CarConnection(context.applicationContext).type
+        val observer = Observer<Int> { inCar = it == CarConnection.CONNECTION_TYPE_PROJECTION }
+        connection.observeForever(observer)
+        onDispose { connection.removeObserver(observer) }
+    }
+    // Android Auto takes the sound over a link that Android does not list as a device.
+    return if (inCar && device.kind == OutputKind.Phone) OutputDevice(OutputKind.Car) else device
 }
 
 /**
@@ -88,11 +110,14 @@ internal fun AudioDeviceInfo.asOutputDevice(): OutputDevice {
 
             AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
             AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
+            -> bluetoothKind(productName?.toString().orEmpty())
+
             AudioDeviceInfo.TYPE_BLE_HEADSET,
-            AudioDeviceInfo.TYPE_BLE_SPEAKER,
             AudioDeviceInfo.TYPE_BLE_BROADCAST,
             AudioDeviceInfo.TYPE_HEARING_AID,
             -> OutputKind.Bluetooth
+
+            AudioDeviceInfo.TYPE_BLE_SPEAKER -> OutputKind.BluetoothSpeaker
 
             AudioDeviceInfo.TYPE_USB_DEVICE,
             AudioDeviceInfo.TYPE_USB_ACCESSORY,

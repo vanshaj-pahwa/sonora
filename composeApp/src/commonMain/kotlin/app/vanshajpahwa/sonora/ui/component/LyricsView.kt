@@ -1177,8 +1177,11 @@ fun FullscreenLyricsSheet(
                                         tween(300),
                                     ),
                             ) {
-                                PlayerControlLayout(controllerState) {
-                                    sharedViewModel.onUIEvent(it)
+                                Column {
+                                    PlayerControlLayout(controllerState) {
+                                        sharedViewModel.onUIEvent(it)
+                                    }
+                                    OutputDeviceLine(modifier = Modifier.padding(horizontal = FULLSCREEN_LYRICS_EDGE))
                                 }
                             }
                             AnimatedVisibility(

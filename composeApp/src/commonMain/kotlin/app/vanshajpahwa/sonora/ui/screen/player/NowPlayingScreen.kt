@@ -111,6 +111,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
@@ -118,6 +119,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -164,18 +166,20 @@ import app.vanshajpahwa.sonora.ui.component.DescriptionView
 import app.vanshajpahwa.sonora.ui.component.ExplicitBadge
 import app.vanshajpahwa.sonora.ui.component.FullscreenLyricsSheet
 import app.vanshajpahwa.sonora.ui.component.HeartCheckBox
-import app.vanshajpahwa.sonora.ui.component.OutputDeviceButton
+import app.vanshajpahwa.sonora.ui.component.DEVICE_ICON_LINE_DP
+import app.vanshajpahwa.sonora.ui.component.DEVICE_LINE_DP
+import app.vanshajpahwa.sonora.ui.component.OutputDeviceLine
 import app.vanshajpahwa.sonora.resources.switch_to_audio
 import app.vanshajpahwa.sonora.resources.switch_to_video
 import app.vanshajpahwa.sonora.ui.icon.Movie
 import app.vanshajpahwa.sonora.ui.icon.MusicNote
 import app.vanshajpahwa.sonora.ui.component.InfoPlayerBottomSheet
 import app.vanshajpahwa.sonora.ui.component.LiquidGlassIconButton
+import app.vanshajpahwa.sonora.ui.component.crossfadeRainbowColor
 import app.vanshajpahwa.sonora.ui.component.LyricsView
 import app.vanshajpahwa.sonora.ui.component.NowPlayingBottomSheet
 import app.vanshajpahwa.sonora.ui.component.PlayPauseButton
 import app.vanshajpahwa.sonora.ui.component.PlayerControlLayout
-import app.vanshajpahwa.sonora.ui.component.crossfadeRainbowColor
 import app.vanshajpahwa.sonora.ui.component.PlainIconButton
 import app.vanshajpahwa.sonora.ui.component.SonoraSlider
 import app.vanshajpahwa.sonora.ui.component.SonoraTopBar
@@ -249,8 +253,23 @@ private const val MAX_ARTWORK_GAP_DP = 28
 private const val MAX_ARTWORK_GAP_GLASS_DP = 20
 
 /** What the spaces under the title, over the buttons and around the Up next card give back when it is tight. */
-private const val INFO_SLACK_GLASS_DP = 34
-private const val INFO_SLACK_DP = 20
+private const val INFO_SLACK_GLASS_DP = 30
+private const val INFO_SLACK_DP = 16
+
+/**
+ * The place of a wide picture: the width of the screen, and [trim] dp shorter than a square. The
+ * picture only gets narrower once the place is too low for it.
+ */
+private fun Modifier.wideCoverPlace(trim: Int): Modifier =
+    layout { measurable, constraints ->
+        val full = constraints.maxWidth - 32.dp.roundToPx()
+        val height = (full - trim.dp.roundToPx()).coerceAtLeast(0)
+        val width = minOf(full, height * 16 / 9)
+        val placeable = measurable.measure(Constraints.fixed(width, height))
+        layout(constraints.maxWidth, height) {
+            placeable.place((constraints.maxWidth - width) / 2, 0)
+        }
+    }
 
 private const val TAG = "NowPlayingScreen"
 private val RICH_SYNC_TIMESTAMP_REGEX = Regex("""<\d{2}:\d{2}\.\d{2,3}>\s*""")
@@ -597,9 +616,9 @@ fun NowPlayingScreenContent(
     var spacing by remember { mutableStateOf(PlayerSpacing()) }
     val middleLayoutPaddingDp = spacing.gap
     val tight = spacing.compact
-    val coverSidePadding = 16.dp + (spacing.coverTrim / 2f).dp
-    // The compact toolbar takes over once the artwork has scrolled away. Without it the title, heart
-    // and output icon scroll up into the status bar and sit on the clock.
+    val squareSidePadding = 16.dp + (spacing.coverTrim / 2f).dp
+    // The compact toolbar takes over once the artwork has scrolled away. Without it the title and
+    // heart scroll up into the status bar and sit on the clock.
     LaunchedEffect(mainScrollState, middleLayoutHeightDp, middleLayoutPaddingDp) {
         snapshotFlow {
             middleLayoutHeightDp > 0 &&
@@ -612,6 +631,7 @@ fun NowPlayingScreenContent(
         middleLayoutHeightDp,
         infoLayoutHeightDp,
         artworkStyle,
+        screenDataState.isVideo,
         // Keyed so the gap is recomputed when the glass setting is toggled while the player is open,
         // since the two layouts cap it differently.
         useGlass,
@@ -622,10 +642,12 @@ fun NowPlayingScreenContent(
                     screen = screenInfo.hDP,
                     topBar = topAppBarHeightDp,
                     cover = middleLayoutHeightDp,
+                    wideCover = screenDataState.isVideo,
                     info = infoLayoutHeightDp,
                     coverFoot =
                         if (artworkStyle == DataStoreManager.ARTWORK_STYLE_SQUARE) SQUARE_ARTWORK_BOTTOM_GAP.value.toInt() else 0,
                     infoSlack = if (useGlass) INFO_SLACK_GLASS_DP else INFO_SLACK_DP,
+                    nameSlack = DEVICE_LINE_DP - DEVICE_ICON_LINE_DP,
                     // Capped, so a tall screen does not strand the title far under the cover.
                     maxGap = if (useGlass) MAX_ARTWORK_GAP_GLASS_DP else MAX_ARTWORK_GAP_DP,
                     current = spacing,
@@ -1248,9 +1270,14 @@ fun NowPlayingScreenContent(
                                 modifier =
                                     Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = coverSidePadding)
-                                        // A wide thumbnail sits in the middle of the square a cover has.
-                                        .then(if (screenDataState.isVideo) Modifier.aspectRatio(1f) else Modifier)
+                                        .then(
+                                            if (screenDataState.isVideo && isCurrentArtworkPage) {
+                                                // A wide thumbnail sits in the middle of the place a cover has.
+                                                Modifier.wideCoverPlace(spacing.coverTrim)
+                                            } else {
+                                                Modifier.padding(horizontal = squareSidePadding)
+                                            },
+                                        )
                                         .alpha(if (pageShowsCanvas || pageShowsVideo) 0f else 1f),
                             ) {
                                 if (isCurrentArtworkPage) {
@@ -1488,7 +1515,7 @@ fun NowPlayingScreenContent(
                                 modifier =
                                     Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = coverSidePadding)
+                                        .padding(horizontal = squareSidePadding)
                                         .onGloballyPositioned { coords ->
                                             middleLayoutHeightDp =
                                                 with(localDensity) {
@@ -1720,12 +1747,6 @@ fun NowPlayingScreenContent(
                                         HeartCheckBox(checked = controllerState.isLiked, size = 32) {
                                             sharedViewModel.onUIEvent(UIEvent.ToggleLike)
                                         }
-                                        Spacer(modifier = Modifier.size(8.dp))
-                                        OutputDeviceButton(
-                                            size = 24,
-                                            box = 32,
-                                            backdrop = playerBackdrop.takeIf { useGlass },
-                                        )
                                     }
                                     // The current lyric line, under the artist. The row keeps its height
                                     // for as long as the track has synced lyrics, so the seek bar below
@@ -1886,23 +1907,18 @@ fun NowPlayingScreenContent(
                                     } else {
                                         Spacer(Modifier.height(16.dp))
                                     }
-                                    // The row of secondary buttons that used to sit here is gone
-                                    // entirely. It had been reduced to the Cast button and its
-                                    // "playing on <device>" label, and that button is removed at the
-                                    // owner's request; an empty row only added a dead band above the
-                                    // up-next strip. Add to playlist lives in the overflow sheet
-                                    // behind the top-bar kebab, and UpNextPeekBar below is the queue
-                                    // entry point.
+                                    // Its own height is the space between the buttons and Up next.
+                                    OutputDeviceLine(
+                                        modifier = Modifier.padding(horizontal = 16.dp),
+                                        showName = spacing.deviceName,
+                                    )
                                     UpNextPeekBar(
                                         modifier =
                                             Modifier
                                                 .padding(horizontal = 16.dp)
                                                 // Bottom padding clears the navigation bar. Without it
                                                 // the artist line is cut by the screen edge.
-                                                .padding(
-                                                    top = if (tight) 8.dp else 12.dp,
-                                                    bottom = (if (tight) 12.dp else 24.dp) + navigationBarInsetDp,
-                                                ),
+                                                .padding(bottom = (if (tight) 12.dp else 24.dp) + navigationBarInsetDp),
                                         backdrop = playerBackdrop.takeIf { useGlass },
                                         onOpenQueue = { showQueueBottomSheet = true },
                                     )

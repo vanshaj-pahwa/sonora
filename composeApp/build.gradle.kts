@@ -83,6 +83,7 @@ kotlin {
             implementation(libs.constraintlayout.compose)
 
             api(libs.work.runtime.ktx)
+            implementation(libs.car.app.core)
 
             // Runtime
             api(libs.startup.runtime)

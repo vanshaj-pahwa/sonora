@@ -41,7 +41,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -60,12 +59,11 @@ import app.vanshajpahwa.sonora.resources.output_playing_on
 import app.vanshajpahwa.sonora.resources.output_speaker
 import app.vanshajpahwa.sonora.resources.output_this_phone
 import app.vanshajpahwa.sonora.resources.output_wired
-import app.vanshajpahwa.sonora.ui.icon.Bluetooth
+import app.vanshajpahwa.sonora.ui.icon.DeviceMobile
 import app.vanshajpahwa.sonora.ui.icon.Cast
 import app.vanshajpahwa.sonora.ui.icon.DirectionsCar
 import app.vanshajpahwa.sonora.ui.icon.Headphones
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
-import app.vanshajpahwa.sonora.ui.icon.Speaker
 import app.vanshajpahwa.sonora.ui.icon.VolumeOff
 import app.vanshajpahwa.sonora.ui.icon.VolumeUp
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
@@ -76,10 +74,10 @@ import kotlin.math.roundToInt
 
 internal fun OutputKind.icon(): ImageVector =
     when (this) {
-        OutputKind.Phone -> SonoraIcons.VolumeUp
+        OutputKind.Phone -> SonoraIcons.DeviceMobile
         OutputKind.Wired -> SonoraIcons.Headphones
-        OutputKind.Bluetooth -> SonoraIcons.Bluetooth
-        OutputKind.Speaker -> SonoraIcons.Speaker
+        OutputKind.Bluetooth -> SonoraIcons.Headphones
+        OutputKind.BluetoothSpeaker, OutputKind.Speaker -> SonoraIcons.VolumeUp
         OutputKind.Cast -> SonoraIcons.Cast
         OutputKind.Car -> SonoraIcons.DirectionsCar
     }
@@ -90,7 +88,7 @@ internal fun OutputKind.label(): String =
         when (this) {
             OutputKind.Phone -> Res.string.output_phone_speaker
             OutputKind.Wired -> Res.string.output_wired
-            OutputKind.Bluetooth -> Res.string.output_bluetooth
+            OutputKind.Bluetooth, OutputKind.BluetoothSpeaker -> Res.string.output_bluetooth
             OutputKind.Speaker -> Res.string.output_speaker
             OutputKind.Cast -> Res.string.output_display
             OutputKind.Car -> Res.string.output_car
@@ -99,7 +97,7 @@ internal fun OutputKind.label(): String =
 
 /** What the device calls itself, or failing that what kind of thing it is. */
 @Composable
-private fun OutputDevice.title(): String =
+internal fun OutputDevice.title(): String =
     when {
         kind == OutputKind.Phone -> stringResource(Res.string.output_this_phone)
         name.isNotBlank() -> name
@@ -140,8 +138,6 @@ fun OutputSheet(
                         text = device.title(),
                         style = typo().labelMedium,
                         color = colors.content,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
                     )
                     if (device.kind == OutputKind.Phone || device.name.isNotBlank()) {
                         Text(text = device.kind.label(), style = typo().bodyMedium, color = colors.subtitle, maxLines = 1)
