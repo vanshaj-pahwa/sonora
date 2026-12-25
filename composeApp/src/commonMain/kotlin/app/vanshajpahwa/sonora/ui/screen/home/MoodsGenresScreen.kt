@@ -37,6 +37,7 @@ import app.vanshajpahwa.sonora.extension.getScreenSizeInfo
 import app.vanshajpahwa.sonora.getPlatform
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.moods_and_genres
+import app.vanshajpahwa.sonora.ui.component.pinnedBarBackground
 import app.vanshajpahwa.sonora.ui.component.CenterLoadingBox
 import app.vanshajpahwa.sonora.ui.component.EndOfPage
 import app.vanshajpahwa.sonora.ui.component.GlassPageBody
@@ -51,10 +52,8 @@ import app.vanshajpahwa.sonora.ui.theme.typo
 import app.vanshajpahwa.sonora.viewModel.SearchViewModel
 import app.vanshajpahwa.sonora.ui.screen.other.moodPageSections
 import app.vanshajpahwa.domain.extension.now
-import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
-import dev.chrisbanes.haze.materials.HazeMaterials
 import dev.chrisbanes.haze.rememberHazeState
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -142,7 +141,7 @@ fun MoodsGenresScreen(
                         if (glassTheme) {
                             Modifier
                         } else {
-                            Modifier.hazeEffect(state = hazeState, style = HazeMaterials.ultraThin()) { blurEnabled = true }
+                            Modifier.pinnedBarBackground(null, hazeState)
                         },
                     ),
             title = {

@@ -1,5 +1,16 @@
 package app.vanshajpahwa.sonora.ui.screen.library
 
+import app.vanshajpahwa.sonora.resources.shuffle
+import app.vanshajpahwa.sonora.resources.close
+import app.vanshajpahwa.sonora.resources.playlist
+import app.vanshajpahwa.sonora.viewModel.UIEvent
+import kotlinx.coroutines.flow.map
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.collectAsState
+import app.vanshajpahwa.sonora.ui.component.QuietIconButton
+import app.vanshajpahwa.sonora.ui.component.DetailActionRow
+import app.vanshajpahwa.sonora.ui.component.DetailHeaderState
+import app.vanshajpahwa.sonora.ui.component.DetailHeader
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -89,7 +100,6 @@ import app.vanshajpahwa.sonora.ui.component.RippleIconButton
 import app.vanshajpahwa.sonora.ui.component.SongFullWidthItems
 import app.vanshajpahwa.sonora.ui.icon.ArrowBackIosNew
 import app.vanshajpahwa.sonora.ui.icon.Close
-import app.vanshajpahwa.sonora.ui.icon.PlayCircle
 import app.vanshajpahwa.sonora.ui.icon.Search
 import app.vanshajpahwa.sonora.ui.icon.Shuffle
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
@@ -218,6 +228,101 @@ fun LibraryDynamicPlaylistScreen(
         Logger.w("LibraryDynamicPlaylistScreen", "Check tempTopAlbums: $tempTopAlbums")
     }
 
+    val pageType = LibraryDynamicPlaylistType.toType(type)
+    val isSongType =
+        pageType != LibraryDynamicPlaylistType.Followed &&
+            pageType != LibraryDynamicPlaylistType.TopArtists &&
+            pageType != LibraryDynamicPlaylistType.TopAlbums
+    // Gates Play and Shuffle, which do nothing on an empty list and read as broken rather than
+    // as empty. Counted off the unfiltered lists like the subtitle above, so a search matching
+    // nothing does not strip the controls from a page that does have songs.
+    val hasSongsToPlay =
+        when (pageType) {
+            LibraryDynamicPlaylistType.Favorite -> favorite.isNotEmpty()
+            LibraryDynamicPlaylistType.MostPlayed -> mostPlayed.isNotEmpty()
+            LibraryDynamicPlaylistType.Downloaded -> downloaded.isNotEmpty()
+            LibraryDynamicPlaylistType.TopTracks -> !analyticsUIState.topTracks.data.isNullOrEmpty()
+            else -> false
+        }
+    // Counts always come from the unfiltered lists, so the subtitle keeps reporting the
+    // library total while the user is typing in the search bar.
+    val subtitle =
+        when (pageType) {
+            LibraryDynamicPlaylistType.Favorite -> {
+                val albumCount = favoriteCollection.count { it is AlbumEntity }
+                val playlistCount = favoriteCollection.count { it is PlaylistEntity }
+                val songsPart = pluralStringResource(Res.plurals.n_song, favorite.size, favorite.size)
+                val albumsPart = pluralStringResource(Res.plurals.n_album, albumCount, albumCount)
+                val playlistsPart = pluralStringResource(Res.plurals.n_playlist, playlistCount, playlistCount)
+                listOfNotNull(
+                    songsPart.takeIf { favorite.isNotEmpty() },
+                    totalDurationLabel(favorite),
+                    albumsPart.takeIf { albumCount > 0 },
+                    playlistsPart.takeIf { playlistCount > 0 },
+                ).joinToString(" · ")
+            }
+            LibraryDynamicPlaylistType.MostPlayed ->
+                listOfNotNull(
+                    pluralStringResource(Res.plurals.n_song, mostPlayed.size, mostPlayed.size),
+                    totalDurationLabel(mostPlayed),
+                ).joinToString(" · ")
+            LibraryDynamicPlaylistType.Downloaded ->
+                listOfNotNull(
+                    pluralStringResource(Res.plurals.n_song, downloaded.size, downloaded.size),
+                    totalDurationLabel(downloaded),
+                    downloadedBytes?.takeIf { downloaded.isNotEmpty() }?.let { "${it.bytesToMB()} MB" },
+                ).joinToString(" · ")
+            LibraryDynamicPlaylistType.Followed ->
+                "${followed.size} ${stringResource(Res.string.artists)}"
+            else -> null
+        }
+    val headerState = remember(listState) { DetailHeaderState { listState.firstVisibleItemIndex > 2 } }
+    // The big Play is in the third item of the list, after the two spacers.
+    val headerVisible by remember {
+        derivedStateOf { headerState.playReached }
+    }
+    // A queue started here carries no id, so the page knows its own queue by the name it gave it.
+    val pageQueueName =
+        if (pageType == LibraryDynamicPlaylistType.TopTracks) {
+            stringResource(Res.string.your_top_tracks)
+        } else {
+            "${stringResource(Res.string.playlist)} ${stringResource(pageType.name())}"
+        }
+    val queueData by sharedViewModel.getQueueDataState().collectAsStateWithLifecycle()
+    val isPlayerPlaying by remember(sharedViewModel) {
+        sharedViewModel.controllerState.map { it.isPlaying }
+    }.collectAsState(initial = false)
+    val isThisQueue = queueData?.data?.playlistName == pageQueueName
+    val showPause = isThisQueue && isPlayerPlaying
+    val playTopTracks: (Boolean) -> Unit = { shuffled ->
+        val data = analyticsUIState.topTracks.data
+        if (!data.isNullOrEmpty()) {
+            val songs = (if (shuffled) data.shuffled() else data).map { it.second }
+            val first = songs.first()
+            sharedViewModel.setQueueData(
+                QueueData.Data(
+                    listTracks = songs.toArrayListTrack(),
+                    firstPlayedTrack = first.toTrack(),
+                    playlistId = null,
+                    playlistName = pageQueueName,
+                    playlistType = PlaylistType.RADIO,
+                    continuation = null,
+                ),
+            )
+            sharedViewModel.loadMediaItem(first.toTrack(), Config.PLAYLIST_CLICK, 0)
+        }
+    }
+    val onPlayPage: () -> Unit = {
+        when {
+            isThisQueue -> sharedViewModel.onUIEvent(UIEvent.PlayPause)
+            pageType == LibraryDynamicPlaylistType.TopTracks -> playTopTracks(false)
+            else -> viewModel.playAll(pageType)
+        }
+    }
+    val onShufflePage: () -> Unit = {
+        if (pageType == LibraryDynamicPlaylistType.TopTracks) playTopTracks(true) else viewModel.shuffle(pageType)
+    }
+
     GlassPageBody(glassTheme, pageBackdrop, Modifier.fillMaxSize()) {
         LazyColumn(
             state = listState,
@@ -225,11 +330,56 @@ fun LibraryDynamicPlaylistScreen(
             contentPadding = innerPadding,
         ) {
             item {
-                Spacer(Modifier.height(64.dp))
+                Spacer(Modifier.height(if (isSongType) 56.dp else 64.dp))
             }
             item {
                 AnimatedVisibility(showSearchBar) {
                     Spacer(Modifier.height(55.dp))
+                }
+            }
+            if (isSongType) {
+                item(key = "page_top") {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = stringResource(pageType.name()),
+                            style = typo().titleLarge,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
+                        )
+                        if (!subtitle.isNullOrEmpty()) {
+                            Text(
+                                text = subtitle,
+                                style = typo().bodySmall,
+                                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+                            )
+                        }
+                        // No download here: Downloaded is already on the device, and the other
+                        // lists have no download of their own.
+                        DetailActionRow(
+                            isPlaying = showPause,
+                            onPlayPause = onPlayPage,
+                            playModifier = headerState.playModifier,
+                            playEnabled = hasSongsToPlay,
+                        ) {
+                            QuietIconButton(
+                                icon = SonoraIcons.Shuffle,
+                                contentDescription = stringResource(Res.string.shuffle),
+                                onClick = onShufflePage,
+                                enabled = hasSongsToPlay,
+                            )
+                            Spacer(Modifier.weight(1f))
+                            QuietIconButton(
+                                icon = if (showSearchBar) SonoraIcons.Close else SonoraIcons.Search,
+                                contentDescription = stringResource(if (showSearchBar) Res.string.close else Res.string.search),
+                                onClick = { showSearchBar = !showSearchBar },
+                            )
+                        }
+                    }
                 }
             }
             val type = LibraryDynamicPlaylistType.toType(type)
@@ -657,190 +807,91 @@ fun LibraryDynamicPlaylistScreen(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        val type = LibraryDynamicPlaylistType.toType(type)
-        val isSongType =
-            type != LibraryDynamicPlaylistType.Followed &&
-                type != LibraryDynamicPlaylistType.TopArtists &&
-                type != LibraryDynamicPlaylistType.TopAlbums
-        // Gates Play and Shuffle, which do nothing on an empty list and read as broken rather than
-        // as empty. Counted off the unfiltered lists like the subtitle above, so a search matching
-        // nothing does not strip the controls from a page that does have songs.
-        val hasSongsToPlay =
-            when (type) {
-                LibraryDynamicPlaylistType.Favorite -> favorite.isNotEmpty()
-                LibraryDynamicPlaylistType.MostPlayed -> mostPlayed.isNotEmpty()
-                LibraryDynamicPlaylistType.Downloaded -> downloaded.isNotEmpty()
-                LibraryDynamicPlaylistType.TopTracks -> !analyticsUIState.topTracks.data.isNullOrEmpty()
-                else -> false
-            }
-        // Counts always come from the unfiltered lists, so the subtitle keeps reporting the
-        // library total while the user is typing in the search bar.
-        val subtitle =
-            when (type) {
-                LibraryDynamicPlaylistType.Favorite -> {
-                    val albumCount = favoriteCollection.count { it is AlbumEntity }
-                    val playlistCount = favoriteCollection.count { it is PlaylistEntity }
-                    val songsPart = pluralStringResource(Res.plurals.n_song, favorite.size, favorite.size)
-                    val albumsPart = pluralStringResource(Res.plurals.n_album, albumCount, albumCount)
-                    val playlistsPart = pluralStringResource(Res.plurals.n_playlist, playlistCount, playlistCount)
-                    listOfNotNull(
-                        songsPart.takeIf { favorite.isNotEmpty() },
-                        totalDurationLabel(favorite),
-                        albumsPart.takeIf { albumCount > 0 },
-                        playlistsPart.takeIf { playlistCount > 0 },
-                    ).joinToString(" · ")
-                }
-                LibraryDynamicPlaylistType.MostPlayed ->
-                    listOfNotNull(
-                        pluralStringResource(Res.plurals.n_song, mostPlayed.size, mostPlayed.size),
-                        totalDurationLabel(mostPlayed),
-                    ).joinToString(" · ")
-                LibraryDynamicPlaylistType.Downloaded ->
-                    listOfNotNull(
-                        pluralStringResource(Res.plurals.n_song, downloaded.size, downloaded.size),
-                        totalDurationLabel(downloaded),
-                        downloadedBytes?.takeIf { downloaded.isNotEmpty() }?.let { "${it.bytesToMB()} MB" },
-                    ).joinToString(" · ")
-                LibraryDynamicPlaylistType.Followed ->
-                    "${followed.size} ${stringResource(Res.string.artists)}"
-                else -> null
-            }
         Box {
-            GlassPinnedBar(
-                backdrop = pageBackdrop.takeIf { glassTheme },
-                visible = { listState.canScrollBackward },
-                modifier = Modifier.matchParentSize(),
-            )
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(
-                            text =
-                                stringResource(
-                                    type.name(),
-                                ),
-                            style = typo().titleMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        if (subtitle != null) {
+            if (isSongType) {
+                DetailHeader(
+                    title = stringResource(pageType.name()),
+                    state = headerState,
+                    // The search bar and the selection bar take the place of the header.
+                    visible = { headerVisible && !showSearchBar && !selection.isActive },
+                    isPlaying = showPause,
+                    onPlay = onPlayPage,
+                    onBack = { navController.navigateUp() },
+                    color = Color.Unspecified,
+                    backdrop = pageBackdrop.takeIf { glassTheme },
+                    overPhoto = false,
+                    playEnabled = hasSongsToPlay,
+                )
+            } else {
+                GlassPinnedBar(
+                    backdrop = pageBackdrop.takeIf { glassTheme },
+                    visible = { listState.canScrollBackward },
+                    modifier = Modifier.matchParentSize(),
+                )
+                TopAppBar(
+                    title = {
+                        Column {
                             Text(
-                                text = subtitle,
-                                style = typo().bodySmall,
-                                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+                                text =
+                                    stringResource(
+                                        pageType.name(),
+                                    ),
+                                style = typo().titleMedium,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                        }
-                    }
-                },
-                navigationIcon = {
-                    Box(Modifier.padding(horizontal = 5.dp)) {
-                        RippleIconButton(
-                            SonoraIcons.ArrowBackIosNew,
-                            Modifier
-                                .size(32.dp),
-                            true,
-                            tint = MaterialTheme.colorScheme.onBackground,
-                        ) {
-                            navController.navigateUp()
-                        }
-                    }
-                },
-                actions = {
-                    if (isSongType && hasSongsToPlay) {
-                        RippleIconButton(
-                            SonoraIcons.PlayCircle,
-                            Modifier
-                                .size(48.dp),
-                            fillMaxSize = true,
-                            // Play is the primary action on the page, so it carries the brand
-                            // accent. Shuffle stays neutral: two accented buttons side by side
-                            // cancel each other out and neither reads as primary.
-                            tint = MaterialTheme.colorScheme.primary,
-                        ) {
-                            if (type == LibraryDynamicPlaylistType.TopTracks) {
-                                val data = analyticsUIState.topTracks.data
-                                if (!data.isNullOrEmpty()) {
-                                    val first = data.first().second
-                                    sharedViewModel.setQueueData(
-                                        QueueData.Data(
-                                            listTracks = data.map { it.second }.toArrayListTrack(),
-                                            firstPlayedTrack = first.toTrack(),
-                                            playlistId = null,
-                                            playlistName = getStringBlocking(Res.string.your_top_tracks),
-                                            playlistType = PlaylistType.RADIO,
-                                            continuation = null,
-                                        ),
-                                    )
-                                    sharedViewModel.loadMediaItem(
-                                        first.toTrack(),
-                                        Config.PLAYLIST_CLICK,
-                                        0,
-                                    )
-                                }
-                            } else {
-                                viewModel.playAll(type)
+                            if (subtitle != null) {
+                                Text(
+                                    text = subtitle,
+                                    style = typo().bodySmall,
+                                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
                             }
                         }
-                        RippleIconButton(
-                            SonoraIcons.Shuffle,
-                            Modifier.size(32.dp),
-                            true,
-                            tint = MaterialTheme.colorScheme.onBackground,
-                        ) {
-                            if (type == LibraryDynamicPlaylistType.TopTracks) {
-                                val data = analyticsUIState.topTracks.data
-                                if (!data.isNullOrEmpty()) {
-                                    val shuffled = data.shuffled()
-                                    val first = shuffled.first().second
-                                    sharedViewModel.setQueueData(
-                                        QueueData.Data(
-                                            listTracks = shuffled.map { it.second }.toArrayListTrack(),
-                                            firstPlayedTrack = first.toTrack(),
-                                            playlistId = null,
-                                            playlistName = getStringBlocking(Res.string.your_top_tracks),
-                                            playlistType = PlaylistType.RADIO,
-                                            continuation = null,
-                                        ),
-                                    )
-                                    sharedViewModel.loadMediaItem(
-                                        first.toTrack(),
-                                        Config.PLAYLIST_CLICK,
-                                        0,
-                                    )
-                                }
-                            } else {
-                                viewModel.shuffle(type)
-                            }
-                        }
-                    }
-                    Box(Modifier.padding(horizontal = 5.dp)) {
-                        RippleIconButton(
-                            if (showSearchBar) SonoraIcons.Close else SonoraIcons.Search,
-                            Modifier
-                                .size(32.dp),
-                            true,
-                            tint = MaterialTheme.colorScheme.onBackground,
-                        ) {
-                            showSearchBar = !showSearchBar
-                        }
-                    }
-                },
-                modifier =
-                    if (glassTheme) {
-                        Modifier
-                    } else {
-                        Modifier
-                            .hazeEffect(hazeState, style = HazeMaterials.ultraThin()) {
-                                blurEnabled = true
-                            }
                     },
-                colors =
-                    TopAppBarDefaults.topAppBarColors(
-                        containerColor = Color.Transparent,
-                    ),
-            )
+                    navigationIcon = {
+                        Box(Modifier.padding(horizontal = 5.dp)) {
+                            RippleIconButton(
+                                SonoraIcons.ArrowBackIosNew,
+                                Modifier
+                                    .size(32.dp),
+                                true,
+                                tint = MaterialTheme.colorScheme.onBackground,
+                            ) {
+                                navController.navigateUp()
+                            }
+                        }
+                    },
+                    actions = {
+                        Box(Modifier.padding(horizontal = 5.dp)) {
+                            RippleIconButton(
+                                if (showSearchBar) SonoraIcons.Close else SonoraIcons.Search,
+                                Modifier
+                                    .size(32.dp),
+                                true,
+                                tint = MaterialTheme.colorScheme.onBackground,
+                            ) {
+                                showSearchBar = !showSearchBar
+                            }
+                        }
+                    },
+                    modifier =
+                        if (glassTheme) {
+                            Modifier
+                        } else {
+                            Modifier
+                                .hazeEffect(hazeState, style = HazeMaterials.ultraThin()) {
+                                    blurEnabled = true
+                                }
+                        },
+                    colors =
+                        TopAppBarDefaults.topAppBarColors(
+                            containerColor = Color.Transparent,
+                        ),
+                )
+            }
             // Drawn over the normal bar while rows are selected, so the count is the topmost thing.
             androidx.compose.animation.AnimatedVisibility(
                 visible = selection.isActive,

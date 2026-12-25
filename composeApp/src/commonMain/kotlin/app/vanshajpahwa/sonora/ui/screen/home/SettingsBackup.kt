@@ -1,11 +1,7 @@
 package app.vanshajpahwa.sonora.ui.screen.home
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -15,8 +11,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -53,7 +47,7 @@ import app.vanshajpahwa.sonora.resources.restore_your_saved_data
 import app.vanshajpahwa.sonora.resources.save_all_your_playlist_data
 import app.vanshajpahwa.sonora.resources.weekly
 import app.vanshajpahwa.sonora.ui.component.LocalSettingsSearchQuery
-import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
+import app.vanshajpahwa.sonora.ui.component.MainButton
 import app.vanshajpahwa.sonora.ui.theme.typo
 import app.vanshajpahwa.sonora.viewModel.SettingsViewModel
 import java.time.Instant
@@ -200,24 +194,7 @@ private fun BackUpNow(
         modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .clip(SonoraShapes.Capsule)
-                    .background(MaterialTheme.colorScheme.primary)
-                    .clickable(role = Role.Button, onClick = onClick)
-                    .defaultMinSize(minHeight = 52.dp)
-                    .padding(horizontal = 24.dp, vertical = 12.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = title,
-                style = typo().labelMedium,
-                color = MaterialTheme.colorScheme.onPrimary,
-                textAlign = TextAlign.Center,
-            )
-        }
+        MainButton(text = title, onClick = onClick, modifier = Modifier.fillMaxWidth())
         Text(
             text = lastBackup,
             style = typo().bodySmall,

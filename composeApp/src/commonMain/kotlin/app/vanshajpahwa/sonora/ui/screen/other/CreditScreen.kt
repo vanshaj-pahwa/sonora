@@ -2,6 +2,7 @@ package app.vanshajpahwa.sonora.ui.screen.other
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.MarqueeAnimationMode
+import app.vanshajpahwa.sonora.ui.component.pinnedBarBackground
 import app.vanshajpahwa.sonora.ui.component.titleMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
@@ -47,10 +48,8 @@ import app.vanshajpahwa.sonora.ui.icon.ArrowBackIosNew
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
 import app.vanshajpahwa.sonora.ui.theme.typo
 import app.vanshajpahwa.sonora.utils.VersionManager
-import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
-import dev.chrisbanes.haze.materials.HazeMaterials
 import dev.chrisbanes.haze.rememberHazeState
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -217,9 +216,7 @@ fun CreditScreen(
                 Modifier
             } else {
                 Modifier
-                    .hazeEffect(state = hazeState, style = HazeMaterials.ultraThin()) {
-                        blurEnabled = true
-                    }
+                    .pinnedBarBackground(null, hazeState)
             },
         title = {
             Text(

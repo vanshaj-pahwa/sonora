@@ -22,6 +22,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -58,6 +60,8 @@ import app.vanshajpahwa.sonora.resources.storage_size_mb
 import app.vanshajpahwa.sonora.resources.storage_used_by_sonora
 import app.vanshajpahwa.sonora.resources.thumbnail_cache
 import app.vanshajpahwa.sonora.ui.component.LocalSettingsSearchQuery
+import app.vanshajpahwa.sonora.ui.component.QuietButton
+import app.vanshajpahwa.sonora.ui.component.SonoraButtonSize
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import app.vanshajpahwa.sonora.ui.theme.typo
 import app.vanshajpahwa.sonora.viewModel.SettingBasicAlertState
@@ -353,22 +357,12 @@ private fun StorageRow(
     val clearButton: (@Composable () -> Unit)? =
         if (onClear != null) {
             {
-                Box(
-                    modifier =
-                        Modifier
-                            .clip(SonoraShapes.Capsule)
-                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
-                            .clickable(onClickLabel = clearDescription, role = Role.Button, onClick = onClear)
-                            .heightIn(min = 40.dp)
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = clearLabel,
-                        style = typo().labelMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
+                QuietButton(
+                    text = clearLabel,
+                    onClick = onClear,
+                    modifier = Modifier.semantics { onClick(label = clearDescription, action = null) },
+                    size = SonoraButtonSize.Card,
+                )
             }
         } else {
             null

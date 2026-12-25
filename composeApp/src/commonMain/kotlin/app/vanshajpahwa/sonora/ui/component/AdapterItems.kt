@@ -111,6 +111,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.ui.graphics.Brush
 import app.vanshajpahwa.sonora.resources.play_all
 import app.vanshajpahwa.sonora.ui.icon.MoreVert
+import app.vanshajpahwa.sonora.ui.icon.PlayArrow
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
 
 @Composable
@@ -233,7 +234,12 @@ fun HomeItem(
                 )
             }
             if (allSongs) {
-                PlayAllCapsule(label = stringResource(Res.string.play_all), onClick = playAll)
+                QuietButton(
+                    text = stringResource(Res.string.play_all),
+                    onClick = playAll,
+                    icon = SonoraIcons.PlayArrow,
+                    size = SonoraButtonSize.Card,
+                )
             }
         }
         // The header and the row it belongs to had nothing between them. The gap used to arrive by

@@ -1,11 +1,21 @@
 package app.vanshajpahwa.sonora.ui.screen.home
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.text.style.TextOverflow
+import app.vanshajpahwa.sonora.ui.icon.Shuffle
+import app.vanshajpahwa.sonora.resources.shuffle
+import app.vanshajpahwa.sonora.viewModel.UIEvent
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.derivedStateOf
+import app.vanshajpahwa.sonora.ui.component.QuietIconButton
+import app.vanshajpahwa.sonora.ui.component.DetailActionRow
+import app.vanshajpahwa.sonora.ui.component.DetailHeaderState
+import app.vanshajpahwa.sonora.ui.component.DetailHeader
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -13,8 +23,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -41,14 +49,11 @@ import app.vanshajpahwa.sonora.ui.component.CenterLoadingBox
 import app.vanshajpahwa.sonora.ui.component.EndOfPage
 import app.vanshajpahwa.sonora.ui.component.ErrorState
 import app.vanshajpahwa.sonora.ui.component.GlassPageBody
-import app.vanshajpahwa.sonora.ui.component.GlassPinnedBar
 import app.vanshajpahwa.sonora.ui.component.rememberGlassTheme
 import app.vanshajpahwa.sonora.resources.empty_recently_added
 import app.vanshajpahwa.sonora.ui.component.LibraryEmptyState
 import app.vanshajpahwa.sonora.ui.component.PlaylistFullWidthItems
-import app.vanshajpahwa.sonora.ui.component.RippleIconButton
 import app.vanshajpahwa.sonora.ui.component.SongFullWidthItems
-import app.vanshajpahwa.sonora.ui.icon.ArrowBackIosNew
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.AlbumDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.ArtistDestination
@@ -56,10 +61,8 @@ import app.vanshajpahwa.sonora.ui.navigation.destination.list.PlaylistDestinatio
 import app.vanshajpahwa.sonora.ui.theme.typo
 import app.vanshajpahwa.sonora.viewModel.RecentlySongsViewModel
 import app.vanshajpahwa.sonora.viewModel.SharedViewModel
-import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
-import dev.chrisbanes.haze.materials.HazeMaterials
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.flow.map
 import org.jetbrains.compose.resources.stringResource
@@ -96,6 +99,40 @@ fun RecentlySongsScreen(
     var chosenSong: SongEntity? by remember { mutableStateOf(null) }
     val isPlaying by remember(sharedViewModel) { sharedViewModel.controllerState.map { it.isPlaying } }.collectAsState(initial = false)
 
+    val pageTitle = stringResource(Res.string.recently_played)
+    val headerState = remember(listState) { DetailHeaderState { listState.firstVisibleItemIndex > 1 } }
+    // The big Play is in the second item of the list, after the spacer.
+    val headerVisible by remember {
+        derivedStateOf { headerState.playReached }
+    }
+    // The songs of the pages loaded so far. Albums, playlists and artists in the list are not played.
+    val hasSongs = recentlyItems.itemSnapshotList.items.any { it is SongEntity }
+    val queueData by sharedViewModel.getQueueDataState().collectAsStateWithLifecycle()
+    // A row started on its own carries an id. The queue of the whole page has none.
+    val isThisQueue = queueData?.data?.playlistName == pageTitle && queueData?.data?.playlistId == null
+    val showPause = isThisQueue && isPlaying
+    val playSongs: (Boolean) -> Unit = { shuffled ->
+        val songs = recentlyItems.itemSnapshotList.items.filterIsInstance<SongEntity>()
+        val tracks = (if (shuffled) songs.shuffled() else songs).map { it.toTrack() }
+        val first = tracks.firstOrNull()
+        if (first != null) {
+            viewModel.setQueueData(
+                QueueData.Data(
+                    listTracks = ArrayList(tracks),
+                    firstPlayedTrack = first,
+                    playlistId = null,
+                    playlistName = pageTitle,
+                    playlistType = PlaylistType.RADIO,
+                    continuation = null,
+                ),
+            )
+            viewModel.loadMediaItem(first, Config.PLAYLIST_CLICK, 0)
+        }
+    }
+    val onPlayPage: () -> Unit = {
+        if (isThisQueue) sharedViewModel.onUIEvent(UIEvent.PlayPause) else playSongs(false)
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
         GlassPageBody(glassTheme, pageBackdrop, Modifier.fillMaxSize()) {
             LazyColumn(
@@ -108,9 +145,36 @@ fun RecentlySongsScreen(
                 item {
                     Spacer(
                         Modifier.size(
-                            innerPadding.calculateTopPadding() + 64.dp,
+                            innerPadding.calculateTopPadding() + 56.dp,
                         ),
                     )
+                }
+                item(key = "page_top") {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = pageTitle,
+                            style = typo().titleLarge,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
+                        )
+                        // No download here: the list mixes songs with albums, playlists and
+                        // artists, and has no download of its own.
+                        DetailActionRow(
+                            isPlaying = showPause,
+                            onPlayPause = onPlayPage,
+                            playModifier = headerState.playModifier,
+                            playEnabled = hasSongs,
+                        ) {
+                            QuietIconButton(
+                                icon = SonoraIcons.Shuffle,
+                                contentDescription = stringResource(Res.string.shuffle),
+                                onClick = { playSongs(true) },
+                                enabled = hasSongs,
+                            )
+                        }
+                    }
                 }
 
                 // itemCount is 0 both before the first page loads and when there is genuinely nothing.
@@ -258,52 +322,18 @@ fun RecentlySongsScreen(
             }
         }
 
-        GlassPinnedBar(
+        DetailHeader(
+            title = pageTitle,
+            state = headerState,
+            visible = { headerVisible },
+            isPlaying = showPause,
+            onPlay = onPlayPage,
+            onBack = { navController.navigateUp() },
+            color = Color.Unspecified,
+            modifier = Modifier.align(Alignment.TopCenter),
             backdrop = pageBackdrop.takeIf { glassTheme },
-            visible = { listState.canScrollBackward },
-            modifier =
-                Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .height(innerPadding.calculateTopPadding() + 64.dp),
-        )
-        // Top App Bar with haze effect
-        TopAppBar(
-            modifier =
-                Modifier
-                    .align(Alignment.TopCenter)
-                    .then(
-                        if (glassTheme) {
-                            Modifier
-                        } else {
-                            Modifier.hazeEffect(state = hazeState, style = HazeMaterials.ultraThin()) {
-                                blurEnabled = true
-                            }
-                        },
-                    ),
-            title = {
-                Text(
-                    text = stringResource(Res.string.recently_played),
-                    style = typo().titleMedium,
-                )
-            },
-            navigationIcon = {
-                Box(Modifier.padding(horizontal = 5.dp)) {
-                    RippleIconButton(
-                        SonoraIcons.ArrowBackIosNew,
-                        Modifier.size(32.dp),
-                        true,
-                        tint = MaterialTheme.colorScheme.onSurface,
-                    ) {
-                        navController.navigateUp()
-                    }
-                }
-            },
-            actions = {},
-            colors =
-                TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent,
-                ),
+            overPhoto = false,
+            playEnabled = hasSongs,
         )
     }
 

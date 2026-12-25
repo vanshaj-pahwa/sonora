@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -92,11 +91,8 @@ private data class UpdateColors(
     val container: Color,
     val title: Color,
     val supporting: Color,
-    val button: Color,
-    val buttonText: Color,
     val bar: Color,
     val barAccent: Color,
-    val sheetButton: Color,
 )
 
 private val DarkUpdateColors =
@@ -104,24 +100,18 @@ private val DarkUpdateColors =
         container = Color(0xFF12304A),
         title = Color.White,
         supporting = Color(0xFFBCD9F5),
-        button = Color(0xFFD3E8FD),
-        buttonText = Color(0xFF06263F),
         bar = Color(0xFF3F82B8),
         barAccent = Color(0xFF9CCBFB),
-        sheetButton = Color(0xFF9CCBFB),
     )
 
-// The same family inverted: a pale container with the dark blue carrying the text and the button.
+// The same family inverted: a pale container with the dark blue carrying the text.
 private val LightUpdateColors =
     UpdateColors(
         container = Color(0xFFD3E8FD),
         title = Color(0xFF06263F),
         supporting = Color(0xFF2E4C68),
-        button = Color(0xFF12304A),
-        buttonText = Color.White,
         bar = Color(0xFF3F82B8),
         barAccent = Color(0xFF12304A),
-        sheetButton = Color(0xFF12304A),
     )
 
 @Composable
@@ -177,36 +167,25 @@ private fun FadeIn(content: @Composable () -> Unit) {
     AnimatedVisibility(visibleState = state, enter = fadeIn(tween(200))) { content() }
 }
 
-/** The pill is 36dp to look like the reference; the touch target around it is the full 48dp. */
+/**
+ * Update, as the Main button, or as a Quiet one when [quiet] because the page already has its Main
+ * action. The pill is 36dp inside a 48dp touch target.
+ */
 @Composable
 private fun UpdateCapsule(
-    colors: UpdateColors,
+    quiet: Boolean,
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
     Box(
-        modifier =
-            Modifier
-                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                .clip(CircleShape)
-                .clickable(enabled = enabled, onClick = onClick),
+        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
-        Box(
-            modifier =
-                Modifier
-                    .heightIn(min = 36.dp)
-                    .clip(CircleShape)
-                    .background(colors.button)
-                    .padding(horizontal = 18.dp, vertical = 8.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = stringResource(Res.string.update),
-                style = typo().labelMedium,
-                color = colors.buttonText,
-                maxLines = 1,
-            )
+        val label = stringResource(Res.string.update)
+        if (quiet) {
+            QuietButton(text = label, onClick = onClick, enabled = enabled, size = SonoraButtonSize.Card)
+        } else {
+            MainButton(text = label, onClick = onClick, enabled = enabled, size = SonoraButtonSize.Card)
         }
     }
 }
@@ -240,6 +219,8 @@ private fun EqualizerBars(
 /**
  * For a major or minor release. Sized by its content: headline, supporting line and Update on the
  * left, the icon's bars on the right, and close in the top corner clear of the bars.
+ *
+ * @param quiet draws Update as a Quiet button, for a page that shows another Main action.
  */
 @Composable
 fun UpdateBanner(
@@ -251,6 +232,7 @@ fun UpdateBanner(
     onOpen: () -> Unit,
     modifier: Modifier = Modifier,
     backdrop: PlatformBackdrop? = null,
+    quiet: Boolean = false,
 ) {
     val colors = updateColors()
     FadeIn {
@@ -282,7 +264,7 @@ fun UpdateBanner(
                         overflow = TextOverflow.Ellipsis,
                     )
                     UpdateCapsule(
-                        colors = colors,
+                        quiet = quiet,
                         enabled = installState !is UpdateInstallState.Downloading,
                         onClick = onUpdate,
                     )
@@ -305,7 +287,7 @@ fun UpdateBanner(
     }
 }
 
-/** For a patch release: text on the left, Update on the right, nothing else. */
+/** For a patch release: text on the left, Update on the right, nothing else. [quiet] as for [UpdateBanner]. */
 @Composable
 fun UpdateStrip(
     title: String,
@@ -315,6 +297,7 @@ fun UpdateStrip(
     onOpen: () -> Unit,
     modifier: Modifier = Modifier,
     backdrop: PlatformBackdrop? = null,
+    quiet: Boolean = false,
 ) {
     val colors = updateColors()
     FadeIn {
@@ -341,7 +324,7 @@ fun UpdateStrip(
             }
             Spacer(Modifier.width(12.dp))
             UpdateCapsule(
-                colors = colors,
+                quiet = quiet,
                 enabled = installState !is UpdateInstallState.Downloading,
                 onClick = onUpdate,
             )
@@ -360,7 +343,6 @@ fun UpdateNotesSheet(
     onNotNow: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val colors = updateColors()
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -400,22 +382,12 @@ fun UpdateNotesSheet(
                 )
             }
             Spacer(Modifier.height(20.dp))
-            Box(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .clip(CircleShape)
-                        .background(colors.sheetButton)
-                        .clickable(enabled = installState !is UpdateInstallState.Downloading, onClick = onUpdate),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = stringResource(Res.string.update),
-                    style = typo().labelLarge,
-                    color = colors.buttonText,
-                )
-            }
+            MainButton(
+                text = stringResource(Res.string.update),
+                onClick = onUpdate,
+                modifier = Modifier.fillMaxWidth(),
+                enabled = installState !is UpdateInstallState.Downloading,
+            )
             Spacer(Modifier.height(4.dp))
             TextButton(
                 onClick = onNotNow,

@@ -78,14 +78,18 @@ import app.vanshajpahwa.sonora.ui.component.ChoiceChip
 import app.vanshajpahwa.sonora.ui.component.EndOfPage
 import app.vanshajpahwa.sonora.ui.component.HomeGutter
 import app.vanshajpahwa.sonora.ui.component.OfflineCard
-import app.vanshajpahwa.sonora.ui.component.PlayAllCapsule
+import app.vanshajpahwa.sonora.ui.component.QuietButton
+import app.vanshajpahwa.sonora.ui.component.SonoraButtonSize
 import app.vanshajpahwa.sonora.ui.component.RippleIconButton
 import app.vanshajpahwa.sonora.ui.component.rememberHolderPainter
+import app.vanshajpahwa.sonora.ui.component.quietButtonContentColor
+import app.vanshajpahwa.sonora.ui.component.quietButtonSurface
 import app.vanshajpahwa.sonora.ui.icon.Close
 import app.vanshajpahwa.sonora.ui.icon.Album
 import app.vanshajpahwa.sonora.ui.icon.MusicNote
 import app.vanshajpahwa.sonora.ui.icon.Search
 import app.vanshajpahwa.sonora.ui.icon.TrendingUp
+import app.vanshajpahwa.sonora.ui.icon.PlayArrow
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import app.vanshajpahwa.sonora.ui.theme.typo
@@ -226,14 +230,13 @@ fun SearchExplore(
                                 modifier =
                                     Modifier
                                         .size(RecentArtSize)
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                                        .quietButtonSurface(),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
                                     imageVector = SonoraIcons.Search,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    tint = quietButtonContentColor(),
                                     modifier = Modifier.size(20.dp),
                                 )
                             }
@@ -303,7 +306,12 @@ fun SearchExplore(
                             },
                         modifier = Modifier.padding(top = 22.dp, bottom = 6.dp),
                     ) {
-                        PlayAllCapsule(label = stringResource(Res.string.play_all)) { onPlayTrending(0) }
+                        QuietButton(
+                            text = stringResource(Res.string.play_all),
+                            onClick = { onPlayTrending(0) },
+                            icon = SonoraIcons.PlayArrow,
+                            size = SonoraButtonSize.Card,
+                        )
                     }
                 }
                 itemsIndexed(trending.tracks.take(CHART_TOP_TRACKS_SHOWN)) { index, track ->

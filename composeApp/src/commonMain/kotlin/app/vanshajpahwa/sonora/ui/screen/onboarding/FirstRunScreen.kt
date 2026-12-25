@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -86,6 +87,7 @@ import app.vanshajpahwa.sonora.ui.component.Choice
 import app.vanshajpahwa.sonora.ui.component.ChoiceChipRow
 import app.vanshajpahwa.sonora.ui.component.ErrorState
 import app.vanshajpahwa.sonora.ui.component.IconButton
+import app.vanshajpahwa.sonora.ui.component.MainButton
 import app.vanshajpahwa.sonora.ui.component.NoResultsState
 import app.vanshajpahwa.sonora.ui.component.SkeletonArtist
 import app.vanshajpahwa.sonora.ui.component.TextButton
@@ -470,18 +472,10 @@ private fun FirstRunBottomBar(
                 maxLines = 1,
                 modifier = Modifier.weight(1f),
             )
-            // typo() styles carry the on-background colour, so the label on the accent states its own.
-            Text(
+            MainButton(
                 text = stringResource(Res.string.first_run_done),
-                style = typo().labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                color = MaterialTheme.colorScheme.onPrimary,
-                maxLines = 1,
-                modifier =
-                    Modifier
-                        .clip(SonoraShapes.Capsule)
-                        .background(MaterialTheme.colorScheme.primary)
-                        .clickable(role = Role.Button, onClick = onDone)
-                        .padding(horizontal = 44.dp, vertical = 15.dp),
+                onClick = onDone,
+                modifier = Modifier.widthIn(min = 132.dp),
             )
         }
     }

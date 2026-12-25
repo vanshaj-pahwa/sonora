@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.animation.AnimatedVisibility
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import androidx.compose.animation.Crossfade
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.MarqueeAnimationMode
@@ -69,8 +68,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.BottomSheetDefaults
-import app.vanshajpahwa.sonora.ui.component.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -80,7 +77,6 @@ import androidx.compose.material3.Icon
 import app.vanshajpahwa.sonora.ui.component.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import app.vanshajpahwa.sonora.ui.component.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
@@ -122,6 +118,7 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboard
@@ -177,6 +174,7 @@ import app.vanshajpahwa.sonora.ui.icon.CheckCircle
 import app.vanshajpahwa.sonora.ui.icon.ContentCopy
 import app.vanshajpahwa.sonora.ui.icon.Delete
 import app.vanshajpahwa.sonora.ui.icon.Done
+import app.vanshajpahwa.sonora.ui.icon.Download
 import app.vanshajpahwa.sonora.ui.icon.DownloadForOffline
 import app.vanshajpahwa.sonora.ui.icon.DownloadForOfflineOutlined
 import app.vanshajpahwa.sonora.ui.icon.Downloading
@@ -459,7 +457,7 @@ fun InfoPlayerBottomSheet(
                             if (it.isError) {
                                 Column {
                                     Spacer(Modifier.height(10.dp))
-                                    OutlinedButton(onClick = {
+                                    TextButton(onClick = {
                                         sharedViewModel.downloadFileDone()
                                     }) { Text(stringResource(Res.string.ok)) }
                                 }
@@ -467,7 +465,7 @@ fun InfoPlayerBottomSheet(
                             if (it.isDone) {
                                 Column {
                                     Spacer(Modifier.height(10.dp))
-                                    OutlinedButton(onClick = {
+                                    TextButton(onClick = {
                                         sharedViewModel.downloadFileDone()
                                     }) { Text(stringResource(Res.string.ok)) }
                                 }
@@ -943,21 +941,16 @@ fun InfoPlayerBottomSheet(
                     style = typo().bodyMedium,
                     textAlign = TextAlign.Center,
                 )
-                OutlinedButton(
-                    enabled = screenDataState.bitmap != null,
-                    onClick = {
-                        sharedViewModel.downloadFile(
-                            bitmap = screenDataState.bitmap ?: return@OutlinedButton,
-                        )
-                    },
+                QuietButton(
+                    text = stringResource(Res.string.download_this_song_video_file_to_your_device),
+                    onClick = { screenDataState.bitmap?.let { sharedViewModel.downloadFile(bitmap = it) } },
                     modifier =
                         Modifier
-                            .wrapContentSize()
                             .align(Alignment.CenterHorizontally)
                             .padding(vertical = 10.dp),
-                ) {
-                    Text(text = stringResource(Res.string.download_this_song_video_file_to_your_device))
-                }
+                    icon = SonoraIcons.Download,
+                    enabled = screenDataState.bitmap != null,
+                )
                 Spacer(modifier = Modifier.height(10.dp))
 
                 EndOfModalBottomSheet()
@@ -1106,33 +1099,8 @@ private fun QueueSectionHeader(
     }
 }
 
-/** A pill button for the queue sheet and its row menu, coloured for their always-dark surface. */
-@Composable
-private fun QueueCapsule(
-    label: String,
-    enabled: Boolean = true,
-    icon: ImageVector? = null,
-    onClickLabel: String? = null,
-    onClick: () -> Unit,
-) {
-    val colors = rememberSurfaceDarkColors()
-    val tint = if (enabled) colors.content else colors.disabled
-    Row(
-        modifier =
-            Modifier
-                .clip(SonoraShapes.Capsule)
-                .background(colors.content.copy(alpha = 0.10f))
-                .clickable(enabled = enabled, onClickLabel = onClickLabel, role = Role.Button, onClick = onClick)
-                .padding(horizontal = 14.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (icon != null) {
-            Icon(imageVector = icon, contentDescription = null, tint = tint, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(6.dp))
-        }
-        Text(text = label, style = typo().bodySmall, color = tint, maxLines = 1)
-    }
-}
+/** What TalkBack says a tap does, for a button whose visible label is too short to say it. */
+private fun Modifier.clickLabel(label: String): Modifier = semantics { onClick(label = label, action = null) }
 
 /** Room left above the glass queue sheet, under the status bar: a top bar and a little air. */
 private val QueueGlassTopGap = 80.dp
@@ -1495,17 +1463,21 @@ fun QueueBottomSheet(
                         style = typo().titleMedium,
                         modifier = Modifier.weight(1f),
                     )
-                    QueueCapsule(
-                        label = stringResource(Res.string.save),
+                    QuietButton(
+                        text = stringResource(Res.string.save),
+                        onClick = { showSaveQueueSheet = true },
+                        modifier = Modifier.clickLabel(stringResource(Res.string.save_queue_title)),
                         enabled = queue.isNotEmpty(),
                         icon = SonoraIcons.PlaylistAdd,
-                        onClickLabel = stringResource(Res.string.save_queue_title),
-                    ) { showSaveQueueSheet = true }
-                    Spacer(Modifier.width(8.dp))
-                    QueueCapsule(
-                        label = stringResource(Res.string.clear),
+                        size = SonoraButtonSize.Card,
+                    )
+                    Spacer(Modifier.width(SonoraButtonGap))
+                    QuietButton(
+                        text = stringResource(Res.string.clear),
+                        onClick = { sharedViewModel.clearUpcoming() },
                         enabled = queue.size > 1,
-                    ) { sharedViewModel.clearUpcoming() }
+                        size = SonoraButtonSize.Card,
+                    )
                 }
                 Spacer(modifier = Modifier.height(8.dp))
                 LazyColumn(
@@ -1942,29 +1914,33 @@ fun QueueItemBottomSheet(
                                         style = typo().labelSmall,
                                         modifier = Modifier.weight(1f),
                                     )
-                                    QueueCapsule(
-                                        label = stringResource(Res.string.queue_move_up_short),
+                                    QuietButton(
+                                        text = stringResource(Res.string.queue_move_up_short),
+                                        modifier = Modifier.clickLabel(stringResource(Res.string.move_up)),
+                                        onClick = {
+                                            hideModalBottomSheet()
+                                            coroutineScope.launch {
+                                                musicServiceHandler.moveItemUp(index)
+                                            }
+                                        },
                                         enabled = canMoveUp,
                                         icon = SonoraIcons.KeyboardDoubleArrowUp,
-                                        onClickLabel = stringResource(Res.string.move_up),
-                                    ) {
-                                        hideModalBottomSheet()
-                                        coroutineScope.launch {
-                                            musicServiceHandler.moveItemUp(index)
-                                        }
-                                    }
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    QueueCapsule(
-                                        label = stringResource(Res.string.queue_move_down_short),
+                                        size = SonoraButtonSize.Card,
+                                    )
+                                    Spacer(modifier = Modifier.width(SonoraButtonGap))
+                                    QuietButton(
+                                        text = stringResource(Res.string.queue_move_down_short),
+                                        modifier = Modifier.clickLabel(stringResource(Res.string.move_down)),
+                                        onClick = {
+                                            hideModalBottomSheet()
+                                            coroutineScope.launch {
+                                                musicServiceHandler.moveItemDown(index)
+                                            }
+                                        },
                                         enabled = canMoveDown,
                                         icon = SonoraIcons.KeyboardDoubleArrowDown,
-                                        onClickLabel = stringResource(Res.string.move_down),
-                                    ) {
-                                        hideModalBottomSheet()
-                                        coroutineScope.launch {
-                                            musicServiceHandler.moveItemDown(index)
-                                        }
-                                    }
+                                        size = SonoraButtonSize.Card,
+                                    )
                                 }
                                 return@items
                             }
@@ -2957,6 +2933,35 @@ fun PlaybackSpeedPitchBottomSheet(
 // Quick presets (5, 10, 15, 30, 45 min, 1 hour) + End of Song + Custom input
 // Passes END_OF_SONG_SENTINEL (Int.MAX_VALUE) for "End of Song" option.
 // ─────────────────────────────────────────────────────────────────────────────
+/** One choice of the sleep timer sheet: a filled tile, tinted with the accent when [selected]. */
+@Composable
+private fun SleepChoiceTile(
+    label: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val colors = rememberSurfaceDarkColors()
+    Box(
+        modifier =
+            modifier
+                .heightIn(min = 48.dp)
+                .clip(SonoraShapes.Container)
+                .background(if (selected) seed.copy(alpha = 0.22f) else colors.content.copy(alpha = 0.08f))
+                .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+                .padding(horizontal = 4.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            style = typo().bodySmall,
+            color = if (selected) seed else colors.subtitle,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            maxLines = 1,
+        )
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SleepTimerBottomSheet(
@@ -3054,31 +3059,14 @@ fun SleepTimerBottomSheet(
                     ) {
                         row.forEach { preset ->
                             val isSelected = selectedPreset == preset.minutes && !showCustomInput
-                            OutlinedButton(
-                                onClick = {
-                                    selectedPreset = preset.minutes
-                                    showCustomInput = false
-                                    customMinutes = ""
-                                },
+                            SleepChoiceTile(
+                                label = preset.label,
+                                selected = isSelected,
                                 modifier = Modifier.weight(1f),
-                                shape = SonoraShapes.Container,
-                                colors =
-                                    ButtonDefaults.outlinedButtonColors(
-                                        containerColor = if (isSelected) seed.copy(alpha = 0.15f) else Color.Transparent,
-                                    ),
-                                border =
-                                    BorderStroke(
-                                        width = if (isSelected) 1.5.dp else 1.dp,
-                                        color = if (isSelected) seed else rememberSurfaceDarkColors().disabled,
-                                    ),
-                                contentPadding = PaddingValues(vertical = 10.dp, horizontal = 4.dp),
                             ) {
-                                Text(
-                                    text = preset.label,
-                                    style = typo().bodySmall,
-                                    color = if (isSelected) seed else rememberSurfaceDarkColors().subtitle,
-                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                                )
+                                selectedPreset = preset.minutes
+                                showCustomInput = false
+                                customMinutes = ""
                             }
                         }
                     }
@@ -3092,59 +3080,25 @@ fun SleepTimerBottomSheet(
                 ) {
                     // End of Song
                     val isEndSelected = selectedPreset == END_OF_SONG_SENTINEL && !showCustomInput
-                    OutlinedButton(
-                        onClick = {
-                            selectedPreset = END_OF_SONG_SENTINEL
-                            showCustomInput = false
-                            customMinutes = ""
-                        },
+                    SleepChoiceTile(
+                        label = "End of song",
+                        selected = isEndSelected,
                         modifier = Modifier.weight(1f),
-                        shape = SonoraShapes.Container,
-                        colors =
-                            ButtonDefaults.outlinedButtonColors(
-                                containerColor = if (isEndSelected) seed.copy(alpha = 0.15f) else Color.Transparent,
-                            ),
-                        border =
-                            BorderStroke(
-                                width = if (isEndSelected) 1.5.dp else 1.dp,
-                                color = if (isEndSelected) seed else rememberSurfaceDarkColors().disabled,
-                            ),
-                        contentPadding = PaddingValues(vertical = 10.dp, horizontal = 4.dp),
                     ) {
-                        Text(
-                            text = "End of song",
-                            style = typo().bodySmall,
-                            color = if (isEndSelected) seed else rememberSurfaceDarkColors().subtitle,
-                            fontWeight = if (isEndSelected) FontWeight.SemiBold else FontWeight.Normal,
-                        )
+                        selectedPreset = END_OF_SONG_SENTINEL
+                        showCustomInput = false
+                        customMinutes = ""
                     }
 
                     // Custom
                     val isCustomSelected = showCustomInput
-                    OutlinedButton(
-                        onClick = {
-                            showCustomInput = true
-                            selectedPreset = -1
-                        },
+                    SleepChoiceTile(
+                        label = "Custom",
+                        selected = isCustomSelected,
                         modifier = Modifier.weight(1f),
-                        shape = SonoraShapes.Container,
-                        colors =
-                            ButtonDefaults.outlinedButtonColors(
-                                containerColor = if (isCustomSelected) seed.copy(alpha = 0.15f) else Color.Transparent,
-                            ),
-                        border =
-                            BorderStroke(
-                                width = if (isCustomSelected) 1.5.dp else 1.dp,
-                                color = if (isCustomSelected) seed else rememberSurfaceDarkColors().disabled,
-                            ),
-                        contentPadding = PaddingValues(vertical = 10.dp, horizontal = 4.dp),
                     ) {
-                        Text(
-                            text = "Custom",
-                            style = typo().bodySmall,
-                            color = if (isCustomSelected) seed else rememberSurfaceDarkColors().subtitle,
-                            fontWeight = if (isCustomSelected) FontWeight.SemiBold else FontWeight.Normal,
-                        )
+                        showCustomInput = true
+                        selectedPreset = -1
                     }
                 }
 
@@ -3183,7 +3137,8 @@ fun SleepTimerBottomSheet(
                 Spacer(modifier = Modifier.height(16.dp))
 
                 // ── Set button ───────────────────────────────────────────
-                Button(
+                MainButton(
+                    text = stringResource(Res.string.set),
                     onClick = {
                         when {
                             selectedPreset == END_OF_SONG_SENTINEL -> {
@@ -3224,21 +3179,8 @@ fun SleepTimerBottomSheet(
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    shape = SonoraShapes.Container,
-                    colors =
-                        ButtonDefaults.buttonColors(
-                            containerColor = seed,
-                            disabledContainerColor = seed.copy(alpha = 0.3f),
-                        ),
                     enabled = isSetEnabled,
-                ) {
-                    Text(
-                        text = stringResource(Res.string.set),
-                        style = typo().labelSmall,
-                        color = rememberSurfaceDarkColors().content,
-                        modifier = Modifier.padding(vertical = 4.dp),
-                    )
-                }
+                )
 
                 Spacer(modifier = Modifier.height(8.dp))
                 EndOfModalBottomSheet()
@@ -3472,12 +3414,12 @@ private fun NewPlaylistRow(onCreate: (String) -> Unit) {
                 modifier = Modifier.weight(1f).focusRequester(focusRequester),
             )
             Spacer(modifier = Modifier.width(8.dp))
-            TextButton(
+            MainButton(
+                text = stringResource(Res.string.create),
                 onClick = { onCreate(title) },
                 enabled = title.isNotBlank(),
-            ) {
-                Text(text = stringResource(Res.string.create))
-            }
+                size = SonoraButtonSize.Card,
+            )
         }
     }
 }
@@ -3623,7 +3565,8 @@ fun PlaylistBottomSheet(
                     )
                     Spacer(modifier = Modifier.height(5.dp))
                     val playlistNameError = stringResource(Res.string.playlist_name_cannot_be_empty)
-                    TextButton(
+                    MainButton(
+                        text = stringResource(Res.string.save),
                         onClick = {
                             if (newTitle.isBlank()) {
                                 showToast(playlistNameError, ToastGravity.Bottom)
@@ -3633,10 +3576,8 @@ fun PlaylistBottomSheet(
                                 hideModalBottomSheet()
                             }
                         },
-                        modifier = Modifier.fillMaxWidth().align(Alignment.CenterHorizontally),
-                    ) {
-                        Text(text = stringResource(Res.string.save))
-                    }
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                    )
                     EndOfModalBottomSheet()
                 }
             }
@@ -3782,7 +3723,8 @@ fun LocalPlaylistBottomSheet(
                     )
                     Spacer(modifier = Modifier.height(5.dp))
                     val playlistNameError = stringResource(Res.string.playlist_name_cannot_be_empty)
-                    TextButton(
+                    MainButton(
+                        text = stringResource(Res.string.save),
                         onClick = {
                             if (newTitle.isBlank()) {
                                 showToast(playlistNameError, ToastGravity.Bottom)
@@ -3792,10 +3734,8 @@ fun LocalPlaylistBottomSheet(
                                 hideModalBottomSheet()
                             }
                         },
-                        modifier = Modifier.fillMaxWidth().align(Alignment.CenterHorizontally),
-                    ) {
-                        Text(text = stringResource(Res.string.save))
-                    }
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                    )
                     EndOfModalBottomSheet()
                 }
             }
@@ -4004,7 +3944,8 @@ fun DevLogInBottomSheet(
                     maxLines = 1,
                 )
                 Spacer(modifier = Modifier.height(5.dp))
-                TextButton(
+                MainButton(
+                    text = stringResource(Res.string.set),
                     onClick = {
                         if (value.isNotEmpty() && value.isNotBlank()) {
                             showToast(runBlocking { getString(Res.string.processing) }, ToastGravity.Bottom)
@@ -4015,9 +3956,7 @@ fun DevLogInBottomSheet(
                         }
                     },
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                ) {
-                    Text(text = stringResource(Res.string.set), style = typo().labelSmall)
-                }
+                )
                 Spacer(modifier = Modifier.height(5.dp))
                 EndOfModalBottomSheet()
             }

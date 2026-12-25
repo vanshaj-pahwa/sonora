@@ -19,7 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import app.vanshajpahwa.sonora.ui.component.Button
+import app.vanshajpahwa.sonora.ui.component.MainButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -139,13 +139,7 @@ fun LocalFilesScreen(
                             textAlign = TextAlign.Center,
                         )
                         Spacer(Modifier.height(20.dp))
-                        Button(onClick = requestPermission) {
-                            Text(
-                                text = stringResource(Res.string.allow_access),
-                                style = typo().bodySmall,
-                                color = MaterialTheme.colorScheme.onPrimary,
-                            )
-                        }
+                        MainButton(text = stringResource(Res.string.allow_access), onClick = requestPermission)
                     }
 
                 isLoading -> CenterLoadingBox(modifier = Modifier.fillMaxSize())

@@ -2,6 +2,7 @@ package app.vanshajpahwa.sonora.ui.screen.other
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.MarqueeAnimationMode
+import app.vanshajpahwa.sonora.ui.component.pinnedBarBackground
 import app.vanshajpahwa.sonora.ui.component.titleMarquee
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
@@ -51,10 +52,8 @@ import app.vanshajpahwa.sonora.ui.navigation.destination.list.MoreAlbumsDestinat
 import app.vanshajpahwa.sonora.ui.theme.typo
 import app.vanshajpahwa.sonora.viewModel.MoreAlbumsUIState
 import app.vanshajpahwa.sonora.viewModel.MoreAlbumsViewModel
-import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
-import dev.chrisbanes.haze.materials.HazeMaterials
 import dev.chrisbanes.haze.rememberHazeState
 import org.koin.compose.viewmodel.koinViewModel
 import app.vanshajpahwa.sonora.resources.Res
@@ -147,9 +146,7 @@ fun MoreAlbumsScreen(
                             Modifier
                         } else {
                             Modifier
-                                .hazeEffect(state = hazeState, style = HazeMaterials.ultraThin()) {
-                                    blurEnabled = true
-                                }
+                                .pinnedBarBackground(null, hazeState)
                         },
                     title = {
                         Text(

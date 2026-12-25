@@ -57,7 +57,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import app.vanshajpahwa.sonora.ui.icon.ArrowForwardIos
-import app.vanshajpahwa.sonora.ui.icon.PlayArrow
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
 import app.vanshajpahwa.sonora.ui.theme.typo
 
@@ -171,44 +170,6 @@ fun HomeSectionHeader(
                 )
             }
         }
-    }
-}
-
-/**
- * "Play all" for a shelf made only of songs. A filled capsule with an icon, so it reads as a
- * button beside a heading instead of as a second, smaller heading.
- */
-@Composable
-fun PlayAllCapsule(
-    label: String,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
-    val source = remember { MutableInteractionSource() }
-    Row(
-        modifier =
-            Modifier
-                .pressScale(source)
-                .then(modifier)
-                .clip(SonoraShapes.Capsule)
-                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f))
-                .clickable(interactionSource = source, indication = ripple(), onClick = onClick)
-                .padding(start = 10.dp, end = 14.dp, top = 7.dp, bottom = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            imageVector = SonoraIcons.PlayArrow,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.size(16.dp),
-        )
-        Spacer(Modifier.width(6.dp))
-        Text(
-            text = label,
-            style = typo().bodySmall,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-        )
     }
 }
 

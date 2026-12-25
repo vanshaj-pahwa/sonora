@@ -53,6 +53,7 @@ import app.vanshajpahwa.sonora.resources.global
 import app.vanshajpahwa.sonora.resources.play_all
 import app.vanshajpahwa.sonora.resources.see_all
 import app.vanshajpahwa.sonora.resources.top_artists
+import app.vanshajpahwa.sonora.ui.component.pinnedBarBackground
 import app.vanshajpahwa.sonora.ui.component.ChartTrackRow
 import app.vanshajpahwa.sonora.ui.component.Choice
 import app.vanshajpahwa.sonora.ui.component.SwitchBar
@@ -62,12 +63,14 @@ import app.vanshajpahwa.sonora.ui.component.GlassPageBody
 import app.vanshajpahwa.sonora.ui.component.GlassPinnedBar
 import app.vanshajpahwa.sonora.ui.component.HomeItemContentPlaylist
 import app.vanshajpahwa.sonora.ui.component.NowPlayingBottomSheet
-import app.vanshajpahwa.sonora.ui.component.PlayAllCapsule
+import app.vanshajpahwa.sonora.ui.component.QuietButton
+import app.vanshajpahwa.sonora.ui.component.SonoraButtonSize
 import app.vanshajpahwa.sonora.ui.component.rememberHolderPainter
 import app.vanshajpahwa.sonora.ui.component.RippleIconButton
 import app.vanshajpahwa.sonora.ui.component.SkeletonRow
 import app.vanshajpahwa.sonora.ui.component.rememberGlassTheme
 import app.vanshajpahwa.sonora.ui.icon.ArrowBackIosNew
+import app.vanshajpahwa.sonora.ui.icon.PlayArrow
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.ArtistDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.PlaylistDestination
@@ -76,10 +79,8 @@ import app.vanshajpahwa.sonora.ui.theme.typo
 import app.vanshajpahwa.sonora.viewModel.CHART_TOP_TRACKS_SHOWN
 import app.vanshajpahwa.sonora.viewModel.ChartsViewModel
 import coil3.compose.AsyncImage
-import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
-import dev.chrisbanes.haze.materials.HazeMaterials
 import dev.chrisbanes.haze.rememberHazeState
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -147,7 +148,12 @@ fun ChartsScreen(
                         if (top != null) {
                             item(key = "top_tracks_title") {
                                 SectionTitle(top.title) {
-                                    PlayAllCapsule(label = stringResource(Res.string.play_all)) { viewModel.playTopTrack(0) }
+                                    QuietButton(
+                                        text = stringResource(Res.string.play_all),
+                                        onClick = { viewModel.playTopTrack(0) },
+                                        icon = SonoraIcons.PlayArrow,
+                                        size = SonoraButtonSize.Card,
+                                    )
                                 }
                             }
                             itemsIndexed(
@@ -242,7 +248,7 @@ fun ChartsScreen(
                         if (glassTheme) {
                             Modifier
                         } else {
-                            Modifier.hazeEffect(state = hazeState, style = HazeMaterials.ultraThin()) { blurEnabled = true }
+                            Modifier.pinnedBarBackground(null, hazeState)
                         },
                     ),
             title = {

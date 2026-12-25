@@ -1,28 +1,26 @@
 package app.vanshajpahwa.sonora.ui.screen.other
 
+import app.vanshajpahwa.sonora.ui.component.fadeOutBottom
+import app.vanshajpahwa.sonora.ui.component.SonoraButtonGap
+import app.vanshajpahwa.sonora.ui.component.QuietIconButton
+import app.vanshajpahwa.sonora.ui.component.QuietButton
+import app.vanshajpahwa.sonora.ui.component.DetailHeaderState
+import app.vanshajpahwa.sonora.ui.component.DetailHeaderPicture
+import app.vanshajpahwa.sonora.ui.component.DetailHeader
 import androidx.compose.foundation.gestures.snapping.SnapPosition
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.animation.AnimatedVisibility
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.MarqueeAnimationMode
-import app.vanshajpahwa.sonora.ui.component.titleMarquee
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,10 +29,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -45,25 +40,16 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import app.vanshajpahwa.sonora.ui.component.IconButton
-import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
-import app.vanshajpahwa.sonora.ui.component.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.ripple
 import app.vanshajpahwa.sonora.ui.component.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -77,7 +63,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
@@ -96,7 +81,6 @@ import app.vanshajpahwa.domain.utils.toSongEntity
 import app.vanshajpahwa.domain.utils.toTrack
 import app.vanshajpahwa.sonora.Platform
 import app.vanshajpahwa.sonora.expect.ui.MediaPlayerView
-import app.vanshajpahwa.sonora.expect.ui.layerBackdrop
 import app.vanshajpahwa.sonora.expect.ui.rememberBackdrop
 import app.vanshajpahwa.sonora.expect.ui.toImageBitmap
 import app.vanshajpahwa.sonora.extension.artworkScrimBrush
@@ -109,13 +93,10 @@ import app.vanshajpahwa.sonora.extension.toImmersiveBackground
 import app.vanshajpahwa.sonora.extension.toSquareThumbnailUrl
 import app.vanshajpahwa.sonora.getPlatform
 import app.vanshajpahwa.sonora.ui.component.CollapsingToolbarParallaxEffect
-import app.vanshajpahwa.sonora.ui.component.DetailCircleButton
-import app.vanshajpahwa.sonora.ui.component.pressScale
 import app.vanshajpahwa.sonora.ui.component.DetailActionRow
 import app.vanshajpahwa.sonora.ui.component.DetailPageStateBox
 import app.vanshajpahwa.sonora.ui.component.ErrorState
 import app.vanshajpahwa.sonora.ui.component.SkeletonDetailPage
-import app.vanshajpahwa.sonora.ui.component.artworkControlScrim
 import app.vanshajpahwa.sonora.ui.component.rememberHolderPainter
 import app.vanshajpahwa.sonora.ui.component.DescriptionView
 import app.vanshajpahwa.sonora.ui.component.EndOfPage
@@ -124,13 +105,9 @@ import app.vanshajpahwa.sonora.ui.component.HomeItemContentPlaylist
 import app.vanshajpahwa.sonora.ui.component.HomeItemVideo
 import app.vanshajpahwa.sonora.ui.component.LimitedBorderAnimationView
 import app.vanshajpahwa.sonora.ui.component.GlassPageBody
-import app.vanshajpahwa.sonora.ui.component.LiquidGlassIconButton
-import app.vanshajpahwa.sonora.ui.component.glassPanelBackground
 import app.vanshajpahwa.sonora.ui.component.rememberGlassTheme
-import androidx.compose.ui.graphics.RectangleShape
 import app.vanshajpahwa.sonora.ui.component.NowPlayingBottomSheet
 import app.vanshajpahwa.sonora.ui.component.SongFullWidthItems
-import app.vanshajpahwa.sonora.ui.icon.ArrowBackIosNew
 import app.vanshajpahwa.sonora.ui.icon.Check
 import app.vanshajpahwa.sonora.ui.icon.PersonAdd
 import app.vanshajpahwa.sonora.ui.icon.Sensors
@@ -145,7 +122,6 @@ import app.vanshajpahwa.sonora.viewModel.ArtistScreenState
 import app.vanshajpahwa.sonora.viewModel.ArtistViewModel
 import app.vanshajpahwa.sonora.viewModel.SharedViewModel
 import dev.chrisbanes.haze.HazeProgressive
-import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
@@ -163,7 +139,6 @@ import app.vanshajpahwa.sonora.resources.description
 import app.vanshajpahwa.sonora.resources.error
 import app.vanshajpahwa.sonora.resources.featured_inArtist
 import app.vanshajpahwa.sonora.resources.follow
-import app.vanshajpahwa.sonora.resources.navigate_back
 import app.vanshajpahwa.sonora.resources.pause
 import app.vanshajpahwa.sonora.resources.play
 import app.vanshajpahwa.sonora.resources.popular
@@ -234,26 +209,16 @@ fun ArtistScreen(
     // Tint for the description card, matching the non-portrait CollapsingToolbar color.
     val sectionTint = paletteState.palette.getColorFromPalette()
 
-    // Accent for the action row. Deliberately the app's primary rather than a colour pulled from
-    // the artist's name-logo: a per-artist accent means the most important control on the screen
-    // is a different colour on every artist, white for one and arbitrary for the next, which is a
-    // lottery rather than a design system. This is the same token the nav pill and the now playing
-    // rows use, so the artist page reads as the same product as the rest of the app.
-    val artistAccent = MaterialTheme.colorScheme.primary
-
     val glassOn = rememberGlassTheme(sharedViewModel)
-    // The list and the glow behind it, sampled by the bar pinned over them. The back button keeps
-    // the artwork backdrop: it sits inside this source and may not sample it.
+    // The list and the glow behind it, sampled by the header pinned over them.
     val pageBackdrop = rememberBackdrop(Color.Black)
+    // With glass on the foot of the photo is the page itself, which is light on the light theme.
+    val headerText = if (glassOn) MaterialTheme.colorScheme.onBackground else Color.White
 
-    val hazeState = rememberHazeState(blurEnabled = true)
     val lazyState = rememberLazyListState()
-    val firstItemVisible by remember {
-        derivedStateOf { lazyState.firstVisibleItemIndex == 0 }
-    }
-    var shouldHideTopBar by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(firstItemVisible) {
-        shouldHideTopBar = !firstItemVisible
+    val headerState = remember(lazyState) { DetailHeaderState { lazyState.firstVisibleItemIndex > 0 } }
+    val headerVisible by remember {
+        derivedStateOf { headerState.playReached }
     }
 
     Crossfade(artistScreenState) { state ->
@@ -276,6 +241,19 @@ fun ArtistScreen(
             is ArtistScreenState.Success -> {
                 if (isMobilePortrait) {
                     // ---- Apple Music style (mobile portrait only) ----
+                    // Playing an artist plays their popular songs.
+                    val isThisArtist =
+                        playingTrack != null &&
+                            (state.data.channelId in playingArtistIds ||
+                                state.data.popularSongs.any { it.videoId == playingTrack })
+                    val showPause = isThisArtist && isPlayerPlaying
+                    val onPlayArtist: () -> Unit = {
+                        if (isThisArtist) {
+                            sharedViewModel.onUIEvent(UIEvent.PlayPause)
+                        } else {
+                            viewModel.onPlayPopularClick()
+                        }
+                    }
                     Box(Modifier.fillMaxSize()) {
                         // With glass on the glow is the page background, so the list paints none.
                         GlassPageBody(glassOn, pageBackdrop, Modifier.fillMaxSize()) {
@@ -283,8 +261,7 @@ fun ArtistScreen(
                                 modifier =
                                     Modifier
                                         .fillMaxWidth()
-                                        .background(if (glassOn) Color.Transparent else mutedPaletteBg)
-                                        .hazeSource(hazeState),
+                                        .background(if (glassOn) Color.Transparent else mutedPaletteBg),
                                 state = lazyState,
                             ) {
                                 item(contentType = "header") {
@@ -295,9 +272,6 @@ fun ArtistScreen(
                                         verticalArrangement = Arrangement.spacedBy((-36).dp),
                                     ) {
                                         // Edge-to-edge artwork (canvas plays on top of it when available).
-                                        // Glass back button MUST be a sibling of the backdrop source
-                                        // (not a child) to avoid render feedback loop / RuntimeShader crash.
-                                        val artworkBackdrop = rememberBackdrop(Color.Black)
                                         // Haze state for the bottom progressive-blur fade (source = media layer).
                                         val headerHaze = rememberHazeState(blurEnabled = true)
                                         // Clamp the artist thumbnail URL to a square size (logic from
@@ -309,10 +283,9 @@ fun ArtistScreen(
                                                     .fillMaxWidth()
                                                     .aspectRatio(1f),
                                         ) {
-                                            // Inner Box — backdrop SOURCE (artwork + canvas + overlays, NO glass)
-                                            Box(modifier = Modifier.fillMaxSize().clipToBounds().layerBackdrop(artworkBackdrop)) {
+                                            Box(modifier = Modifier.fillMaxSize().clipToBounds()) {
                                                 // Media layer (artwork + canvas) — Haze SOURCE for the bottom blur.
-                                                Box(modifier = Modifier.fillMaxSize().hazeSource(headerHaze)) {
+                                                Box(modifier = Modifier.fillMaxSize().then(if (glassOn) Modifier.fadeOutBottom(0.5f) else Modifier).hazeSource(headerHaze)) {
                                                     AsyncImage(
                                                         model =
                                                             ImageRequest
@@ -353,9 +326,11 @@ fun ArtistScreen(
                                                         )
                                                     }
                                                 } // end media layer (Haze source)
-                                                // Bottom fade — progressive blur (Haze) over the media layer, so the
-                                                // canvas/artwork edge melts into the page bg.
-                                                Box(
+                                                // With glass on the page behind is the glow, which
+                                                // no one colour matches, so the media layer is
+                                                // masked out towards its foot and takes no blur
+                                                // and no scrim.
+                                                if (!glassOn) Box(
                                                     modifier =
                                                         Modifier
                                                             .fillMaxWidth()
@@ -374,13 +349,13 @@ fun ArtistScreen(
                                                 // its cost doesn't grow, while the color gets 70% of the (square)
                                                 // artwork to ramp over. A short ramp means a steep alpha, and a
                                                 // steep alpha is what reads as a visible edge.
-                                                Box(
+                                                if (!glassOn) Box(
                                                     modifier =
                                                         Modifier
                                                             .fillMaxWidth()
                                                             .height((screenInfo.wDP * 0.7f).dp)
                                                             .align(Alignment.BottomCenter)
-                                                            .background(artworkScrimBrush(if (glassOn) Color.Black else mutedPaletteBg)),
+                                                            .background(artworkScrimBrush(mutedPaletteBg)),
                                                 )
                                                 // Artist name (TEXT for now — logo image is roadmap) + subscriber · view
                                                 Column(
@@ -415,7 +390,7 @@ fun ArtistScreen(
                                                         Text(
                                                             text = state.data.title ?: stringResource(Res.string.unknown),
                                                             style = typo().titleLarge,
-                                                            color = Color.White,
+                                                            color = headerText,
                                                             maxLines = 2,
                                                             overflow = TextOverflow.Ellipsis,
                                                             textAlign = TextAlign.Center,
@@ -431,86 +406,38 @@ fun ArtistScreen(
                                                         Text(
                                                             text = meta,
                                                             style = typo().bodyMedium,
-                                                            color = Color(0xC4FFFFFF),
+                                                            color = headerText.copy(alpha = 0.77f),
                                                             textAlign = TextAlign.Center,
                                                         )
                                                     }
                                                 }
                                             }
-                                            // Back button. Glass only when the setting is on: this was
-                                            // rendering glass unconditionally, so turning the toggle off
-                                            // left one glass control on an otherwise flat screen.
-                                            val backModifier =
-                                                Modifier
-                                                    .align(Alignment.TopStart)
-                                                    .padding(12.dp)
-                                                    .windowInsetsPadding(WindowInsets.statusBars)
-                                                    .size(48.dp)
-                                            if (glassOn) {
-                                                LiquidGlassIconButton(
-                                                    backdrop = artworkBackdrop,
-                                                    imageVector = SonoraIcons.ArrowBackIosNew,
-                                                    modifier = backModifier,
-                                                ) {
-                                                    navController.navigateUp()
-                                                }
-                                            } else {
-                                                IconButton(
-                                                    onClick = { navController.navigateUp() },
-                                                    modifier = backModifier.artworkControlScrim(),
-                                                ) {
-                                                    Icon(
-                                                        imageVector = SonoraIcons.ArrowBackIosNew,
-                                                        contentDescription = stringResource(Res.string.navigate_back),
-                                                        tint = Color.White,
-                                                        modifier = Modifier.size(20.dp),
-                                                    )
-                                                }
-                                            }
                                         }
 
-                                        // Apple Music-style action row: [Radio][Shuffle pill][Follow] centered.
-                                        // In Sonora "play" an artist == shuffle, so the big middle button is Shuffle.
-                                        // Same cluster as album and playlist: a primary pill flanked by
-                                        // circular secondaries. Playing an artist means shuffling them,
-                                        // so Shuffle is the pill here rather than Play. Follow keeps its
-                                        // filled state, which is information, while sharing the shape.
-                                        val isThisArtist =
-                                            playingTrack != null &&
-                                                (state.data.channelId in playingArtistIds ||
-                                                    state.data.popularSongs.any { it.videoId == playingTrack })
-                                        val showPause = isThisArtist && isPlayerPlaying
                                         DetailActionRow(
                                             isPlaying = showPause,
-                                            playLabel = stringResource(if (showPause) Res.string.pause else Res.string.play),
-                                            onPlayPause = {
-                                                if (isThisArtist) {
-                                                    sharedViewModel.onUIEvent(UIEvent.PlayPause)
-                                                } else {
-                                                    viewModel.onPlayPopularClick()
-                                                }
-                                            },
-                                            leading = {
-                                                DetailCircleButton(
-                                                    icon = SonoraIcons.Sensors,
-                                                    contentDescription = stringResource(Res.string.start_radio),
-                                                    onClick = {
-                                                        state.data.radioParam?.let { viewModel.onRadioClick(it) }
-                                                    },
-                                                )
-                                            },
-                                            trailing = {
-                                                FollowCapsule(
-                                                    isFollowed = isFollowed,
-                                                    accent = artistAccent,
-                                                    onClick = {
-                                                        state.data.channelId?.let { channelId ->
-                                                            viewModel.updateFollowed(if (isFollowed) 0 else 1, channelId)
-                                                        }
-                                                    },
-                                                )
-                                            },
-                                        )
+                                            onPlayPause = onPlayArtist,
+                                            playModifier = headerState.playModifier,
+                                        ) {
+                                            QuietIconButton(
+                                                icon = SonoraIcons.Sensors,
+                                                contentDescription = stringResource(Res.string.start_radio),
+                                                onClick = {
+                                                    state.data.radioParam?.let { viewModel.onRadioClick(it) }
+                                                },
+                                            )
+                                            // Following is a tick and a word, never a fill: the
+                                            // one filled button of the page is Play.
+                                            QuietButton(
+                                                text = stringResource(if (isFollowed) Res.string.artist_following else Res.string.follow),
+                                                icon = if (isFollowed) SonoraIcons.Check else SonoraIcons.PersonAdd,
+                                                onClick = {
+                                                    state.data.channelId?.let { channelId ->
+                                                        viewModel.updateFollowed(if (isFollowed) 0 else 1, channelId)
+                                                    }
+                                                },
+                                            )
+                                        }
                                     }
                                 }
                                 item(contentType = "sections") {
@@ -530,79 +457,18 @@ fun ArtistScreen(
                             }
                         }
 
-                        // The top bar appears once the header scrolls away.
-                        AnimatedVisibility(
-                            visible = shouldHideTopBar,
-                            enter = fadeIn() + slideInVertically(),
-                            exit = fadeOut() + slideOutVertically(),
-                        ) {
-                            TopAppBar(
-                                title = {
-                                    Text(
-                                        text = state.data.title ?: "",
-                                        style = typo().titleMedium,
-                                        maxLines = 1,
-                                        modifier =
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .wrapContentHeight(align = Alignment.CenterVertically)
-                                                .titleMarquee(
-                                                    iterations = Int.MAX_VALUE,
-                                                    animationMode = MarqueeAnimationMode.Immediately,
-                                                ).focusable(),
-                                    )
-                                },
-                                navigationIcon = {
-                                    Box(Modifier.padding(horizontal = 5.dp)) {
-                                        IconButton(
-                                            onClick = { navController.navigateUp() },
-                                            modifier = Modifier.size(32.dp).artworkControlScrim(),
-                                        ) {
-                                            Icon(
-                                                imageVector = SonoraIcons.ArrowBackIosNew,
-                                                contentDescription = stringResource(Res.string.navigate_back),
-                                                tint = Color.White,
-                                                modifier = Modifier.size(20.dp),
-                                            )
-                                        }
-                                    }
-                                },
-                                // The primary action pins into the collapsed bar. Before this the
-                                // bar carried only a title and a back arrow, so scrolling a long
-                                // track list put the one control the page exists for out of reach
-                                // and made getting back to it a scroll rather than a tap.
-                                actions = {
-                                    IconButton(
-                                        onClick = {
-                                            val param = state.data.shuffleParam
-                                            if (param != null) viewModel.onShuffleClick(param)
-                                        },
-                                        modifier = Modifier.padding(end = 8.dp).artworkControlScrim(),
-                                    ) {
-                                        Icon(
-                                            imageVector = SonoraIcons.Shuffle,
-                                            contentDescription = stringResource(Res.string.shuffle),
-                                            tint = MaterialTheme.colorScheme.primary,
-                                        )
-                                    }
-                                },
-                                colors =
-                                    TopAppBarDefaults.topAppBarColors(
-                                        containerColor = Color.Transparent,
-                                    ),
-                                modifier =
-                                    if (glassOn) {
-                                        Modifier.glassPanelBackground(pageBackdrop, RectangleShape, Color.Black)
-                                    } else {
-                                        Modifier.hazeEffect(hazeState) {
-                                            blurEnabled = true
-                                            blurRadius = 24.dp
-                                            backgroundColor = mutedPaletteBg
-                                            tints = listOf(HazeTint(mutedPaletteBg.copy(alpha = 0.55f)))
-                                        }
-                                    },
-                            )
-                        }
+                        DetailHeader(
+                            title = state.data.title.orEmpty(),
+                            state = headerState,
+                            visible = { headerVisible },
+                            isPlaying = showPause,
+                            onPlay = onPlayArtist,
+                            onBack = { navController.navigateUp() },
+                            color = mutedPaletteBg,
+                            pictureUrl = state.data.imageUrl?.toSquareThumbnailUrl(),
+                            picture = DetailHeaderPicture.Circle,
+                            backdrop = pageBackdrop.takeIf { glassOn },
+                        )
                     }
                 } else {
                     // ---- Existing layout (tablet / landscape / Desktop) ----
@@ -695,40 +561,17 @@ fun ArtistScreen(
                                             Spacer(Modifier.width(12.dp))
                                         }
                                     }
-                                    LimitedBorderAnimationView(
-                                        isAnimated = !isFollowed,
-                                        brush = Brush.sweepGradient(listOf(Color.Gray, Color.White)),
-                                        backgroundColor = Color.Transparent,
-                                        contentPadding = 0.dp,
-                                        borderWidth = 2.dp,
-                                        shape = ButtonDefaults.outlinedShape,
-                                        oneCircleDurationMillis = 3000,
-                                        interactionNumber = 1,
-                                    ) {
-                                        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-                                            OutlinedButton(
-                                                onClick = {
-                                                    viewModel.updateFollowed(
-                                                        if (isFollowed) 0 else 1,
-                                                        state.data.channelId ?: return@OutlinedButton,
-                                                    )
-                                                },
-                                                colors =
-                                                    ButtonDefaults.outlinedButtonColors().copy(
-                                                        contentColor = Color.White,
-                                                        containerColor = Color.Transparent,
-                                                    ),
-                                            ) {
-                                                if (isFollowed) {
-                                                    Text(text = stringResource(Res.string.artist_following), color = Color.White)
-                                                } else {
-                                                    Text(text = stringResource(Res.string.follow), color = Color.White)
-                                                }
-                                            }
-                                        }
-                                    }
-                                    Spacer(Modifier.width(4.dp))
-                                    IconButton(
+                                    QuietButton(
+                                        text = stringResource(if (isFollowed) Res.string.artist_following else Res.string.follow),
+                                        icon = if (isFollowed) SonoraIcons.Check else SonoraIcons.PersonAdd,
+                                        onClick = {
+                                            state.data.channelId?.let { viewModel.updateFollowed(if (isFollowed) 0 else 1, it) }
+                                        },
+                                    )
+                                    Spacer(Modifier.width(SonoraButtonGap))
+                                    QuietIconButton(
+                                        icon = SonoraIcons.Shuffle,
+                                        contentDescription = stringResource(Res.string.shuffle),
                                         onClick = {
                                             if (state.data.shuffleParam != null) {
                                                 viewModel.onShuffleClick(state.data.shuffleParam)
@@ -736,11 +579,11 @@ fun ArtistScreen(
                                                 viewModel.makeToast(runBlocking { getString(Res.string.error) })
                                             }
                                         },
-                                    ) {
-                                        Icon(SonoraIcons.Shuffle, stringResource(Res.string.shuffle))
-                                    }
+                                    )
                                     Spacer(Modifier.weight(1f))
-                                    TextButton(
+                                    QuietButton(
+                                        text = stringResource(Res.string.start_radio),
+                                        icon = SonoraIcons.Sensors,
                                         onClick = {
                                             if (state.data.radioParam != null) {
                                                 viewModel.onRadioClick(state.data.radioParam)
@@ -748,23 +591,7 @@ fun ArtistScreen(
                                                 viewModel.makeToast(runBlocking { getString(Res.string.error) })
                                             }
                                         },
-                                        colors =
-                                            ButtonDefaults
-                                                .textButtonColors()
-                                                .copy(
-                                                    contentColor = Color.White,
-                                                ),
-                                    ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                        ) {
-                                            Icon(SonoraIcons.Sensors, if (canvasUrl == null) null else stringResource(Res.string.start_radio))
-                                            if (canvasUrl == null) {
-                                                Spacer(Modifier.width(6.dp))
-                                                Text(text = stringResource(Res.string.start_radio))
-                                            }
-                                        }
-                                    }
+                                    )
                                 }
                             }
 
@@ -805,45 +632,6 @@ fun ArtistScreen(
                 }
             }
         }
-    }
-}
-
-/**
- * Follow as a labelled capsule, the height of the play pill beside it. It fills with the accent
- * once followed, so the state reads from the colour as well as the word.
- */
-@Composable
-private fun FollowCapsule(
-    isFollowed: Boolean,
-    accent: Color,
-    onClick: () -> Unit,
-) {
-    val contentColor = if (isFollowed) Color.Black else Color.White
-    val source = remember { MutableInteractionSource() }
-    Row(
-        modifier =
-            Modifier
-                .pressScale(source)
-                .height(48.dp)
-                .clip(SonoraShapes.Capsule)
-                .background(if (isFollowed) accent else Color.White.copy(alpha = 0.12f))
-                .clickable(interactionSource = source, indication = ripple(), onClick = onClick)
-                .padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            imageVector = if (isFollowed) SonoraIcons.Check else SonoraIcons.PersonAdd,
-            contentDescription = null,
-            tint = contentColor,
-            modifier = Modifier.size(20.dp),
-        )
-        Spacer(Modifier.width(6.dp))
-        Text(
-            text = stringResource(if (isFollowed) Res.string.artist_following else Res.string.follow),
-            style = typo().labelLarge,
-            color = contentColor,
-            maxLines = 1,
-        )
     }
 }
 

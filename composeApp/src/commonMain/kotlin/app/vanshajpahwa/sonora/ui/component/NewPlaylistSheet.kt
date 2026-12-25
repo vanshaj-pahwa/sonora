@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -53,7 +52,6 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.vanshajpahwa.domain.data.model.browse.album.Track
 import app.vanshajpahwa.sonora.resources.Res
@@ -82,7 +80,6 @@ import app.vanshajpahwa.sonora.resources.save_queue_whole
 import app.vanshajpahwa.sonora.ui.icon.Close
 import app.vanshajpahwa.sonora.ui.icon.QueueMusic
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
-import app.vanshajpahwa.sonora.ui.theme.LocalIsDarkTheme
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import app.vanshajpahwa.sonora.ui.theme.typo
 import app.vanshajpahwa.sonora.viewModel.NewPlaylistSource
@@ -266,7 +263,7 @@ fun SaveQueueSheet(
  * The content scrolls, so the button stays reachable above the keyboard at the largest font sizes.
  *
  * @param onConfirm runs once the sheet has closed, and so does [onSecondary].
- * @param secondaryLabel a text button under the main one; null leaves it out.
+ * @param secondaryLabel a Quiet button under the Main one; null leaves it out.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -437,49 +434,29 @@ private fun PlaylistSheetShell(
                     }
                 }
                 options()
-                val dark = LocalIsDarkTheme.current
-                val fill = if (dark) Color.White else MaterialTheme.colorScheme.primary
-                val onFill = if (dark) Color.Black else MaterialTheme.colorScheme.onPrimary
-                Box(
+                MainButton(
+                    text = buttonLabel,
+                    onClick = confirm,
                     modifier =
                         Modifier
                             .padding(
                                 start = SheetSidePadding,
                                 end = SheetSidePadding,
                                 top = 20.dp,
-                                bottom = if (secondaryLabel == null) 16.dp else 4.dp,
-                            ).fillMaxWidth()
-                            .heightIn(min = 52.dp)
-                            .clip(SonoraShapes.Capsule)
-                            .background(fill.copy(alpha = if (buttonEnabled) 1f else 0.38f))
-                            .clickable(enabled = buttonEnabled, role = Role.Button, onClick = confirm)
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = buttonLabel,
-                        style = typo().labelLarge,
-                        color = onFill,
-                        textAlign = TextAlign.Center,
-                    )
-                }
+                                bottom = if (secondaryLabel == null) 16.dp else SonoraButtonGap,
+                            ).fillMaxWidth(),
+                    enabled = buttonEnabled,
+                )
                 if (secondaryLabel != null) {
-                    TextButton(
+                    QuietButton(
+                        text = secondaryLabel,
                         onClick = { close(onSecondary) },
-                        enabled = secondaryEnabled,
                         modifier =
                             Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = SheetSidePadding)
-                                .heightIn(min = 48.dp),
-                    ) {
-                        Text(
-                            text = secondaryLabel,
-                            style = typo().labelLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            textAlign = TextAlign.Center,
-                        )
-                    }
+                                .padding(horizontal = SheetSidePadding),
+                        enabled = secondaryEnabled,
+                    )
                     Spacer(modifier = Modifier.height(8.dp))
                 }
             }

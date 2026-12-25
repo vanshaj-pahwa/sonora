@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,7 +29,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -105,6 +105,7 @@ import app.vanshajpahwa.sonora.ui.icon.Favorite
 import app.vanshajpahwa.sonora.ui.icon.FavoriteBorder
 import app.vanshajpahwa.sonora.ui.icon.Headphones
 import app.vanshajpahwa.sonora.ui.icon.MoreVert
+import app.vanshajpahwa.sonora.ui.icon.PauseFilled
 import app.vanshajpahwa.sonora.ui.icon.PersonAdd
 import app.vanshajpahwa.sonora.ui.icon.PlayArrowFilled
 import app.vanshajpahwa.sonora.ui.icon.PlaylistAdd
@@ -114,6 +115,10 @@ import app.vanshajpahwa.sonora.ui.icon.Shuffle
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
 import app.vanshajpahwa.sonora.ui.theme.LocalIsDarkTheme
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
+import app.vanshajpahwa.sonora.ui.component.MainButton
+import app.vanshajpahwa.sonora.ui.component.QuietIconButton
+import app.vanshajpahwa.sonora.ui.component.SonoraButtonGap
+import app.vanshajpahwa.sonora.ui.component.SonoraButtonSize
 import app.vanshajpahwa.sonora.ui.theme.typo
 import app.vanshajpahwa.sonora.viewModel.ArtistLocalInfo
 import app.vanshajpahwa.sonora.viewModel.ArtistRelease
@@ -467,25 +472,34 @@ private fun TrackTopResult(
     ) {
         // On the song already loaded the button controls the player rather than restarting it.
         if (isCurrent) {
-            TopResultPrimaryButton(
-                label = stringResource(if (isPlaying) Res.string.pause else Res.string.play),
+            MainButton(
+                text = stringResource(if (isPlaying) Res.string.pause else Res.string.play),
                 onClick = onPlayPause,
+                modifier = Modifier.weight(1f),
+                icon = if (isPlaying) SonoraIcons.PauseFilled else SonoraIcons.PlayArrowFilled,
+                size = SonoraButtonSize.Card,
             )
         } else {
-            TopResultPrimaryButton(label = stringResource(Res.string.play), onClick = onPlay)
+            MainButton(
+                text = stringResource(Res.string.play),
+                onClick = onPlay,
+                modifier = Modifier.weight(1f),
+                icon = SonoraIcons.PlayArrowFilled,
+                size = SonoraButtonSize.Card,
+            )
         }
-        TopResultIconButton(
+        CardIconButton(
             icon = SonoraIcons.QueueMusic,
             contentDescription = stringResource(Res.string.play_next),
             onClick = onPlayNext,
         )
-        TopResultIconButton(
+        CardIconButton(
             icon = if (liked) SonoraIcons.Favorite else SonoraIcons.FavoriteBorder,
             contentDescription = stringResource(if (liked) Res.string.liked else Res.string.like),
-            active = liked,
+            accent = liked,
             onClick = onToggleLike,
         )
-        TopResultIconButton(
+        CardIconButton(
             icon = SonoraIcons.PlaylistAdd,
             contentDescription = stringResource(Res.string.add_to_a_playlist),
             onClick = onSave,
@@ -501,16 +515,22 @@ private fun RowScope.CollectionActions(
     onShuffle: () -> Unit,
     onToggleSave: () -> Unit,
 ) {
-    TopResultPrimaryButton(label = stringResource(Res.string.play), onClick = onPlay)
-    TopResultIconButton(
+    MainButton(
+        text = stringResource(Res.string.play),
+        onClick = onPlay,
+        modifier = Modifier.weight(1f),
+        icon = SonoraIcons.PlayArrowFilled,
+        size = SonoraButtonSize.Card,
+    )
+    CardIconButton(
         icon = SonoraIcons.Shuffle,
         contentDescription = stringResource(Res.string.shuffle),
         onClick = onShuffle,
     )
-    TopResultIconButton(
+    CardIconButton(
         icon = if (saved) SonoraIcons.Favorite else SonoraIcons.FavoriteBorder,
         contentDescription = stringResource(if (saved) Res.string.saved else Res.string.save),
-        active = saved,
+        accent = saved,
         onClick = onToggleSave,
     )
 }
@@ -784,31 +804,33 @@ private fun ArtistTopResult(
             }
             TopResultActions {
                 val withSongs = spotlight?.takeIf { it.topSongs.isNotEmpty() }
-                TopResultPrimaryButton(
-                    label = stringResource(Res.string.search_play_top_songs),
+                MainButton(
+                    text = stringResource(Res.string.search_play_top_songs),
                     // Nothing to play until the artist's songs have loaded.
                     enabled = withSongs != null,
                     onClick = { withSongs?.let(onPlayTopSongs) },
+                    modifier = Modifier.weight(1f),
+                    icon = SonoraIcons.PlayArrowFilled,
+                    size = SonoraButtonSize.Card,
                 )
                 if (artist.shuffleId.isNotBlank() || spotlight?.shuffle != null || withSongs != null) {
-                    TopResultIconButton(
+                    CardIconButton(
                         icon = SonoraIcons.Shuffle,
                         contentDescription = stringResource(Res.string.shuffle),
                         onClick = onShuffle,
                     )
                 }
                 if (artist.radioId.isNotBlank() || spotlight?.radio != null) {
-                    TopResultIconButton(
+                    CardIconButton(
                         icon = SonoraIcons.Sensors,
                         contentDescription = stringResource(Res.string.start_radio),
                         onClick = onStartRadio,
                     )
                 }
                 val followed = local?.followed == true
-                TopResultIconButton(
+                CardIconButton(
                     icon = if (followed) SonoraIcons.Check else SonoraIcons.PersonAdd,
                     contentDescription = stringResource(if (followed) Res.string.artist_following else Res.string.follow),
-                    active = followed,
                     onClick = onToggleFollow,
                 )
             }
@@ -899,78 +921,39 @@ private fun TopResultStrip(
 }
 
 /**
- * The buttons row: one [TopResultPrimaryButton] that takes the spare width, then icon buttons.
- * Each icon button draws 36dp inside a 48dp slot, so the row ends 6dp nearer the card's edge than
- * the rest of the content and the last circle still lines up with it.
+ * The buttons row: the Main button, which takes the spare width, then the icon buttons, all at the
+ * card size. The vertical padding fills each button out to a 48dp touch target.
  */
 @Composable
 private fun TopResultActions(content: @Composable RowScope.() -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(start = CardPadding, end = CardPadding - 6.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = CardPadding, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(SonoraButtonGap),
         verticalAlignment = Alignment.CenterVertically,
         content = content,
     )
 }
 
-/** The one filled control on the card: white with dark text, the reverse on the light theme. */
+/** A Quiet icon button at the card size. [accent] draws the icon in the accent, for a heart that is on. */
 @Composable
-private fun RowScope.TopResultPrimaryButton(
-    label: String,
-    onClick: () -> Unit,
-    enabled: Boolean = true,
-) {
-    val dark = LocalIsDarkTheme.current
-    val fill = if (dark) Color.White else MaterialTheme.colorScheme.onSurface
-    val labelColor = if (dark) Color.Black else MaterialTheme.colorScheme.surface
-    Box(
-        modifier =
-            Modifier
-                .weight(1f)
-                .minimumInteractiveComponentSize()
-                .height(40.dp)
-                .clip(SonoraShapes.Capsule)
-                .background(fill.copy(alpha = if (enabled) 1f else 0.4f))
-                .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-                .padding(horizontal = 16.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        // typo() carries the page's text colour, so the label names its own.
-        Text(
-            text = label,
-            style = typo().labelLarge,
-            color = labelColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-    Spacer(Modifier.width(6.dp))
-}
-
-/** A 36dp round button in a 48dp touch target. [active] marks a state that is on, in the accent. */
-@Composable
-private fun TopResultIconButton(
+private fun CardIconButton(
     icon: ImageVector,
     contentDescription: String,
     onClick: () -> Unit,
-    active: Boolean = false,
+    accent: Boolean = false,
 ) {
-    Box(
-        modifier =
-            Modifier
-                .minimumInteractiveComponentSize()
-                .size(36.dp)
-                .clip(SonoraShapes.Capsule)
-                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
-                .clickable(role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.size(18.dp),
-        )
-    }
+    QuietIconButton(
+        icon = icon,
+        contentDescription = contentDescription,
+        onClick = onClick,
+        size = SonoraButtonSize.Card,
+        content =
+            if (accent) {
+                { _ -> Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp)) }
+            } else {
+                null
+            },
+    )
 }
 
 /** This colour, darkened only as far as it needs to be for light text to stay readable on it. */

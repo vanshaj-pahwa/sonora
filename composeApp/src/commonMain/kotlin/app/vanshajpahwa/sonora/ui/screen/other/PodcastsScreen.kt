@@ -8,6 +8,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.MarqueeAnimationMode
+import app.vanshajpahwa.sonora.ui.component.fadingPinnedBarFill
+import app.vanshajpahwa.sonora.ui.component.pinnedBarBackground
 import app.vanshajpahwa.sonora.ui.component.titleMarquee
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
@@ -81,10 +83,8 @@ import app.vanshajpahwa.sonora.ui.component.DetailPageStateBox
 import app.vanshajpahwa.sonora.ui.component.EndOfPage
 import app.vanshajpahwa.sonora.ui.component.ErrorState
 import app.vanshajpahwa.sonora.ui.component.GlassPageBody
-import app.vanshajpahwa.sonora.ui.component.glassPanelBackground
 import app.vanshajpahwa.sonora.ui.component.rememberGlassTheme
 import app.vanshajpahwa.sonora.expect.ui.rememberBackdrop
-import androidx.compose.ui.graphics.RectangleShape
 import app.vanshajpahwa.sonora.ui.component.HeartCheckBox
 import app.vanshajpahwa.sonora.ui.component.NowPlayingBottomSheet
 import app.vanshajpahwa.sonora.ui.component.PodcastEpisodeFullWidthItem
@@ -477,9 +477,9 @@ fun PodcastScreen(
                             ),
                         modifier =
                             if (glassTheme) {
-                                Modifier.glassPanelBackground(pageBackdrop, RectangleShape, Color.Black)
+                                Modifier.pinnedBarBackground(pageBackdrop, fallbackColor = Color.Black)
                             } else {
-                                Modifier.angledGradientBackground(gradientColors, 90f)
+                                Modifier.fadingPinnedBarFill(Modifier.angledGradientBackground(gradientColors, 90f))
                             },
                     )
                 }

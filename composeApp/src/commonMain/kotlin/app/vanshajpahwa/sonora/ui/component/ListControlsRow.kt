@@ -1,22 +1,13 @@
 package app.vanshajpahwa.sonora.ui.component
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.ui.graphics.Color
-import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,8 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -88,8 +78,6 @@ fun ListControlsRow(
                     ListSort.Artist to artistLabel,
                 ),
             onSelect = onSortChange,
-            contentColor = contentColor,
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         )
 
         RippleIconButton(
@@ -113,40 +101,21 @@ fun <T> SortCapsule(
     options: List<Pair<T, String>>,
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
-    contentColor: Color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.8f),
-    containerColor: Color = Color.Transparent,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
+    // The button shows only the current choice, so the action is named for a screen reader.
+    val sortLabel = stringResource(Res.string.sort)
     Box(
-        modifier =
-            modifier
-                .heightIn(min = 48.dp)
-                .clip(SonoraShapes.Capsule)
-                // The capsule shows only the current choice, so the action is named for a screen reader.
-                .clickable(onClickLabel = stringResource(Res.string.sort), role = Role.Button) { menuOpen = true },
+        modifier = modifier.heightIn(min = 48.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Row(
-            modifier =
-                Modifier
-                    .clip(SonoraShapes.Capsule)
-                    .background(containerColor)
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = SonoraIcons.SwapVert,
-                contentDescription = null,
-                tint = contentColor,
-                modifier = Modifier.size(20.dp),
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = options.firstOrNull { it.first == selected }?.second.orEmpty(),
-                style = typo().bodySmall,
-                color = contentColor,
-            )
-        }
+        QuietButton(
+            text = options.firstOrNull { it.first == selected }?.second.orEmpty(),
+            icon = SonoraIcons.SwapVert,
+            size = SonoraButtonSize.Card,
+            onClick = { menuOpen = true },
+            modifier = Modifier.semantics { onClick(label = sortLabel, action = null) },
+        )
         DropdownMenu(
             expanded = menuOpen,
             onDismissRequest = { menuOpen = false },

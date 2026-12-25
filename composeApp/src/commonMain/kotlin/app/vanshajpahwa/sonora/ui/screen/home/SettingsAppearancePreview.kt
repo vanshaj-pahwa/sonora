@@ -1,6 +1,7 @@
 package app.vanshajpahwa.sonora.ui.screen.home
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -57,7 +58,9 @@ import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.app_name
 import app.vanshajpahwa.sonora.resources.appearance_preview_caption
 import app.vanshajpahwa.sonora.ui.component.CircularSeekArtwork
+import app.vanshajpahwa.sonora.ui.component.PinnedBarFade
 import app.vanshajpahwa.sonora.ui.component.WaveformTrack
+import app.vanshajpahwa.sonora.ui.component.fadeInTop
 import app.vanshajpahwa.sonora.ui.component.glassPageCardFill
 import app.vanshajpahwa.sonora.ui.component.liquidGlass
 import app.vanshajpahwa.sonora.ui.component.rememberHolderPainter
@@ -473,7 +476,8 @@ private fun PreviewSeekBar(
 
 /**
  * The settings list with the preview held above it when [pinned]. The list starts under the
- * preview and clips there, so no row is ever drawn behind it.
+ * preview and clips there, so no row is ever drawn behind it, and once [listScrolled] its rows
+ * fade out toward the preview so they are not cut in a line.
  */
 @Composable
 internal fun WithPinnedAppearancePreview(
@@ -481,12 +485,17 @@ internal fun WithPinnedAppearancePreview(
     innerPadding: PaddingValues,
     sharedViewModel: SharedViewModel,
     translucentCards: Boolean,
+    listScrolled: () -> Boolean,
     list: @Composable () -> Unit,
 ) {
     Column {
         if (pinned) {
             PinnedAppearancePreview(innerPadding, sharedViewModel, translucentCards)
         }
-        list()
+        val fade by animateDpAsState(
+            if (pinned && listScrolled()) PinnedBarFade else 0.dp,
+            label = "pinned_preview_fade",
+        )
+        Box(Modifier.fadeInTop { fade }) { list() }
     }
 }

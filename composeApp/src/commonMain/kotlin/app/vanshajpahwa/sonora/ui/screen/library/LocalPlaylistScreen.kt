@@ -1,17 +1,16 @@
 package app.vanshajpahwa.sonora.ui.screen.library
 
+import app.vanshajpahwa.sonora.ui.component.SonoraButtonSize
+import app.vanshajpahwa.sonora.ui.component.QuietButton
+import app.vanshajpahwa.sonora.ui.component.DetailDownloadButton
+import app.vanshajpahwa.sonora.ui.component.QuietIconButton
+import app.vanshajpahwa.sonora.ui.component.DetailHeaderState
+import app.vanshajpahwa.sonora.ui.component.DetailHeader
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalDensity
 import app.vanshajpahwa.sonora.ui.component.ReorderableRow
 import app.vanshajpahwa.sonora.ui.component.rememberReorderState
 import app.vanshajpahwa.sonora.ui.component.reorderGestures
 import app.vanshajpahwa.sonora.ui.component.reorderedRow
-import app.vanshajpahwa.sonora.ui.component.titleMarquee
-import androidx.compose.foundation.focusable
-import androidx.compose.foundation.MarqueeAnimationMode
 import app.vanshajpahwa.sonora.resources.songs
 import app.vanshajpahwa.sonora.ui.component.SortCapsule
 import app.vanshajpahwa.sonora.resources.duration_minutes
@@ -26,7 +25,6 @@ import app.vanshajpahwa.sonora.ui.icon.Sync
 import androidx.compose.material3.MaterialTheme
 import app.vanshajpahwa.sonora.ui.icon.Add
 import app.vanshajpahwa.sonora.ui.icon.QueueMusic
-import app.vanshajpahwa.sonora.ui.component.DetailCircleButton
 import app.vanshajpahwa.sonora.ui.component.PlaylistCollageArtwork
 import app.vanshajpahwa.sonora.ui.component.artworkControlScrim
 import app.vanshajpahwa.sonora.ui.component.DetailActionRow
@@ -43,10 +41,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -57,7 +52,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -76,15 +70,12 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import app.vanshajpahwa.sonora.ui.component.ElevatedButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import app.vanshajpahwa.sonora.ui.component.IconButton
 import androidx.compose.material3.Text
 import app.vanshajpahwa.sonora.ui.component.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -152,28 +143,21 @@ import app.vanshajpahwa.sonora.ui.component.CenterLoadingBox
 import app.vanshajpahwa.sonora.ui.component.rememberSurfaceDarkColors
 import app.vanshajpahwa.sonora.ui.component.EndOfPage
 import app.vanshajpahwa.sonora.ui.component.GlassPageBody
-import app.vanshajpahwa.sonora.ui.component.LiquidGlassIconButton
 import app.vanshajpahwa.sonora.ui.component.fadeOutBottom
-import app.vanshajpahwa.sonora.ui.component.glassPanelBackground
 import app.vanshajpahwa.sonora.ui.component.rememberGlassTheme
-import androidx.compose.ui.graphics.RectangleShape
 import app.vanshajpahwa.sonora.ui.component.LoadingDialog
 import app.vanshajpahwa.sonora.ui.component.LocalPlaylistBottomSheet
 import app.vanshajpahwa.sonora.ui.component.NowPlayingBottomSheet
-import app.vanshajpahwa.sonora.ui.component.RippleIconButton
 import app.vanshajpahwa.sonora.ui.component.SongFullWidthItems
 import app.vanshajpahwa.sonora.ui.component.SortPlaylistBottomSheet
 import app.vanshajpahwa.sonora.ui.component.SuggestItems
 import app.vanshajpahwa.sonora.ui.component.liquidGlass
 import app.vanshajpahwa.sonora.ui.component.painterPlaylistThumbnail
 import app.vanshajpahwa.sonora.ui.component.thumbnailShape
-import app.vanshajpahwa.sonora.ui.icon.ArrowBackIosNew
 import app.vanshajpahwa.sonora.ui.icon.Download
 import app.vanshajpahwa.sonora.ui.icon.MoreVert
 import app.vanshajpahwa.sonora.ui.icon.Pause
-import app.vanshajpahwa.sonora.ui.icon.PauseCircle
 import app.vanshajpahwa.sonora.ui.icon.PlayArrow
-import app.vanshajpahwa.sonora.ui.icon.PlayCircle
 import app.vanshajpahwa.sonora.ui.icon.Shuffle
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
 import app.vanshajpahwa.sonora.ui.icon.Sort
@@ -185,15 +169,9 @@ import app.vanshajpahwa.sonora.viewModel.LocalPlaylistUIEvent
 import app.vanshajpahwa.sonora.viewModel.LocalPlaylistViewModel
 import app.vanshajpahwa.sonora.viewModel.SharedViewModel
 import app.vanshajpahwa.sonora.viewModel.UIEvent
-import dev.chrisbanes.haze.HazeTint
-import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.rememberHazeState
-import io.github.alexzhirkevich.compottie.Compottie
-import io.github.alexzhirkevich.compottie.LottieCompositionSpec
-import io.github.alexzhirkevich.compottie.rememberLottieComposition
-import io.github.alexzhirkevich.compottie.rememberLottiePainter
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -218,13 +196,8 @@ import app.vanshajpahwa.sonora.resources.n_song
 import app.vanshajpahwa.sonora.resources.cancel
 import app.vanshajpahwa.sonora.resources.created_at
 import app.vanshajpahwa.sonora.resources.download
-import app.vanshajpahwa.sonora.resources.downloaded
 import app.vanshajpahwa.sonora.resources.more
-import app.vanshajpahwa.sonora.resources.navigate_back
-import app.vanshajpahwa.sonora.resources.pause
-import app.vanshajpahwa.sonora.resources.play
 import app.vanshajpahwa.sonora.resources.shuffle
-import app.vanshajpahwa.sonora.resources.downloading
 import app.vanshajpahwa.sonora.resources.reload
 import app.vanshajpahwa.sonora.resources.sort_by
 import app.vanshajpahwa.sonora.resources.suggest
@@ -250,12 +223,6 @@ fun LocalPlaylistScreen(
     viewModel: LocalPlaylistViewModel = koinViewModel(),
     navController: NavController,
 ) {
-    val composition by rememberLottieComposition {
-        LottieCompositionSpec.JsonString(
-            Res.readBytes("files/downloading_animation.json").decodeToString(),
-        )
-    }
-
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     val aiPainter = rememberVectorPainter(SonoraIcons.TipsAndUpdates)
@@ -273,21 +240,15 @@ fun LocalPlaylistScreen(
     )
 
     val lazyState = rememberLazyListState()
-    // The header counts as visible only while the title above its action row is still clear of
-    // where the top bar sits. Waiting for the whole header to leave let the title and buttons slide
-    // under the clock first.
-    val density = LocalDensity.current
-    val topBarPx = WindowInsets.statusBars.getTop(density) + with(density) { 112.dp.toPx() }
-    var actionsTopPx by remember { mutableFloatStateOf(Float.MAX_VALUE) }
-    val firstItemVisible by remember(topBarPx) {
-        derivedStateOf { lazyState.firstVisibleItemIndex == 0 && actionsTopPx > topBarPx }
+    val headerState = remember(lazyState) { DetailHeaderState { lazyState.firstVisibleItemIndex > 0 } }
+    val headerVisible by remember {
+        derivedStateOf { headerState.playReached }
     }
     // The mapped flows are remembered: this page recomposes on every uiState change, and an
     // unremembered flow would be collected afresh each time.
     val downloadState by remember(viewModel) { viewModel.uiState.map { it.downloadState } }.collectAsState(
         initial = DownloadState.STATE_NOT_DOWNLOADED,
     )
-    var shouldHideTopBar by rememberSaveable { mutableStateOf(false) }
     var shouldShowSuggestions by rememberSaveable { mutableStateOf(false) }
     var shouldShowSuggestButton by rememberSaveable { mutableStateOf(false) }
     val glassOn = rememberGlassTheme(sharedViewModel)
@@ -306,6 +267,14 @@ fun LocalPlaylistScreen(
     val playingPlaylistId by remember {
         derivedStateOf {
             queueData?.data?.playlistId
+        }
+    }
+    val showPause = isPlaying && playingPlaylistId == LOCAL_PLAYLIST_ID + uiState.id
+    val onPlayLocal: () -> Unit = {
+        if (showPause) {
+            sharedViewModel.onUIEvent(UIEvent.PlayPause)
+        } else {
+            viewModel.onUIEvent(LocalPlaylistUIEvent.PlayClick)
         }
     }
 
@@ -394,9 +363,6 @@ fun LocalPlaylistScreen(
         shouldShowSuggestButton =
             !uiState.ytPlaylistId.isNullOrEmpty() &&
             uiState.syncState == LocalPlaylistEntity.YouTubeSyncState.Synced
-    }
-    LaunchedEffect(key1 = firstItemVisible) {
-        shouldHideTopBar = !firstItemVisible
     }
     val paletteState = rememberPaletteState()
     val hazeState = rememberHazeState(blurEnabled = true)
@@ -553,20 +519,8 @@ fun LocalPlaylistScreen(
                             .background(Color.Transparent),
                     ) {
                         if (!isMobilePortrait) {
-                            Row(
-                                modifier =
-                                    Modifier
-                                        .wrapContentWidth()
-                                        .padding(16.dp)
-                                        .windowInsetsPadding(WindowInsets.statusBars),
-                            ) {
-                                RippleIconButton(
-                                    imageVector = SonoraIcons.ArrowBackIosNew,
-                                    modifier = Modifier.artworkControlScrim(),
-                                ) {
-                                    navController.navigateUp()
-                                }
-                            }
+                            // Room for the back button the header pins over this.
+                            Spacer(Modifier.windowInsetsPadding(WindowInsets.statusBars).height(56.dp))
                         }
                         Column(
                             horizontalAlignment = Alignment.Start,
@@ -665,29 +619,6 @@ fun LocalPlaylistScreen(
                                                 .windowInsetsPadding(WindowInsets.statusBars),
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
-                                        if (glassOn && !isEmptyPlaylist) {
-                                            LiquidGlassIconButton(
-                                                backdrop = artworkBackdrop,
-                                                imageVector = SonoraIcons.ArrowBackIosNew,
-                                                modifier =
-                                                    Modifier
-                                                        .size(48.dp),
-                                            ) {
-                                                navController.navigateUp()
-                                            }
-                                        } else {
-                                            IconButton(
-                                                onClick = { navController.navigateUp() },
-                                                modifier = Modifier.size(48.dp).artworkControlScrim(),
-                                            ) {
-                                                Icon(
-                                                    imageVector = SonoraIcons.ArrowBackIosNew,
-                                                    contentDescription = stringResource(Res.string.navigate_back),
-                                                    tint = Color.White,
-                                                    modifier = Modifier.size(20.dp),
-                                                )
-                                            }
-                                        }
                                         Spacer(Modifier.weight(1f))
                                         Row(
                                             modifier =
@@ -835,197 +766,42 @@ fun LocalPlaylistScreen(
                                     }
                                     if (isMobilePortrait) {
                                         if (!isEmptyPlaylist) {
-                                        // The album page's action row, so the detail pages share one control.
-                                        val isThisPlaying =
-                                            isPlaying && playingPlaylistId == LOCAL_PLAYLIST_ID + uiState.id
                                         DetailActionRow(
-                                            modifier = Modifier.onGloballyPositioned { actionsTopPx = it.boundsInWindow().top },
-                                            isPlaying = isThisPlaying,
-                                            playLabel = stringResource(if (isThisPlaying) Res.string.pause else Res.string.play),
-                                            onPlayPause = {
-                                                if (isThisPlaying) {
-                                                    sharedViewModel.onUIEvent(UIEvent.PlayPause)
-                                                } else {
-                                                    viewModel.onUIEvent(LocalPlaylistUIEvent.PlayClick)
-                                                }
-                                            },
-                                            leading = {
-                                                DetailCircleButton(
-                                                    icon = SonoraIcons.Shuffle,
-                                                    contentDescription = stringResource(Res.string.shuffle),
-                                                    onClick = { viewModel.onUIEvent(LocalPlaylistUIEvent.ShuffleClick) },
-                                                )
-                                            },
-                                            trailing = {
-                                            Box(
-                                                modifier =
-                                                    Modifier
-                                                        .size(48.dp)
-                                                        .clip(CircleShape)
-                                                        .background(Color.White.copy(alpha = 0.12f)),
-                                                contentAlignment = Alignment.Center,
-                                            ) {
-                                                Crossfade(targetState = downloadState) { state ->
-                                                    when (state) {
-                                                        DownloadState.STATE_DOWNLOADED -> {
-                                                            Box(
-                                                                modifier =
-                                                                    Modifier
-                                                                        .fillMaxSize()
-                                                                        .clickable {
-                                                                            viewModel.makeToast(
-                                                                                runBlocking { getString(Res.string.downloaded) },
-                                                                            )
-                                                                        },
-                                                                contentAlignment = Alignment.Center,
-                                                            ) {
-                                                                Icon(
-                                                                    imageVector = SonoraIcons.Download,
-                                                                    tint = MaterialTheme.colorScheme.primary,
-                                                                    contentDescription = stringResource(Res.string.downloaded),
-                                                                    modifier = Modifier.size(22.dp),
-                                                                )
-                                                            }
-                                                        }
-
-                                                        DownloadState.STATE_DOWNLOADING -> {
-                                                            Box(
-                                                                modifier =
-                                                                    Modifier
-                                                                        .fillMaxSize()
-                                                                        .clickable {
-                                                                            viewModel.makeToast(
-                                                                                runBlocking { getString(Res.string.downloading) },
-                                                                            )
-                                                                        },
-                                                                contentAlignment = Alignment.Center,
-                                                            ) {
-                                                                Image(
-                                                                    painter =
-                                                                        rememberLottiePainter(
-                                                                            composition = composition,
-                                                                            iterations = Compottie.IterateForever,
-                                                                        ),
-                                                                    contentDescription = stringResource(Res.string.downloading),
-                                                                    modifier = Modifier.size(28.dp),
-                                                                )
-                                                            }
-                                                        }
-
-                                                        else -> {
-                                                            Box(
-                                                                modifier =
-                                                                    Modifier
-                                                                        .fillMaxSize()
-                                                                        .clickable {
-                                                                            Logger.w("PlaylistScreen", "downloadState: $downloadState")
-                                                                            viewModel.downloadFullPlaylist()
-                                                                        },
-                                                                contentAlignment = Alignment.Center,
-                                                            ) {
-                                                                Icon(
-                                                                    imageVector = SonoraIcons.Download,
-                                                                    tint = Color.White,
-                                                                    contentDescription = stringResource(Res.string.download),
-                                                                    modifier = Modifier.size(22.dp),
-                                                                )
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                            },
-                                        )
+                                            isPlaying = showPause,
+                                            onPlayPause = onPlayLocal,
+                                            playModifier = headerState.playModifier,
+                                            // The column around this already carries the page margin.
+                                            contentPadding = PaddingValues(vertical = 8.dp),
+                                        ) {
+                                            QuietIconButton(
+                                                icon = SonoraIcons.Shuffle,
+                                                contentDescription = stringResource(Res.string.shuffle),
+                                                onClick = { viewModel.onUIEvent(LocalPlaylistUIEvent.ShuffleClick) },
+                                            )
+                                            DetailDownloadButton(
+                                                downloadState = downloadState,
+                                                onDownload = { viewModel.downloadFullPlaylist() },
+                                                onMessage = { viewModel.makeToast(it) },
+                                            )
+                                        }
                                         }
                                     } else {
-                                        Row(
-                                            modifier =
-                                                Modifier.fillMaxWidth(),
-                                            verticalAlignment = Alignment.CenterVertically,
+                                        DetailActionRow(
+                                            isPlaying = showPause,
+                                            onPlayPause = onPlayLocal,
+                                            playModifier = headerState.playModifier,
+                                            contentPadding = PaddingValues(vertical = 8.dp),
                                         ) {
-                                            Crossfade(isPlaying && playingPlaylistId == LOCAL_PLAYLIST_ID + uiState.id) { isThisPlaying ->
-                                                if (isThisPlaying) {
-                                                    RippleIconButton(
-                                                        imageVector = SonoraIcons.PauseCircle,
-                                                        fillMaxSize = true,
-                                                        tint = seed,
-                                                        modifier = Modifier.size(48.dp),
-                                                    ) {
-                                                        sharedViewModel.onUIEvent(UIEvent.PlayPause)
-                                                    }
-                                                } else {
-                                                    RippleIconButton(
-                                                        imageVector = SonoraIcons.PlayCircle,
-                                                        fillMaxSize = true,
-                                                        tint = seed,
-                                                        modifier = Modifier.size(48.dp),
-                                                    ) {
-                                                        viewModel.onUIEvent(LocalPlaylistUIEvent.PlayClick)
-                                                    }
-                                                }
-                                            }
-                                            Spacer(modifier = Modifier.size(5.dp))
-                                            Crossfade(targetState = downloadState) {
-                                                when (it) {
-                                                    DownloadState.STATE_DOWNLOADED -> {
-                                                        Box(
-                                                            modifier =
-                                                                Modifier
-                                                                    .size(36.dp)
-                                                                    .clip(
-                                                                        CircleShape,
-                                                                    ).clickable {
-                                                                        viewModel.makeToast(runBlocking { getString(Res.string.downloaded) })
-                                                                    },
-                                                        ) {
-                                                            Icon(
-                                                                imageVector = SonoraIcons.Download,
-                                                                tint = MaterialTheme.colorScheme.primary,
-                                                                contentDescription = stringResource(Res.string.downloaded),
-                                                                modifier =
-                                                                    Modifier
-                                                                        .size(36.dp)
-                                                                        .padding(2.dp),
-                                                            )
-                                                        }
-                                                    }
-
-                                                    DownloadState.STATE_DOWNLOADING -> {
-                                                        Box(
-                                                            modifier =
-                                                                Modifier
-                                                                    .size(36.dp)
-                                                                    .clip(
-                                                                        CircleShape,
-                                                                    ).clickable {
-                                                                        viewModel.makeToast(runBlocking { getString(Res.string.downloading) })
-                                                                    },
-                                                        ) {
-                                                            Image(
-                                                                painter =
-                                                                    rememberLottiePainter(
-                                                                        composition = composition,
-                                                                        iterations = Compottie.IterateForever,
-                                                                    ),
-                                                                contentDescription = stringResource(Res.string.downloading),
-                                                                modifier = Modifier.fillMaxSize(),
-                                                            )
-                                                        }
-                                                    }
-
-                                                    else -> {
-                                                        RippleIconButton(
-                                                            fillMaxSize = true,
-                                                            imageVector = SonoraIcons.Download,
-                                                            contentDescription = stringResource(Res.string.download),
-                                                            modifier = Modifier.size(36.dp),
-                                                        ) {
-                                                            Logger.w("PlaylistScreen", "downloadState: $downloadState")
-                                                            viewModel.downloadFullPlaylist()
-                                                        }
-                                                    }
-                                                }
-                                            }
+                                            QuietIconButton(
+                                                icon = SonoraIcons.Shuffle,
+                                                contentDescription = stringResource(Res.string.shuffle),
+                                                onClick = { viewModel.onUIEvent(LocalPlaylistUIEvent.ShuffleClick) },
+                                            )
+                                            DetailDownloadButton(
+                                                downloadState = downloadState,
+                                                onDownload = { viewModel.downloadFullPlaylist() },
+                                                onMessage = { viewModel.makeToast(it) },
+                                            )
                                             Spacer(Modifier.weight(1f))
                                             Spacer(Modifier.size(5.dp))
                                             AnimatedVisibility(visible = shouldShowSuggestButton) {
@@ -1078,23 +854,11 @@ fun LocalPlaylistScreen(
                                                             },
                                                 )
                                             }
-                                            RippleIconButton(
-                                                modifier =
-                                                    Modifier.size(36.dp),
-                                                imageVector = SonoraIcons.Shuffle,
-                                                fillMaxSize = true,
-                                            ) {
-                                                viewModel.onUIEvent(LocalPlaylistUIEvent.ShuffleClick)
-                                            }
-                                            Spacer(Modifier.size(5.dp))
-                                            RippleIconButton(
-                                                modifier =
-                                                    Modifier.size(36.dp),
-                                                imageVector = SonoraIcons.MoreVert,
-                                                fillMaxSize = true,
-                                            ) {
-                                                onPlaylistMoreClick()
-                                            }
+                                            QuietIconButton(
+                                                icon = SonoraIcons.MoreVert,
+                                                contentDescription = stringResource(Res.string.more),
+                                                onClick = { onPlaylistMoreClick() },
+                                            )
                                         }
                                     }
                                     if (!isMobilePortrait) Text(
@@ -1201,65 +965,14 @@ fun LocalPlaylistScreen(
                                         }
                                     } else Column {
                                         Row(horizontalArrangement = Arrangement.SpaceBetween) {
-                                            if (isMobilePortrait) {
-                                                // Match the Apple Music action buttons: flat white@12% pill, white content.
-                                                Row(
-                                                    modifier =
-                                                        Modifier
-                                                            .clip(CircleShape)
-                                                            .background(Color.White.copy(alpha = 0.12f))
-                                                            .clickable {
-                                                                sortBottomSheetShow = true
-                                                            }.padding(vertical = 8.dp, horizontal = 14.dp),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                ) {
-                                                    Icon(
-                                                        imageVector = SonoraIcons.Sort,
-                                                        contentDescription = null,
-                                                        tint = Color.White,
-                                                        modifier = Modifier.size(20.dp),
-                                                    )
-                                                    Spacer(modifier = Modifier.size(6.dp))
-                                                    Text(
-                                                        text =
-                                                            stringResource(Res.string.sort_by) + ": " +
-                                                                stringResource(
-                                                                    uiState.filterState.displayNameRes(),
-                                                                ),
-                                                        style = typo().bodySmall,
-                                                        color = Color.White,
-                                                    )
-                                                }
-                                            } else {
-                                                ElevatedButton(
-                                                    contentPadding = PaddingValues(vertical = 4.dp, horizontal = 8.dp),
-                                                    modifier =
-                                                        Modifier
-                                                            .defaultMinSize(minWidth = 1.dp, minHeight = 1.dp),
-                                                    onClick = {
-                                                        sortBottomSheetShow = true
-                                                    },
-                                                ) {
-                                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                                        Icon(
-                                                            imageVector = SonoraIcons.Sort,
-                                                            contentDescription = null,
-                                                            tint = Color.White,
-                                                            modifier = Modifier.size(24.dp),
-                                                        )
-                                                        Spacer(modifier = Modifier.size(4.dp))
-                                                        Text(
-                                                            text =
-                                                                stringResource(Res.string.sort_by) + ": " +
-                                                                    stringResource(
-                                                                        uiState.filterState.displayNameRes(),
-                                                                    ),
-                                                            style = typo().bodySmall,
-                                                            color = Color.Gray,
-                                                        )
-                                                    }
-                                                }
-                                            }
+                                            QuietButton(
+                                                text =
+                                                    stringResource(Res.string.sort_by) + ": " +
+                                                        stringResource(uiState.filterState.displayNameRes()),
+                                                icon = SonoraIcons.Sort,
+                                                size = SonoraButtonSize.Card,
+                                                onClick = { sortBottomSheetShow = true },
+                                            )
                                             Spacer(Modifier.weight(1f))
                                             AnimatedVisibility(
                                                 visible =
@@ -1498,63 +1211,18 @@ fun LocalPlaylistScreen(
             },
         )
     }
-    AnimatedVisibility(
-        visible = shouldHideTopBar,
-        enter = fadeIn() + slideInVertically(),
-        exit = fadeOut() + slideOutVertically(),
-    ) {
-        TopAppBar(
-            windowInsets =
-                TopAppBarDefaults.windowInsets.exclude(
-                    TopAppBarDefaults.windowInsets.only(WindowInsetsSides.Start),
-                ),
-            title = {
-                Text(
-                    text = uiState.title,
-                    style = typo().titleMedium,
-                    maxLines = 1,
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .wrapContentHeight(align = Alignment.CenterVertically)
-                            .titleMarquee(
-                                iterations = Int.MAX_VALUE,
-                                animationMode = MarqueeAnimationMode.Immediately,
-                            ).focusable(),
-                )
-            },
-            navigationIcon = {
-                Box(Modifier.padding(horizontal = 5.dp)) {
-                    RippleIconButton(
-                        SonoraIcons.ArrowBackIosNew,
-                        Modifier
-                            .size(32.dp)
-                            .artworkControlScrim(),
-                        true,
-                    ) {
-                        navController.navigateUp()
-                    }
-                }
-            },
-            colors =
-                TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent,
-                ),
-            modifier =
-                if (glassOn) {
-                    Modifier.glassPanelBackground(pageBackdrop, RectangleShape, Color.Black)
-                } else if (isMobilePortrait) {
-                    Modifier.hazeEffect(hazeState) {
-                        blurEnabled = true
-                        blurRadius = 24.dp
-                        backgroundColor = mutedPaletteBg
-                        tints = listOf(HazeTint(mutedPaletteBg.copy(alpha = 0.55f)))
-                    }
-                } else {
-                    Modifier.angledGradientBackground(uiState.colors, 90f)
-                },
-        )
-    }
+    DetailHeader(
+        title = uiState.title,
+        state = headerState,
+        visible = { headerVisible },
+        isPlaying = showPause,
+        onPlay = onPlayLocal,
+        onBack = { navController.navigateUp() },
+        color = if (isMobilePortrait) mutedPaletteBg else uiState.colors.firstOrNull() ?: Color.Black,
+        pictureUrl = currentThumbnail,
+        backdrop = pageBackdrop.takeIf { glassOn },
+        playEnabled = !isEmptyPlaylist,
+    )
 }
 /** Songs offered to start a playlist with, each with its own add button. */
 @Composable
@@ -1753,8 +1421,6 @@ private fun PlaylistSongsHeader(
                         FilterState.CustomOrder,
                     ).map { it to stringResource(it.displayNameRes()) },
                 onSelect = onSortChange,
-                contentColor = Color.White,
-                containerColor = Color.White.copy(alpha = 0.12f),
             )
         }
     }

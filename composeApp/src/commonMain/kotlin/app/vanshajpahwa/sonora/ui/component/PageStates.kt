@@ -1,24 +1,18 @@
 package app.vanshajpahwa.sonora.ui.component
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Icon
-import app.vanshajpahwa.sonora.ui.component.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,14 +22,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.vanshajpahwa.sonora.resources.Res
-import app.vanshajpahwa.sonora.resources.navigate_back
 import app.vanshajpahwa.sonora.resources.downloaded
 import app.vanshajpahwa.sonora.resources.state_error_body
 import app.vanshajpahwa.sonora.resources.state_error_retry
@@ -44,7 +36,6 @@ import app.vanshajpahwa.sonora.resources.state_no_results_body
 import app.vanshajpahwa.sonora.resources.state_no_results_title
 import app.vanshajpahwa.sonora.resources.state_offline_body
 import app.vanshajpahwa.sonora.resources.state_offline_title
-import app.vanshajpahwa.sonora.ui.icon.ArrowBackIosNew
 import app.vanshajpahwa.sonora.ui.icon.CloudOff
 import app.vanshajpahwa.sonora.ui.icon.Search
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
@@ -68,12 +59,15 @@ fun rememberIsOffline(remoteFeedHealth: RemoteFeedHealth = koinInject()): Boolea
  *
  * [glass] is true on a page with the artwork glow behind it, where a card takes the page card
  * veil instead of a surface colour.
+ *
+ * @param quiet draws the button as a Quiet one, for a page that shows another Main action.
  */
 @Composable
 fun OfflineCard(
     onOpenDownloaded: () -> Unit,
     modifier: Modifier = Modifier,
     glass: Boolean = false,
+    quiet: Boolean = false,
 ) {
     Row(
         modifier =
@@ -113,19 +107,25 @@ fun OfflineCard(
             )
         }
         Spacer(Modifier.width(10.dp))
-        FilledCapsuleButton(label = stringResource(Res.string.downloaded), onClick = onOpenDownloaded)
+        val label = stringResource(Res.string.downloaded)
+        if (quiet) {
+            QuietButton(text = label, onClick = onOpenDownloaded, size = SonoraButtonSize.Card)
+        } else {
+            MainButton(text = label, onClick = onOpenDownloaded, size = SonoraButtonSize.Card)
+        }
     }
 }
 
 /**
  * What a page shows in place of content that failed to load. The wording is fixed: whatever the
  * server or the exception said belongs in the log, not on screen. [onRetry] runs the page's own
- * reload.
+ * reload. [quiet] draws the button as a Quiet one, for a page that shows another Main action.
  */
 @Composable
 fun ErrorState(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    quiet: Boolean = false,
 ) {
     Column(
         modifier = modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 24.dp),
@@ -145,7 +145,12 @@ fun ErrorState(
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(16.dp))
-        FilledCapsuleButton(label = stringResource(Res.string.state_error_retry), onClick = onRetry)
+        val label = stringResource(Res.string.state_error_retry)
+        if (quiet) {
+            QuietButton(text = label, onClick = onRetry)
+        } else {
+            MainButton(text = label, onClick = onRetry)
+        }
     }
 }
 
@@ -203,15 +208,12 @@ fun EmptyListState(
         )
         if (actionLabel != null && onAction != null) {
             Spacer(Modifier.height(16.dp))
-            FindCapsuleButton(label = actionLabel, glass = glass, onClick = onAction, icon = actionIcon)
+            MainButton(text = actionLabel, onClick = onAction, icon = actionIcon)
         }
     }
 }
 
-/**
- * The button that sends the user to Search to find something for a list. Outlined, or a soft
- * fill with [glass], where nothing on the page carries an outline.
- */
+/** The button under a list that sends the user to Search to find more for it. */
 @Composable
 fun FindCapsuleButton(
     label: String,
@@ -220,54 +222,7 @@ fun FindCapsuleButton(
     modifier: Modifier = Modifier,
     icon: ImageVector = SonoraIcons.Search,
 ) {
-    Row(
-        modifier =
-            modifier
-                .clip(SonoraShapes.Capsule)
-                .then(
-                    if (glass) {
-                        Modifier.background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
-                    } else {
-                        Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, SonoraShapes.Capsule)
-                    },
-                ).clickable(role = Role.Button, onClick = onClick)
-                .padding(horizontal = 20.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.size(18.dp),
-        )
-        Spacer(Modifier.width(8.dp))
-        Text(
-            text = label,
-            style = typo().labelLarge,
-            color = MaterialTheme.colorScheme.onBackground,
-            maxLines = 1,
-        )
-    }
-}
-
-// typo() styles carry the on-background text colour, so a label on the accent fill states its own.
-@Composable
-private fun FilledCapsuleButton(
-    label: String,
-    onClick: () -> Unit,
-) {
-    Text(
-        text = label,
-        style = typo().bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-        color = MaterialTheme.colorScheme.onPrimary,
-        maxLines = 1,
-        modifier =
-            Modifier
-                .clip(SonoraShapes.Capsule)
-                .background(MaterialTheme.colorScheme.primary)
-                .clickable(role = Role.Button, onClick = onClick)
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-    )
+    QuietButton(text = label, onClick = onClick, modifier = modifier, icon = icon)
 }
 
 /**
@@ -285,22 +240,6 @@ fun DetailPageStateBox(
     Box(modifier = modifier.fillMaxSize().then(if (glass) Modifier else Modifier.background(Color.Black))) {
         if (glass) ArtworkGlowBackground(ArtworkGlow.color, Modifier.matchParentSize())
         content()
-        IconButton(
-            onClick = onBack,
-            modifier =
-                Modifier
-                    .align(Alignment.TopStart)
-                    .padding(12.dp)
-                    .windowInsetsPadding(WindowInsets.statusBars)
-                    .size(48.dp)
-                    .artworkControlScrim(),
-        ) {
-            Icon(
-                imageVector = SonoraIcons.ArrowBackIosNew,
-                contentDescription = stringResource(Res.string.navigate_back),
-                tint = Color.White,
-                modifier = Modifier.size(20.dp),
-            )
-        }
+        DetailBackButton(onBack = onBack, modifier = Modifier.align(Alignment.TopStart))
     }
 }

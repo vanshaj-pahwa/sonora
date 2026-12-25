@@ -9,6 +9,7 @@ import androidx.compose.animation.AnimatedContent
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -46,6 +47,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import app.vanshajpahwa.sonora.ui.component.pinnedBarBackground
 import app.vanshajpahwa.sonora.ui.component.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SearchBar
@@ -122,11 +124,9 @@ import app.vanshajpahwa.sonora.ui.component.OfflineCard
 import app.vanshajpahwa.sonora.ui.component.rememberIsOffline
 import app.vanshajpahwa.sonora.ui.component.GlassPageBody
 import app.vanshajpahwa.sonora.ui.component.glassPageCardFill
-import app.vanshajpahwa.sonora.ui.component.glassPanelBackground
 import app.vanshajpahwa.sonora.ui.component.glassSearchFieldBackground
 import app.vanshajpahwa.sonora.ui.component.rememberGlassTheme
 import app.vanshajpahwa.sonora.expect.ui.rememberBackdrop
-import androidx.compose.ui.graphics.RectangleShape
 import app.vanshajpahwa.sonora.ui.component.NowPlayingBottomSheet
 import app.vanshajpahwa.sonora.ui.component.PlaylistFullWidthItems
 import app.vanshajpahwa.sonora.ui.component.ShimmerSearchItem
@@ -167,10 +167,8 @@ import app.vanshajpahwa.sonora.viewModel.UIEvent
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import app.vanshajpahwa.sonora.viewModel.toStringRes
-import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
-import dev.chrisbanes.haze.materials.HazeMaterials
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.painterResource
@@ -1397,7 +1395,7 @@ fun SearchScreen(
         AnimatedContent(
             targetState = isContentAtTop,
             transitionSpec = {
-                fadeIn(tween(300)).togetherWith(fadeOut(tween(300)))
+                fadeIn(tween(300)).togetherWith(fadeOut(tween(300))) using SizeTransform(clip = false)
             },
             label = "search_bar_scrim",
         ) { atTop ->
@@ -1409,11 +1407,9 @@ fun SearchScreen(
                             if (atTop) {
                                 Modifier.background(Color.Transparent)
                             } else if (useGlass) {
-                                Modifier.glassPanelBackground(pageBackdrop, RectangleShape, MaterialTheme.colorScheme.background)
+                                Modifier.pinnedBarBackground(pageBackdrop)
                             } else {
-                                Modifier.hazeEffect(hazeState, style = HazeMaterials.ultraThin()) {
-                                    blurEnabled = true
-                                }
+                                Modifier.pinnedBarBackground(null, hazeState)
                             },
                         ).padding(vertical = 10.dp),
             ) {

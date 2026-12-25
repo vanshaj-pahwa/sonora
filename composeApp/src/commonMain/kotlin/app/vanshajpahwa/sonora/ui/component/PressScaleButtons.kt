@@ -18,11 +18,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.material3.Button as MaterialButton
-import androidx.compose.material3.ElevatedButton as MaterialElevatedButton
 import androidx.compose.material3.FilledTonalIconButton as MaterialFilledTonalIconButton
 import androidx.compose.material3.FloatingActionButton as MaterialFloatingActionButton
 import androidx.compose.material3.IconButton as MaterialIconButton
-import androidx.compose.material3.OutlinedButton as MaterialOutlinedButton
 import androidx.compose.material3.TextButton as MaterialTextButton
 
 // The Material 3 buttons, with the press shrink of [pressScale] added.
@@ -95,62 +93,6 @@ fun TextButton(
 ) {
     val source = interactionSource ?: remember { MutableInteractionSource() }
     MaterialTextButton(
-        onClick = onClick,
-        modifier = Modifier.pressScale(source).then(modifier),
-        enabled = enabled,
-        shape = shape,
-        colors = colors,
-        elevation = elevation,
-        border = border,
-        contentPadding = contentPadding,
-        interactionSource = source,
-        content = content,
-    )
-}
-
-@Composable
-fun OutlinedButton(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    shape: Shape = ButtonDefaults.outlinedShape,
-    colors: ButtonColors = ButtonDefaults.outlinedButtonColors(),
-    elevation: ButtonElevation? = null,
-    border: BorderStroke? = ButtonDefaults.outlinedButtonBorder(enabled),
-    contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
-    interactionSource: MutableInteractionSource? = null,
-    content: @Composable RowScope.() -> Unit,
-) {
-    val source = interactionSource ?: remember { MutableInteractionSource() }
-    MaterialOutlinedButton(
-        onClick = onClick,
-        modifier = Modifier.pressScale(source).then(modifier),
-        enabled = enabled,
-        shape = shape,
-        colors = colors,
-        elevation = elevation,
-        border = border,
-        contentPadding = contentPadding,
-        interactionSource = source,
-        content = content,
-    )
-}
-
-@Composable
-fun ElevatedButton(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    shape: Shape = ButtonDefaults.elevatedShape,
-    colors: ButtonColors = ButtonDefaults.elevatedButtonColors(),
-    elevation: ButtonElevation? = ButtonDefaults.elevatedButtonElevation(),
-    border: BorderStroke? = null,
-    contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
-    interactionSource: MutableInteractionSource? = null,
-    content: @Composable RowScope.() -> Unit,
-) {
-    val source = interactionSource ?: remember { MutableInteractionSource() }
-    MaterialElevatedButton(
         onClick = onClick,
         modifier = Modifier.pressScale(source).then(modifier),
         enabled = enabled,
