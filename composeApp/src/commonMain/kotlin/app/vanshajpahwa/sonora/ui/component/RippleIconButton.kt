@@ -43,18 +43,19 @@ import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
 import app.vanshajpahwa.sonora.ui.theme.LocalReduceMotion
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 
 @Composable
 fun RippleIconButton(
     imageVector: ImageVector,
     modifier: Modifier = Modifier,
     fillMaxSize: Boolean = false,
-    tint: Color = Color.White,
+    tint: Color = SonoraColors.OnArtwork,
     contentDescription: String? = iconLabel(imageVector),
     iconSize: Dp = 24.dp,
     onClick: () -> Unit,
 ) {
-    IconButton(
+    PlainIconButton(
         onClick = onClick,
         modifier = modifier,
     ) {
@@ -99,11 +100,11 @@ private fun iconLabel(imageVector: ImageVector): String? = iconLabels[imageVecto
 fun PlayPauseButton(
     isPlaying: Boolean,
     modifier: Modifier = Modifier,
-    tint: Color = Color.White,
+    tint: Color = SonoraColors.OnArtwork,
     iconSize: Dp = 24.dp,
     onClick: () -> Unit,
 ) {
-    IconButton(
+    PlainIconButton(
         onClick = onClick,
         modifier = modifier,
     ) {

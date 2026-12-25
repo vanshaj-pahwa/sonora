@@ -43,6 +43,7 @@ import org.koin.compose.koinInject
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.queue
 import app.vanshajpahwa.sonora.resources.up_next
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 
 /**
  * Persistent "up next" strip for the player.
@@ -69,7 +70,7 @@ import app.vanshajpahwa.sonora.resources.up_next
 @Composable
 fun UpNextPeekBar(
     modifier: Modifier = Modifier,
-    contentColor: Color = Color.White,
+    contentColor: Color = SonoraColors.OnArtwork,
     backdrop: PlatformBackdrop? = null,
     musicServiceHandler: MediaPlayerHandler = koinInject(),
     onOpenQueue: () -> Unit,
@@ -110,7 +111,7 @@ fun UpNextPeekBar(
         if (backdrop != null) {
             Modifier.liquidGlass(backdrop, shape, interactive = false)
         } else {
-            Modifier.clip(shape).background(Color.White.copy(alpha = 0.07f))
+            Modifier.clip(shape).background(SonoraColors.OnArtwork.copy(alpha = 0.07f))
         }
 
     Row(
@@ -179,7 +180,7 @@ fun UpNextPeekBar(
                     Modifier
                         .size(40.dp)
                         .clip(SonoraShapes.Container)
-                        .background(Color.White.copy(alpha = 0.08f)),
+                        .background(SonoraColors.OnArtwork.copy(alpha = 0.08f)),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(

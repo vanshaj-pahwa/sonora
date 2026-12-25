@@ -50,6 +50,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.map
 import org.koin.compose.koinInject
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 
 // The setting as the last screen read it. A screen opened later starts from this instead of from
 // off, so its glow is there on the first frame and does not pop in once the store answers.
@@ -124,7 +125,7 @@ fun GlassPageBody(
  */
 @Composable
 fun glassPageCardFill(pressed: Boolean = false): Color {
-    val veil = if (LocalIsDarkTheme.current) Color.White else MaterialTheme.colorScheme.onSurface
+    val veil = if (LocalIsDarkTheme.current) SonoraColors.GlassLight else MaterialTheme.colorScheme.onSurface
     return veil.copy(alpha = if (pressed) 0.14f else 0.08f)
 }
 
@@ -189,8 +190,8 @@ fun Modifier.fadeOutBottom(startFraction: Float): Modifier =
             drawRect(
                 brush =
                     smoothScrimBrush(
-                        from = Color.Black,
-                        to = Color.Black.copy(alpha = 0f),
+                        from = SonoraColors.GlassShade,
+                        to = SonoraColors.GlassShade.copy(alpha = 0f),
                         startFraction = startFraction,
                     ),
                 blendMode = BlendMode.DstIn,
@@ -222,7 +223,7 @@ private val EdgeFadeStops = List(EDGE_FADE_STEPS + 1) { it / EDGE_FADE_STEPS.toF
 
 // Eased, because a linear ramp shows where it starts.
 private val EdgeFadeColors =
-    EdgeFadeStops.map { t -> Color.Black.copy(alpha = 1f - t * t * (3f - 2f * t)) }
+    EdgeFadeStops.map { t -> SonoraColors.GlassShade.copy(alpha = 1f - t * t * (3f - 2f * t)) }
 
 /**
  * Fades the content out to nothing over its last [height], so a surface pinned over a list ends

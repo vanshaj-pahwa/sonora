@@ -41,10 +41,6 @@ import app.vanshajpahwa.sonora.R
 import app.vanshajpahwa.sonora.ui.theme.seed
 import app.vanshajpahwa.sonora.viewModel.UIEvent
 
-private val TEXT_SECONDARY = Color(0xB3FFFFFF)
-private val DIVIDER = Color(0x1FFFFFFF)
-private val PLAY_GLYPH = Color(0xFF0F1216)
-
 /** Where playback stood at one moment. [readAt] is on the SystemClock.elapsedRealtime clock. */
 internal class Playhead(
     val positionMs: Long,
@@ -79,8 +75,8 @@ internal class WidgetContent(
     // Mixed towards the surface instead of given an alpha. RemoteViews tints an image with a
     // colour filter that keeps the image's own alpha, so a translucent white on these white
     // glyphs would draw as plain white and an idle control would look the same as an active one.
-    val iconIdle: Color = lerp(surface, Color.White, 0.6f)
-    val iconDisabled: Color = lerp(surface, Color.White, 0.3f)
+    val iconIdle: Color = lerp(surface, WidgetLook.Text, 0.6f)
+    val iconDisabled: Color = lerp(surface, WidgetLook.Text, 0.3f)
 }
 
 /** 4x1: a capsule with a round cover, the titles, play and next. */
@@ -261,14 +257,14 @@ internal fun PanelLayout(
             if (rows > 0) {
                 Spacer(GlanceModifier.defaultWeight())
                 Column(modifier = GlanceModifier.fillMaxWidth()) {
-                    Spacer(GlanceModifier.fillMaxWidth().height(1.dp).background(ColorProvider(DIVIDER)))
+                    Spacer(GlanceModifier.fillMaxWidth().height(1.dp).background(ColorProvider(WidgetLook.Divider)))
                     Spacer(GlanceModifier.height(10.dp))
                     Text(
                         text = LocalContext.current.getString(R.string.widget_up_next),
                         style =
                             TextStyle(
-                                color = ColorProvider(TEXT_SECONDARY),
-                                fontSize = 12.sp,
+                                color = ColorProvider(WidgetLook.TextSecondary),
+                                fontSize = WidgetLook.SmallText,
                                 fontWeight = FontWeight.Bold,
                             ),
                         maxLines = 1,
@@ -348,10 +344,10 @@ private fun Titles(
     showSource: Boolean = false,
 ) {
     Column(modifier = modifier) {
-        Line(content.title, titleSize, Color.White, bold = true)
-        Line(content.artist, artistSize, TEXT_SECONDARY)
+        Line(content.title, titleSize, WidgetLook.Text, bold = true)
+        Line(content.artist, artistSize, WidgetLook.TextSecondary)
         if (showSource && content.source != null) {
-            Line(content.source, 12.sp, TEXT_SECONDARY)
+            Line(content.source, 12.sp, WidgetLook.TextSecondary)
         }
     }
 }
@@ -380,7 +376,7 @@ private fun Line(
 private fun TimeText(text: String) {
     Text(
         text = text,
-        style = TextStyle(color = ColorProvider(TEXT_SECONDARY), fontSize = 12.sp),
+        style = TextStyle(color = ColorProvider(WidgetLook.TextSecondary), fontSize = WidgetLook.SmallText),
         maxLines = 1,
     )
 }
@@ -433,8 +429,8 @@ private fun UpNextRow(
         )
         Spacer(GlanceModifier.width(10.dp))
         Column(modifier = GlanceModifier.defaultWeight()) {
-            Line(item.title, 13.sp, Color.White)
-            Line(item.artist, 12.sp, TEXT_SECONDARY)
+            Line(item.title, 13.sp, WidgetLook.Text)
+            Line(item.artist, 12.sp, WidgetLook.TextSecondary)
         }
     }
 }
@@ -512,7 +508,7 @@ private fun PlayButton(
                 ),
             contentDescription =
                 LocalContext.current.getString(if (isPlaying) R.string.widget_pause else R.string.widget_play),
-            colorFilter = ColorFilter.tint(ColorProvider(PLAY_GLYPH)),
+            colorFilter = ColorFilter.tint(ColorProvider(WidgetLook.PlayGlyph)),
             modifier = GlanceModifier.size(size * 0.5f),
         )
     }
@@ -528,7 +524,7 @@ private fun PreviousButton(
     WidgetIconButton(
         icon = R.drawable.ic_ph_skip_back,
         description = LocalContext.current.getString(R.string.widget_previous),
-        tint = if (available) Color.White else content.iconDisabled,
+        tint = if (available) WidgetLook.Text else content.iconDisabled,
         size = size,
     ) {
         if (available) onEvent(UIEvent.Previous)
@@ -545,7 +541,7 @@ private fun NextButton(
     WidgetIconButton(
         icon = R.drawable.ic_ph_skip_forward,
         description = LocalContext.current.getString(R.string.widget_next),
-        tint = if (available) Color.White else content.iconDisabled,
+        tint = if (available) WidgetLook.Text else content.iconDisabled,
         size = size,
     ) {
         if (available) onEvent(UIEvent.Next)
@@ -581,7 +577,7 @@ private fun LikeButton(
     WidgetIconButton(
         icon = if (liked) R.drawable.ic_ph_heart_fill else R.drawable.ic_ph_heart,
         description = LocalContext.current.getString(if (liked) R.string.widget_liked else R.string.widget_like),
-        tint = if (liked) seed else Color.White,
+        tint = if (liked) seed else WidgetLook.Text,
         size = size,
     ) {
         onEvent(UIEvent.ToggleLike)

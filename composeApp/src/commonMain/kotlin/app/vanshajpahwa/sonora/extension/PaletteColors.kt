@@ -6,12 +6,13 @@ import androidx.compose.ui.graphics.Color
 import com.kmpalette.palette.graphics.Palette
 import kotlin.math.abs
 import kotlin.math.min
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 
 // Colour derived from artwork: palette picking, scrims and conversions.
 // Split out of the former UIExt.kt, which had grown into an unrelated grab bag.
 
 fun Palette?.getColorFromPalette(): Color {
-    val p = this ?: return Color.Black
+    val p = this ?: return SonoraColors.Shade
     val defaultColor = 0x000000
     var startColor = p.getDarkVibrantColor(defaultColor)
     if (startColor == defaultColor) {
@@ -48,18 +49,18 @@ fun Palette?.getColorFromPalette(): Color {
  * artwork.
  */
 fun Palette?.toImmersiveBackground(): Color {
-    val p = this ?: return Color.Black
+    val p = this ?: return SonoraColors.Shade
     val rgb =
         p.getDominantColor(0).takeIf { it != 0 }
             ?: p.getMutedColor(0).takeIf { it != 0 }
             ?: p.getVibrantColor(0).takeIf { it != 0 }
-            ?: return Color.Black
+            ?: return SonoraColors.Shade
     val base = Color(rgb)
     // Perceived luminance (0 dark.. 1 light) of the source swatch.
     val luminance = 0.299f * base.red + 0.587f * base.green + 0.114f * base.blue
     // Darken more for lighter artwork so the page stays dark enough for white text.
     val darkenFactor = 0.35f + 0.45f * luminance
-    return androidx.compose.ui.graphics.lerp(base, Color.Black, darkenFactor)
+    return androidx.compose.ui.graphics.lerp(base, SonoraColors.Shade, darkenFactor)
 }
 
 /**

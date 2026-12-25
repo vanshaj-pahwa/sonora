@@ -44,6 +44,7 @@ import app.vanshajpahwa.sonora.resources.skip_previous
 import app.vanshajpahwa.sonora.ui.theme.seed
 import org.jetbrains.compose.resources.stringResource
 import app.vanshajpahwa.sonora.viewModel.UIEvent
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 
 /**
  * The transport row: shuffle, previous, play or pause, next, repeat.
@@ -56,7 +57,7 @@ import app.vanshajpahwa.sonora.viewModel.UIEvent
 fun PlayerControlLayout(
     controllerState: ControlState,
     isSmallSize: Boolean = false,
-    contentColor: Color = Color.White,
+    contentColor: Color = SonoraColors.OnArtwork,
     backdrop: PlatformBackdrop? = null,
     onUIEvent: (UIEvent) -> Unit,
 ) {

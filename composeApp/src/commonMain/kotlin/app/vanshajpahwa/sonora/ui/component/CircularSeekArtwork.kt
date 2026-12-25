@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 
 /**
  * The Now Playing artwork, in whichever shape the user picked.
@@ -47,7 +48,7 @@ fun PlayerArtworkFrame(
     useRing: Boolean,
     progress: Float,
     modifier: Modifier = Modifier,
-    activeColor: Color = Color.White,
+    activeColor: Color = SonoraColors.OnArtwork,
     isVideo: Boolean = false,
     /** Spin the disc. Ignored for the square shape, which has no record to turn. */
     spinning: Boolean = false,
@@ -103,8 +104,8 @@ private const val START_DEGREES = 90f + GAP_DEGREES / 2f
 fun CircularSeekArtwork(
     progress: Float,
     modifier: Modifier = Modifier,
-    activeColor: Color = Color.White,
-    trackColor: Color = Color.White.copy(alpha = 0.22f),
+    activeColor: Color = SonoraColors.OnArtwork,
+    trackColor: Color = SonoraColors.OnArtwork.copy(alpha = 0.22f),
     ringWidth: Dp = 3.dp,
     ringInset: Dp = ARTWORK_SQUARE_INSET,
     /** Spin the artwork like a record. Only honoured while something is actually playing. */

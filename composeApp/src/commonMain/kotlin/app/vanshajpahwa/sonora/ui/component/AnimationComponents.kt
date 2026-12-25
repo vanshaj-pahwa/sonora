@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 
 /**
  * A [Surface] with an infinite border animation.
@@ -46,7 +47,7 @@ import kotlinx.coroutines.delay
 @Composable
 fun InfiniteBorderAnimationView(
     isAnimated: Boolean = false,
-    brush: Brush = Brush.sweepGradient(listOf(Color.Gray, Color.White)),
+    brush: Brush = Brush.sweepGradient(listOf(SonoraColors.OnArtworkFaint, SonoraColors.OnArtwork)),
     backgroundColor: Color = MaterialTheme.colorScheme.background,
     contentPadding: Dp = 0.dp,
     borderWidth: Dp = 1.dp,
@@ -95,7 +96,7 @@ fun InfiniteBorderAnimationView(
             modifier =
                 Modifier
                     .background(
-                        color = if (isAnimated) Color.Black else backgroundColor,
+                        color = if (isAnimated) SonoraColors.Shade else backgroundColor,
                     ).padding(
                         contentPadding,
                     ),
@@ -109,7 +110,7 @@ fun InfiniteBorderAnimationView(
 @Composable
 fun LimitedBorderAnimationView(
     isAnimated: Boolean = false,
-    brush: Brush = Brush.sweepGradient(listOf(Color.Gray, Color.White)),
+    brush: Brush = Brush.sweepGradient(listOf(SonoraColors.OnArtworkFaint, SonoraColors.OnArtwork)),
     backgroundColor: Color = MaterialTheme.colorScheme.background,
     contentPadding: Dp = 0.dp,
     borderWidth: Dp = 1.dp,

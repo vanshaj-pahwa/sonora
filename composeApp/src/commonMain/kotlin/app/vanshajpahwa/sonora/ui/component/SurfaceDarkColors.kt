@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import app.vanshajpahwa.sonora.ui.theme.LocalForceDarkText
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 
 /**
  * Color set for overlay surfaces (bottom sheets & dialogs) that must **inherit force-dark** from the
@@ -32,11 +33,11 @@ fun rememberSurfaceDarkColors(): SurfaceDarkColors {
     val cs = MaterialTheme.colorScheme
     return if (LocalForceDarkText.current) {
         SurfaceDarkColors(
-            container = Color(0xFF242424),
-            handle = Color(0xFF474545),
-            content = Color.White,
-            subtitle = Color(0xFFB0B0A0),
-            disabled = Color.Gray,
+            container = SonoraColors.DarkSheet,
+            handle = SonoraColors.DarkSheetHandle,
+            content = SonoraColors.OnArtwork,
+            subtitle = SonoraColors.DarkSheetSubtitle,
+            disabled = SonoraColors.OnArtworkFaint,
         )
     } else {
         SurfaceDarkColors(

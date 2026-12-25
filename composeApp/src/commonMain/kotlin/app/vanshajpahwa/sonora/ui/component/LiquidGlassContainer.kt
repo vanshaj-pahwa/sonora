@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import app.vanshajpahwa.sonora.expect.ui.PlatformBackdrop
 import app.vanshajpahwa.sonora.ui.theme.LocalIsDarkTheme
 import org.jetbrains.compose.resources.DrawableResource
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 
 /**
  * Applies the Sonora liquid-glass effect to any element.
@@ -124,7 +125,7 @@ fun LiquidGlassIconButton(
     imageVector: ImageVector,
     modifier: Modifier = Modifier.size(48.dp),
     shape: Shape = CircleShape,
-    tint: Color = Color.White,
+    tint: Color = SonoraColors.OnArtwork,
     interactive: Boolean = true,
     // Null keeps the label RippleIconButton knows for a stock icon.
     contentDescription: String? = null,

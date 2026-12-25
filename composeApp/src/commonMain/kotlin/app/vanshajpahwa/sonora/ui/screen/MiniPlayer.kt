@@ -53,17 +53,11 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import app.vanshajpahwa.sonora.ui.component.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProgressIndicatorDefaults
-import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
@@ -84,7 +78,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
@@ -121,6 +114,9 @@ import app.vanshajpahwa.sonora.ui.component.ArtworkGlow
 import app.vanshajpahwa.sonora.ui.component.ArtworkColors
 import app.vanshajpahwa.sonora.ui.component.HeartCheckBox
 import app.vanshajpahwa.sonora.ui.component.PlayPauseButton
+import app.vanshajpahwa.sonora.ui.component.PlainIconButton
+import app.vanshajpahwa.sonora.ui.component.SonoraProgressBar
+import app.vanshajpahwa.sonora.ui.component.SonoraSlider
 import app.vanshajpahwa.sonora.ui.component.miniPlayerArtworkSource
 import app.vanshajpahwa.sonora.ui.component.PlayerControlLayout
 import app.vanshajpahwa.sonora.ui.component.QueueBottomSheet
@@ -151,6 +147,7 @@ import app.vanshajpahwa.sonora.resources.skip_next
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 import kotlin.time.Duration.Companion.seconds
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 
 private const val TAG = "MiniPlayer"
 
@@ -199,11 +196,11 @@ fun MiniPlayer(
         // without it, the surface is the artwork colour, so follow the backdrop luminance.
         targetValue =
             if (isLiquidGlassEnabled == DataStoreManager.TRUE) {
-                if (isDarkTheme) Color.White else Color.Black
+                if (isDarkTheme) SonoraColors.OnArtwork else SonoraColors.Shade
             } else if (luminanceAnimation.value > 0.6f) {
-                Color.Black
+                SonoraColors.Shade
             } else {
-                Color.White
+                SonoraColors.OnArtwork
             },
         label = "MiniPlayerTextColor",
         animationSpec = tween(500),
@@ -274,7 +271,7 @@ fun MiniPlayer(
     val paletteState = rememberPaletteState()
     val background =
         remember {
-            Animatable(Color.DarkGray)
+            Animatable(SonoraColors.ArtworkTrack)
         }
 
     val offsetX = remember { Animatable(initialValue = 0f) }
@@ -362,19 +359,14 @@ fun MiniPlayer(
         }
 
     if (getPlatform() == Platform.Android) {
-        Card(
-            shape = if (isLiquidGlassEnabled == DataStoreManager.TRUE) CircleShape else SonoraShapes.Container,
-            colors =
-                CardDefaults.cardColors(
-                    containerColor = containerColor,
-                    disabledContainerColor = containerColor,
-                ),
+        val shape = if (isLiquidGlassEnabled == DataStoreManager.TRUE) CircleShape else SonoraShapes.Container
+        Box(
             modifier =
                 modifier
                     .then(
                         if (isLiquidGlassEnabled == DataStoreManager.TRUE) {
                             // The capsule of the glass nav bar it floats above, and the shape the
-                            // card already clips its content to in this mode.
+                            // bar already clips its content to in this mode.
                             Modifier.liquidGlass(backdrop, layer, luminanceAnimation.value, SonoraShapes.Capsule)
                         } else {
                             Modifier
@@ -417,7 +409,9 @@ fun MiniPlayer(
                                     },
                                 )
                             },
-                    ),
+                    ).background(containerColor, shape)
+                    .clip(shape),
+            propagateMinConstraints = true,
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
                 // Progress is the container itself: the played portion of the mini player is tinted
@@ -437,7 +431,7 @@ fun MiniPlayer(
                             Modifier
                                 .fillMaxWidth(animatedProgress.coerceIn(0f, 1f))
                                 .fillMaxHeight()
-                                .background(Color.White.copy(alpha = 0.12f)),
+                                .background(SonoraColors.OnArtwork.copy(alpha = 0.12f)),
                     )
                 }
                 Row(
@@ -663,7 +657,7 @@ fun MiniPlayer(
                                 .padding(horizontal = 10.dp)
                                 .align(Alignment.BottomCenter),
                     ) {
-                        LinearProgressIndicator(
+                        SonoraProgressBar(
                             progress = { animatedProgress },
                             modifier =
                                 Modifier
@@ -671,8 +665,7 @@ fun MiniPlayer(
                                     .height(2.dp),
                             color = textColor,
                             trackColor = textColor.copy(alpha = 0.2f),
-                            strokeCap = StrokeCap.Round,
-                            drawStopIndicator = {},
+                            gapSize = 4.dp,
                         )
                     }
                 }
@@ -867,7 +860,8 @@ fun MiniPlayer(
                                     Crossfade(timelineState.loading) {
                                         if (it) {
                                             CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-                                                LinearProgressIndicator(
+                                                SonoraProgressBar(
+                                                    progress = null,
                                                     modifier =
                                                         Modifier
                                                             .fillMaxWidth()
@@ -879,12 +873,11 @@ fun MiniPlayer(
                                                             ),
                                                     color = textColor,
                                                     trackColor = textColor.copy(alpha = 0.3f),
-                                                    strokeCap = StrokeCap.Round,
                                                 )
                                             }
                                         } else {
                                             CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-                                                LinearProgressIndicator(
+                                                SonoraProgressBar(
                                                     progress = { timelineState.bufferedPercent.toFloat() / 100 },
                                                     modifier =
                                                         Modifier
@@ -906,15 +899,14 @@ fun MiniPlayer(
                                                         textColor.copy(
                                                             alpha = 0.15f,
                                                         ),
-                                                    strokeCap = StrokeCap.Round,
-                                                    drawStopIndicator = {},
+                                                    gapSize = 4.dp,
                                                 )
                                             }
                                         }
                                     }
                                 }
                                 CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-                                    Slider(
+                                    SonoraSlider(
                                         // Fraction, not 0..100 — see the note in NowPlayingScreen:
                                         // material3 alpha25 drops valueRange on its
                                         // binary-compatibility overload.
@@ -998,7 +990,7 @@ fun MiniPlayer(
                         }
                         Spacer(Modifier.width(4.dp))
                         // Queue Button
-                        IconButton(
+                        PlainIconButton(
                             onClick = {
                                 showQueueBottomSheet = true
                             },
@@ -1012,7 +1004,7 @@ fun MiniPlayer(
                         Spacer(Modifier.width(2.dp))
                         // Desktop mini player button (JVM only)
                         if (getPlatform() == Platform.Desktop) {
-                            IconButton(onClick = { toggleMiniPlayer() }) {
+                            PlainIconButton(onClick = { toggleMiniPlayer() }) {
                                 Icon(
                                     imageVector = SonoraIcons.OpenInNew,
                                     contentDescription = "Mini Player",
@@ -1051,7 +1043,7 @@ fun MiniPlayer(
                             modifier = Modifier.hoverable(volumeInteractionSource),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            IconButton(
+                            PlainIconButton(
                                 onClick = {
                                     // Toggle mute/unmute
                                     if (controllerState.volume > 0f) {
@@ -1081,7 +1073,7 @@ fun MiniPlayer(
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Spacer(Modifier.width(2.dp))
                                     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-                                        Slider(
+                                        SonoraSlider(
                                             value = volumeValue,
                                             onValueChangeFinished = {
                                                 isVolumeSliding = false
@@ -1145,7 +1137,7 @@ fun MiniPlayer(
                             }
                         }
                         Spacer(Modifier.width(4.dp))
-                        IconButton(onClick = { onClose() }) {
+                        PlainIconButton(onClick = { onClose() }) {
                             Icon(SonoraIcons.Close, "")
                         }
                     }

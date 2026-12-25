@@ -71,6 +71,7 @@ import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sign
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 
 private val CapsuleShape = SonoraShapes.Capsule
 private val BarHeight = 64.dp
@@ -251,14 +252,14 @@ fun LiquidGlassTabBar(
                         if (isDark) {
                             // The bar's own veil first and a white lift over it, so the pill is the
                             // brighter of the two whatever is behind them.
-                            drawRect(Color.Black.copy(alpha = strength.barTintAlphaFor(luminance, true)))
-                            drawRect(Color.White.copy(alpha = ACTIVE_PILL_LIFT))
+                            drawRect(SonoraColors.GlassShade.copy(alpha = strength.barTintAlphaFor(luminance, true)))
+                            drawRect(SonoraColors.GlassLight.copy(alpha = ACTIVE_PILL_LIFT))
                         } else {
                             // The light bar is already near white, so there is nothing brighter to
                             // lift to: a faint grey veil and the shadow separate the pill instead.
-                            drawRect(Color.White.copy(alpha = strength.barTintAlphaFor(luminance, false)))
+                            drawRect(SonoraColors.GlassLight.copy(alpha = strength.barTintAlphaFor(luminance, false)))
                             val lumNorm = ((luminance - 0.3f) / 0.5f).coerceIn(0f, 1f)
-                            drawRect(Color.Black.copy(alpha = lerp(0.06f, 0.14f, lumNorm)))
+                            drawRect(SonoraColors.GlassShade.copy(alpha = lerp(0.06f, 0.14f, lumNorm)))
                         }
                     },
                 ).width((tabWidth - BlobInset * 2).coerceAtLeast(0.dp))
@@ -305,7 +306,7 @@ internal const val GLASS_BAR_INACTIVE_ALPHA = 0.85f
  */
 @Composable
 internal fun glassBarContentColor(): Color =
-    if (LocalIsDarkTheme.current) Color.White else MaterialTheme.colorScheme.onSurface
+    if (LocalIsDarkTheme.current) SonoraColors.GlassLight else MaterialTheme.colorScheme.onSurface
 
 @Composable
 private fun LiquidGlassTab(

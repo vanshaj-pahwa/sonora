@@ -50,6 +50,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.sign
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 
 @Composable
 actual fun Modifier.liquidGlass(
@@ -126,7 +127,7 @@ actual fun Modifier.liquidGlassPanel(
         highlight = highlight,
         shadow = null,
         onDrawSurface = {
-            drawRect((if (isDark) Color.Black else Color.White).copy(alpha = strength.surfaceOpacity))
+            drawRect((if (isDark) SonoraColors.GlassShade else SonoraColors.GlassLight).copy(alpha = strength.surfaceOpacity))
         },
     )
 }
@@ -272,7 +273,7 @@ fun Modifier.drawInteractiveGlass(
                     } else {
                         strength.tintAlphaFor(luminanceAnimation)
                     }
-                drawRect((if (isDark) Color.Black else Color.White).copy(alpha = veil))
+                drawRect((if (isDark) SonoraColors.GlassShade else SonoraColors.GlassLight).copy(alpha = veil))
                 val press = interaction?.pressProgress ?: 0f
                 if (press > 0f) {
                     drawRect(
@@ -280,7 +281,7 @@ fun Modifier.drawInteractiveGlass(
                             Brush.radialGradient(
                                 colors =
                                     listOf(
-                                        Color.White.copy(alpha = 0.18f * press),
+                                        SonoraColors.GlassLight.copy(alpha = 0.18f * press),
                                         Color.Transparent,
                                     ),
                                 center = interaction?.touchPosition ?: Offset(size.width / 2f, size.height / 2f),

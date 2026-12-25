@@ -30,16 +30,11 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import app.vanshajpahwa.sonora.ui.component.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
-import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -55,7 +50,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -70,7 +64,11 @@ import app.vanshajpahwa.sonora.extension.formatDuration
 import app.vanshajpahwa.sonora.extension.rememberIsInPipMode
 import app.vanshajpahwa.sonora.extension.smoothScrimBrush
 import app.vanshajpahwa.sonora.ui.component.NowPlayingBottomSheet
+import app.vanshajpahwa.sonora.ui.component.PlainIconButton
 import app.vanshajpahwa.sonora.ui.component.RippleIconButton
+import app.vanshajpahwa.sonora.ui.component.SonoraProgressBar
+import app.vanshajpahwa.sonora.ui.component.SonoraSlider
+import app.vanshajpahwa.sonora.ui.component.SonoraTopBar
 import app.vanshajpahwa.sonora.ui.icon.ArrowBackIosNew
 import app.vanshajpahwa.sonora.ui.icon.Forward5
 import app.vanshajpahwa.sonora.ui.icon.FullscreenExit
@@ -106,6 +104,7 @@ import app.vanshajpahwa.sonora.resources.player_show_subtitles
 import app.vanshajpahwa.sonora.resources.skip_next
 import app.vanshajpahwa.sonora.resources.skip_previous
 import kotlin.math.roundToLong
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -255,12 +254,12 @@ fun FullscreenPlayer(
                                 Icon(
                                     SonoraIcons.KeyboardDoubleArrowLeft,
                                     "",
-                                    tint = Color.White,
+                                    tint = SonoraColors.OnArtwork,
                                 )
                                 Spacer(Modifier.width(4.dp))
                                 Text(
                                     stringResource(Res.string.five_seconds),
-                                    color = Color.White,
+                                    color = SonoraColors.OnArtwork,
                                     style = typo().bodyMedium,
                                 )
                             }
@@ -306,14 +305,14 @@ fun FullscreenPlayer(
                             ) {
                                 Text(
                                     stringResource(Res.string.five_seconds),
-                                    color = Color.White,
+                                    color = SonoraColors.OnArtwork,
                                     style = typo().bodyMedium,
                                 )
                                 Spacer(Modifier.width(4.dp))
                                 Icon(
                                     SonoraIcons.KeyboardDoubleArrowRight,
                                     "",
-                                    tint = Color.White,
+                                    tint = SonoraColors.OnArtwork,
                                 )
                             }
                         }
@@ -333,24 +332,21 @@ fun FullscreenPlayer(
                                 .fillMaxWidth()
                                 .height(64.dp)
                                 .align(Alignment.BottomCenter)
-                                .background(artworkScrimBrush(Color.Black)),
+                                .background(artworkScrimBrush(SonoraColors.Shade)),
                         )
-                        TopAppBar(
+                        SonoraTopBar(
                             modifier =
                                 Modifier
                                     .align(Alignment.TopCenter)
                                     .background(
                                         smoothScrimBrush(
-                                            from = Color.Black,
-                                            to = Color.Black.copy(alpha = 0f),
+                                            from = SonoraColors.Shade,
+                                            to = SonoraColors.Shade.copy(alpha = 0f),
                                         ),
                                     ).padding(horizontal = 12.dp)
                                     .fillMaxWidth(),
                             windowInsets = WindowInsets(0, 0, 0, 0),
-                            colors =
-                                TopAppBarDefaults.topAppBarColors().copy(
-                                    containerColor = Color.Transparent,
-                                ),
+                            contentColor = MaterialTheme.colorScheme.onSurface,
                             title = {
                                 Text(
                                     text = nowPlayingState.nowPlayingTitle,
@@ -367,7 +363,7 @@ fun FullscreenPlayer(
                                             ).focusable(),
                                 )
                             },
-                            navigationIcon = {
+                            navigation = {
                                 Box(Modifier.padding(horizontal = 5.dp)) {
                                     RippleIconButton(
                                         SonoraIcons.ArrowBackIosNew,
@@ -399,11 +395,7 @@ fun FullscreenPlayer(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            FilledTonalIconButton(
-                                colors =
-                                    IconButtonDefaults.iconButtonColors().copy(
-                                        containerColor = Color.Transparent,
-                                    ),
+                            PlainIconButton(
                                 modifier =
                                     Modifier
                                         .size(48.dp)
@@ -418,18 +410,14 @@ fun FullscreenPlayer(
                             ) {
                                 Icon(
                                     imageVector = SonoraIcons.SkipPrevious,
-                                    tint = if (controllerState.isPreviousAvailable) Color.White else Color.DarkGray,
+                                    tint = if (controllerState.isPreviousAvailable) SonoraColors.OnArtwork else SonoraColors.ArtworkTrack,
                                     contentDescription = stringResource(Res.string.skip_previous),
                                     modifier =
                                         Modifier
                                             .size(36.dp),
                                 )
                             }
-                            FilledTonalIconButton(
-                                colors =
-                                    IconButtonDefaults.iconButtonColors().copy(
-                                        containerColor = Color.Transparent,
-                                    ),
+                            PlainIconButton(
                                 modifier =
                                     Modifier
                                         .size(48.dp)
@@ -443,18 +431,14 @@ fun FullscreenPlayer(
                             ) {
                                 Icon(
                                     imageVector = SonoraIcons.Replay5,
-                                    tint = Color.White,
+                                    tint = SonoraColors.OnArtwork,
                                     contentDescription = stringResource(Res.string.player_rewind_five_seconds),
                                     modifier =
                                         Modifier
                                             .size(36.dp),
                                 )
                             }
-                            FilledTonalIconButton(
-                                colors =
-                                    IconButtonDefaults.iconButtonColors().copy(
-                                        containerColor = Color.Transparent,
-                                    ),
+                            PlainIconButton(
                                 modifier =
                                     Modifier
                                         .size(64.dp)
@@ -470,7 +454,7 @@ fun FullscreenPlayer(
                                     if (it) {
                                         Icon(
                                             imageVector = SonoraIcons.Pause,
-                                            tint = Color.White,
+                                            tint = SonoraColors.OnArtwork,
                                             contentDescription = stringResource(Res.string.pause),
                                             modifier =
                                                 Modifier
@@ -479,7 +463,7 @@ fun FullscreenPlayer(
                                     } else {
                                         Icon(
                                             imageVector = SonoraIcons.PlayArrow,
-                                            tint = Color.White,
+                                            tint = SonoraColors.OnArtwork,
                                             contentDescription = stringResource(Res.string.play),
                                             modifier =
                                                 Modifier
@@ -488,11 +472,7 @@ fun FullscreenPlayer(
                                     }
                                 }
                             }
-                            FilledTonalIconButton(
-                                colors =
-                                    IconButtonDefaults.iconButtonColors().copy(
-                                        containerColor = Color.Transparent,
-                                    ),
+                            PlainIconButton(
                                 modifier =
                                     Modifier
                                         .size(48.dp)
@@ -506,18 +486,14 @@ fun FullscreenPlayer(
                             ) {
                                 Icon(
                                     imageVector = SonoraIcons.Forward5,
-                                    tint = Color.White,
+                                    tint = SonoraColors.OnArtwork,
                                     contentDescription = stringResource(Res.string.player_forward_five_seconds),
                                     modifier =
                                         Modifier
                                             .size(36.dp),
                                 )
                             }
-                            FilledTonalIconButton(
-                                colors =
-                                    IconButtonDefaults.iconButtonColors().copy(
-                                        containerColor = Color.Transparent,
-                                    ),
+                            PlainIconButton(
                                 modifier =
                                     Modifier
                                         .size(48.dp)
@@ -532,7 +508,7 @@ fun FullscreenPlayer(
                             ) {
                                 Icon(
                                     imageVector = SonoraIcons.SkipNext,
-                                    tint = if (controllerState.isNextAvailable) Color.White else Color.DarkGray,
+                                    tint = if (controllerState.isNextAvailable) SonoraColors.OnArtwork else SonoraColors.ArtworkTrack,
                                     contentDescription = stringResource(Res.string.skip_next),
                                     modifier =
                                         Modifier
@@ -565,7 +541,8 @@ fun FullscreenPlayer(
                                     Crossfade(timelineState.loading) {
                                         if (it) {
                                             CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-                                                LinearProgressIndicator(
+                                                SonoraProgressBar(
+                                                    progress = null,
                                                     modifier =
                                                         Modifier
                                                             .fillMaxWidth()
@@ -575,14 +552,13 @@ fun FullscreenPlayer(
                                                             ).clip(
                                                                 SonoraShapes.Container,
                                                             ),
-                                                    color = Color.Gray,
-                                                    trackColor = Color.DarkGray,
-                                                    strokeCap = StrokeCap.Round,
+                                                    color = SonoraColors.OnArtworkFaint,
+                                                    trackColor = SonoraColors.ArtworkTrack,
                                                 )
                                             }
                                         } else {
                                             CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-                                                LinearProgressIndicator(
+                                                SonoraProgressBar(
                                                     progress = { timelineState.bufferedPercent.toFloat() / 100 },
                                                     modifier =
                                                         Modifier
@@ -593,17 +569,16 @@ fun FullscreenPlayer(
                                                             ).clip(
                                                                 SonoraShapes.Container,
                                                             ),
-                                                    color = Color.Gray,
-                                                    trackColor = Color.DarkGray,
-                                                    strokeCap = StrokeCap.Round,
-                                                    drawStopIndicator = {},
+                                                    color = SonoraColors.OnArtworkFaint,
+                                                    trackColor = SonoraColors.ArtworkTrack,
+                                                    gapSize = 4.dp,
                                                 )
                                             }
                                         }
                                     }
                                 }
                                 CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-                                    Slider(
+                                    SonoraSlider(
                                         // Fraction, not 0..100 — see the note in NowPlayingScreen:
                                         // material3 alpha25 drops valueRange on its
                                         // binary-compatibility overload.
@@ -634,8 +609,8 @@ fun FullscreenPlayer(
                                                 sliderState = sliderState,
                                                 colors =
                                                     SliderDefaults.colors().copy(
-                                                        thumbColor = Color.White,
-                                                        activeTrackColor = Color.White,
+                                                        thumbColor = SonoraColors.OnArtwork,
+                                                        activeTrackColor = SonoraColors.OnArtwork,
                                                         inactiveTrackColor = Color.Transparent,
                                                     ),
                                                 thumbTrackGapSize = 0.dp,
@@ -659,8 +634,8 @@ fun FullscreenPlayer(
                                                     },
                                                 colors =
                                                     SliderDefaults.colors().copy(
-                                                        thumbColor = Color.White,
-                                                        activeTrackColor = Color.White,
+                                                        thumbColor = SonoraColors.OnArtwork,
+                                                        activeTrackColor = SonoraColors.OnArtwork,
                                                         inactiveTrackColor = Color.Transparent,
                                                     ),
                                                 enabled = true,
@@ -700,11 +675,7 @@ fun FullscreenPlayer(
                                         .align(Alignment.CenterEnd),
                                     verticalAlignment = Alignment.Top,
                                 ) {
-                                    FilledTonalIconButton(
-                                        colors =
-                                            IconButtonDefaults.iconButtonColors().copy(
-                                                containerColor = Color.Transparent,
-                                            ),
+                                    PlainIconButton(
                                         modifier =
                                             Modifier
                                                 .size(32.dp)
@@ -720,7 +691,7 @@ fun FullscreenPlayer(
                                             if (it) {
                                                 Icon(
                                                     imageVector = SonoraIcons.SubtitlesOff,
-                                                    tint = Color.White,
+                                                    tint = SonoraColors.OnArtwork,
                                                     contentDescription = stringResource(Res.string.player_hide_subtitles),
                                                     modifier =
                                                         Modifier
@@ -729,7 +700,7 @@ fun FullscreenPlayer(
                                             } else {
                                                 Icon(
                                                     imageVector = SonoraIcons.Subtitles,
-                                                    tint = Color.White,
+                                                    tint = SonoraColors.OnArtwork,
                                                     contentDescription = stringResource(Res.string.player_show_subtitles),
                                                     modifier =
                                                         Modifier
@@ -739,11 +710,7 @@ fun FullscreenPlayer(
                                         }
                                     }
                                     Spacer(Modifier.width(8.dp))
-                                    FilledTonalIconButton(
-                                        colors =
-                                            IconButtonDefaults.iconButtonColors().copy(
-                                                containerColor = Color.Transparent,
-                                            ),
+                                    PlainIconButton(
                                         modifier =
                                             Modifier
                                                 .size(32.dp)
@@ -757,7 +724,7 @@ fun FullscreenPlayer(
                                     ) {
                                         Icon(
                                             imageVector = SonoraIcons.FullscreenExit,
-                                            tint = Color.White,
+                                            tint = SonoraColors.OnArtwork,
                                             contentDescription = stringResource(Res.string.player_exit_full_screen),
                                             modifier =
                                                 Modifier

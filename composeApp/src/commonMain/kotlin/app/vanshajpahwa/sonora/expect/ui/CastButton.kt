@@ -3,6 +3,7 @@ package app.vanshajpahwa.sonora.expect.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 
 /**
  * Cast button. Renders nothing on platforms without Cast, when the device has no Google Play
@@ -13,5 +14,5 @@ import androidx.compose.ui.graphics.Color
 @Composable
 expect fun PlatformCastButton(
     modifier: Modifier = Modifier,
-    tint: Color = Color.White,
+    tint: Color = SonoraColors.OnArtwork,
 )

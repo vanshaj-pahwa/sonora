@@ -63,6 +63,7 @@ import androidx.compose.material3.*
 import app.vanshajpahwa.sonora.extension.greyScale
 import org.jetbrains.compose.resources.painterResource
 import app.vanshajpahwa.sonora.resources.*
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 
 /**
  * Opacity of the capsule when the translucent setting is on, which it is by default.
@@ -325,7 +326,7 @@ private fun NavCapsuleItem(
     // contrast against the accent.
     val content by animateColorAsState(
         targetValue =
-            if (selected) Color.Black else MaterialTheme.colorScheme.onSurfaceVariant,
+            if (selected) SonoraColors.Shade else MaterialTheme.colorScheme.onSurfaceVariant,
         animationSpec = tween(220),
         label = "navContent",
     )

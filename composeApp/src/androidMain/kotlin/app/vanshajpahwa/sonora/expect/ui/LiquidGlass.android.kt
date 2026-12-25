@@ -17,6 +17,7 @@ import app.vanshajpahwa.sonora.ui.theme.GlassStrength
 import app.vanshajpahwa.sonora.ui.theme.LocalIsDarkTheme
 import kotlin.math.sign
 import com.kyant.backdrop.backdrops.layerBackdrop as nativeBackdrop
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 
 actual typealias PlatformBackdrop = LayerBackdrop
 
@@ -57,6 +58,6 @@ actual fun Modifier.drawBackdropCustomShape(
         },
         shape = { shape },
         onDrawSurface = {
-            drawRect(Color.Black.copy(alpha = strength.tintAlphaFor(luminanceAnimation)))
+            drawRect(SonoraColors.GlassShade.copy(alpha = strength.tintAlphaFor(luminanceAnimation)))
         },
     )

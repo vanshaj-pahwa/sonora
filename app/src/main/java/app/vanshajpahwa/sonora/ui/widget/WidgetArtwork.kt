@@ -10,6 +10,7 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.util.LruCache
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.sp
 import coil3.SingletonImageLoader
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
@@ -18,9 +19,19 @@ import coil3.request.allowHardware
 import coil3.toBitmap
 import app.vanshajpahwa.sonora.R
 
-// Glance renders outside the app's composition and cannot read MaterialTheme, so the widget
-// colours are literals.
-internal val BASE_SURFACE = Color(0xFF0F1216)
+/**
+ * The colours and the small text size of the widgets. Glance renders outside the app's
+ * composition and cannot read MaterialTheme, so they are literals, and this is the one place
+ * that holds them.
+ */
+internal object WidgetLook {
+    val Surface = Color(0xFF0F1216)
+    val Text = Color.White
+    val TextSecondary = Color(0xB3FFFFFF)
+    val Divider = Color(0x1FFFFFFF)
+    val PlayGlyph = Color(0xFF0F1216)
+    val SmallText = 12.sp
+}
 
 private const val COVER_PX = 360
 private const val THUMB_PX = 96
@@ -71,7 +82,7 @@ internal object WidgetArtwork {
         covers.get(url)?.let { return it }
         // Shares its disk cache entry with the player's request for the same cover.
         val square = load(context, url, COVER_PX, url + "BIGGER")?.centerSquare() ?: return null
-        val tint = runCatching { surfaceTintFrom(square) }.getOrDefault(BASE_SURFACE)
+        val tint = runCatching { surfaceTintFrom(square) }.getOrDefault(WidgetLook.Surface)
         return WidgetArt(square, tint).also { covers.put(url, it) }
     }
 
@@ -90,7 +101,7 @@ internal object WidgetArtwork {
     /** Shown when nothing has played or a cover did not load: a still image, never a spinner. */
     fun placeholder(context: Context): WidgetArt =
         placeholder ?: synchronized(this) {
-            placeholder ?: WidgetArt(renderPlaceholder(context), BASE_SURFACE).also { placeholder = it }
+            placeholder ?: WidgetArt(renderPlaceholder(context), WidgetLook.Surface).also { placeholder = it }
         }
 
     private fun renderPlaceholder(context: Context): Bitmap {

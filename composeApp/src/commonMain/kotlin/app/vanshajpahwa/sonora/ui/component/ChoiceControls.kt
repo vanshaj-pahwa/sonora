@@ -71,6 +71,7 @@ import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import app.vanshajpahwa.sonora.ui.theme.typo
 import kotlin.math.max
 import kotlin.math.min
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 
 /**
  * One entry of a [ChoiceChipRow] or a [SwitchBar]. [key] identifies it, [label] is what is shown.
@@ -83,8 +84,8 @@ data class Choice<T>(
     val icon: ImageVector? = null,
 )
 
-private val SelectedFill = Color(0xFFA6D0FB)
-private val SelectedText = Color(0xFF06263F)
+private val SelectedFill = SonoraColors.Accent
+private val SelectedText = SonoraColors.OnAccent
 
 private val ChipHeight = 34.dp
 private val ChipPadding = 13.dp
@@ -117,10 +118,10 @@ private fun choiceColors(): ChoiceColors {
     val dark = LocalIsDarkTheme.current
     val onSurface = MaterialTheme.colorScheme.onSurface
     if (!rememberGlassTheme()) {
-        val fill = if (dark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)
+        val fill = if (dark) SonoraColors.GlassLight.copy(alpha = 0.08f) else SonoraColors.GlassShade.copy(alpha = 0.06f)
         return ChoiceColors(
             idleFill = fill,
-            idleText = if (dark) Color.White else onSurface,
+            idleText = if (dark) SonoraColors.GlassLight else onSurface,
             selectedTop = SelectedFill,
             selectedBottom = SelectedFill,
             selectedText = SelectedText,
@@ -132,13 +133,13 @@ private fun choiceColors(): ChoiceColors {
     val strength = LocalGlassStrength.current
     if (!dark) {
         return ChoiceColors(
-            idleFill = Color.White.copy(alpha = 0.30f),
+            idleFill = SonoraColors.GlassLight.copy(alpha = 0.30f),
             idleText = onSurface,
-            selectedTop = Color.White.copy(alpha = 0.70f),
-            selectedBottom = Color.White.copy(alpha = 0.70f),
+            selectedTop = SonoraColors.GlassLight.copy(alpha = 0.70f),
+            selectedBottom = SonoraColors.GlassLight.copy(alpha = 0.70f),
             selectedText = onSurface,
-            barFill = Color.White.copy(alpha = 0.10f),
-            edge = Color.White.copy(alpha = strength.highlightAlpha),
+            barFill = SonoraColors.GlassLight.copy(alpha = 0.10f),
+            edge = SonoraColors.GlassLight.copy(alpha = strength.highlightAlpha),
             shade = 0f,
         )
     }
@@ -150,13 +151,13 @@ private fun choiceColors(): ChoiceColors {
             shadeFor(behind, floor = min(strength.tintAlpha * 0.5f, MAX_SHADE))
         }
     return ChoiceColors(
-        idleFill = Color.White.copy(alpha = 0.09f),
-        idleText = Color.White.copy(alpha = 0.85f),
-        selectedTop = Color.White.copy(alpha = 0.34f),
-        selectedBottom = Color.White.copy(alpha = 0.20f),
-        selectedText = Color.White,
-        barFill = Color.White.copy(alpha = 0.10f),
-        edge = Color.White.copy(alpha = strength.highlightAlpha),
+        idleFill = SonoraColors.GlassLight.copy(alpha = 0.09f),
+        idleText = SonoraColors.GlassLight.copy(alpha = 0.85f),
+        selectedTop = SonoraColors.GlassLight.copy(alpha = 0.34f),
+        selectedBottom = SonoraColors.GlassLight.copy(alpha = 0.20f),
+        selectedText = SonoraColors.GlassLight,
+        barFill = SonoraColors.GlassLight.copy(alpha = 0.10f),
+        edge = SonoraColors.GlassLight.copy(alpha = strength.highlightAlpha),
         shade = shade,
     )
 }
@@ -171,12 +172,12 @@ private fun shadeFor(
 ): Float {
     var shade = floor
     while (shade < MAX_SHADE) {
-        val base = Color.Black.copy(alpha = shade).compositeOver(behind.copy(alpha = 1f))
-        val idle = Color.White.copy(alpha = 0.09f).compositeOver(base)
+        val base = SonoraColors.GlassShade.copy(alpha = shade).compositeOver(behind.copy(alpha = 1f))
+        val idle = SonoraColors.GlassLight.copy(alpha = 0.09f).compositeOver(base)
         // Text sits across the middle of the selected gradient.
-        val selected = Color.White.copy(alpha = 0.27f).compositeOver(base)
-        val idleText = Color.White.copy(alpha = 0.85f).compositeOver(idle)
-        if (contrast(idleText, idle) >= MIN_CONTRAST && contrast(Color.White, selected) >= MIN_CONTRAST) break
+        val selected = SonoraColors.GlassLight.copy(alpha = 0.27f).compositeOver(base)
+        val idleText = SonoraColors.GlassLight.copy(alpha = 0.85f).compositeOver(idle)
+        if (contrast(idleText, idle) >= MIN_CONTRAST && contrast(SonoraColors.GlassLight, selected) >= MIN_CONTRAST) break
         shade += 0.05f
     }
     return min(shade, MAX_SHADE)
@@ -227,7 +228,7 @@ private fun DrawScope.drawSelected(
 }
 
 @Composable
-private fun choiceTextStyle(selected: Boolean): TextStyle =
+private fun choiceLabelStyle(selected: Boolean): TextStyle =
     typo().bodyMedium.copy(fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal)
 
 /**
@@ -280,7 +281,7 @@ fun ChoiceChip(
                 Modifier
                     .clip(SonoraShapes.Capsule)
                     .drawBehind {
-                        if (colors.shade > 0f) drawRect(Color.Black.copy(alpha = colors.shade))
+                        if (colors.shade > 0f) drawRect(SonoraColors.GlassShade.copy(alpha = colors.shade))
                         if (isSelected) drawSelected(colors) else drawRect(colors.idleFill)
                     }.indication(source, LocalIndication.current)
                     // A minimum, so the capsule grows with the largest system font sizes.
@@ -294,7 +295,7 @@ fun ChoiceChip(
             }
             Text(
                 text = label,
-                style = choiceTextStyle(isSelected),
+                style = choiceLabelStyle(isSelected),
                 color = textColor,
                 maxLines = 1,
             )
@@ -360,9 +361,9 @@ fun <T> ChoiceChipRow(
                                 Brush.horizontalGradient(
                                     colors =
                                         if (ltr) {
-                                            listOf(Color.Black, Color.Transparent)
+                                            listOf(SonoraColors.GlassShade, Color.Transparent)
                                         } else {
-                                            listOf(Color.Transparent, Color.Black)
+                                            listOf(Color.Transparent, SonoraColors.GlassShade)
                                         },
                                     startX = start,
                                     endX = start + fade,
@@ -412,7 +413,7 @@ fun <T> SwitchBar(
     val glass = rememberGlassTheme()
     val reduceMotion = LocalReduceMotion.current
     val measurer = rememberTextMeasurer()
-    val style = choiceTextStyle(selected = true)
+    val style = choiceLabelStyle(selected = true)
     val density = LocalDensity.current
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val partWidth: Dp = (maxWidth - BarInset * 2) / choices.size
@@ -442,7 +443,7 @@ fun <T> SwitchBar(
                             Modifier.clip(SonoraShapes.Capsule)
                         },
                     ).drawBehind {
-                        if (colors.shade > 0f && backdrop == null) drawRect(Color.Black.copy(alpha = colors.shade))
+                        if (colors.shade > 0f && backdrop == null) drawRect(SonoraColors.GlassShade.copy(alpha = colors.shade))
                         drawRect(colors.barFill)
                         if (selectedIndex >= 0) {
                             val inset = BarInset.toPx()
@@ -472,7 +473,7 @@ fun <T> SwitchBar(
                 ) {
                     Text(
                         text = choice.label,
-                        style = choiceTextStyle(isSelected),
+                        style = choiceLabelStyle(isSelected),
                         color = if (isSelected) colors.selectedText else colors.idleText,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
