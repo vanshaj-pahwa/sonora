@@ -19,6 +19,18 @@ interface CommonRepository {
     // Recently data
     fun getAllRecentData(): Flow<List<RecentlyType>>
 
+    /** The newest date in the recent list, as stored. Emits on every write to its tables. */
+    fun observeLatestRecentDate(): Flow<Long?>
+
+    /** Emits when a playlist, its songs or a downloaded collection changes. The value means nothing. */
+    fun observePlaylistChanges(): Flow<Int>
+
+    fun observeDownloadedSongCount(): Flow<Int>
+
+    fun observeLikedSongCount(): Flow<Int>
+
+    fun observeFollowedArtistCount(): Flow<Int>
+
     // Notifications
     suspend fun insertNotification(notificationEntity: NotificationEntity)
 

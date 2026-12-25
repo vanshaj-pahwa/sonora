@@ -308,6 +308,16 @@ internal class CommonRepositoryImpl(
             emit(localDataSource.getAllRecentData())
         }.flowOn(Dispatchers.IO)
 
+    override fun observeLatestRecentDate(): Flow<Long?> = localDataSource.observeLatestRecentDate().flowOn(Dispatchers.IO)
+
+    override fun observePlaylistChanges(): Flow<Int> = localDataSource.observePlaylistChanges().flowOn(Dispatchers.IO)
+
+    override fun observeDownloadedSongCount(): Flow<Int> = localDataSource.observeDownloadedSongCount().flowOn(Dispatchers.IO)
+
+    override fun observeLikedSongCount(): Flow<Int> = localDataSource.observeLikedSongCount().flowOn(Dispatchers.IO)
+
+    override fun observeFollowedArtistCount(): Flow<Int> = localDataSource.observeFollowedArtistCount().flowOn(Dispatchers.IO)
+
     // Notifications
     override suspend fun insertNotification(notificationEntity: NotificationEntity) =
         withContext(Dispatchers.IO) {

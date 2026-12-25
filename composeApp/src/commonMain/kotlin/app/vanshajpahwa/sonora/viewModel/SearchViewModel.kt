@@ -47,7 +47,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.albums
@@ -260,8 +259,10 @@ class SearchViewModel(
     var language: String? = null
 
     init {
-        regionCode = runBlocking { dataStoreManager.location.first() }
-        language = runBlocking { dataStoreManager.getString(SELECTED_LANGUAGE).first() }
+        viewModelScope.launch {
+            regionCode = dataStoreManager.location.first()
+            language = dataStoreManager.getString(SELECTED_LANGUAGE).first()
+        }
         getSearchHistory()
         refreshRecentlyOpened()
         getMoodAndGenres()

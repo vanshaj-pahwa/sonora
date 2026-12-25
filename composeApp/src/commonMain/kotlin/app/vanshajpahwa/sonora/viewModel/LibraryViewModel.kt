@@ -45,7 +45,10 @@ import kotlinx.coroutines.flow.lastOrNull
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.datetime.LocalDateTime
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.add_to_queue
@@ -62,6 +65,9 @@ import app.vanshajpahwa.sonora.resources.updated
 import app.vanshajpahwa.sonora.resources.updated_to_youtube_playlist
 import app.vanshajpahwa.sonora.resources.updating
 import app.vanshajpahwa.sonora.resources.youtube_liked_music
+
+/** Several rows change together when a playlist is saved or synced; the lists are read once after. */
+private const val PLAYLIST_CHANGE_SETTLE_MILLIS = 150L
 
 class LibraryViewModel(
     private val dataStoreManager: DataStoreManager,
@@ -92,24 +98,22 @@ class LibraryViewModel(
 
     init {
         viewModelScope.launch {
-            songRepository.getDownloadedSongs().collectLatest { songs ->
-                _downloadedShortcut.value = songs.orEmpty()
+            commonRepository.observeDownloadedSongCount().distinctUntilChanged().collectLatest {
+                _downloadedShortcut.value = songRepository.getDownloadedSongs().first().orEmpty()
             }
         }
         viewModelScope.launch {
-            songRepository.getMostPlayedSongs().collectLatest { songs ->
-                _mostPlayedShortcut.value = songs.sortedByDescending { it.totalPlayTime }
-            }
+            songRepository
+                .getMostPlayedSongs()
+                .map { songs -> songs.sortedByDescending { it.totalPlayTime } }
+                .flowOn(Dispatchers.Default)
+                .collectLatest { _mostPlayedShortcut.value = it }
         }
         viewModelScope.launch {
-            songRepository.getLikedSongs().collectLatest { songs ->
-                _favoriteCount.value = songs.size
-            }
+            commonRepository.observeLikedSongCount().collectLatest { _favoriteCount.value = it }
         }
         viewModelScope.launch {
-            artistRepository.getFollowedArtists().collectLatest { artists ->
-                _followedCount.value = artists.size
-            }
+            commonRepository.observeFollowedArtistCount().collectLatest { _followedCount.value = it }
         }
     }
 
@@ -120,9 +124,25 @@ class LibraryViewModel(
     // nothing to list, and comes back to it without the choice being rewritten.
     private val _playlistFilter: MutableStateFlow<LibraryPlaylistFilter> = MutableStateFlow(LibraryPlaylistFilter.ALL)
     val playlistFilter: StateFlow<LibraryPlaylistFilter> get() = _playlistFilter.asStateFlow()
-    private val _recentlyAdded: MutableStateFlow<LocalResource<List<RecentlyType>>> =
-        MutableStateFlow(LocalResource.Loading())
-    val recentlyAdded: StateFlow<LocalResource<List<RecentlyType>>> get() = _recentlyAdded.asStateFlow()
+
+    // Raised after a song is taken off the list by hand, which need not change the newest date.
+    private val recentEdits = MutableStateFlow(0)
+
+    /** Changes when something new is opened or played, and not on every tick of a song's play time. */
+    private val recentChanges = commonRepository.observeLatestRecentDate().distinctUntilChanged()
+
+    /**
+     * Read when there is something new to list. The last list stays up while the next one is read,
+     * and while the page is away, so coming back shows it at once.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val recentlyAdded: StateFlow<LocalResource<List<RecentlyType>>> =
+        combine(recentChanges, dataStoreManager.loggedIn.distinctUntilChanged(), recentEdits) { _, loggedIn, _ ->
+            loggedIn == DataStoreManager.TRUE
+        }.mapLatest { signedIn -> readRecentlyAdded(signedIn) }
+            .distinctUntilChanged()
+            .map { LocalResource.Success(it) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LocalResource.Loading())
 
     private val _yourLocalPlaylist: MutableStateFlow<LocalResource<List<LocalPlaylistEntity>>> =
         MutableStateFlow(LocalResource.Loading())
@@ -161,15 +181,22 @@ class LibraryViewModel(
         MutableStateFlow(LocalResource.Loading())
     val downloadedPlaylist: StateFlow<LocalResource<List<PlaylistType>>> get() = _downloadedPlaylist.asStateFlow()
 
-    private val _listCanvasSong: MutableStateFlow<LocalResource<List<SongEntity>>> =
-        MutableStateFlow(LocalResource.Loading())
-    val listCanvasSong: StateFlow<LocalResource<List<SongEntity>>> get() = _listCanvasSong.asStateFlow()
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val listCanvasSong: StateFlow<LocalResource<List<SongEntity>>> =
+        recentChanges
+            .mapLatest { songRepository.getCanvasSong(max = 5).first() }
+            .distinctUntilChanged()
+            .map { LocalResource.Success(it) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LocalResource.Loading())
 
     private val _accountThumbnail: MutableStateFlow<String?> = MutableStateFlow(null)
     val accountThumbnail: StateFlow<String?> get() = _accountThumbnail.asStateFlow()
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val youtubeLoggedIn = dataStoreManager.loggedIn.mapLatest { it == DataStoreManager.TRUE }
+
+    /** Null until it has been read. */
+    val signedIn: StateFlow<Boolean?> = youtubeLoggedIn.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** Gates the analytics entry point: with tracking off there is nothing for that screen to show. */
     val localTrackingEnabled = dataStoreManager.localTrackingEnabled.mapLatest { it == DataStoreManager.TRUE }
@@ -219,6 +246,18 @@ class LibraryViewModel(
         }
     }
 
+    init {
+        getPlaylistFavorite()
+        // Read again when a playlist or a download changes, and not on each visit to the page.
+        viewModelScope.launch {
+            commonRepository.observePlaylistChanges().collectLatest {
+                delay(PLAYLIST_CHANGE_SETTLE_MILLIS)
+                getLocalPlaylist()
+                getDownloadedPlaylist()
+            }
+        }
+    }
+
     fun setCurrentTab(tab: LibraryTab) {
         _currentTab.value = tab
         viewModelScope.launch {
@@ -233,34 +272,31 @@ class LibraryViewModel(
         }
     }
 
-    fun getRecentlyAdded() {
-        viewModelScope.launch {
-            commonRepository.getAllRecentData().collectLatest { data ->
-                val temp: MutableList<RecentlyType> = mutableListOf()
-                temp.addAll(data)
-                temp
-                    .find {
-                        it is PlaylistEntity && it.id.isRadioPlaylistId()
-                    }.let {
-                        temp.remove(it)
-                    }
-                temp.removeIf { it is SongEntity && it.inLibrary == Config.REMOVED_SONG_DATE_TIME }
-                if (dataStoreManager.loggedIn.first() == DataStoreManager.TRUE) {
-                    temp.removeIf { it is PlaylistEntity && it.id == "LM" }
-                    temp.add(
-                        PlaylistEntity(
-                            title = getString(Res.string.youtube_liked_music),
-                            author = "YouTube Music",
-                            id = "LM",
-                            description = "PIN",
-                            thumbnails = "https://www.gstatic.com/youtube/media/ytm/images/pbg/liked-songs-delhi-1200.png",
-                        ),
-                    )
-                }
-                temp.reverse()
-                _recentlyAdded.value = LocalResource.Success(temp.toImmutableList())
+    private suspend fun readRecentlyAdded(signedIn: Boolean): List<RecentlyType> {
+        val temp = commonRepository.getAllRecentData().first().toMutableList()
+        temp
+            .find {
+                it is PlaylistEntity && it.id.isRadioPlaylistId()
+            }.let {
+                temp.remove(it)
             }
+        temp.removeIf { it is SongEntity && it.inLibrary == Config.REMOVED_SONG_DATE_TIME }
+        if (signedIn) {
+            temp.removeIf { it is PlaylistEntity && it.id == "LM" }
+            temp.add(
+                PlaylistEntity(
+                    title = getString(Res.string.youtube_liked_music),
+                    author = "YouTube Music",
+                    id = "LM",
+                    description = "PIN",
+                    thumbnails = "https://www.gstatic.com/youtube/media/ytm/images/pbg/liked-songs-delhi-1200.png",
+                    // A fixed date, so the pinned row compares equal from one read to the next.
+                    inLibrary = Config.REMOVED_SONG_DATE_TIME,
+                ),
+            )
         }
+        temp.reverse()
+        return temp.toImmutableList()
     }
 
     private var youTubePlaylistJob: Job? = null
@@ -294,7 +330,7 @@ class LibraryViewModel(
         getLocalPlaylist()
         getDownloadedPlaylist()
         getPlaylistFavorite()
-        if (getYouTubeLoggedIn()) getYouTubePlaylist()
+        if (signedIn.value == true) getYouTubePlaylist()
         viewModelScope.launch {
             // The database parts answer at once; held briefly so the indicator is seen to run.
             delay(REFRESH_SHOWN_MILLIS)
@@ -311,8 +347,6 @@ class LibraryViewModel(
             }
         }
     }
-
-    fun getYouTubeLoggedIn(): Boolean = runBlocking { dataStoreManager.loggedIn.first() } == DataStoreManager.TRUE
 
     private var favoritePlaylistJob: Job? = null
 
@@ -364,18 +398,12 @@ class LibraryViewModel(
         }
     }
 
-    fun getCanvasSong() {
-        _listCanvasSong.value = LocalResource.Loading()
-        viewModelScope.launch {
-            songRepository.getCanvasSong(max = 5).collect { data ->
-                _listCanvasSong.value = LocalResource.Success(data)
-            }
-        }
-    }
+    private var localPlaylistJob: Job? = null
 
     // The list read before stays up while it is read again, so a reload never blanks the rows.
     fun getLocalPlaylist() {
-        viewModelScope.launch {
+        localPlaylistJob?.cancel()
+        localPlaylistJob = viewModelScope.launch {
             localPlaylistRepository.getAllLocalPlaylists().collect { values ->
 //                    _listLocalPlaylist.postValue(values)
                 // Covers first, so a tile never draws its empty state before its collage.
@@ -452,12 +480,10 @@ class LibraryViewModel(
     }
 
     fun deleteSong(videoId: String) {
-        _recentlyAdded.value = LocalResource.Loading()
         viewModelScope.launch {
             songRepository.setInLibrary(videoId, Config.REMOVED_SONG_DATE_TIME)
             songRepository.resetTotalPlayTime(videoId)
-            delay(500) // Wait for the database to update
-            getRecentlyAdded()
+            recentEdits.update { it + 1 }
         }
     }
 

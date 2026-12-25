@@ -1,5 +1,8 @@
 package app.vanshajpahwa.sonora.ui.screen.home
 
+import app.vanshajpahwa.sonora.ui.component.ArtworkColors
+import kotlinx.coroutines.flow.first
+import androidx.compose.runtime.produceState
 import app.vanshajpahwa.sonora.expect.ui.PlatformBackdrop
 import app.vanshajpahwa.sonora.resources.glass_back_off
 import app.vanshajpahwa.sonora.resources.glass_back_title
@@ -91,6 +94,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.navigation.NavController
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
@@ -326,6 +330,12 @@ private val HomeHeaderCollapsedHeight = 52.dp
 // Cards in the Recently played row. The full list is behind "See all".
 private const val RECENT_ROW_COUNT = 20
 
+/** Reads the cover the header takes its colour from. One for the app, made when first needed. */
+private val headerArtworkClient by lazy { HttpClient(CIO) }
+
+/** Rows that are filled from the feed and stand between the local sections and its shelves. */
+private val FeedKeys = setOf("discover_header", "quick_picks")
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalHazeMaterialsApi::class)
 @ExperimentalFoundationApi
 @Composable
@@ -452,12 +462,8 @@ fun HomeScreen(
     val homeBackdrop = rememberBackdrop(backgroundColor)
     val glassBackdrop = homeBackdrop.takeIf { useGlass }
     val pageBackdrop = rememberBackdrop(backgroundColor)
-    var topHeaderColor by remember {
-        mutableStateOf(backgroundColor)
-    }
-    val animatedColor by animateColorAsState(topHeaderColor, tween(500))
     val mainHomeThumbnail by viewModel.mainHomeThumbnail.collectAsStateWithLifecycle()
-    val networkLoader = rememberNetworkLoader(HttpClient(CIO))
+    val networkLoader = rememberNetworkLoader(headerArtworkClient)
     val dominantColorState =
         rememberDominantColorState(
             defaultColor = backgroundColor,
@@ -465,19 +471,30 @@ fun HomeScreen(
             loader = networkLoader,
         )
 
-    LaunchedEffect(mainHomeThumbnail) {
-        mainHomeThumbnail?.let {
-            dominantColorState.updateFrom(Url(it))
-        }
+    // A cover seen before has its colour from the first frame, so coming back to Home does not fade
+    // the header in again.
+    val artworkColor by produceState(
+        initialValue = mainHomeThumbnail?.let { ArtworkColors[it] } ?: backgroundColor,
+        mainHomeThumbnail,
+        backgroundColor,
+    ) {
+        val url = mainHomeThumbnail
+        value =
+            when {
+                url == null -> backgroundColor
+                else ->
+                    ArtworkColors[url] ?: run {
+                        dominantColorState.updateFrom(Url(url))
+                        dominantColorState.color.also { if (it != backgroundColor) ArtworkColors[url] = it }
+                    }
+            }
     }
-
-    LaunchedEffect(dominantColorState, isLightTheme) {
-        snapshotFlow { dominantColorState.color }.collect {
-            // Light theme: pull the artwork color toward white for a soft pastel header;
-            // dark theme keeps the original darkened tone.
-            topHeaderColor = if (isLightTheme) lerp(it, Color.White, 0.85f) else it.rgbFactor(0.3f)
-        }
-    }
+    // Light theme: pull the artwork color toward white for a soft pastel header; dark theme keeps
+    // the original darkened tone.
+    val animatedColor by animateColorAsState(
+        if (isLightTheme) lerp(artworkColor, Color.White, 0.85f) else artworkColor.rgbFactor(0.3f),
+        tween(500),
+    )
 
     // The header is drawn over the list. It is full height at the top of the page and a slim bar
     // once the list has moved at all. The list always reserves the full height, so collapsing the
@@ -506,7 +523,7 @@ fun HomeScreen(
     }
     LaunchedEffect(key1 = reloadDestination) {
         if (reloadDestination == HomeDestination::class) {
-            if (scrollState.firstVisibleItemIndex > 1) {
+            if (scrollState.canScrollBackward) {
                 Logger.w("HomeScreen", "scrollState.firstVisibleItemIndex: ${scrollState.firstVisibleItemIndex}")
                 scrollState.animateScrollToItem(0)
                 sharedViewModel.reloadDestinationDone()
@@ -524,6 +541,23 @@ fun HomeScreen(
                 pullToRefreshState.animateToHidden()
             }
         }
+    }
+    // Coming back to Home, or to the app, looks for a newer feed without touching the page. The new
+    // one is put in once no shelf of the old one is on screen.
+    LifecycleResumeEffect(Unit) {
+        viewModel.refreshIfStale()
+        onPauseOrDispose {
+            if (scrollState.firstVisibleItemIndex <= 1) viewModel.showWaitingFeed()
+        }
+    }
+    val feedWaiting by viewModel.feedWaiting.collectAsStateWithLifecycle()
+    LaunchedEffect(feedWaiting) {
+        if (!feedWaiting) return@LaunchedEffect
+        snapshotFlow {
+            val layout = scrollState.layoutInfo.visibleItemsInfo
+            layout.isNotEmpty() && layout.first().index <= 1 && layout.none { it.key in FeedKeys }
+        }.first { it }
+        viewModel.showWaitingFeed()
     }
     LaunchedEffect(key1 = homeData) {
         accountShow = homeData.find { it.subtitle == accountInfo?.first } == null
@@ -595,7 +629,7 @@ fun HomeScreen(
             if (useGlass) {
                 // Outside the list, so it stands still while the list scrolls over it.
                 HomeGlow(
-                    fallback = { dominantColorState.color },
+                    fallback = { artworkColor },
                     modifier = Modifier.matchParentSize().layerBackdrop(homeBackdrop),
                 )
             }

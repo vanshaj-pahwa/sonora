@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
@@ -51,6 +52,9 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.music_video
 import app.vanshajpahwa.sonora.resources.new_release
@@ -88,6 +92,9 @@ private const val HISTORY_MOST_PLAYED = 1
 private const val HISTORY_LIKED = 2
 private const val HISTORY_RECENT = 4
 private const val HISTORY_ALL = HISTORY_MOST_PLAYED or HISTORY_LIKED or HISTORY_RECENT
+
+/** How old the feed on Home may get before coming back to it reads a newer one. */
+private val FEED_MAX_AGE = 30.minutes
 
 class HomeViewModel(
     private val dataStoreManager: DataStoreManager,
@@ -821,20 +828,72 @@ class HomeViewModel(
         }
     }
 
+    /** A feed read in the background, held until it can be shown without moving the page. */
+    private class WaitingFeed(
+        val home: Pair<String?, List<HomeItem>>,
+        val moods: Mood?,
+        val newRelease: List<HomeItem>?,
+    )
+
+    private var waitingFeed: WaitingFeed? = null
+    private val _feedWaiting = MutableStateFlow(false)
+    val feedWaiting: StateFlow<Boolean> = _feedWaiting.asStateFlow()
+    private var feedReadAt: Instant? = null
+    private var staleRefreshJob: Job? = null
+
+    /** Reads the feed again in the background when the one on the page is old. */
+    fun refreshIfStale() {
+        val readAt = feedReadAt ?: return
+        if (loading.value || _feedWaiting.value || staleRefreshJob?.isActive == true) return
+        if (Clock.System.now() - readAt < FEED_MAX_AGE) return
+        val mood = params.value
+        staleRefreshJob =
+            viewModelScope.launch {
+                combine(
+                    homeRepository.getHomeData(mood, getString(Res.string.view_count), getString(Res.string.song)),
+                    homeRepository.getMoodAndMomentsData(),
+                    homeRepository.getNewRelease(getString(Res.string.new_release), getString(Res.string.music_video)),
+                ) { home, moods, newRelease -> Triple(home, moods, newRelease) }
+                    .collect { (home, moods, newRelease) ->
+                        val items = (home as? Resource.Success)?.data?.second.orEmpty()
+                        // A failed read leaves the page, and its age, as they are.
+                        if (items.isEmpty()) return@collect
+                        waitingFeed =
+                            WaitingFeed(
+                                home = home.data?.first to items,
+                                moods = (moods as? Resource.Success)?.data,
+                                newRelease = (newRelease as? Resource.Success)?.data,
+                            )
+                        _feedWaiting.value = true
+                    }
+            }
+    }
+
+    fun showWaitingFeed() {
+        val feed = waitingFeed ?: return
+        waitingFeed = null
+        _feedWaiting.value = false
+        feedReadAt = Clock.System.now()
+        _continuation.value = feed.home.first
+        _homeItemList.value = feed.home.second
+        _homeListState.value = if (feed.home.first.isNullOrEmpty()) ListState.PAGINATION_EXHAUST else ListState.IDLE
+        feed.moods?.let { _exploreMoodItem.value = it }
+        feed.newRelease?.let { _newRelease.value = it }
+    }
+
     fun getHomeItemList(params: String? = null) {
         loading.value = true
         _homeListState.value = ListState.LOADING
-        language =
-            runBlocking {
-                dataStoreManager.getString(SELECTED_LANGUAGE).first()
-                    ?: SUPPORTED_LANGUAGE.codes.first()
-            }
-        regionCode = runBlocking { dataStoreManager.location.first() }
-        // A refresh is also the retry for a chart row that failed to load.
-        if (_lowHistory.value) loadTopChart(supportedChartRegion(regionCode))
+        staleRefreshJob?.cancel()
+        waitingFeed = null
+        _feedWaiting.value = false
         homeJob?.cancel()
         homeJob =
             viewModelScope.launch {
+                language = dataStoreManager.getString(SELECTED_LANGUAGE).first() ?: SUPPORTED_LANGUAGE.codes.first()
+                regionCode = dataStoreManager.location.first()
+                // A refresh is also the retry for a chart row that failed to load.
+                if (_lowHistory.value) loadTopChart(supportedChartRegion(regionCode))
                 combine(
                     homeRepository.getHomeData(
                         params,
@@ -857,6 +916,7 @@ class HomeViewModel(
                         is Resource.Success -> {
                             _continuation.value = home.data?.first
                             _homeItemList.value = home.data?.second ?: listOf()
+                            feedReadAt = Clock.System.now()
                         }
 
                         // A failed refresh must not erase a good feed.

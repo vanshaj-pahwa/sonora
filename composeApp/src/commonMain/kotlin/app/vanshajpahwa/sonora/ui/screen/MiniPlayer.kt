@@ -77,7 +77,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.Modifier
@@ -119,6 +118,7 @@ import app.vanshajpahwa.sonora.ui.component.SonoraSpinner
 import app.vanshajpahwa.sonora.ui.component.songClickable
 import app.vanshajpahwa.sonora.ui.component.ExplicitBadge
 import app.vanshajpahwa.sonora.ui.component.ArtworkGlow
+import app.vanshajpahwa.sonora.ui.component.ArtworkColors
 import app.vanshajpahwa.sonora.ui.component.HeartCheckBox
 import app.vanshajpahwa.sonora.ui.component.PlayPauseButton
 import app.vanshajpahwa.sonora.ui.component.miniPlayerArtworkSource
@@ -140,7 +140,6 @@ import app.vanshajpahwa.sonora.viewModel.UIEvent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -285,25 +284,20 @@ fun MiniPlayer(
         mutableStateOf(true)
     }
 
-    var bitmap by remember {
-        mutableStateOf<ImageBitmap?>(null)
+    // The cover on show and the url it came from.
+    var cover by remember {
+        mutableStateOf<Pair<String, ImageBitmap>?>(null)
     }
 
-    LaunchedEffect(bitmap) {
-        val bm = bitmap
-        if (bm != null) {
-            paletteState.generate(bm)
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        snapshotFlow { paletteState.palette }
-            .distinctUntilChanged()
-            .collectLatest {
-                val color = it.getColorFromPalette()
-                ArtworkGlow.update(color)
-                background.animateTo(color)
+    LaunchedEffect(cover) {
+        val (url, image) = cover ?: return@LaunchedEffect
+        val color =
+            ArtworkColors[url] ?: run {
+                paletteState.generate(image)
+                paletteState.palette.getColorFromPalette().also { ArtworkColors[url] = it }
             }
+        ArtworkGlow.update(color)
+        background.animateTo(color)
     }
 
     LaunchedEffect(key1 = true) {
@@ -509,8 +503,7 @@ fun MiniPlayer(
                                 contentDescription = null,
                                 contentScale = ContentScale.FillWidth,
                                 onSuccess = {
-                                    bitmap =
-                                        it.result.image.toImageBitmap()
+                                    songEntity?.thumbnails?.let { url -> cover = url to it.result.image.toImageBitmap() }
                                 },
                                 modifier =
                                     Modifier
@@ -772,8 +765,7 @@ fun MiniPlayer(
                             contentDescription = null,
                             contentScale = ContentScale.FillWidth,
                             onSuccess = {
-                                bitmap =
-                                    it.result.image.toImageBitmap()
+                                songEntity?.thumbnails?.let { url -> cover = url to it.result.image.toImageBitmap() }
                             },
                             modifier =
                                 Modifier

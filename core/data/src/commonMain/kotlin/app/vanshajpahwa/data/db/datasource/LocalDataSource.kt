@@ -41,6 +41,16 @@ internal class LocalDataSource(
 
     suspend fun getAllRecentData() = databaseDao.getAllRecentData()
 
+    fun observeLatestRecentDate() = databaseDao.observeLatestRecentDate()
+
+    fun observePlaylistChanges() = databaseDao.observePlaylistChanges()
+
+    fun observeDownloadedSongCount() = databaseDao.observeDownloadedSongCount()
+
+    fun observeLikedSongCount() = databaseDao.observeLikedSongCount()
+
+    fun observeFollowedArtistCount() = databaseDao.observeFollowedArtistCount()
+
     suspend fun getAllDownloadedPlaylist() = databaseDao.getAllDownloadedPlaylist()
 
     suspend fun getAllDownloadingPlaylist() = databaseDao.getAllDownloadingPlaylist()

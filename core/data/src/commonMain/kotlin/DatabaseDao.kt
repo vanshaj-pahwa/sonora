@@ -48,6 +48,33 @@ private const val PLACEHOLDER_ALBUM_NAME = "Album"
 
 @Dao
 interface DatabaseDao {
+    /** The newest date anything was opened or played, across everything the recent list draws from. */
+    @Query(
+        "SELECT MAX(latest) FROM (" +
+            "SELECT MAX(inLibrary) AS latest FROM song WHERE totalPlayTime > 0 " +
+            "UNION ALL SELECT MAX(inLibrary) FROM artist " +
+            "UNION ALL SELECT MAX(inLibrary) FROM album " +
+            "UNION ALL SELECT MAX(inLibrary) FROM playlist " +
+            "UNION ALL SELECT MAX(inLibrary) FROM podcast_table)",
+    )
+    fun observeLatestRecentDate(): Flow<Long?>
+
+    /** Emits again whenever a playlist, its songs or a downloaded collection changes. */
+    @Query(
+        "SELECT (SELECT COUNT(*) FROM local_playlist) + (SELECT COUNT(*) FROM pair_song_local_playlist) + " +
+            "(SELECT COUNT(*) FROM album WHERE downloadState = 3) + (SELECT COUNT(*) FROM playlist WHERE downloadState = 3)",
+    )
+    fun observePlaylistChanges(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM song WHERE downloadState = 3")
+    fun observeDownloadedSongCount(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM song WHERE liked = 1")
+    fun observeLikedSongCount(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM artist WHERE followed = 1")
+    fun observeFollowedArtistCount(): Flow<Int>
+
     // Transaction request with multiple queries
     @Transaction
     suspend fun getAllRecentData(): List<RecentlyType> {

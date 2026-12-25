@@ -1,5 +1,6 @@
 package app.vanshajpahwa.sonora.ui.screen.other
 
+import app.vanshajpahwa.sonora.ui.navigation.destination.search.SearchDestination
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -289,7 +290,8 @@ fun SearchScreen(
     val historyState = rememberLazyListState()
     val exploreState = rememberLazyListState()
     val resultsState = rememberLazyListState()
-    var searchBarHeightPx by remember { mutableIntStateOf(0) }
+    // Kept with the page, so coming back lays the list out under the bar from the first frame.
+    var searchBarHeightPx by rememberSaveable { mutableIntStateOf(0) }
     val searchBarHeight = with(LocalDensity.current) { searchBarHeightPx.toDp() }
     val isContentAtTop by remember {
         derivedStateOf {
@@ -304,6 +306,18 @@ fun SearchScreen(
                     resultsState.firstVisibleItemIndex == 0 && resultsState.firstVisibleItemScrollOffset == 0
             }
         }
+    }
+
+    val reloadDestination by sharedViewModel.reloadDestination.collectAsStateWithLifecycle()
+    LaunchedEffect(reloadDestination) {
+        if (reloadDestination != SearchDestination::class) return@LaunchedEffect
+        when (searchUIType) {
+            SearchUIType.EMPTY -> exploreState
+            SearchUIType.SEARCH_HISTORY -> historyState
+            SearchUIType.SEARCH_SUGGESTIONS -> suggestionsState
+            SearchUIType.SEARCH_RESULTS -> resultsState
+        }.animateScrollToItem(0)
+        sharedViewModel.reloadDestinationDone()
     }
 
     var sheetSong by remember { mutableStateOf<SongEntity?>(null) }

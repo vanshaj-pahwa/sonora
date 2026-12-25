@@ -1,5 +1,6 @@
 package app.vanshajpahwa.sonora.ui.screen.library
 
+import app.vanshajpahwa.sonora.ui.navigation.destination.library.LibraryDestination
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.fadeIn
@@ -34,6 +35,9 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -104,16 +108,17 @@ import app.vanshajpahwa.sonora.ui.navigation.destination.home.SettingsDestinatio
 import app.vanshajpahwa.sonora.ui.component.RippleIconButton
 import app.vanshajpahwa.sonora.ui.theme.typo
 import app.vanshajpahwa.sonora.viewModel.LibraryViewModel
+import app.vanshajpahwa.sonora.viewModel.SharedViewModel
 import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
 import dev.chrisbanes.haze.rememberHazeState
-import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
+import org.koin.compose.koinInject
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.all
 import app.vanshajpahwa.sonora.resources.analytics
@@ -142,15 +147,16 @@ import app.vanshajpahwa.sonora.resources.playlist_name_cannot_be_empty
 fun LibraryScreen(
     innerPadding: PaddingValues,
     viewModel: LibraryViewModel = koinViewModel(),
+    sharedViewModel: SharedViewModel = koinInject(),
     navController: NavController,
     onScrolling: (onTop: Boolean) -> Unit = {},
 ) {
     val density = LocalDensity.current
 
     val localTrackingEnabled by viewModel.localTrackingEnabled.collectAsStateWithLifecycle(initialValue = true)
-    // Read once up front, so a signed-in account is not shown the signed-out pages for a frame.
-    val loggedInAtStart = remember { viewModel.getYouTubeLoggedIn() }
-    val loggedIn by viewModel.youtubeLoggedIn.collectAsStateWithLifecycle(initialValue = loggedInAtStart)
+    // Null until it has been read, and nothing for a signed-out account is shown before then.
+    val signedIn by viewModel.signedIn.collectAsStateWithLifecycle()
+    val loggedIn = signedIn == true
     val nowPlaying by viewModel.nowPlayingVideoId.collectAsStateWithLifecycle()
     val youTubeMixForYou by viewModel.youTubeMixForYou.collectAsStateWithLifecycle()
     val listCanvasSong by viewModel.listCanvasSong.collectAsStateWithLifecycle()
@@ -177,15 +183,17 @@ fun LibraryScreen(
             blurEnabled = true,
         )
 
-    var topAppBarHeight by remember {
-        mutableStateOf(0.dp)
+    // Kept with the page, so coming back lays the list out under the header from the first frame.
+    var topAppBarHeightPx by rememberSaveable { mutableIntStateOf(0) }
+    val topAppBarHeight = with(density) { topAppBarHeightPx.toDp() }
+    val reloadDestination by sharedViewModel.reloadDestination.collectAsStateWithLifecycle()
+    val scrollToTop: suspend (ScrollableState, suspend () -> Unit) -> Unit = { state, scroll ->
+        if (reloadDestination == LibraryDestination::class) {
+            if (state.canScrollBackward) scroll()
+            sharedViewModel.reloadDestinationDone()
+        }
     }
     var showAddSheet by remember { mutableStateOf(false) }
-
-    LaunchedEffect(nowPlaying) {
-        Logger.w("LibraryScreen", "Check nowPlaying: $nowPlaying")
-        viewModel.getRecentlyAdded()
-    }
 
     val currentTab by viewModel.currentTab.collectAsStateWithLifecycle()
     val chosenFilter by viewModel.playlistFilter.collectAsStateWithLifecycle()
@@ -217,17 +225,14 @@ fun LibraryScreen(
     // The local playlist id a sync or unsync is being confirmed for, and which of the two it is.
     var confirmSync by remember { mutableStateOf<Pair<Long, Boolean>?>(null) }
 
-    LaunchedEffect(currentTab, loggedIn) {
+    // What is on the device keeps itself up to date in the view model. Only the lists that come from
+    // the account are asked for here, and only while there is nothing to show for them.
+    LaunchedEffect(currentTab, signedIn) {
+        if (signedIn == null) return@LaunchedEffect
         when (currentTab) {
-            LibraryTab.LIBRARY -> {
-                viewModel.getCanvasSong()
-                viewModel.getRecentlyAdded()
-            }
+            LibraryTab.LIBRARY -> Unit
 
             LibraryTab.PLAYLISTS -> {
-                viewModel.getLocalPlaylist()
-                viewModel.getPlaylistFavorite()
-                viewModel.getDownloadedPlaylist()
                 if (loggedIn) viewModel.getYouTubePlaylist(onlyIfEmpty = true) else viewModel.clearYouTubePlaylist()
             }
 
@@ -247,6 +252,7 @@ fun LibraryScreen(
             when (tab) {
                 LibraryTab.LIBRARY -> {
                     val state = rememberLazyListState()
+                    LaunchedEffect(reloadDestination) { scrollToTop(state) { state.animateScrollToItem(0) } }
                     LaunchedEffect(state) {
                         state.barExpandedFlow().collect { onScrolling.invoke(it) }
                     }
@@ -360,6 +366,7 @@ fun LibraryScreen(
 
                 LibraryTab.PLAYLISTS -> {
                     val state = rememberLazyListState()
+                    LaunchedEffect(reloadDestination) { scrollToTop(state) { state.animateScrollToItem(0) } }
                     LaunchedEffect(state) {
                         state.barExpandedFlow().collect { onScrolling.invoke(it) }
                     }
@@ -367,7 +374,10 @@ fun LibraryScreen(
                         snapshotFlow { state.canScrollBackward }.collect { contentUnderBar = it }
                     }
                     // Another chip is another list, so it starts from its top.
+                    var listedFilter by rememberSaveable { mutableStateOf(shownFilter) }
                     LaunchedEffect(shownFilter) {
+                        if (listedFilter == shownFilter) return@LaunchedEffect
+                        listedFilter = shownFilter
                         state.scrollToItem(0)
                     }
                     val listPadding = innerPadding.copy(top = topAppBarHeight)
@@ -456,10 +466,13 @@ fun LibraryScreen(
                             emptyText = Res.string.no_mixes_found,
                             onScrolling = onScrolling,
                             onContentUnderBar = { contentUnderBar = it },
+                            onState = { state ->
+                                LaunchedEffect(reloadDestination) { scrollToTop(state) { state.animateScrollToItem(0) } }
+                            },
                         ) {
                             viewModel.getYouTubeMixedForYou()
                         }
-                    } else {
+                    } else if (signedIn == false) {
                         // Mixes are built by YouTube for an account, so without one there is
                         // nothing to list and the page says how to get them.
                         LaunchedEffect(Unit) {
@@ -560,7 +573,7 @@ fun LibraryScreen(
                         }
                     },
                 ).onGloballyPositioned { coordinates ->
-                    topAppBarHeight = with(density) { coordinates.size.height.toDp() }
+                    topAppBarHeightPx = coordinates.size.height
                 },
         ) {
             TopAppBar(

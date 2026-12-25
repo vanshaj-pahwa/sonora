@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -82,6 +83,8 @@ internal inline fun <reified T> GridLibraryPlaylist(
     noinline onScrolling: (onTop: Boolean) -> Unit = { _ -> },
     // Told whether the grid has scrolled content under a bar pinned over its top edge.
     noinline onContentUnderBar: (Boolean) -> Unit = { _ -> },
+    // Given the scroll state of the grid, for a caller that scrolls it.
+    noinline onState: @Composable (LazyGridState) -> Unit = { _ -> },
     noinline createNewPlaylist: (() -> Unit)? = null,
     // Song covers for each local playlist id, drawn as its tile's collage.
     localPlaylistCovers: Map<Long, List<String>> = emptyMap(),
@@ -91,6 +94,7 @@ internal inline fun <reified T> GridLibraryPlaylist(
 ) {
     Logger.w("GridLibraryPlaylist", "Generic Type: ${T::class.simpleName}")
     val state = rememberLazyGridState()
+    onState(state)
 
     LaunchedEffect(state) {
         state.barExpandedFlow().collect { onScrolling.invoke(it) }
