@@ -8,6 +8,10 @@ import app.vanshajpahwa.sonora.ui.component.ArtworkFlight
 import app.vanshajpahwa.sonora.ui.component.artworkFlightClip
 import app.vanshajpahwa.sonora.ui.component.artworkFlightOverlay
 import app.vanshajpahwa.sonora.ui.component.artworkFlightSheet
+import app.vanshajpahwa.sonora.ui.component.LocalSheetBlurHost
+import app.vanshajpahwa.sonora.ui.component.SheetBlurHost
+import app.vanshajpahwa.sonora.ui.component.blurredUnderSheets
+import androidx.compose.runtime.SideEffect
 import app.vanshajpahwa.sonora.ui.theme.LocalReduceMotion
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.animation.Animatable
@@ -280,6 +284,7 @@ fun NowPlayingScreen(
     val coroutineScope = rememberCoroutineScope()
     val reduceMotion = LocalReduceMotion.current
     val artworkFlight = remember { ArtworkFlight() }.takeUnless { reduceMotion }
+    val sheetBlur = remember { SheetBlurHost() }
     val sheetState =
         rememberModalBottomSheetState(
             skipPartiallyExpanded = true,
@@ -307,16 +312,22 @@ fun NowPlayingScreen(
         shape = RectangleShape,
     ) {
         Box(Modifier.fillMaxSize().artworkFlightSheet(artworkFlight)) {
-            NowPlayingScreenContent(
-                sharedViewModel = sharedViewModel,
-                navController = navController,
-                isExpanded = sheetState.currentValue == SheetValue.Expanded,
-                dismissIcon = SonoraIcons.KeyboardArrowDown,
-                artworkFlight = artworkFlight,
-                onDismiss = {
-                    hideSheet()
-                },
-            )
+            // Only the player is blurred under its sheets. The flying artwork and the snackbar are
+            // drawn after it and stay sharp.
+            CompositionLocalProvider(LocalSheetBlurHost provides sheetBlur) {
+                Box(Modifier.fillMaxSize().blurredUnderSheets(sheetBlur)) {
+                    NowPlayingScreenContent(
+                        sharedViewModel = sharedViewModel,
+                        navController = navController,
+                        isExpanded = sheetState.currentValue == SheetValue.Expanded,
+                        dismissIcon = SonoraIcons.KeyboardArrowDown,
+                        artworkFlight = artworkFlight,
+                        onDismiss = {
+                            hideSheet()
+                        },
+                    )
+                }
+            }
             if (artworkFlight != null) {
                 Spacer(Modifier.matchParentSize().artworkFlightOverlay(artworkFlight))
             }
@@ -380,6 +391,12 @@ fun NowPlayingScreenContent(
     val likeStatus by sharedViewModel.likeStatus.collectAsStateWithLifecycle()
 
     val shouldShowVideo by sharedViewModel.getVideo.collectAsStateWithLifecycle()
+    // The video and a video canvas are drawn on a surface of their own, which a blur of this
+    // screen does not reach, so sheets are told to hide it with their tint alone.
+    val sheetBlurHost = LocalSheetBlurHost.current
+    val showsVideoSurface =
+        (screenDataState.isVideo && shouldShowVideo) || screenDataState.canvasData?.isVideo == true
+    SideEffect { sheetBlurHost?.hasUnblurredSurface = showsVideoSurface }
     val translatedVoteState by sharedViewModel.translatedVoteState.collectAsStateWithLifecycle()
     val lyricsVoteState by sharedViewModel.lyricsVoteState.collectAsStateWithLifecycle()
 

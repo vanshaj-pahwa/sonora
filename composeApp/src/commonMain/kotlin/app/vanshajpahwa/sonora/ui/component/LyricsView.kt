@@ -612,6 +612,8 @@ fun FullscreenLyricsSheet(
     val controllerState by sharedViewModel.controllerState.collectAsStateWithLifecycle()
     val seekBarStyle by sharedViewModel.getSeekBarStyle().collectAsStateWithLifecycle(DataStoreManager.SEEK_BAR_WAVES)
     val useLineSeekBar = seekBarStyle == DataStoreManager.SEEK_BAR_LINE
+    // This sheet covers the player, so the sheets opened from here blur this one and not the player.
+    val sheetBlur = remember { SheetBlurHost() }
 
     val sheetState =
         rememberModalBottomSheetState(
@@ -775,7 +777,7 @@ fun FullscreenLyricsSheet(
             animationSpec = tween(300),
             label = "sliderCrossfadeColor",
         )
-        Box(modifier = Modifier.fillMaxSize()) {
+        Box(modifier = Modifier.fillMaxSize().blurredUnderSheets(sheetBlur)) {
             // Animated gradient background
             Box(
                 modifier =
@@ -1294,36 +1296,38 @@ fun FullscreenLyricsSheet(
             }
         }
     }
-    if (showQueueBottomSheet) {
-        QueueBottomSheet(
-            onDismiss = {
-                showQueueBottomSheet = false
-            },
-            navController = navController,
-            onNavigateToOtherScreen = {
-                onDismiss()
-            },
-        )
-    }
-    if (showInfoBottomSheet) {
-        InfoPlayerBottomSheet(
-            onDismiss = {
-                showInfoBottomSheet = false
-            },
-        )
-    }
-    if (showNowPlayingSheet) {
-        NowPlayingBottomSheet(
-            onDismiss = {
-                showNowPlayingSheet = false
-            },
-            navController = navController,
-            onNavigateToOtherScreen = {
-                onDismiss()
-            },
-            song = null,
-            setSleepTimerEnable = true,
-            changeMainLyricsProviderEnable = true,
-        )
+    CompositionLocalProvider(LocalSheetBlurHost provides sheetBlur) {
+        if (showQueueBottomSheet) {
+            QueueBottomSheet(
+                onDismiss = {
+                    showQueueBottomSheet = false
+                },
+                navController = navController,
+                onNavigateToOtherScreen = {
+                    onDismiss()
+                },
+            )
+        }
+        if (showInfoBottomSheet) {
+            InfoPlayerBottomSheet(
+                onDismiss = {
+                    showInfoBottomSheet = false
+                },
+            )
+        }
+        if (showNowPlayingSheet) {
+            NowPlayingBottomSheet(
+                onDismiss = {
+                    showNowPlayingSheet = false
+                },
+                navController = navController,
+                onNavigateToOtherScreen = {
+                    onDismiss()
+                },
+                song = null,
+                setSleepTimerEnable = true,
+                changeMainLyricsProviderEnable = true,
+            )
+        }
     }
 }

@@ -31,15 +31,20 @@ import kotlin.math.max
 // A Material ModalBottomSheet is a dialog, so it has a window of its own. A backdrop records one
 // layout and is sampled by position inside that layout's window, and the screen a sheet opens over
 // is in another window, so a sheet cannot blur what is behind it. It is drawn as tinted glass
-// instead: the sheet colour thinned by the glass strength so the dimmed screen shows through, a
-// wash of the colour of the artwork that is playing, and a soft light along the edge. Plain draw
-// calls only, no shader.
+// instead: the sheet colour thinned by the glass strength, a wash of the colour of the artwork that
+// is playing, and a soft light along the edge. Plain draw calls only, no shader. Where the screen
+// behind blurs itself for its sheets (see SheetBlur.kt) the tint is a little thinner.
 
 /**
- * How opaque a tinted sheet is. Nothing blurs the screen behind it, so the floor is high: text
- * under the sheet has to stay too faint to read against the text on it, at every strength.
+ * How opaque a tinted sheet is.
+ *
+ * Over a blurred screen shapes are already gone, so the tint only has to keep the sheet's own text
+ * readable: at 0.86 the grey subtitle is still 4.5:1 with pure white directly behind the sheet.
+ * With nothing blurred the tint has to hide the screen by itself, and from 0.94 up a white button
+ * on the dark player differs from its surroundings by less than 1.2:1 through the sheet.
  */
-private fun GlassStrength.sheetOpacity(): Float = 0.68f + 0.27f * surfaceOpacity
+private fun GlassStrength.sheetOpacity(blurredBehind: Boolean): Float =
+    if (blurredBehind) 0.83f + 0.16f * surfaceOpacity else 0.93f + 0.06f * surfaceOpacity
 
 private const val SHEET_GLOW_ALPHA = 0.45f
 private const val SHEET_RIM_ALPHA = 0.35f
@@ -50,12 +55,14 @@ private const val SHEET_RIM_ALPHA = 0.35f
  *
  * @param solidColor the colour the sheet has with the glass theme off.
  * @param glass whether to draw the glass style. Defaults to the theme setting.
+ * @param blurredBehind whether everything behind the sheet is drawn blurred.
  */
 @Composable
 fun Modifier.glassSheetBackground(
     shape: Shape,
     solidColor: Color,
     glass: Boolean = rememberGlassTheme(),
+    blurredBehind: Boolean = false,
 ): Modifier {
     if (!glass) return this.clip(shape).background(solidColor)
 
@@ -63,7 +70,7 @@ fun Modifier.glassSheetBackground(
     val light = solidColor.luminance() > 0.5f
     // The same veil the glass surfaces use: darker glass on a dark sheet, whiter on a light one.
     val veil = if (light) Color.White else Color.Black
-    val fill = lerp(solidColor, veil, strength.tintAlpha).copy(alpha = strength.sheetOpacity())
+    val fill = lerp(solidColor, veil, strength.tintAlpha).copy(alpha = strength.sheetOpacity(blurredBehind))
     val artwork = ArtworkGlow.color
     // Unspecified cannot be animated to, so no artwork is the fill at zero alpha, which draws as
     // nothing. On a light sheet the colour is pulled toward white to stay a tint.
@@ -109,6 +116,9 @@ fun Modifier.glassSheetBackground(
  *
  * The ModalBottomSheet around it must have a transparent container, or that colour shows through
  * the glass.
+ *
+ * On glass it also reports itself to the [LocalSheetBlurHost] of the screen it opens over, which
+ * blurs that screen and any sheet under this one for as long as this one is composed.
  */
 @Composable
 fun GlassSheetCard(
@@ -118,8 +128,23 @@ fun GlassSheetCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val glass = rememberGlassTheme()
+    val blurHost = LocalSheetBlurHost.current.takeIf { glass }
+    val cover = rememberSheetCover(blurHost)
     Card(
-        modifier = if (glass) modifier.glassSheetBackground(shape, solidColor, glass = true) else modifier,
+        modifier =
+            if (glass) {
+                modifier
+                    .reportSheetCover(cover)
+                    .blurredUnderSheets(blurHost, below = cover)
+                    .glassSheetBackground(
+                        shape = shape,
+                        solidColor = solidColor,
+                        glass = true,
+                        blurredBehind = blurHost != null && !blurHost.hasUnblurredSurface,
+                    )
+            } else {
+                modifier
+            },
         shape = shape,
         colors = CardDefaults.cardColors().copy(containerColor = if (glass) Color.Transparent else solidColor),
         content = content,
