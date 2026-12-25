@@ -23,13 +23,16 @@ internal const val MIN_COVER_GAP = 8
 /** The part of its square a wide picture leaves empty. */
 internal const val WIDE_COVER_SPARE = 7f / 16f
 
+/** The part a round cover leaves empty under it, in dp, where its ring is open. */
+internal const val RING_COVER_SPARE = 24
+
 /**
  * The spaces give way first, then the empty part of the cover's square, then the device name, and
  * the picture itself only when all of that is not enough.
  *
  * @param cover the measured height of the cover, and [info] of everything under it, both as they are
  * with the [current] spacing.
- * @param wideCover whether the picture is a wide one, which leaves part of its square empty.
+ * @param coverSpare how much of the cover's square is empty under the picture.
  * @param coverFoot the extra space under a square cover, dropped when compact.
  * @param infoSlack what the spaces inside [info] give back when compact, and [nameSlack] what hiding
  * the device name does.
@@ -38,7 +41,7 @@ internal fun playerSpacing(
     screen: Int,
     topBar: Int,
     cover: Int,
-    wideCover: Boolean,
+    coverSpare: Int,
     info: Int,
     coverFoot: Int,
     infoSlack: Int,
@@ -51,8 +54,7 @@ internal fun playerSpacing(
     // A little further to go back than to get here, so a rounding step cannot flip it to and fro.
     val compact = free < 2 * MIN_COVER_GAP + if (current.compact) 4 else 0
     val spaced = if (compact) free + coverFoot + infoSlack else free
-    val spare = if (wideCover) ((cover + current.coverTrim) * WIDE_COVER_SPARE).toInt() else 0
-    val deviceName = spaced + spare >= 2 * MIN_COVER_GAP + if (current.deviceName) 0 else 4
+    val deviceName = spaced + coverSpare >= 2 * MIN_COVER_GAP + if (current.deviceName) 0 else 4
     val room = if (deviceName) spaced else spaced + nameSlack
     // A phone on its side has no room for the whole page. It scrolls, and still needs a cover.
     val mostTrim = (cover + current.coverTrim) / 2

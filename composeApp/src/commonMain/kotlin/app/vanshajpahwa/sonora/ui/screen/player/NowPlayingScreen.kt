@@ -271,6 +271,21 @@ private fun Modifier.wideCoverPlace(trim: Int): Modifier =
         }
     }
 
+/**
+ * The place of a round cover: like [wideCoverPlace], but what runs over the shorter place is the
+ * open part of the ring, so the cover gets smaller only once [trim] is more than that.
+ */
+private fun Modifier.ringCoverPlace(trim: Int): Modifier =
+    layout { measurable, constraints ->
+        val full = constraints.maxWidth - 32.dp.roundToPx()
+        val height = (full - trim.dp.roundToPx()).coerceAtLeast(0)
+        val side = minOf(full, height + RING_COVER_SPARE.dp.roundToPx())
+        val placeable = measurable.measure(Constraints.fixed(side, side))
+        layout(constraints.maxWidth, height) {
+            placeable.place((constraints.maxWidth - side) / 2, 0)
+        }
+    }
+
 private const val TAG = "NowPlayingScreen"
 private val RICH_SYNC_TIMESTAMP_REGEX = Regex("""<\d{2}:\d{2}\.\d{2,3}>\s*""")
 private val WHITESPACE_REGEX = Regex("""\s+""")
@@ -642,7 +657,12 @@ fun NowPlayingScreenContent(
                     screen = screenInfo.hDP,
                     topBar = topAppBarHeightDp,
                     cover = middleLayoutHeightDp,
-                    wideCover = screenDataState.isVideo,
+                    coverSpare =
+                        when {
+                            screenDataState.isVideo -> ((middleLayoutHeightDp + spacing.coverTrim) * WIDE_COVER_SPARE).toInt()
+                            artworkStyle == DataStoreManager.ARTWORK_STYLE_RING -> RING_COVER_SPARE
+                            else -> 0
+                        },
                     info = infoLayoutHeightDp,
                     coverFoot =
                         if (artworkStyle == DataStoreManager.ARTWORK_STYLE_SQUARE) SQUARE_ARTWORK_BOTTOM_GAP.value.toInt() else 0,
@@ -1274,6 +1294,8 @@ fun NowPlayingScreenContent(
                                             if (screenDataState.isVideo && isCurrentArtworkPage) {
                                                 // A wide thumbnail sits in the middle of the place a cover has.
                                                 Modifier.wideCoverPlace(spacing.coverTrim)
+                                            } else if (artworkStyle == DataStoreManager.ARTWORK_STYLE_RING) {
+                                                Modifier.ringCoverPlace(spacing.coverTrim)
                                             } else {
                                                 Modifier.padding(horizontal = squareSidePadding)
                                             },
