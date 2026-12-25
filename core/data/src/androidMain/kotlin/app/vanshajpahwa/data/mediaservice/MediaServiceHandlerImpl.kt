@@ -2362,6 +2362,12 @@ internal class MediaServiceHandlerImpl(
 
     override fun getProgress(): Long = player.currentPosition
 
+    /** Tells one queue from another, and changes when songs are added to it. */
+    private fun queueKey(): List<Any?> =
+        queueData.value.data.let { listOf(it.playlistId, it.playlistName, it.firstPlayedTrack?.videoId, it.listTracks.size) }
+
+    private var savedQueueKey: List<Any?>? = null
+
     override fun mayBeSaveRecentSong(runBlocking: Boolean) {
         val unit =
             suspend {
@@ -2376,6 +2382,7 @@ internal class MediaServiceHandlerImpl(
                             videoId,
                             player.contentPosition,
                         )
+                        savedQueueKey = queueKey()
                         dataStoreManager.setPlaylistFromSaved(queueData.value.data.playlistName ?: "")
                         Logger.d(
                             "Check saved",
@@ -2406,6 +2413,12 @@ internal class MediaServiceHandlerImpl(
      * media id + position are what [mayBeRestoreQueue] reads to resume after a process kill.
      */
     private fun mayBeSaveRecentPosition() {
+        // The first song of a new queue plays before the rest is loaded, too early for the save on a
+        // song change. Without this one, closing the app during that song brings the old queue back.
+        if (savedQueueKey != queueKey() && queueData.value.queueState == QueueData.StateSource.STATE_INITIALIZED) {
+            mayBeSaveRecentSong()
+            return
+        }
         coroutineScope.launch {
             if (dataStoreManager.saveRecentSongAndQueue.first() == TRUE) {
                 val videoId = nowPlayingState.value.songEntity?.videoId ?: return@launch
