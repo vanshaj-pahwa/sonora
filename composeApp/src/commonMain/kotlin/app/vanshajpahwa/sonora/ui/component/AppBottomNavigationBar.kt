@@ -2,9 +2,10 @@ package app.vanshajpahwa.sonora.ui.component
 
 import androidx.compose.animation.animateColorAsState
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
-import androidx.compose.animation.core.Spring
+import app.vanshajpahwa.sonora.ui.navigation.openTab
+import app.vanshajpahwa.sonora.ui.navigation.returnToTab
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -51,6 +52,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import app.vanshajpahwa.sonora.ui.navigation.destination.home.HomeDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.library.LibraryDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.search.SearchDestination
+import app.vanshajpahwa.sonora.ui.theme.LocalReduceMotion
 import app.vanshajpahwa.sonora.ui.theme.typo
 import org.jetbrains.compose.resources.stringResource
 import kotlin.reflect.KClass
@@ -203,11 +205,7 @@ fun AppBottomNavigationBar(
                             selected = false,
                             onClick = {
                                 selectedIndex = collapsedScreen.ordinal
-                                navController.navigate(collapsedScreen.destination) {
-                                    popUpTo(navController.graph.startDestinationId) { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
+                                navController.openTab(collapsedScreen.destination)
                             },
                             role = Role.Tab,
                             interactionSource = collapsedSource,
@@ -266,10 +264,7 @@ fun AppBottomNavigationBar(
             val itemWidth = maxWidth / bottomNavScreens.size
             val pillOffset by animateDpAsState(
                 targetValue = itemWidth * selectedIndex,
-                // Slightly underdamped so it settles rather than stopping dead. A visible bounce on
-                // a control this small would read as sloppy, so the overshoot stays under one pixel
-                // at these distances and only shows up as easing.
-                animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow),
+                animationSpec = if (LocalReduceMotion.current) snap() else tween(PILL_SLIDE_MILLIS),
                 label = "navPillOffset",
             )
             // matchParentSize keeps the pill out of the parent's own size calculation, so the row of
@@ -303,17 +298,11 @@ fun AppBottomNavigationBar(
                                 ) {
                                     reloadDestinationIfNeeded(screen.destination::class)
                                 } else {
-                                    navController.navigate(screen.destination)
+                                    navController.returnToTab(screen.destination)
                                 }
                             } else {
                                 selectedIndex = screen.ordinal
-                                navController.navigate(screen.destination) {
-                                    popUpTo(navController.graph.startDestinationId) {
-                                        saveState = true
-                                    }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
+                                navController.openTab(screen.destination)
                             }
                         },
                     )
@@ -322,6 +311,8 @@ fun AppBottomNavigationBar(
         }
     }
 }
+
+private const val PILL_SLIDE_MILLIS = 200
 
 @Composable
 private fun NavCapsuleItem(
@@ -440,17 +431,11 @@ fun AppNavigationRail(
                                 screen.destination::class,
                             )
                         } else {
-                            navController.navigate(screen.destination)
+                            navController.returnToTab(screen.destination)
                         }
                     } else {
                         selectedIndex = screen.ordinal
-                        navController.navigate(screen.destination) {
-                            popUpTo(navController.graph.startDestinationId) {
-                                saveState = true
-                            }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
+                        navController.openTab(screen.destination)
                     }
                 },
             )

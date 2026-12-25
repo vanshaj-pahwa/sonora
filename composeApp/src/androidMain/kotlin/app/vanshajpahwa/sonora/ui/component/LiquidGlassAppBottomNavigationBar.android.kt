@@ -52,6 +52,8 @@ import app.vanshajpahwa.sonora.expect.ui.PlatformBackdrop
 import app.vanshajpahwa.sonora.ui.navigation.destination.home.HomeDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.library.LibraryDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.search.SearchDestination
+import app.vanshajpahwa.sonora.ui.navigation.openTab
+import app.vanshajpahwa.sonora.ui.navigation.returnToTab
 import app.vanshajpahwa.sonora.ui.screen.MiniPlayer
 import app.vanshajpahwa.sonora.ui.theme.LocalGlassStrength
 import app.vanshajpahwa.sonora.ui.theme.LocalIsDarkTheme
@@ -210,17 +212,11 @@ actual fun LiquidGlassAppBottomNavigationBar(
             ) {
                 reloadDestinationIfNeeded(screen.destination::class)
             } else {
-                navController.navigate(screen.destination)
+                navController.returnToTab(screen.destination)
             }
         } else {
             selectedIndex = index
-            navController.navigate(screen.destination) {
-                popUpTo(navController.graph.startDestinationId) {
-                    saveState = true
-                }
-                launchSingleTop = true
-                restoreState = true
-            }
+            navController.openTab(screen.destination)
         }
     }
 

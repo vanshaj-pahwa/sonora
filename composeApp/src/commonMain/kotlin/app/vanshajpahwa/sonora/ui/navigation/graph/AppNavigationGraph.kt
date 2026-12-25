@@ -1,25 +1,41 @@
 package app.vanshajpahwa.sonora.ui.navigation.graph
 
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import app.vanshajpahwa.sonora.expect.ui.TabBackHandler
 import app.vanshajpahwa.sonora.ui.navigation.destination.home.HomeDestination
 import app.vanshajpahwa.sonora.ui.theme.ForceDarkContent
+import app.vanshajpahwa.sonora.ui.theme.LocalReduceMotion
 import app.vanshajpahwa.sonora.ui.navigation.destination.library.LibraryDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.player.FullscreenDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.search.SearchDestination
+import app.vanshajpahwa.sonora.ui.navigation.isHomeBelow
+import app.vanshajpahwa.sonora.ui.navigation.openTab
 import app.vanshajpahwa.sonora.ui.screen.home.HomeScreen
 import app.vanshajpahwa.sonora.ui.screen.library.LibraryScreen
 import app.vanshajpahwa.sonora.ui.screen.other.SearchScreen
 import app.vanshajpahwa.sonora.ui.screen.player.FullscreenPlayer
+
+/**
+ * Back from a tab to Home, taken as a switch between tabs. A plain pop would drop the tab being
+ * left, and it would open at the top and load again next time.
+ */
+@Composable
+private fun BackToHomeTab(navController: NavHostController) {
+    val homeBelow = remember(navController) { navController.isHomeBelow() }
+    TabBackHandler(enabled = homeBelow) { navController.openTab(HomeDestination) }
+}
+
+/** How far to the right an opened page starts. */
+private val PageShift = 30.dp
 
 @Composable
 @ExperimentalMaterial3Api
@@ -33,21 +49,16 @@ fun AppNavigationGraph(
     showNowPlayingSheet: () -> Unit = {},
     onScrolling: (onTop: Boolean) -> Unit = {},
 ) {
+    val reduceMotion = LocalReduceMotion.current
+    val shiftPx = with(LocalDensity.current) { PageShift.roundToPx() }
+    val transitions = remember(reduceMotion, shiftPx) { PageTransitions(animate = !reduceMotion, shiftPx = shiftPx) }
     NavHost(
         navController,
         startDestination = startDestination,
-        enterTransition = {
-            fadeIn() + slideInHorizontally { -it }
-        },
-        exitTransition = {
-            fadeOut() + slideOutHorizontally { it }
-        },
-        popEnterTransition = {
-            fadeIn() + slideInHorizontally { -it }
-        },
-        popExitTransition = {
-            fadeOut() + slideOutHorizontally { it }
-        },
+        enterTransition = { transitions.enter(this) },
+        exitTransition = { transitions.exit(this) },
+        popEnterTransition = { transitions.popEnter(this) },
+        popExitTransition = { transitions.popExit(this) },
     ) {
         // Bottom bar destinations
         composable<HomeDestination> {
@@ -57,12 +68,14 @@ fun AppNavigationGraph(
             )
         }
         composable<SearchDestination> {
+            BackToHomeTab(navController)
             SearchScreen(
                 navController = navController,
                 onScrolling = onScrolling,
             )
         }
         composable<LibraryDestination> {
+            BackToHomeTab(navController)
             LibraryScreen(
                 innerPadding = innerPadding,
                 navController = navController,
