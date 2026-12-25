@@ -217,7 +217,7 @@ class SharedViewModel(
     private val _getVideo: MutableStateFlow<Boolean> = MutableStateFlow(false)
 
     // Null until the listener decides for this track, at which point the setting stops applying.
-    private val _videoOverride: MutableStateFlow<Boolean?> = MutableStateFlow(null)
+    private val _videoOverride: MutableStateFlow<Boolean?> = MutableStateFlow(VideoPlaybackOverride.enabled)
 
     /** What the player should actually show right now: the track's own choice, else the setting. */
     val getVideo: StateFlow<Boolean> =
@@ -391,7 +391,7 @@ class SharedViewModel(
                     state.mediaItem.let { now ->
                         _canvas.value = null
                         // A choice is made about one track, not about everything that follows it.
-                        clearVideoOverride()
+                        if (now.playingVideoId() != VideoPlaybackOverride.trackId) clearVideoOverride()
                         getLikeStatus(now.mediaId)
                         getSongInfo(now.mediaId)
                         getFormat(now.mediaId)
@@ -546,6 +546,7 @@ class SharedViewModel(
         VideoPlaybackOverride.enabled = next
         val player = mediaPlayerHandler.player
         val item = player.currentMediaItem ?: return
+        VideoPlaybackOverride.trackId = item.playingVideoId()
         val index = player.currentMediaItemIndex
         val position = player.currentPosition
         player.replaceMediaItem(index, item)
@@ -556,6 +557,7 @@ class SharedViewModel(
     private fun clearVideoOverride() {
         _videoOverride.value = null
         VideoPlaybackOverride.enabled = null
+        VideoPlaybackOverride.trackId = null
     }
 
     fun setIntent(intent: GenericIntent?) {

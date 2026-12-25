@@ -391,6 +391,13 @@ fun App(
     }
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
+    // Turning the phone rebuilds the activity and with it the view model, which would close the
+    // player, and the full screen video turns the phone both on the way in and on the way out.
+    var wasPlayerOpen by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(viewModel) {
+        if (wasPlayerOpen) viewModel.setNowPlayingOpen(true)
+        viewModel.isNowPlayingOpen.collect { wasPlayerOpen = it }
+    }
     // The page under the full screen video, kept while the player was open over it, so that going
     // back from the video opens the player again.
     var pageUnderVideo by rememberSaveable { mutableStateOf<String?>(null) }

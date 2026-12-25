@@ -10,4 +10,8 @@ package app.vanshajpahwa.common
 object VideoPlaybackOverride {
     @Volatile
     var enabled: Boolean? = null
+
+    /** The track the choice was made for. Turning the phone rebuilds the view model, not this. */
+    @Volatile
+    var trackId: String? = null
 }
