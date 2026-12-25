@@ -11,13 +11,19 @@ object Logger {
             "DiscordWebSocket",
         )
 
+    /**
+     * Off unless the app turns it on, which only a debuggable build does. The lines below error hold
+     * whole requests, the login cookie included, and must never reach the log of a released app.
+     */
+    var isDebug: Boolean = false
+
     private fun isMuted(tag: String): Boolean = tag in mutedTags
 
     fun d(
         tag: String,
         message: String,
     ) {
-        if (isMuted(tag)) return
+        if (!isDebug || isMuted(tag)) return
         logger.d(
             tag = tag,
             message = {
@@ -30,7 +36,7 @@ object Logger {
         tag: String,
         message: String,
     ) {
-        if (isMuted(tag)) return
+        if (!isDebug || isMuted(tag)) return
         logger.i(tag = tag, message = { message })
     }
 
@@ -38,7 +44,7 @@ object Logger {
         tag: String,
         message: String,
     ) {
-        if (isMuted(tag)) return
+        if (!isDebug || isMuted(tag)) return
         logger.w(tag = tag, message = { message })
     }
 

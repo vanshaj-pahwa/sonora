@@ -56,6 +56,7 @@ class SonoraApplication :
 
     override fun onCreate() {
         super.onCreate()
+        Logger.isDebug = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         setUpSpeedLog()
         AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES)
         startKoin {

@@ -172,7 +172,10 @@ class Ytmusic {
                 allowHttpsDowngrade = true
             }
             install(Logging) {
-                logger = io.ktor.client.plugins.logging.Logger.DEFAULT
+                logger =
+                    object : io.ktor.client.plugins.logging.Logger {
+                        override fun log(message: String) = Logger.d(TAG, message)
+                    }
                 level = LogLevel.ALL
             }
             install(ContentNegotiation) {
