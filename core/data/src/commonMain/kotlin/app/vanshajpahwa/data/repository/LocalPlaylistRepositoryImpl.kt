@@ -367,6 +367,39 @@ internal class LocalPlaylistRepositoryImpl(
             }
         }.flowOn(Dispatchers.IO)
 
+    override suspend fun addTracksToLocalPlaylist(
+        id: Long,
+        songs: List<SongEntity>,
+    ): List<String>? =
+        withContext(Dispatchers.IO) {
+            val localPlaylist = localDataSource.getLocalPlaylist(id) ?: return@withContext null
+            val existing = localPlaylist.tracks.orEmpty()
+            val held = existing.toHashSet()
+            val added = songs.distinctBy { it.videoId }.filter { it.videoId !in held }
+            if (added.isEmpty()) return@withContext emptyList()
+            // The pair table has a foreign key to song, so every row has to exist before the pairs.
+            localDataSource.insertSongs(added)
+            val addedAt = now()
+            added.forEachIndexed { index, song ->
+                localDataSource.insertPairSongLocalPlaylist(
+                    PairSongLocalPlaylist(
+                        playlistId = id,
+                        songId = song.videoId,
+                        position = existing.size + index,
+                        inPlaylist = addedAt,
+                    ),
+                )
+            }
+            val addedIds = added.map { it.videoId }
+            localDataSource.updateLocalPlaylistTracks(existing + addedIds, id)
+            if (localPlaylist.thumbnail.isNullOrBlank()) {
+                added.firstNotNullOfOrNull { it.thumbnails?.takeIf { url -> url.isNotBlank() } }?.let { cover ->
+                    localDataSource.updateLocalPlaylistThumbnail(cover, id)
+                }
+            }
+            addedIds
+        }
+
     override fun removeTrackFromLocalPlaylist(
         id: Long,
         song: SongEntity,

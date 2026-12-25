@@ -388,8 +388,6 @@
     <string name="go_to_artist">Go to artist</string>
     <string name="removed_from_queue">Removed from queue</string>
     <string name="queue_cleared">Cleared up next</string>
-    <string name="save_as_playlist">Save as playlist</string>
-    <string name="saved_as_playlist">Saved as %1$s</string>
     <string name="skip_next">Next track</string>
     <string name="skip_previous">Previous track</string>
     <string name="navigate_back">Back</string>
@@ -735,7 +733,6 @@ Read this to learn how to log in on desktop:
     <string name="new_playlist_name_label">Name</string>
     <string name="new_playlist_start_with">Start with</string>
     <string name="new_playlist_source_empty">Empty</string>
-    <string name="new_playlist_source_empty_hint">Add songs later</string>
     <string name="new_playlist_source_liked">Liked songs</string>
     <plurals name="new_playlist_create_with_songs">
         <item quantity="one">Create with %1$d song</item>
@@ -945,4 +942,21 @@ Read this to learn how to log in on desktop:
     <string name="analytics_range_30_days">30 days</string>
     <string name="analytics_range_90_days">90 days</string>
     <string name="analytics_range_year">Year</string>
+    <string name="save_queue_title">Save queue</string>
+    <string name="save_queue_songs_to_save">Songs to save</string>
+    <string name="save_queue_whole">Whole queue</string>
+    <string name="save_queue_up_next_only">Up next only</string>
+    <plurals name="save_queue_save_songs">
+        <item quantity="one">Save %1$d song</item>
+        <item quantity="other">Save %1$d songs</item>
+    </plurals>
+    <string name="save_queue_add_to_existing">Add to an existing playlist</string>
+    <string name="save_queue_suggested_name">%1$s mix</string>
+    <string name="save_queue_saved_to">Saved to %1$s</string>
+    <string name="save_queue_open">Open</string>
+    <plurals name="save_queue_added_songs">
+        <item quantity="one">Added %1$d song to %2$s</item>
+        <item quantity="other">Added %1$d songs to %2$s</item>
+    </plurals>
+    <string name="save_queue_all_already_in">All songs are already in %1$s</string>
 </resources>

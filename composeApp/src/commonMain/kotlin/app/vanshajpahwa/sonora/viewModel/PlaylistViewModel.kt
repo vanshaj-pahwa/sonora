@@ -533,6 +533,7 @@ class PlaylistViewModel(
                                 Res.string.playlist,
                             )
                         } \"${data.title}\"",
+                        sourceName = data.title,
                         playlistType = PlaylistType.PLAYLIST,
                         continuation = continuation.value,
                     ),
@@ -563,6 +564,7 @@ class PlaylistViewModel(
                                 Res.string.playlist,
                             )
                         } \"${data.title}\"",
+                        sourceName = data.title,
                         playlistType = PlaylistType.PLAYLIST,
                         continuation = continuation.value,
                     ),
@@ -594,6 +596,7 @@ class PlaylistViewModel(
                                             firstPlayedTrack = result.first.firstOrNull() ?: return@collectLatest,
                                             playlistId = shuffleEndpoint.playlistId,
                                             playlistName = "\"${data.title}\" ${getString(Res.string.shuffle)}",
+                                            sourceName = data.title,
                                             playlistType = PlaylistType.RADIO,
                                             continuation = result.second,
                                         ),
@@ -635,6 +638,7 @@ class PlaylistViewModel(
                                             firstPlayedTrack = result.first.firstOrNull() ?: return@collectLatest,
                                             playlistId = radioEndpoint.playlistId,
                                             playlistName = "\"${data.title}\" ${getString(Res.string.radio)}",
+                                            sourceName = data.title,
                                             playlistType = PlaylistType.RADIO,
                                             continuation = result.second,
                                         ),

@@ -109,11 +109,15 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
-import app.vanshajpahwa.sonora.resources.added_local_playlist
 import app.vanshajpahwa.sonora.resources.queue_cleared
 import app.vanshajpahwa.sonora.resources.removed_from_queue
-import app.vanshajpahwa.sonora.resources.saved_as_playlist
+import app.vanshajpahwa.sonora.resources.save_queue_added_songs
+import app.vanshajpahwa.sonora.resources.save_queue_all_already_in
+import app.vanshajpahwa.sonora.resources.save_queue_open
+import app.vanshajpahwa.sonora.resources.save_queue_saved_to
+import app.vanshajpahwa.sonora.resources.save_queue_suggested_name
 import app.vanshajpahwa.sonora.resources.undo
 import app.vanshajpahwa.sonora.ui.component.AppSnackbar
 import app.vanshajpahwa.sonora.ui.component.AppSnackbarMessage
@@ -1987,36 +1991,95 @@ class SharedViewModel(
         }
     }
 
-    /** Saves the whole queue, in order, as a new local playlist. */
-    fun saveQueueAsPlaylist(title: String) {
+    /**
+     * Saves [tracks], in order, as a new local playlist, then offers to open it.
+     *
+     * @param onOpen shows the playlist with the id it is given; null leaves the action out.
+     */
+    fun saveQueueAsPlaylist(
+        title: String,
+        tracks: List<Track>,
+        onOpen: ((playlistId: Long) -> Unit)? = null,
+    ) {
         val name = title.trim()
-        val tracks = mediaPlayerHandler.queueData.value?.data?.listTracks?.toList() ?: return
         if (name.isEmpty() || tracks.isEmpty()) return
         viewModelScope.launch {
-            localPlaylistRepository
-                .insertLocalPlaylist(LocalPlaylistEntity(title = name), getString(Res.string.added_local_playlist))
-                .lastOrNull()
-            // The insert reports a message rather than the new id, so find it again by title.
-            val playlist =
-                localPlaylistRepository
-                    .getAllLocalPlaylists()
-                    .first()
-                    .filter { it.title == name }
-                    .maxByOrNull { it.id } ?: return@launch
-            tracks.distinctBy { it.videoId }.forEach { track ->
-                val song = track.toSongEntity()
-                songRepository.insertSong(song).lastOrNull()
-                localPlaylistRepository
-                    .addTrackToLocalPlaylist(
-                        id = playlist.id,
-                        song = song,
-                        successMessage = "",
-                        updatedYtMessage = "",
-                        errorMessage = "",
-                    ).lastOrNull()
-            }
-            AppSnackbar.show(AppSnackbarMessage(getString(Res.string.saved_as_playlist, name)))
+            val id = localPlaylistRepository.insertLocalPlaylistWithTracks(name, tracks.map { it.toSongEntity() })
+            if (id == -1L) return@launch
+            AppSnackbar.show(
+                AppSnackbarMessage(
+                    message = getString(Res.string.save_queue_saved_to, name),
+                    actionLabel = onOpen?.let { getString(Res.string.save_queue_open) },
+                    onAction = onOpen?.let { open -> { open(id) } },
+                ),
+            )
         }
+    }
+
+    /**
+     * Adds [tracks] to a local playlist in one write, skipping the songs it already holds, and
+     * reports how many went in. A playlist synced with YouTube gets the new songs sent afterwards.
+     */
+    fun addQueueToPlaylist(
+        playlist: LocalPlaylistEntity,
+        tracks: List<Track>,
+    ) {
+        if (tracks.isEmpty()) return
+        viewModelScope.launch {
+            val added =
+                localPlaylistRepository.addTracksToLocalPlaylist(playlist.id, tracks.map { it.toSongEntity() })
+                    ?: return@launch
+            val message =
+                if (added.isEmpty()) {
+                    getString(Res.string.save_queue_all_already_in, playlist.title)
+                } else {
+                    getPluralString(Res.plurals.save_queue_added_songs, added.size, added.size, playlist.title)
+                }
+            AppSnackbar.show(AppSnackbarMessage(message))
+            val youtubePlaylistId = playlist.youtubePlaylistId ?: return@launch
+            added.forEach { videoId ->
+                localPlaylistRepository.addYouTubePlaylistItem(youtubePlaylistId, videoId).lastOrNull()
+            }
+        }
+    }
+
+    /** The local playlists as they are now, for a picker opened from the queue. */
+    suspend fun localPlaylists(): List<LocalPlaylistEntity> = localPlaylistRepository.getAllLocalPlaylists().first()
+
+    /**
+     * A name to offer for a playlist made from the queue: the album, playlist or artist the queue
+     * was started from, else the artist most of its songs share, else the artist of the song that
+     * is playing. Empty when none of them is known.
+     */
+    suspend fun suggestedQueuePlaylistName(): String {
+        val data = mediaPlayerHandler.queueData.value?.data
+        val playing =
+            nowPlayingState.value
+                ?.songEntity
+                ?.artistName
+                ?.firstOrNull()
+                ?.takeIf { it.isNotBlank() }
+        val counts =
+            data
+                ?.listTracks
+                .orEmpty()
+                .mapNotNull { track -> track.artists?.firstOrNull()?.name?.takeIf { it.isNotBlank() } }
+                .groupingBy { it }
+                .eachCount()
+        val most = counts.values.maxOrNull()
+        val common =
+            when {
+                most == null -> null
+                // Between artists with as many songs, the one playing is the one on screen.
+                playing != null && counts[playing] == most -> playing
+                else -> counts.entries.first { it.value == most }.key
+            }
+        val base = (data?.sourceName?.takeIf { it.isNotBlank() } ?: common ?: playing)?.trim().orEmpty()
+        if (base.isEmpty()) return ""
+        // A source that is already called a mix keeps its name as it is.
+        val suffix = getString(Res.string.save_queue_suggested_name, "").trim()
+        val alreadyNamed = base.equals(suffix, ignoreCase = true) || base.endsWith(" $suffix", ignoreCase = true)
+        return if (alreadyNamed) base else getString(Res.string.save_queue_suggested_name, base)
     }
 
     fun addListToQueue(listTrack: ArrayList<Track>) {

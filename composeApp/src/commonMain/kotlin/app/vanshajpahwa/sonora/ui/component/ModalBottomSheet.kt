@@ -1,5 +1,6 @@
 package app.vanshajpahwa.sonora.ui.component
 
+import app.vanshajpahwa.domain.data.model.browse.album.Track
 import app.vanshajpahwa.sonora.extension.toCompactCount
 import app.vanshajpahwa.sonora.resources.menu_equalizer
 import app.vanshajpahwa.sonora.resources.menu_speed
@@ -8,7 +9,7 @@ import app.vanshajpahwa.sonora.resources.sleep_timer_short
 import app.vanshajpahwa.sonora.resources.sleep_timer_end_short
 import app.vanshajpahwa.sonora.resources.lyrics
 import app.vanshajpahwa.sonora.resources.clear
-import app.vanshajpahwa.sonora.resources.save_as_playlist
+import app.vanshajpahwa.sonora.resources.save_queue_title
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.SwipeToDismissBox
@@ -106,6 +107,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -212,6 +214,7 @@ import app.vanshajpahwa.sonora.resources.open_system_equalizer
 import app.vanshajpahwa.sonora.ui.icon.Update
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.AlbumDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.ArtistDestination
+import app.vanshajpahwa.sonora.ui.navigation.destination.list.LocalPlaylistDestination
 import app.vanshajpahwa.sonora.ui.theme.seed
 import app.vanshajpahwa.sonora.ui.theme.typo
 import app.vanshajpahwa.sonora.viewModel.NowPlayingBottomSheetUIEvent
@@ -1141,7 +1144,7 @@ fun QueueBottomSheet(
     val handleDrag = remember { booleanArrayOf(false) }
     var overscrollJob by remember { mutableStateOf<Job?>(null) }
     var shouldShowQueueItemBottomSheet by rememberSaveable { mutableStateOf(false) }
-    var showSaveQueueDialog by rememberSaveable { mutableStateOf(false) }
+    var showSaveQueueSheet by rememberSaveable { mutableStateOf(false) }
     var clickMoreIndex by rememberSaveable { mutableIntStateOf(0) }
     val screenDataState by sharedViewModel.nowPlayingScreenData.collectAsStateWithLifecycle()
     val songEntity by sharedViewModel.nowPlayingState.map { it?.songEntity }.collectAsState(null)
@@ -1301,31 +1304,47 @@ fun QueueBottomSheet(
         )
     }
 
-    if (showSaveQueueDialog) {
-        var name by remember { mutableStateOf(screenDataState.playlistName) }
-        AlertDialog(
-            onDismissRequest = { showSaveQueueDialog = false },
-            title = { Text(stringResource(Res.string.save_as_playlist)) },
-            text = {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    singleLine = true,
-                    label = { Text(stringResource(Res.string.playlist_name)) },
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = name.isNotBlank(),
-                    onClick = {
-                        sharedViewModel.saveQueueAsPlaylist(name)
-                        showSaveQueueDialog = false
-                    },
-                ) { Text(stringResource(Res.string.save)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showSaveQueueDialog = false }) { Text(stringResource(Res.string.cancel)) }
-            },
+    // This sheet and the player under it are each a window over the app, so both close before the
+    // playlist page can be seen.
+    val openSavedPlaylist: ((Long) -> Unit)? =
+        navController?.let { nav ->
+            { playlistId: Long ->
+                onDismiss()
+                onNavigateToOtherScreen()
+                sharedViewModel.setNowPlayingOpen(false)
+                nav.navigate(LocalPlaylistDestination(playlistId))
+            }
+        }
+    var tracksForExistingPlaylist by remember { mutableStateOf<List<Track>?>(null) }
+    if (showSaveQueueSheet) {
+        val suggestedName by produceState<String?>(null) { value = sharedViewModel.suggestedQueuePlaylistName() }
+        // A playlist holds a song once, so repeats in the queue are not counted or saved.
+        val wholeQueue = remember(queue) { queue.distinctBy { it.videoId } }
+        val upNext =
+            remember(queue, currentIndex) {
+                if (currentIndex < 0) emptyList() else queue.drop(currentIndex + 1).distinctBy { it.videoId }
+            }
+        suggestedName?.let { suggested ->
+            SaveQueueSheet(
+                suggestedName = suggested,
+                wholeQueue = wholeQueue,
+                upNext = upNext,
+                onDismiss = { showSaveQueueSheet = false },
+                onSave = { name, tracks -> sharedViewModel.saveQueueAsPlaylist(name, tracks, openSavedPlaylist) },
+                onAddToExisting = { tracks -> tracksForExistingPlaylist = tracks },
+            )
+        }
+    }
+    val tracksToAdd = tracksForExistingPlaylist
+    if (tracksToAdd != null) {
+        val localPlaylists by produceState(emptyList<LocalPlaylistEntity>()) { value = sharedViewModel.localPlaylists() }
+        AddToPlaylistModalBottomSheet(
+            isBottomSheetVisible = true,
+            listLocalPlaylist = localPlaylists,
+            listYouTubePlaylist = emptyList(),
+            onClick = { playlist -> sharedViewModel.addQueueToPlaylist(playlist, tracksToAdd) },
+            onYTPlaylistClick = {},
+            onDismiss = { tracksForExistingPlaylist = null },
         )
     }
 
@@ -1462,8 +1481,8 @@ fun QueueBottomSheet(
                         label = stringResource(Res.string.save),
                         enabled = queue.isNotEmpty(),
                         icon = SonoraIcons.PlaylistAdd,
-                        onClickLabel = stringResource(Res.string.save_as_playlist),
-                    ) { showSaveQueueDialog = true }
+                        onClickLabel = stringResource(Res.string.save_queue_title),
+                    ) { showSaveQueueSheet = true }
                     Spacer(Modifier.width(8.dp))
                     QueueCapsule(
                         label = stringResource(Res.string.clear),

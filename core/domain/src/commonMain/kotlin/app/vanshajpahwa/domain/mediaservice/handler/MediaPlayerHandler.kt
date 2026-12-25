@@ -276,6 +276,11 @@ data class QueueData(
         val firstPlayedTrack: Track? = null,
         val playlistId: String? = null,
         val playlistName: String? = null,
+        /**
+         * The bare name of the album, playlist or artist the queue was started from, with none of
+         * the labels [playlistName] carries for display. Null when the queue has no such source.
+         */
+        val sourceName: String? = null,
         val playlistType: PlaylistType? = null,
         val continuation: String? = null,
         /**

@@ -177,6 +177,17 @@ interface LocalPlaylistRepository {
         errorMessage: String,
     ): Flow<LocalResource<String>>
 
+    /**
+     * Appends [songs] to a playlist in the order given, in one go. Songs the playlist already
+     * holds are skipped, and a song listed twice is added once. Nothing is sent to YouTube.
+     *
+     * @return the video ids that were added, or null when the playlist does not exist.
+     */
+    suspend fun addTracksToLocalPlaylist(
+        id: Long,
+        songs: List<SongEntity>,
+    ): List<String>?
+
     fun removeTrackFromLocalPlaylist(
         id: Long,
         song: SongEntity,
