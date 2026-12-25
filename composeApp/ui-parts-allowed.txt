@@ -1,0 +1,18 @@
+# file | kinds (Part, Toast, Icon, Color, Radius, Font or *) | why this file may use them directly
+composeApp/src/commonMain/kotlin/app/vanshajpahwa/sonora/ui/theme/Color.kt | Color | the named colours are defined here
+composeApp/src/commonMain/kotlin/app/vanshajpahwa/sonora/ui/theme/Theme.kt | Color | the light and dark colour schemes are defined here
+composeApp/src/commonMain/kotlin/app/vanshajpahwa/sonora/ui/theme/Shapes.kt | Radius | the named shapes are defined here
+composeApp/src/commonMain/kotlin/app/vanshajpahwa/sonora/ui/theme/Typo.kt | Font, Color | the text styles and their colours are defined here
+composeApp/src/commonMain/kotlin/app/vanshajpahwa/sonora/ui/component/SonoraSheet.kt | Part | the shared sheet, rows and pickers
+composeApp/src/commonMain/kotlin/app/vanshajpahwa/sonora/ui/component/SonoraDialog.kt | Part | the shared confirm and progress cards
+composeApp/src/commonMain/kotlin/app/vanshajpahwa/sonora/ui/component/SonoraControls.kt | Part | the shared field, switch, slider, progress bar, top bar and plain buttons
+composeApp/src/commonMain/kotlin/app/vanshajpahwa/sonora/ui/component/AppSnackbar.kt | Part | the shared message
+composeApp/src/commonMain/kotlin/app/vanshajpahwa/sonora/ui/screen/player/NowPlayingScreen.kt | Part | the player itself is one full screen window with no handle, title or card
+composeApp/src/commonMain/kotlin/app/vanshajpahwa/sonora/ui/component/LyricsView.kt | Part | the full screen lyrics are one window with no handle, title or card
+app/src/main/java/app/vanshajpahwa/sonora/ui/widget/WidgetArtwork.kt | Color | widgets are drawn outside the app and cannot read its theme
+app/src/main/java/app/vanshajpahwa/sonora/ui/widget/WidgetLayouts.kt | Font | widgets are drawn outside the app and cannot read its type sizes
+composeApp/src/commonMain/kotlin/app/vanshajpahwa/sonora/ui/component/ModalBottomSheet.kt | Part | the full screen queue, which has the mini player floating over it and its own place for Undo
+composeApp/src/commonMain/kotlin/app/vanshajpahwa/sonora/ui/component/SonoraButtons.kt | Part | one of its button sizes is named Card
+composeApp/src/commonMain/kotlin/app/vanshajpahwa/sonora/ui/screen/onboarding/FirstRunScreen.kt | Part | the artist search is the glass search capsule, not a form field
+composeApp/src/androidMain/kotlin/app/vanshajpahwa/sonora/viewModel/SettingsViewModel.android.kt | Toast | the app restarts straight after a restore, so its own message would be gone at once
+composeApp/src/commonMain/kotlin/app/vanshajpahwa/sonora/ui/component/PressScaleButtons.kt | Part | the Material buttons with the press effect, used by the shared buttons

@@ -197,6 +197,8 @@ buildkonfig {
     }
 }
 
+apply(from = "ui-parts.gradle.kts")
+
 aboutLibraries {
     collect.configPath = file("../config")
     export {
