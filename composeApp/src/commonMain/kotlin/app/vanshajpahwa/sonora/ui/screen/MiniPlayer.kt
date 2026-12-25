@@ -104,7 +104,6 @@ import app.vanshajpahwa.sonora.expect.ui.toImageBitmap
 import app.vanshajpahwa.sonora.extension.formatDuration
 import app.vanshajpahwa.sonora.extension.getColorFromPalette
 import app.vanshajpahwa.sonora.extension.hsvToColor
-import app.vanshajpahwa.sonora.extension.toResizedBitmap
 import app.vanshajpahwa.sonora.getPlatform
 import app.vanshajpahwa.sonora.ui.component.SonoraSpinner
 import app.vanshajpahwa.sonora.ui.component.songClickable
@@ -119,7 +118,6 @@ import app.vanshajpahwa.sonora.ui.component.SonoraSlider
 import app.vanshajpahwa.sonora.ui.component.miniPlayerArtworkSource
 import app.vanshajpahwa.sonora.ui.component.PlayerControlLayout
 import app.vanshajpahwa.sonora.ui.component.QueueBottomSheet
-import app.vanshajpahwa.sonora.ui.component.followLuminance
 import app.vanshajpahwa.sonora.ui.component.liquidGlass
 import app.vanshajpahwa.sonora.ui.component.rememberHolderPainter
 import app.vanshajpahwa.sonora.ui.icon.Close
@@ -133,12 +131,8 @@ import app.vanshajpahwa.sonora.ui.theme.LocalIsDarkTheme
 import app.vanshajpahwa.sonora.ui.theme.typo
 import app.vanshajpahwa.sonora.viewModel.SharedViewModel
 import app.vanshajpahwa.sonora.viewModel.UIEvent
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -147,10 +141,7 @@ import app.vanshajpahwa.sonora.resources.skip_next
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
-import kotlin.time.Duration.Companion.seconds
 import app.vanshajpahwa.sonora.ui.theme.SonoraColors
-
-private const val TAG = "MiniPlayer"
 
 /** How many places the played line has: under a pixel each on a phone, and at most a few a second. */
 private const val PROGRESS_STEPS = 1000f
@@ -193,48 +184,15 @@ fun MiniPlayer(
     val timelineState by sharedViewModel.timeline.collectAsStateWithLifecycle()
 
     val layer = rememberGraphicsLayer()
-    val luminanceAnimation = remember { Animatable(0f) }
 
     val isDarkTheme = LocalIsDarkTheme.current
     val textColor by animateColorAsState(
-        // With liquid glass the surface follows the theme (light = frosted white → black text);
-        // without it, the surface is the artwork colour, so follow the backdrop luminance.
-        targetValue =
-            if (isLiquidGlassEnabled == DataStoreManager.TRUE) {
-                if (isDarkTheme) SonoraColors.OnArtwork else SonoraColors.Shade
-            } else if (luminanceAnimation.value > 0.6f) {
-                SonoraColors.Shade
-            } else {
-                SonoraColors.OnArtwork
-            },
+        // The bar is mostly the theme's own surface, with glass and without, so its text follows
+        // the theme and not the artwork.
+        targetValue = if (isDarkTheme) SonoraColors.OnArtwork else SonoraColors.Shade,
         label = "MiniPlayerTextColor",
         animationSpec = tween(500),
     )
-
-    LaunchedEffect(layer, isLiquidGlassEnabled) {
-        val buffer = IntArray(25)
-        while (isActive && isLiquidGlassEnabled == DataStoreManager.TRUE) {
-            try {
-                withContext(Dispatchers.Main) {
-                    val imageBitmap = layer.toImageBitmap()
-                    val thumbnail = imageBitmap.toResizedBitmap(5, 5)
-                    thumbnail.readPixels(buffer)
-                }
-            } catch (e: Exception) {
-                Logger.e(TAG, "Error getting pixels from layer: ${e.message}")
-            }
-            val averageLuminance =
-                (0 until 25).sumOf { index ->
-                    val color = buffer.get(index)
-                    val r = (color shr 16 and 0xFF) / 255f
-                    val g = (color shr 8 and 0xFF) / 255f
-                    val b = (color and 0xFF) / 255f
-                    0.2126 * r + 0.7152 * g + 0.0722 * b
-                } / 25
-            luminanceAnimation.followLuminance(averageLuminance.toFloat())
-            delay(1.seconds)
-        }
-    }
 
     val (songEntity, setSongEntity) =
         remember {
@@ -371,7 +329,7 @@ fun MiniPlayer(
                         if (isLiquidGlassEnabled == DataStoreManager.TRUE) {
                             // The capsule of the glass nav bar it floats above, and the shape the
                             // bar already clips its content to in this mode.
-                            Modifier.liquidGlass(backdrop, layer, luminanceAnimation.value, SonoraShapes.Capsule)
+                            Modifier.liquidGlass(backdrop, layer, 0f, SonoraShapes.Capsule)
                         } else {
                             Modifier
                         },
@@ -423,9 +381,8 @@ fun MiniPlayer(
                 // for space at the bottom edge stops being necessary once the surface can carry the
                 // information, and this survives being glanced at, which a 2dp line does not.
                 //
-                // A white wash rather than a fixed colour, because the base is palette derived from
-                // the artwork and changes with every track. A wash lightens whatever is underneath
-                // and stays legible on all of them; a fixed accent would clash with half.
+                // A wash of the text colour rather than an accent, because the base takes a tint from
+                // the artwork and changes with every track, and an accent would clash with half.
                 //
                 // Skipped under liquid glass, where the container is deliberately transparent and
                 // there is no surface to fill.
@@ -435,7 +392,7 @@ fun MiniPlayer(
                             Modifier
                                 .fillMaxWidth(animatedProgress.coerceIn(0f, 1f))
                                 .fillMaxHeight()
-                                .background(SonoraColors.OnArtwork.copy(alpha = 0.12f)),
+                                .background(textColor.copy(alpha = 0.12f)),
                     )
                 }
                 Row(

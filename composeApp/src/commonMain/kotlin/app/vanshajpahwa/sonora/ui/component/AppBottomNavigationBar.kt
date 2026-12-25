@@ -322,11 +322,18 @@ private fun NavCapsuleItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // Black on the brand blue in both themes: onPrimary would flip light in dark mode and lose
-    // contrast against the accent.
+    // The accent is light in the dark theme and dark in the light one, and the user can pick it, so
+    // the text on it is whichever of black and white reads better.
+    val accent = MaterialTheme.colorScheme.primary
+    val onAccent =
+        if (contrastRatio(SonoraColors.Shade, accent) >= contrastRatio(SonoraColors.OnArtwork, accent)) {
+            SonoraColors.Shade
+        } else {
+            SonoraColors.OnArtwork
+        }
     val content by animateColorAsState(
         targetValue =
-            if (selected) SonoraColors.Shade else MaterialTheme.colorScheme.onSurfaceVariant,
+            if (selected) onAccent else MaterialTheme.colorScheme.onSurfaceVariant,
         animationSpec = tween(220),
         label = "navContent",
     )
