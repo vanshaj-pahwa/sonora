@@ -28,11 +28,23 @@ fun rememberWebViewState(): MutableState<WebViewState> =
         mutableStateOf(WebViewState.Loading(0))
     }
 
+/** Why the page itself did not load. A failed image or script inside a page is not reported. */
+enum class WebViewLoadError {
+    NoConnection,
+    Other,
+}
+
+/**
+ * @param onUrlChange the address the view is on, called again on every redirect and navigation.
+ * @param onPageFinished not called for a page that failed to load; [onLoadError] is instead.
+ */
 @Composable
 expect fun PlatformWebView(
     state: MutableState<WebViewState> = rememberWebViewState(),
     initUrl: String,
     aboveContent: @Composable (BoxScope.() -> Unit) = {},
+    onUrlChange: (String) -> Unit = {},
+    onLoadError: (WebViewLoadError) -> Unit = {},
     onPageFinished: (String) -> Unit,
 )
 

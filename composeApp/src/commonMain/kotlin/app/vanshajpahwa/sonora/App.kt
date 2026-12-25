@@ -87,6 +87,7 @@ import kotlinx.coroutines.flow.first
 import app.vanshajpahwa.sonora.ui.component.AppBottomNavigationBar
 import app.vanshajpahwa.sonora.ui.component.AppSnackbar
 import app.vanshajpahwa.sonora.ui.component.AppSnackbarHost
+import app.vanshajpahwa.sonora.ui.component.SignInIntroHost
 import app.vanshajpahwa.sonora.ui.component.AppNavigationRail
 import app.vanshajpahwa.sonora.ui.component.LiquidGlassAppBottomNavigationBar
 import app.vanshajpahwa.sonora.ui.icon.ArrowForwardIos
@@ -432,6 +433,7 @@ fun App(
             rememberBackdrop(
                 if (MaterialTheme.colorScheme.background.luminance() > 0.5f) Color.White else Color.Black,
             )
+        SignInIntroHost(navController)
         FirstRunFrame(gate = firstRunGate) {
         Scaffold(
             snackbarHost = { AppSnackbarHost() },

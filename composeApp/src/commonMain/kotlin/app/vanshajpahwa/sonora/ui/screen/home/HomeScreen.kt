@@ -1,5 +1,8 @@
 package app.vanshajpahwa.sonora.ui.screen.home
 
+import app.vanshajpahwa.sonora.ui.component.pinnedBarBackground
+import app.vanshajpahwa.sonora.ui.component.MainButton
+import app.vanshajpahwa.sonora.ui.component.SonoraButtonSize
 import app.vanshajpahwa.sonora.ui.component.ArtworkColors
 import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.produceState
@@ -27,7 +30,6 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.snapping.SnapLayoutInfoProvider
 import androidx.compose.foundation.gestures.snapping.SnapPosition
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
@@ -177,7 +179,7 @@ import app.vanshajpahwa.sonora.ui.navigation.destination.list.AlbumDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.ArtistDestination
 import app.vanshajpahwa.sonora.ui.screen.library.LibraryDynamicPlaylistType
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.MoreLikeDestination
-import app.vanshajpahwa.sonora.ui.navigation.destination.login.LoginDestination
+import app.vanshajpahwa.sonora.ui.component.SignInIntro
 import app.vanshajpahwa.sonora.ui.navigation.destination.home.LocalFilesDestination
 import app.vanshajpahwa.sonora.ui.theme.typo
 import app.vanshajpahwa.sonora.viewModel.HomeLocalSection
@@ -208,10 +210,8 @@ import app.vanshajpahwa.sonora.ui.component.UpdateNotesSheet
 import app.vanshajpahwa.sonora.ui.component.UpdateStrip
 import app.vanshajpahwa.sonora.ui.component.startUpdate
 import app.vanshajpahwa.sonora.utils.HomeUpdatePrompt
-import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
-import dev.chrisbanes.haze.materials.HazeMaterials
 import dev.chrisbanes.haze.rememberHazeState
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
@@ -694,10 +694,15 @@ fun HomeScreen(
                                 Column {
                                     Spacer(Modifier.height(headerHeight))
                                     Spacer(Modifier.height(8.dp))
-                                    HomeUpdateSlot(sharedViewModel, glassBackdrop)
+                                    // Home has one Main button. Sign in comes first, then the
+                                    // retry of a feed that did not load, then these two.
+                                    val signInShown = shouldShowLogInAlert && !logInNoteDismissed
+                                    val anotherMain = signInShown || (homeData.isEmpty() && !loading)
+                                    HomeUpdateSlot(sharedViewModel, glassBackdrop, quiet = anotherMain)
                                     HomeGlassSlot(sharedViewModel, glassBackdrop)
                                     HomeConnectionSlot(
                                         glass = useGlass,
+                                        quiet = anotherMain,
                                         onOpenDownloaded = {
                                             navController.navigate(
                                                 LibraryDynamicPlaylistDestination(
@@ -710,10 +715,7 @@ fun HomeScreen(
                                         Box(Modifier.padding(horizontal = HomeGutter)) {
                                             LogInRequiredNote(
                                                 backdrop = glassBackdrop,
-                                                onLogIn = {
-                                                    viewModel.doneShowLogInAlert()
-                                                    navController.navigate(LoginDestination)
-                                                },
+                                                onLogIn = { SignInIntro.open() },
                                                 onDismiss = { sharedViewModel.dismissLogInNote() },
                                             )
                                         }
@@ -1110,6 +1112,7 @@ fun HomeScreen(
                                 Column {
                                     ErrorState(
                                         onRetry = onRefresh,
+                                        quiet = shouldShowLogInAlert && !logInNoteDismissed,
                                         // With nothing else on the page the message sits lower,
                                         // where it reads as the page and not as a stray footer.
                                         modifier = if (hasLocalContent) Modifier else Modifier.padding(top = 96.dp),
@@ -1191,9 +1194,7 @@ fun HomeScreen(
                         modifier =
                             Modifier
                                 .fillMaxSize()
-                                .hazeEffect(hazeState, style = HazeMaterials.ultraThin()) {
-                                    blurEnabled = true
-                                },
+                                .pinnedBarBackground(null, hazeState),
                     )
                 }
             }
@@ -1529,17 +1530,10 @@ private fun LogInRequiredNote(
             modifier = Modifier.weight(1f),
         )
         Spacer(Modifier.width(10.dp))
-        Text(
+        MainButton(
             text = stringResource(Res.string.go_to_log_in_page),
-            style = typo().bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-            color = MaterialTheme.colorScheme.onPrimary,
-            maxLines = 1,
-            modifier =
-                Modifier
-                    .clip(SonoraShapes.Capsule)
-                    .background(MaterialTheme.colorScheme.primary)
-                    .clickable(onClick = onLogIn)
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
+            onClick = onLogIn,
+            size = SonoraButtonSize.Card,
         )
         IconButton(
             onClick = onDismiss,
@@ -1700,6 +1694,7 @@ private fun HomeGlassSlot(
 @Composable
 private fun HomeConnectionSlot(
     glass: Boolean,
+    quiet: Boolean,
     onOpenDownloaded: () -> Unit,
     remoteFeedHealth: RemoteFeedHealth = koinInject(),
 ) {
@@ -1725,6 +1720,7 @@ private fun HomeConnectionSlot(
                     onOpenDownloaded = onOpenDownloaded,
                     modifier = Modifier.padding(horizontal = HomeGutter),
                     glass = glass,
+                    quiet = quiet,
                 )
             }
             Spacer(Modifier.height(16.dp))
@@ -1735,12 +1731,14 @@ private fun HomeConnectionSlot(
 /**
  * The update offer, inline at the top of Home so it scrolls with the page and never sits over the
  * navigation bar or the mini player. Draws nothing when there is no newer release, when the check
- * failed or was offline, or after Not now.
+ * failed or was offline, or after Not now. With [quiet] Update is a Quiet button, for when
+ * Home already shows its Main action.
  */
 @Composable
 private fun HomeUpdateSlot(
     sharedViewModel: SharedViewModel,
     backdrop: PlatformBackdrop?,
+    quiet: Boolean,
 ) {
     val update by sharedViewModel.availableUpdate.collectAsStateWithLifecycle()
     val prompt by sharedViewModel.homeUpdatePrompt.collectAsStateWithLifecycle()
@@ -1782,6 +1780,7 @@ private fun HomeUpdateSlot(
                 onOpen = { showNotes = true },
                 modifier = modifier,
                 backdrop = backdrop,
+                quiet = quiet,
             )
         }
 
@@ -1801,6 +1800,7 @@ private fun HomeUpdateSlot(
                 onOpen = { showNotes = true },
                 modifier = modifier,
                 backdrop = backdrop,
+                quiet = quiet,
             )
         }
 

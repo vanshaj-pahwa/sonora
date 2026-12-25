@@ -470,7 +470,6 @@
     <string name="loading">Loading</string>
     <string name="updating">Updating</string>
     <string name="go_to_log_in_page">Sign in</string>
-    <string name="log_in_warning">You are not signed in. YouTube requires an account to play music smoothly, and signing in brings back your playlists, search history and recommendations.</string>
     <string name="spotify_canvas_cache">Spotify Canvas cache</string>
     <string name="clear_canvas_cache">Clear canvas cache</string>
     <string name="proxy">Proxy</string>
@@ -964,6 +963,20 @@ Read this to learn how to log in on desktop:
     <string name="library_playlists_youtube" translatable="false">YouTube</string>
     <string name="library_playlist_type_and_count">%1$s, %2$s</string>
     <string name="library_playlist_menu">More options for %1$s</string>
-    <string name="library_mixes_signed_out">Mixes made for you from your YouTube Music account show here.</string>
     <string name="library_youtube_playlists_missing">Your YouTube playlists are not showing right now.</string>
+    <string name="sign_in_intro_title">Sign in with Google</string>
+    <string name="sign_in_intro_library">Your YouTube Music playlists and liked songs</string>
+    <string name="sign_in_intro_note">You'll sign in on Google's own page. Sonora doesn't read or save your password. Sonora is an independent app, not linked to Google.</string>
+    <string name="sign_in_continue">Continue to Google</string>
+    <string name="sign_in_done">Signed in as %1$s</string>
+    <string name="sign_in_finishing">Finishing sign-in</string>
+    <string name="sign_in_failed_no_connection">The page didn't load. Check your internet connection.</string>
+    <string name="sign_in_failed_page">Google's sign-in page didn't load.</string>
+    <string name="sign_in_failed_account">Google signed you in, but Sonora couldn't load your account.</string>
+    <string name="sign_in_address_secure">Secure connection</string>
+    <string name="sign_in_address_not_secure">Connection is not secure</string>
+    <string name="sign_in_offer_title">Get your playlists here</string>
+    <string name="sign_in_offer_text">Sign in to bring in your YouTube Music library</string>
+    <string name="sign_in_expired">Your sign-in has expired</string>
+    <string name="sign_in_again">Sign in again</string>
 </resources>

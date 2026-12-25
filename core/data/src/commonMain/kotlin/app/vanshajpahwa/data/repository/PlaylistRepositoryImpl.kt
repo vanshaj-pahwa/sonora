@@ -22,6 +22,7 @@ import app.vanshajpahwa.domain.data.type.ChartItem
 import app.vanshajpahwa.domain.data.type.PlaylistType
 import app.vanshajpahwa.domain.extension.now
 import app.vanshajpahwa.domain.manager.DataStoreManager
+import app.vanshajpahwa.domain.manager.YouTubeSession
 import app.vanshajpahwa.domain.repository.PlaylistRepository
 import app.vanshajpahwa.domain.utils.Resource
 import app.vanshajpahwa.domain.utils.isRadioMix
@@ -31,6 +32,7 @@ import app.vanshajpahwa.kotlinytmusicscraper.models.MusicShelfRenderer
 import app.vanshajpahwa.kotlinytmusicscraper.models.SongItem
 import app.vanshajpahwa.kotlinytmusicscraper.models.WatchEndpoint
 import app.vanshajpahwa.kotlinytmusicscraper.pages.NextPage
+import app.vanshajpahwa.kotlinytmusicscraper.signedInAnswer
 import app.vanshajpahwa.kotlinytmusicscraper.parser.getPlaylistContinuation
 import app.vanshajpahwa.kotlinytmusicscraper.parser.getPlaylistRadioEndpoint
 import app.vanshajpahwa.kotlinytmusicscraper.parser.getPlaylistShuffleEndpoint
@@ -593,6 +595,7 @@ internal class PlaylistRepositoryImpl(
         flow {
             youTube
                 .getLibraryPlaylists()
+                .also { YouTubeSession.report(it.signedInAnswer()) }
                 .onSuccess { data ->
                     val input =
                         data.contents
@@ -712,6 +715,7 @@ internal class PlaylistRepositoryImpl(
         flow {
             youTube
                 .getMixedForYou()
+                .also { YouTubeSession.report(it.signedInAnswer()) }
                 .onSuccess { data ->
                     val input =
                         data.contents

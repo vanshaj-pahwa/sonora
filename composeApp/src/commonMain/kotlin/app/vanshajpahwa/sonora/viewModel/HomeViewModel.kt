@@ -740,6 +740,11 @@ class HomeViewModel(
         ) {
             _showLogInAlert.update { true }
         }
+        // The card has nothing left to offer once an account is signed in, wherever that happens.
+        viewModelScope.launch {
+            dataStoreManager.loggedIn.first { it == TRUE }
+            _showLogInAlert.update { false }
+        }
         homeJob = Job()
         observeLocalLibrary()
         // Retry from the app wide offline bar, which sits outside this screen's composition.

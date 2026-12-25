@@ -1,9 +1,12 @@
 package app.vanshajpahwa.sonora.expect.ui
 
+import android.graphics.Bitmap
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.JsResult
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.layout.Box
@@ -11,6 +14,8 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 
@@ -36,8 +41,14 @@ actual fun PlatformWebView(
     state: MutableState<WebViewState>,
     initUrl: String,
     aboveContent: @Composable (BoxScope.() -> Unit),
+    onUrlChange: (String) -> Unit,
+    onLoadError: (WebViewLoadError) -> Unit,
     onPageFinished: (String) -> Unit,
 ) {
+    // The view is built once, so its clients read the latest callbacks through these.
+    val latestUrlChange by rememberUpdatedState(onUrlChange)
+    val latestLoadError by rememberUpdatedState(onLoadError)
+    val latestPageFinished by rememberUpdatedState(onPageFinished)
     Box {
         AndroidView(
             factory = { ctx ->
@@ -49,13 +60,70 @@ actual fun PlatformWebView(
                         )
                     webViewClient =
                         object : WebViewClient() {
+                            // A failed page still ends with onPageFinished, which must not be
+                            // taken for the page having arrived.
+                            private var failed = false
+
+                            override fun onPageStarted(
+                                view: WebView?,
+                                url: String?,
+                                favicon: Bitmap?,
+                            ) {
+                                failed = false
+                                state.value = WebViewState.Loading(0)
+                                url?.let { latestUrlChange(it) }
+                            }
+
+                            override fun doUpdateVisitedHistory(
+                                view: WebView?,
+                                url: String?,
+                                isReload: Boolean,
+                            ) {
+                                super.doUpdateVisitedHistory(view, url, isReload)
+                                url?.let { latestUrlChange(it) }
+                            }
+
+                            override fun onReceivedError(
+                                view: WebView?,
+                                request: WebResourceRequest?,
+                                error: WebResourceError?,
+                            ) {
+                                if (request?.isForMainFrame != true) return
+                                failed = true
+                                latestLoadError(
+                                    when (error?.errorCode) {
+                                        WebViewClient.ERROR_HOST_LOOKUP,
+                                        WebViewClient.ERROR_CONNECT,
+                                        WebViewClient.ERROR_TIMEOUT,
+                                        WebViewClient.ERROR_IO,
+                                        ->
+                                            WebViewLoadError.NoConnection
+
+                                        else -> WebViewLoadError.Other
+                                    },
+                                )
+                            }
+
                             override fun onPageFinished(
                                 view: WebView?,
                                 url: String?,
                             ) {
+                                state.value = WebViewState.Finished
+                                if (failed) return
                                 url?.let {
-                                    onPageFinished(it)
+                                    latestUrlChange(view?.url ?: it)
+                                    latestPageFinished(it)
                                 }
+                            }
+                        }
+                    webChromeClient =
+                        object : WebChromeClient() {
+                            override fun onProgressChanged(
+                                view: WebView?,
+                                newProgress: Int,
+                            ) {
+                                state.value =
+                                    if (newProgress >= 100) WebViewState.Finished else WebViewState.Loading(newProgress)
                             }
                         }
                     settings.javaScriptEnabled = true
@@ -65,6 +133,7 @@ actual fun PlatformWebView(
                 }
             },
             modifier = Modifier.fillMaxSize(),
+            onRelease = { it.stopLoading() },
         )
         aboveContent()
     }

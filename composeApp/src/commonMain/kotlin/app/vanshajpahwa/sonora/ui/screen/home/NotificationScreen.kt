@@ -61,9 +61,13 @@ import app.vanshajpahwa.sonora.resources.artist_following
 import app.vanshajpahwa.sonora.resources.follow
 import app.vanshajpahwa.sonora.resources.glass_promo_on
 import app.vanshajpahwa.sonora.resources.glass_promo_title
+import app.vanshajpahwa.sonora.resources.go_to_log_in_page
+import app.vanshajpahwa.sonora.resources.hide
 import app.vanshajpahwa.sonora.resources.release_alerts_blocked
 import app.vanshajpahwa.sonora.resources.release_alerts_description
 import app.vanshajpahwa.sonora.resources.release_alerts_title
+import app.vanshajpahwa.sonora.resources.sign_in_offer_text
+import app.vanshajpahwa.sonora.resources.sign_in_offer_title
 import app.vanshajpahwa.sonora.resources.undo
 import app.vanshajpahwa.sonora.resources.whats_new_empty
 import app.vanshajpahwa.sonora.resources.whats_new_find_artists
@@ -84,6 +88,8 @@ import app.vanshajpahwa.sonora.ui.component.HomeArtistBubble
 import app.vanshajpahwa.sonora.ui.component.HomeGutter
 import app.vanshajpahwa.sonora.ui.component.HomeSectionHeader
 import app.vanshajpahwa.sonora.ui.component.RippleIconButton
+import app.vanshajpahwa.sonora.ui.component.SignInCard
+import app.vanshajpahwa.sonora.ui.component.SignInIntro
 import app.vanshajpahwa.sonora.ui.component.glassPageCardFill
 import app.vanshajpahwa.sonora.ui.component.rememberGlassTheme
 import app.vanshajpahwa.sonora.ui.component.rememberHolderPainter
@@ -135,6 +141,7 @@ fun NotificationScreen(
     val followedSuggestions by viewModel.followedSuggestions.collectAsStateWithLifecycle()
     val checking by viewModel.checking.collectAsStateWithLifecycle()
     val alertsEnabled by viewModel.releaseAlertsEnabled.collectAsStateWithLifecycle()
+    val signInOffer by viewModel.signInOfferVisible.collectAsStateWithLifecycle()
 
     // The stored setting alone is not enough to show the switch on: with the permission taken away
     // in system settings no alert can be posted, whatever was chosen here earlier.
@@ -272,6 +279,20 @@ fun NotificationScreen(
                                             BlogNotificationItem(entry.notification)
                                         }
                                 }
+                            }
+                        }
+                        if (signInOffer) {
+                            item(key = "sign_in") {
+                                SignInCard(
+                                    title = stringResource(Res.string.sign_in_offer_title),
+                                    text = stringResource(Res.string.sign_in_offer_text),
+                                    actionLabel = stringResource(Res.string.go_to_log_in_page),
+                                    onAction = { SignInIntro.open() },
+                                    glass = glassTheme,
+                                    hideLabel = stringResource(Res.string.hide),
+                                    onHide = { viewModel.hideSignInOffer() },
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                )
                             }
                         }
                         item(key = "end") {

@@ -34,6 +34,7 @@ import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import app.vanshajpahwa.sonora.ui.component.pinnedBarBackground
 import app.vanshajpahwa.sonora.ui.component.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
@@ -133,7 +134,7 @@ import app.vanshajpahwa.sonora.ui.icon.Search
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
 import app.vanshajpahwa.sonora.ui.navigation.destination.home.SettingsCategoryDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.library.LibraryDynamicPlaylistDestination
-import app.vanshajpahwa.sonora.ui.navigation.destination.login.LoginDestination
+import app.vanshajpahwa.sonora.ui.component.SignInIntro
 import app.vanshajpahwa.sonora.ui.screen.library.LibraryDynamicPlaylistType
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import app.vanshajpahwa.sonora.ui.theme.parseThemeColorHex
@@ -159,10 +160,8 @@ import com.mohamedrejeb.calf.io.getPath
 import com.mohamedrejeb.calf.picker.FilePickerFileType
 import com.mohamedrejeb.calf.picker.FilePickerSelectionMode
 import com.mohamedrejeb.calf.picker.rememberFilePickerLauncher
-import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
-import dev.chrisbanes.haze.materials.HazeMaterials
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.launch
@@ -296,7 +295,13 @@ fun SettingScreen(
         LocalSettingsSectionHeaders provides (category?.showSectionHeaders ?: true),
     ) {
     GlassPageBody(settingsGlass, settingsBackdrop, Modifier.fillMaxSize()) {
-    WithPinnedAppearancePreview(pinPreview, innerPadding, sharedViewModel, settingsGlass) {
+    WithPinnedAppearancePreview(
+        pinPreview,
+        innerPadding,
+        sharedViewModel,
+        settingsGlass,
+        listScrolled = { listState.canScrollBackward },
+    ) {
     LazyColumn(
         state = listState,
         contentPadding = if (pinPreview) innerPadding.belowPinnedPreview() else innerPadding,
@@ -763,7 +768,7 @@ fun SettingScreen(
                                 text = Res.string.add_an_account,
                             ) {
                                 showYouTubeAccountDialog = false
-                                navController.navigate(LoginDestination)
+                                SignInIntro.open()
                             }
                         }
                     }
@@ -1086,9 +1091,7 @@ fun SettingScreen(
                     Modifier
                 } else {
                     Modifier
-                        .hazeEffect(hazeState, style = HazeMaterials.ultraThin()) {
-                            blurEnabled = true
-                        }
+                        .pinnedBarBackground(null, hazeState)
                 },
             colors =
                 TopAppBarDefaults.topAppBarColors(

@@ -1364,7 +1364,6 @@ class SettingsViewModel(
         viewModelScope.launch {
             _googleAccounts.emit(LocalResource.Loading())
             accountRepository.getGoogleAccounts().collectLatest { accounts ->
-                Logger.w("getAllGoogleAccount", "getAllGoogleAccount: $accounts")
                 if (!accounts.isNullOrEmpty()) {
                     _googleAccounts.emit(LocalResource.Success(accounts))
                 } else {
@@ -1373,7 +1372,6 @@ class SettingsViewModel(
                             .getAccountInfo(
                                 dataStoreManager.cookie.first(),
                             ).collect {
-                                Logger.w("getAllGoogleAccount", "getAllGoogleAccount: $it")
                                 if (it.isNotEmpty()) {
                                     dataStoreManager.putString("AccountName", it.first().name)
                                     dataStoreManager.putString(
@@ -1400,9 +1398,6 @@ class SettingsViewModel(
                                                 isUsed = true,
                                             ),
                                         ).singleOrNull()
-                                        ?.let { account ->
-                                            Logger.w("getAllGoogleAccount", "inserted: $account")
-                                        }
                                     getAllGoogleAccount()
                                 } else {
                                     _googleAccounts.emit(LocalResource.Success(emptyList()))
@@ -1435,15 +1430,10 @@ class SettingsViewModel(
                 ?.takeIf {
                     it.isNotEmpty()
                 }?.let { accountInfoList ->
-                    Logger.d("getAllGoogleAccount", "addAccount: $accountInfoList")
                     accountRepository.getGoogleAccounts().lastOrNull()?.forEach {
-                        Logger.d("getAllGoogleAccount", "set used: $it start")
                         accountRepository
                             .updateGoogleAccountUsed(it.email, false)
                             .singleOrNull()
-                            ?.let {
-                                Logger.w("getAllGoogleAccount", "set used: $it")
-                            }
                     }
                     dataStoreManager.putString("AccountName", accountInfoList.first().name)
                     dataStoreManager.putString(
@@ -1478,9 +1468,6 @@ class SettingsViewModel(
                                     pageId = account.pageId,
                                 ),
                             ).firstOrNull()
-                            ?.let {
-                                log("addAccount: $it", LogLevel.WARN)
-                            }
                     }
                     dataStoreManager.setLoggedIn(true)
                     dataStoreManager.setCookie(cookie, accountInfoList.first().pageId)
@@ -1505,6 +1492,13 @@ class SettingsViewModel(
             return false
         }
     }
+
+    /**
+     * The name to greet the signed-in account by, or null when Google gave none. Never the email
+     * address.
+     */
+    suspend fun activeAccountName(): String? =
+        dataStoreManager.getString("AccountName").first()?.trim()?.takeIf { it.isNotEmpty() }
 
     fun setUsedAccount(acc: GoogleAccountEntity?) {
         viewModelScope.launch {

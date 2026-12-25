@@ -12,6 +12,7 @@ import app.vanshajpahwa.sonora.viewModel.base.BaseViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -19,6 +20,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import org.koin.core.component.inject
+
+private const val SIGN_IN_OFFER_HIDDEN_KEY = "whats_new_sign_in_offer_hidden"
 
 /** One row of the What's new page. [key] is unique down the whole list. */
 sealed interface WhatsNewEntry {
@@ -68,6 +71,22 @@ class NotificationViewModel(
         dataStoreManager.releaseAlertsEnabled
             .map { it == DataStoreManager.TRUE }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    /**
+     * Whether the page ends with the offer to sign in: only for someone signed out who has not
+     * hidden it. False until both have been read, so it never shows and then goes.
+     */
+    val signInOfferVisible: StateFlow<Boolean> =
+        combine(
+            dataStoreManager.loggedIn,
+            dataStoreManager.getString(SIGN_IN_OFFER_HIDDEN_KEY),
+        ) { loggedIn, hidden ->
+            loggedIn != DataStoreManager.TRUE && hidden != "true"
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    fun hideSignInOffer() {
+        viewModelScope.launch { dataStoreManager.putString(SIGN_IN_OFFER_HIDDEN_KEY, "true") }
+    }
 
     /** True while the followed artists are being asked for new releases. */
     val checking: StateFlow<Boolean> = ReleaseCheck.running

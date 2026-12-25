@@ -28,6 +28,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.Icon
+import app.vanshajpahwa.sonora.ui.component.pinnedBarBackground
 import app.vanshajpahwa.sonora.ui.component.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -73,13 +74,14 @@ import app.vanshajpahwa.sonora.ui.component.AccountSettingsButton
 import app.vanshajpahwa.sonora.ui.component.CenterLoadingBox
 import app.vanshajpahwa.sonora.ui.component.Choice
 import app.vanshajpahwa.sonora.ui.component.ChoiceChipRow
-import app.vanshajpahwa.sonora.ui.component.EmptyListState
 import app.vanshajpahwa.sonora.ui.component.EndOfPage
 import app.vanshajpahwa.sonora.ui.component.LibraryNewPlaylistRow
 import app.vanshajpahwa.sonora.ui.component.LibraryPlaylistListRow
 import app.vanshajpahwa.sonora.ui.component.LibraryPlaylistsNotice
 import app.vanshajpahwa.sonora.ui.component.LoadingDialog
 import app.vanshajpahwa.sonora.ui.component.LocalPlaylistBottomSheet
+import app.vanshajpahwa.sonora.ui.component.SignInCard
+import app.vanshajpahwa.sonora.ui.component.SignInIntro
 import app.vanshajpahwa.sonora.ui.component.SwitchBar
 import app.vanshajpahwa.sonora.ui.component.rememberSurfaceDarkColors
 import app.vanshajpahwa.sonora.ui.component.GridLibraryPlaylist
@@ -97,22 +99,19 @@ import app.vanshajpahwa.sonora.ui.component.NewPlaylistSheet
 import app.vanshajpahwa.sonora.ui.navigation.destination.library.LibraryDynamicPlaylistDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.CatalogDestination
 import app.vanshajpahwa.sonora.ui.icon.AutoGraph
-import app.vanshajpahwa.sonora.ui.icon.Person
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.AlbumDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.LocalPlaylistDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.PlaylistDestination
-import app.vanshajpahwa.sonora.ui.navigation.destination.login.LoginDestination
+import app.vanshajpahwa.domain.manager.YouTubeSession
 import app.vanshajpahwa.sonora.ui.navigation.destination.home.AnalyticsDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.home.SettingsDestination
 import app.vanshajpahwa.sonora.ui.component.RippleIconButton
 import app.vanshajpahwa.sonora.ui.theme.typo
 import app.vanshajpahwa.sonora.viewModel.LibraryViewModel
 import app.vanshajpahwa.sonora.viewModel.SharedViewModel
-import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
-import dev.chrisbanes.haze.materials.HazeMaterials
 import dev.chrisbanes.haze.rememberHazeState
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.painterResource
@@ -125,7 +124,10 @@ import app.vanshajpahwa.sonora.resources.analytics
 import app.vanshajpahwa.sonora.resources.cancel
 import app.vanshajpahwa.sonora.resources.downloaded
 import app.vanshajpahwa.sonora.resources.go_to_log_in_page
-import app.vanshajpahwa.sonora.resources.library_mixes_signed_out
+import app.vanshajpahwa.sonora.resources.sign_in_again
+import app.vanshajpahwa.sonora.resources.sign_in_expired
+import app.vanshajpahwa.sonora.resources.sign_in_offer_text
+import app.vanshajpahwa.sonora.resources.sign_in_offer_title
 import app.vanshajpahwa.sonora.resources.library_playlists_mine
 import app.vanshajpahwa.sonora.resources.library_playlists_youtube
 import app.vanshajpahwa.sonora.resources.library_tab_mixes
@@ -157,6 +159,8 @@ fun LibraryScreen(
     // Null until it has been read, and nothing for a signed-out account is shown before then.
     val signedIn by viewModel.signedIn.collectAsStateWithLifecycle()
     val loggedIn = signedIn == true
+    val signInExpired by YouTubeSession.expired.collectAsStateWithLifecycle()
+    val expired = loggedIn && signInExpired
     val nowPlaying by viewModel.nowPlayingVideoId.collectAsStateWithLifecycle()
     val youTubeMixForYou by viewModel.youTubeMixForYou.collectAsStateWithLifecycle()
     val listCanvasSong by viewModel.listCanvasSong.collectAsStateWithLifecycle()
@@ -227,8 +231,10 @@ fun LibraryScreen(
 
     // What is on the device keeps itself up to date in the view model. Only the lists that come from
     // the account are asked for here, and only while there is nothing to show for them.
-    LaunchedEffect(currentTab, signedIn) {
-        if (signedIn == null) return@LaunchedEffect
+    // Not asked again while YouTube refuses the sign-in. A new sign-in clears that, and this runs
+    // once more.
+    LaunchedEffect(currentTab, signedIn, signInExpired) {
+        if (signedIn == null || signInExpired) return@LaunchedEffect
         when (currentTab) {
             LibraryTab.LIBRARY -> Unit
 
@@ -406,6 +412,19 @@ fun LibraryScreen(
                             contentPadding = listPadding,
                             state = state,
                         ) {
+                            if (expired && !youTubeLoading &&
+                                (shownFilter == LibraryPlaylistFilter.ALL || shownFilter == LibraryPlaylistFilter.YOUTUBE)
+                            ) {
+                                item(key = "sign_in_expired") {
+                                    SignInCard(
+                                        title = stringResource(Res.string.sign_in_expired),
+                                        actionLabel = stringResource(Res.string.sign_in_again),
+                                        onAction = { SignInIntro.open() },
+                                        glass = libraryGlass,
+                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                    )
+                                }
+                            }
                             // Only the lists a new playlist would join offer to make one.
                             if (shownFilter == LibraryPlaylistFilter.ALL || shownFilter == LibraryPlaylistFilter.MINE) {
                                 item(key = "new_playlist") {
@@ -441,7 +460,7 @@ fun LibraryScreen(
                                     CenterLoadingBox(Modifier.fillMaxWidth().height(160.dp))
                                 }
                             }
-                            if (loggedIn && youTubeMissing && !youTubeLoading && shownFilter == LibraryPlaylistFilter.ALL) {
+                            if (loggedIn && !expired && youTubeMissing && !youTubeLoading && shownFilter == LibraryPlaylistFilter.ALL) {
                                 item(key = "youtube_missing") {
                                     LibraryPlaylistsNotice(
                                         message = stringResource(Res.string.library_youtube_playlists_missing),
@@ -458,7 +477,7 @@ fun LibraryScreen(
                 }
 
                 LibraryTab.MIXES -> {
-                    if (loggedIn) {
+                    if (loggedIn && !expired) {
                         GridLibraryPlaylist(
                             navController,
                             innerPadding.copy(top = topAppBarHeight),
@@ -472,9 +491,9 @@ fun LibraryScreen(
                         ) {
                             viewModel.getYouTubeMixedForYou()
                         }
-                    } else if (signedIn == false) {
-                        // Mixes are built by YouTube for an account, so without one there is
-                        // nothing to list and the page says how to get them.
+                    } else if (expired || signedIn == false) {
+                        // Mixes are built by YouTube for an account, so without a working one
+                        // there is nothing to list and the page says how to get them.
                         LaunchedEffect(Unit) {
                             contentUnderBar = false
                             onScrolling.invoke(true)
@@ -483,13 +502,24 @@ fun LibraryScreen(
                             modifier = Modifier.fillMaxSize().padding(innerPadding.copy(top = topAppBarHeight)),
                             contentAlignment = Alignment.Center,
                         ) {
-                            EmptyListState(
-                                message = stringResource(Res.string.library_mixes_signed_out),
-                                actionLabel = stringResource(Res.string.go_to_log_in_page),
-                                glass = libraryGlass,
-                                actionIcon = SonoraIcons.Person,
-                                onAction = { navController.navigate(LoginDestination) },
-                            )
+                            if (expired) {
+                                SignInCard(
+                                    title = stringResource(Res.string.sign_in_expired),
+                                    actionLabel = stringResource(Res.string.sign_in_again),
+                                    onAction = { SignInIntro.open() },
+                                    glass = libraryGlass,
+                                    modifier = Modifier.padding(horizontal = 16.dp),
+                                )
+                            } else {
+                                SignInCard(
+                                    title = stringResource(Res.string.sign_in_offer_title),
+                                    text = stringResource(Res.string.sign_in_offer_text),
+                                    actionLabel = stringResource(Res.string.go_to_log_in_page),
+                                    onAction = { SignInIntro.open() },
+                                    glass = libraryGlass,
+                                    modifier = Modifier.padding(horizontal = 16.dp),
+                                )
+                            }
                         }
                     }
                 }
@@ -568,9 +598,7 @@ fun LibraryScreen(
                     if (libraryGlass) {
                         Modifier
                     } else {
-                        Modifier.hazeEffect(hazeState, style = HazeMaterials.ultraThin()) {
-                            blurEnabled = true
-                        }
+                        Modifier.pinnedBarBackground(null, hazeState)
                     },
                 ).onGloballyPositioned { coordinates ->
                     topAppBarHeightPx = coordinates.size.height

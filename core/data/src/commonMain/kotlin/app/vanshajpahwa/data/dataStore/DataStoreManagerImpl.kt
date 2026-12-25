@@ -26,6 +26,7 @@ import app.vanshajpahwa.domain.manager.DataStoreManager.Values.REPEAT_MODE_OFF
 import app.vanshajpahwa.domain.manager.DataStoreManager.Values.REPEAT_ONE
 import app.vanshajpahwa.domain.manager.DataStoreManager.Values.SONORA
 import app.vanshajpahwa.domain.manager.DataStoreManager.Values.TRUE
+import app.vanshajpahwa.domain.manager.YouTubeSession
 import app.vanshajpahwa.logger.Logger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -232,6 +233,7 @@ internal class DataStoreManagerImpl(
                 settings[PAGE_ID] = pageId ?: ""
             }
         }
+        YouTubeSession.reset()
     }
 
     override suspend fun setLoggedIn(logged: Boolean) {
