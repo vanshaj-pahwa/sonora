@@ -958,7 +958,8 @@ internal class CrossfadeExoPlayerAdapter(
             notifyTimelineChanged("TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED")
 
             if (index == localCurrentMediaItemIndex) {
-                loadAndPlayTrackInternal(index, 0, internalPlayWhenReady)
+                // The same track from another source, so it carries on from where it was.
+                loadAndPlayTrackInternal(index, currentPosition, internalPlayWhenReady)
             } else {
                 triggerPrecachingInternal()
             }

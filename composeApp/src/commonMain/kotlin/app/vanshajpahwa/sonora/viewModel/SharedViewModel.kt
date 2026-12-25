@@ -538,8 +538,8 @@ class SharedViewModel(
      * Switch the current track between its video and its audio.
      *
      * The source for an item is built once, when the player prepares it, so flipping the flag alone
-     * would not reach a track already playing. Replacing the item at its own index rebuilds it, and
-     * the position is restored so the switch costs a re-buffer rather than the listener's place.
+     * would not reach a track already playing. Replacing the item at its own index rebuilds it at the
+     * position it had, so the switch costs a re-buffer rather than the listener's place.
      */
     fun toggleVideoForCurrentTrack() {
         val next = !getVideo.value
@@ -548,11 +548,7 @@ class SharedViewModel(
         val player = mediaPlayerHandler.player
         val item = player.currentMediaItem ?: return
         VideoPlaybackOverride.trackId = item.playingVideoId()
-        val index = player.currentMediaItemIndex
-        val position = player.currentPosition
-        player.replaceMediaItem(index, item)
-        player.seekTo(position)
-        player.prepare()
+        player.replaceMediaItem(player.currentMediaItemIndex, item)
     }
 
     private fun clearVideoOverride() {
