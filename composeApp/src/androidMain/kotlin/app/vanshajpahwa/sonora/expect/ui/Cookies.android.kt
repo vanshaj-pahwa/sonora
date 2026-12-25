@@ -1,6 +1,7 @@
 package app.vanshajpahwa.sonora.expect.ui
 
 import android.graphics.Bitmap
+import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.JsResult
@@ -128,6 +129,8 @@ actual fun PlatformWebView(
                         }
                     settings.javaScriptEnabled = true
                     settings.domStorageEnabled = true
+                    // Lets the phone's password manager offer a saved password on the page.
+                    importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_YES
 
                     loadUrl(initUrl)
                 }

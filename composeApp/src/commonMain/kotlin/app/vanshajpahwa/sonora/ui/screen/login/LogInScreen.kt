@@ -62,6 +62,7 @@ import app.vanshajpahwa.sonora.ui.component.DevLogInType
 import app.vanshajpahwa.sonora.ui.component.IconButton
 import app.vanshajpahwa.sonora.ui.component.MainButton
 import app.vanshajpahwa.sonora.ui.component.QuietIconButton
+import app.vanshajpahwa.sonora.ui.component.SignInIntro
 import app.vanshajpahwa.sonora.ui.icon.Close
 import app.vanshajpahwa.sonora.ui.icon.Error
 import app.vanshajpahwa.sonora.ui.icon.Lock
@@ -72,6 +73,7 @@ import app.vanshajpahwa.sonora.viewModel.SettingsViewModel
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import io.ktor.http.encodeURLParameter
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -104,7 +106,10 @@ fun LoginScreen(
     // Google session left by an earlier attempt would otherwise be signed in again unasked.
     val cookies = remember { createWebViewCookieManager().also { it.removeAllCookies() } }
     val state = rememberWebViewState()
-    var address by remember { mutableStateOf(Config.LOG_IN_URL) }
+    // Only held in memory. It reaches the database with the account, after Google has signed it in.
+    var pickedEmail by remember { mutableStateOf(SignInIntro.takePickedEmail()) }
+    val startUrl = loginUrl(pickedEmail)
+    var address by remember { mutableStateOf(startUrl) }
     var failure by remember { mutableStateOf<SignInFailure?>(null) }
     var finishing by remember { mutableStateOf(false) }
     // A new number builds a new web view, which starts again from the sign-in address.
@@ -209,8 +214,10 @@ fun LoginScreen(
                 SignInFailed(
                     failure = failed,
                     onRetry = {
+                        // An address Google's page did not accept is not tried twice.
+                        if (failed == SignInFailure.Page) pickedEmail = null
                         failure = null
-                        address = Config.LOG_IN_URL
+                        address = loginUrl(pickedEmail)
                         state.value = WebViewState.Loading(0)
                         attempt++
                     },
@@ -219,7 +226,7 @@ fun LoginScreen(
                 key(attempt) {
                     PlatformWebView(
                         state = state,
-                        initUrl = Config.LOG_IN_URL,
+                        initUrl = startUrl,
                         onUrlChange = { address = it },
                         onLoadError = { error ->
                             failure =
@@ -263,6 +270,10 @@ fun LoginScreen(
     }
 }
 
+/** Google's sign-in page, with [email] already filled in when there is one. */
+internal fun loginUrl(email: String?): String =
+    if (email == null) Config.LOG_IN_URL else "${Config.LOG_IN_URL}&Email=${email.encodeURLParameter()}"
+
 /**
  * The address the web view is on. The host has a line to itself and wraps instead of being cut,
  * so its start and its end can both be read; only the path under it is shortened.
@@ -277,7 +288,8 @@ private fun AddressLine(
     val authority = afterScheme.takeWhile { it != '/' && it != '?' && it != '#' }
     // Anything before an @ is a user name, which a hostile address can dress up as a host.
     val host = authority.substringAfterLast('@')
-    val path = afterScheme.drop(authority.length)
+    // The query is left out: it is unreadable at this size and can hold the account's address.
+    val path = afterScheme.drop(authority.length).substringBefore('?')
     // Only https is shown without its scheme, the way a browser shortens a secure address.
     val shownHost = if (secure) host else url.dropLast(afterScheme.length) + host
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {

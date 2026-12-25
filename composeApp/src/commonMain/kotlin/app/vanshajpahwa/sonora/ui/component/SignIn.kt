@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
+import app.vanshajpahwa.sonora.expect.ui.rememberGoogleAccountPicker
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.sign_in_continue
 import app.vanshajpahwa.sonora.resources.sign_in_intro_library
@@ -70,17 +71,30 @@ object SignInIntro {
     fun close() {
         _visible.value = false
     }
+
+    // Kept out of the navigation arguments, which are written to disk with the back stack.
+    private var pickedEmail: String? = null
+
+    internal fun pick(email: String?) {
+        pickedEmail = email
+    }
+
+    /** The account tapped in the system's list, once. Null opens the sign-in page with no address. */
+    fun takePickedEmail(): String? = pickedEmail.also { pickedEmail = null }
 }
 
 @Composable
 fun SignInIntroHost(navController: NavController) {
     val visible by SignInIntro.visible.collectAsStateWithLifecycle()
+    val pickAccount =
+        rememberGoogleAccountPicker { email ->
+            SignInIntro.pick(email)
+            navController.navigate(LoginDestination) { launchSingleTop = true }
+        }
     if (visible) {
         SignInIntroSheet(
             onDismiss = { SignInIntro.close() },
-            onContinue = {
-                navController.navigate(LoginDestination) { launchSingleTop = true }
-            },
+            onContinue = pickAccount,
         )
     }
 }

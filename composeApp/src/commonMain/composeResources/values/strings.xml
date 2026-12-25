@@ -963,7 +963,7 @@ Read this to learn how to log in on desktop:
     <string name="library_youtube_playlists_missing">Your YouTube playlists are not showing right now.</string>
     <string name="sign_in_intro_title">Sign in with Google</string>
     <string name="sign_in_intro_library">Your YouTube Music playlists and liked songs</string>
-    <string name="sign_in_intro_note">You'll sign in on Google's own page. Sonora doesn't read or save your password. Sonora is an independent app, not linked to Google.</string>
+    <string name="sign_in_intro_note">Pick your account, then enter your password once. You'll sign in on Google's own page. Sonora doesn't read or save your password. Sonora is an independent app, not linked to Google.</string>
     <string name="sign_in_continue">Continue to Google</string>
     <string name="sign_in_done">Signed in as %1$s</string>
     <string name="sign_in_finishing">Finishing sign-in</string>
