@@ -17,16 +17,22 @@ internal object LogoBars {
     val HEIGHT = lengths.max() + STROKE
 
     /** How long each bar takes to shrink or to grow, in milliseconds. */
-    val moves = listOf(930f, 1080f, 1000f, 1150f, 970f)
+    val moves = listOf(920f, 1060f, 880f, 1120f, 1010f)
 
-    private const val SHORTEST = 0.08f
+    /** Where in its move each bar is, so that they never rise and fall as one. */
+    private val offsets = listOf(0.9f, 0.6f, 0.3f, 0.4f, 1.2f)
 
-    /** The part of its logo length a bar has after [millis]: 1 at the start, then down and up again. */
+    private const val SHORTEST = 0.25f
+
+    /** How long the bars take to leave the shape of the logo, in milliseconds. */
+    private const val SETTLE = 600f
+
+    /** The part of its logo length a bar has after [millis]: 1 at the start, then its own rise and fall. */
     fun scale(
         index: Int,
         millis: Float,
     ): Float {
-        val wave = 0.5f + 0.5f * cos(PI.toFloat() * millis / moves[index])
-        return SHORTEST + (1f - SHORTEST) * wave
+        val fall = 0.5f - 0.5f * cos(PI.toFloat() * (millis / moves[index] + offsets[index]))
+        return 1f - (1f - SHORTEST) * fall * (millis / SETTLE).coerceAtMost(1f)
     }
 }

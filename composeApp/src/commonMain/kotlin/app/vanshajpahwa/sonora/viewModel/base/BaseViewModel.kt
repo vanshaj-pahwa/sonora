@@ -9,7 +9,6 @@ import app.vanshajpahwa.logger.Logger
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
@@ -28,8 +27,7 @@ abstract class BaseViewModel :
     private val _nowPlayingVideoId: MutableStateFlow<String> = MutableStateFlow("")
 
     /**
-     * Get now playing video id
-     * If empty, no video is playing
+     * The id of the song that is loaded in the player, paused or not. Empty when there is none.
      */
     val nowPlayingVideoId: StateFlow<String> get() = _nowPlayingVideoId
 
@@ -90,15 +88,7 @@ abstract class BaseViewModel :
 
     private fun getNowPlayingVideoId() {
         viewModelScope.launch {
-            combine(mediaPlayerHandler.nowPlayingState, mediaPlayerHandler.controlState) { nowPlayingState, controlState ->
-                Pair(nowPlayingState, controlState)
-            }.collect { (nowPlayingState, controlState) ->
-                if (controlState.isPlaying) {
-                    _nowPlayingVideoId.value = nowPlayingState.songEntity?.videoId ?: ""
-                } else {
-                    _nowPlayingVideoId.value = ""
-                }
-            }
+            mediaPlayerHandler.nowPlayingState.collect { _nowPlayingVideoId.value = it.songEntity?.videoId ?: "" }
         }
     }
 

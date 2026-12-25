@@ -14,8 +14,16 @@ class LogoBarsTest {
     fun eachBarStaysWithinTheLogoAndHasItsOwnPace() {
         assertEquals(LogoBars.lengths.size, LogoBars.moves.toSet().size)
         LogoBars.lengths.indices.forEach { bar ->
-            for (millis in 0..10_000 step 16) assertTrue(LogoBars.scale(bar, millis.toFloat()) in 0f..1.0001f)
-            assertTrue(LogoBars.scale(bar, LogoBars.moves[bar]) < 0.1f)
+            val scales = (0..10_000 step 16).map { LogoBars.scale(bar, it.toFloat()) }
+            assertTrue(scales.all { it in 0.2f..1.0001f })
+            assertTrue(scales.min() < 0.3f && scales.drop(100).max() > 0.95f)
+        }
+    }
+
+    @Test
+    fun theBarsNeverAllShrinkTogether() {
+        for (millis in 0..60_000 step 16) {
+            assertTrue(LogoBars.lengths.indices.maxOf { LogoBars.scale(it, millis.toFloat()) } > 0.4f, "at $millis")
         }
     }
 }

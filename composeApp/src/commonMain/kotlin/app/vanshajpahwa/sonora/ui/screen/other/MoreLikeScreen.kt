@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import coil3.compose.AsyncImage
+import app.vanshajpahwa.sonora.ui.component.NowPlayingSign
 import app.vanshajpahwa.sonora.ui.component.ArtworkGlow
 import app.vanshajpahwa.sonora.ui.component.ArtworkGlowBackground
 import app.vanshajpahwa.sonora.ui.component.CenterLoadingBox
@@ -138,14 +139,7 @@ fun MoreLikeScreen(
                                 Text(
                                     text = track.title,
                                     style = typo().titleSmall,
-                                    // The row that is playing is tinted rather than badged: the list is
-                                    // long and a per row indicator would fight the artwork on every line.
-                                    color =
-                                        if (track.videoId == nowPlayingVideoId) {
-                                            MaterialTheme.colorScheme.primary
-                                        } else {
-                                            MaterialTheme.colorScheme.onBackground
-                                        },
+                                    color = MaterialTheme.colorScheme.onBackground,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
@@ -156,6 +150,7 @@ fun MoreLikeScreen(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
+                            if (track.videoId == nowPlayingVideoId) NowPlayingSign(Modifier.padding(start = 12.dp))
                         }
                     }
                     item { EndOfPage() }
