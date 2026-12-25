@@ -114,15 +114,17 @@ actual fun Modifier.liquidGlassPanel(
         backdrop = backdrop,
         shape = { shape },
         effects = {
+            // No lens: over a surface this size the refraction band would bend whole rows, and a
+            // sheet redraws it on every frame of its slide.
+            // Blur first: after another effect it also samples past the screen edge, where there is
+            // nothing, and the rows behind the panel show through along that edge.
+            blur(maxOf(strength.blurRadius.toPx() * PANEL_BLUR_SCALE, minBlurRadius.toPx()))
             vibrancy()
             colorControls(
                 brightness = 0.05f,
                 contrast = 1f,
                 saturation = 1.5f,
             )
-            // No lens: over a surface this size the refraction band would bend whole rows, and a
-            // sheet redraws it on every frame of its slide.
-            blur(maxOf(strength.blurRadius.toPx() * PANEL_BLUR_SCALE, minBlurRadius.toPx()))
         },
         highlight = highlight,
         shadow = null,
