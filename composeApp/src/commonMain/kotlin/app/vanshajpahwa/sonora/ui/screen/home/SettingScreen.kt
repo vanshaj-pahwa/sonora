@@ -1,76 +1,51 @@
 package app.vanshajpahwa.sonora.ui.screen.home
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.MarqueeAnimationMode
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.BasicAlertDialog
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import app.vanshajpahwa.sonora.ui.component.pinnedBarBackground
-import app.vanshajpahwa.sonora.ui.component.IconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import app.vanshajpahwa.sonora.ui.component.TextButton
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
@@ -89,7 +64,6 @@ import app.vanshajpahwa.sonora.getPlatform
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.add_an_account
 import app.vanshajpahwa.sonora.resources.app_name
-import app.vanshajpahwa.sonora.resources.cancel
 import app.vanshajpahwa.sonora.resources.change
 import app.vanshajpahwa.sonora.resources.clear
 import app.vanshajpahwa.sonora.resources.custom_color
@@ -103,7 +77,6 @@ import app.vanshajpahwa.sonora.resources.import_result_skipped
 import app.vanshajpahwa.sonora.resources.log_out
 import app.vanshajpahwa.sonora.resources.log_out_warning
 import app.vanshajpahwa.sonora.resources.no_account
-import app.vanshajpahwa.sonora.resources.ok
 import app.vanshajpahwa.sonora.resources.search_settings
 import app.vanshajpahwa.sonora.resources.settings
 import app.vanshajpahwa.sonora.resources.signed_in
@@ -117,21 +90,17 @@ import app.vanshajpahwa.sonora.ui.component.CenterLoadingBox
 import app.vanshajpahwa.sonora.ui.component.EndOfPage
 import app.vanshajpahwa.sonora.ui.component.LocalSettingsSearchQuery
 import app.vanshajpahwa.sonora.ui.component.LocalUpdateInstaller
-import app.vanshajpahwa.sonora.ui.component.RippleIconButton
 import app.vanshajpahwa.sonora.ui.component.SettingItem
 import app.vanshajpahwa.sonora.ui.component.UpdateNotesSheet
 import app.vanshajpahwa.sonora.ui.component.GlassPageBody
 import app.vanshajpahwa.sonora.ui.component.GlassPinnedBar
 import app.vanshajpahwa.sonora.ui.component.glassPageCardFill
 import app.vanshajpahwa.sonora.ui.component.startUpdate
-import app.vanshajpahwa.sonora.ui.component.titleMarquee
 import app.vanshajpahwa.sonora.ui.component.YouTubeAccountSheet
-import app.vanshajpahwa.sonora.ui.icon.ArrowBackIosNew
+import app.vanshajpahwa.sonora.ui.icon.Search
 import app.vanshajpahwa.sonora.ui.icon.Close
-import app.vanshajpahwa.sonora.ui.icon.Error
 import app.vanshajpahwa.sonora.ui.icon.PeopleAlt
 import app.vanshajpahwa.sonora.ui.icon.PlaylistAdd
-import app.vanshajpahwa.sonora.ui.icon.Search
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
 import app.vanshajpahwa.sonora.ui.navigation.destination.home.SettingsCategoryDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.library.LibraryDynamicPlaylistDestination
@@ -141,7 +110,6 @@ import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import app.vanshajpahwa.sonora.ui.theme.parseThemeColorHex
 import app.vanshajpahwa.sonora.ui.theme.typo
 import app.vanshajpahwa.sonora.viewModel.ImportViewModel
-import app.vanshajpahwa.sonora.viewModel.SettingBasicAlertState
 import app.vanshajpahwa.sonora.viewModel.SettingsViewModel
 import app.vanshajpahwa.sonora.viewModel.SharedViewModel
 import coil3.annotation.ExperimentalCoilApi
@@ -175,9 +143,22 @@ import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
+import app.vanshajpahwa.sonora.ui.component.ConfirmDialog
+import app.vanshajpahwa.sonora.ui.component.MultiPickerSheet
+import app.vanshajpahwa.sonora.ui.component.PickerOption
+import app.vanshajpahwa.sonora.ui.component.PickerSheet
+import app.vanshajpahwa.sonora.ui.component.PlainIconButton
+import app.vanshajpahwa.sonora.ui.component.ProgressDialog
+import app.vanshajpahwa.sonora.ui.component.SheetButton
+import app.vanshajpahwa.sonora.ui.component.SheetPadding
+import app.vanshajpahwa.sonora.ui.component.SheetText
+import app.vanshajpahwa.sonora.ui.component.SonoraSheet
+import app.vanshajpahwa.sonora.ui.component.SonoraTextField
+import app.vanshajpahwa.sonora.ui.component.SonoraTopBar
+import app.vanshajpahwa.sonora.resources.close
+import app.vanshajpahwa.sonora.viewModel.SettingAlertState
 
 @OptIn(
-    ExperimentalMaterial3Api::class,
     ExperimentalCoilApi::class,
     ExperimentalHazeMaterialsApi::class,
     FormatStringsInDatetimeFormats::class,
@@ -501,338 +482,48 @@ fun SettingScreen(
             onDismiss = importViewModel::dismiss,
         )
     }
-    val basisAlertData by viewModel.basicAlertData.collectAsStateWithLifecycle()
-    if (basisAlertData != null) {
-        val alertBasicState = basisAlertData ?: return
-        AlertDialog(
-            onDismissRequest = { viewModel.setBasicAlertData(null) },
-            title = {
-                Text(
-                    text = alertBasicState.title,
-                    style = typo().titleSmall,
-                )
+    val basicAlert by viewModel.basicAlertData.collectAsStateWithLifecycle()
+    basicAlert?.let { alert ->
+        ConfirmDialog(
+            title = alert.title,
+            text = alert.message,
+            confirmText = alert.confirm.first,
+            onConfirm = {
+                alert.confirm.second.invoke()
+                viewModel.setBasicAlertData(null)
             },
-            text = {
-                if (alertBasicState.message != null) {
-                    Text(text = alertBasicState.message)
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        alertBasicState.confirm.second.invoke()
-                        viewModel.setBasicAlertData(null)
-                    },
-                ) {
-                    Text(text = alertBasicState.confirm.first)
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.setBasicAlertData(null)
-                    },
-                ) {
-                    Text(text = alertBasicState.dismiss)
-                }
-            },
+            onDismiss = { viewModel.setBasicAlertData(null) },
+            danger = alert.danger,
+            dismissText = alert.dismiss,
         )
     }
     if (showColorPickerDialog) {
-        val presetColors =
-            listOf(
-                "FF8ECAE6",
-                "FF00A4FF",
-                "FF9B72CF",
-                "FFEF6C9B",
-                "FFEF5350",
-                "FFF4A340",
-                "FFFFCA28",
-                "FF66BB6A",
-                "FF26A69A",
-                "FFBDBDBD",
-            )
-        var pendingHex by rememberSaveable { mutableStateOf(customThemeColorHex.takeLast(6)) }
-        val parsedColor = parseThemeColorHex(pendingHex)
-        AlertDialog(
-            onDismissRequest = { showColorPickerDialog = false },
-            title = { Text(text = stringResource(Res.string.custom_color), style = typo().titleSmall) },
-            text = {
-                Column {
-                    presetColors.chunked(5).forEach { rowColors ->
-                        Row(modifier = Modifier.padding(vertical = 4.dp)) {
-                            rowColors.forEach { hex ->
-                                val color = parseThemeColorHex(hex) ?: Color.Gray
-                                val isSelected = pendingHex.equals(hex.takeLast(6), ignoreCase = true)
-                                Box(
-                                    modifier =
-                                        Modifier
-                                            .padding(4.dp)
-                                            .size(36.dp)
-                                            .clip(CircleShape)
-                                            .background(color)
-                                            .border(
-                                                width = if (isSelected) 3.dp else 0.dp,
-                                                color = if (isSelected) MaterialTheme.colorScheme.onSurface else Color.Transparent,
-                                                shape = CircleShape,
-                                            ).clickable { pendingHex = hex.takeLast(6) },
-                                )
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    TextField(
-                        value = pendingHex,
-                        onValueChange = { pendingHex = it.removePrefix("#").take(8).uppercase() },
-                        label = { Text("HEX") },
-                        prefix = { Text("#") },
-                        singleLine = true,
-                        isError = parsedColor == null,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
+        CustomColorSheet(
+            currentHex = customThemeColorHex,
+            onPick = { argb ->
+                sharedViewModel.setCustomThemeColor(argb)
+                sharedViewModel.setThemeColorSource(DataStoreManager.THEME_COLOR_CUSTOM)
             },
-            confirmButton = {
-                TextButton(
-                    enabled = parsedColor != null,
-                    onClick = {
-                        parsedColor?.let {
-                            val argb = "FF${pendingHex.takeLast(6).uppercase()}"
-                            sharedViewModel.setCustomThemeColor(argb)
-                            sharedViewModel.setThemeColorSource(DataStoreManager.THEME_COLOR_CUSTOM)
-                        }
-                        showColorPickerDialog = false
-                    },
-                ) { Text(text = stringResource(Res.string.change)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showColorPickerDialog = false }) {
-                    Text(text = stringResource(Res.string.cancel))
-                }
-            },
+            onDismiss = { showColorPickerDialog = false },
         )
     }
     if (showYouTubeAccountDialog) {
         YouTubeAccountSheet(viewModel = viewModel, onDismiss = { showYouTubeAccountDialog = false })
     }
     val alertData by viewModel.alertData.collectAsStateWithLifecycle()
-    if (alertData != null) {
-        val alertState = alertData ?: return
-        // AlertDialog
-        AlertDialog(
-            onDismissRequest = { viewModel.setAlertData(null) },
-            title = {
-                Text(
-                    text = alertState.title,
-                    style = typo().titleSmall,
-                )
-            },
-            text = {
-                if (alertState.message != null) {
-                    Column {
-                        Text(text = alertState.message)
-                        if (alertState.textField != null) {
-                            val verify =
-                                alertState.textField.verifyCodeBlock?.invoke(
-                                    alertState.textField.value,
-                                ) ?: (true to null)
-                            TextField(
-                                value = alertState.textField.value,
-                                onValueChange = {
-                                    viewModel.setAlertData(
-                                        alertState.copy(
-                                            textField =
-                                                alertState.textField.copy(
-                                                    value = it,
-                                                ),
-                                        ),
-                                    )
-                                },
-                                isError = !verify.first,
-                                label = { Text(text = alertState.textField.label) },
-                                supportingText = {
-                                    if (!verify.first) {
-                                        Text(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            text = verify.second ?: "",
-                                            color = MaterialTheme.colorScheme.error,
-                                        )
-                                    }
-                                },
-                                trailingIcon = {
-                                    if (!verify.first) {
-                                        SonoraIcons.Error
-                                    }
-                                },
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .padding(
-                                            vertical = 6.dp,
-                                        ),
-                            )
-                        }
-                    }
-                } else if (alertState.selectOne != null) {
-                    LazyColumn(
-                        Modifier
-                            .padding(vertical = 6.dp)
-                            .heightIn(0.dp, 500.dp),
-                    ) {
-                        items(alertState.selectOne.listSelect) { item ->
-                            val onSelect = {
-                                viewModel.setAlertData(
-                                    alertState.copy(
-                                        selectOne =
-                                            alertState.selectOne.copy(
-                                                listSelect =
-                                                    alertState.selectOne.listSelect.toMutableList().map {
-                                                        if (it == item) {
-                                                            true to it.second
-                                                        } else {
-                                                            false to it.second
-                                                        }
-                                                    },
-                                            ),
-                                    ),
-                                )
-                            }
-                            Row(
-                                Modifier
-                                    .padding(vertical = 4.dp)
-                                    .clickable {
-                                        onSelect.invoke()
-                                    }.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                RadioButton(
-                                    selected = item.first,
-                                    onClick = {
-                                        onSelect.invoke()
-                                    },
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    text = item.second,
-                                    style = typo().bodyMedium,
-                                    maxLines = 1,
-                                    modifier =
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .wrapContentHeight(align = Alignment.CenterVertically)
-                                            .titleMarquee(
-                                                iterations = Int.MAX_VALUE,
-                                                animationMode = MarqueeAnimationMode.Immediately,
-                                            ).focusable(),
-                                )
-                            }
-                        }
-                    }
-                } else if (alertState.multipleSelect != null) {
-                    LazyColumn(
-                        Modifier.padding(vertical = 6.dp),
-                    ) {
-                        items(alertState.multipleSelect.listSelect) { item ->
-                            val onCheck = {
-                                viewModel.setAlertData(
-                                    alertState.copy(
-                                        multipleSelect =
-                                            alertState.multipleSelect.copy(
-                                                listSelect =
-                                                    alertState.multipleSelect.listSelect.toMutableList().map {
-                                                        if (it == item) {
-                                                            !it.first to it.second
-                                                        } else {
-                                                            it
-                                                        }
-                                                    },
-                                            ),
-                                    ),
-                                )
-                            }
-                            Row(
-                                Modifier
-                                    .padding(vertical = 4.dp)
-                                    .clickable {
-                                        onCheck.invoke()
-                                    }.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Checkbox(
-                                    checked = item.first,
-                                    onCheckedChange = {
-                                        onCheck.invoke()
-                                    },
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Text(text = item.second, style = typo().bodyMedium, maxLines = 1)
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        alertState.confirm.second.invoke(alertState)
-                        viewModel.setAlertData(null)
-                    },
-                    enabled =
-                        if (alertState.textField?.verifyCodeBlock != null) {
-                            alertState.textField.verifyCodeBlock
-                                .invoke(
-                                    alertState.textField.value,
-                                ).first
-                        } else {
-                            true
-                        },
-                ) {
-                    Text(text = alertState.confirm.first)
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.setAlertData(null)
-                    },
-                ) {
-                    Text(text = alertState.dismiss)
-                }
-            },
-        )
+    alertData?.let { alert ->
+        SettingAlertSheet(alert = alert, onChange = viewModel::setAlertData)
     }
 
     if (showThirdPartyLibraries) {
         val libraries by produceLibraries {
             Res.readBytes("files/aboutlibraries.json").decodeToString()
         }
-        val lazyListState = rememberLazyListState()
-        val canScrollBackward by remember {
-            derivedStateOf {
-                lazyListState.canScrollBackward
-            }
-        }
-        val sheetState =
-            rememberModalBottomSheetState(
-                skipPartiallyExpanded = true,
-                confirmValueChange = {
-                    !canScrollBackward
-                },
-            )
-        val coroutineScope = rememberCoroutineScope()
-        ModalBottomSheet(
-            modifier =
-                Modifier
-                    .fillMaxHeight(),
-            onDismissRequest = {
-                showThirdPartyLibraries = false
-            },
-            containerColor = MaterialTheme.colorScheme.surface,
-            dragHandle = {},
-            scrimColor = Color.Black.copy(alpha = .5f),
-            sheetState = sheetState,
-            contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
-            shape = RectangleShape,
+        SonoraSheet(
+            onDismiss = { showThirdPartyLibraries = false },
+            title = stringResource(Res.string.third_party_libraries),
+            scrolls = false,
+            fullHeight = true,
         ) {
             // Capture theme colors here: the ChipColors getters below run outside composition.
             val surfaceContainerHighestColor = MaterialTheme.colorScheme.surfaceContainerHighest
@@ -847,8 +538,6 @@ fun SettingScreen(
                             }?.toImmutableList() ?: emptyList<Library>().toImmutableList(),
                 ),
                 Modifier.fillMaxSize(),
-                lazyListState = lazyListState,
-                contentPadding = innerPadding,
                 colors =
                     LibraryDefaults.libraryColors(
                         licenseChipColors =
@@ -859,38 +548,6 @@ fun SettingScreen(
                                     get() = onSurfaceColor
                             },
                     ),
-                header = {
-                    item {
-                        TopAppBar(
-                            windowInsets = WindowInsets(0, 0, 0, 0),
-                            title = {
-                                Text(
-                                    text =
-                                        stringResource(
-                                            Res.string.third_party_libraries,
-                                        ),
-                                    style = typo().titleMedium,
-                                )
-                            },
-                            navigationIcon = {
-                                Box(Modifier.padding(horizontal = 5.dp)) {
-                                    RippleIconButton(
-                                        SonoraIcons.ArrowBackIosNew,
-                                        Modifier
-                                            .size(32.dp),
-                                        true,
-                                        tint = MaterialTheme.colorScheme.onSurface,
-                                    ) {
-                                        coroutineScope.launch {
-                                            sheetState.hide()
-                                            showThirdPartyLibraries = false
-                                        }
-                                    }
-                                }
-                            },
-                        )
-                    }
-                },
             )
         }
     }
@@ -902,29 +559,9 @@ fun SettingScreen(
             visible = { listState.canScrollBackward && !pinPreview },
             modifier = Modifier.matchParentSize(),
         )
-        TopAppBar(
-            title = {
-                Text(
-                    text =
-                        stringResource(
-                            category?.title ?: Res.string.settings,
-                        ),
-                    style = typo().titleMedium,
-                )
-            },
-            navigationIcon = {
-                Box(Modifier.padding(horizontal = 5.dp)) {
-                    RippleIconButton(
-                        SonoraIcons.ArrowBackIosNew,
-                        Modifier
-                            .size(32.dp),
-                        true,
-                        tint = MaterialTheme.colorScheme.onSurface,
-                    ) {
-                        navController.navigateUp()
-                    }
-                }
-            },
+        SonoraTopBar(
+            title = stringResource(category?.title ?: Res.string.settings),
+            onBack = { navController.navigateUp() },
             modifier =
                 if (settingsGlass) {
                     Modifier
@@ -932,11 +569,147 @@ fun SettingScreen(
                     Modifier
                         .pinnedBarBackground(null, hazeState)
                 },
-            colors =
-                TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent,
-                ),
         )
+    }
+}
+
+private val PresetThemeColors =
+    listOf(
+        "FF8ECAE6",
+        "FF00A4FF",
+        "FF9B72CF",
+        "FFEF6C9B",
+        "FFEF5350",
+        "FFF4A340",
+        "FFFFCA28",
+        "FF66BB6A",
+        "FF26A69A",
+        "FFBDBDBD",
+    )
+
+/** Ten ready colours and a field for any other. [onPick] gets the colour as eight hex digits. */
+@Composable
+private fun CustomColorSheet(
+    currentHex: String,
+    onPick: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var pendingHex by rememberSaveable { mutableStateOf(currentHex.takeLast(6)) }
+    val parsedColor = parseThemeColorHex(pendingHex)
+    val presets = remember { PresetThemeColors.mapNotNull { hex -> parseThemeColorHex(hex)?.let { hex to it } } }
+    SonoraSheet(
+        onDismiss = onDismiss,
+        title = stringResource(Res.string.custom_color),
+        mainButton =
+            SheetButton(text = stringResource(Res.string.change), enabled = parsedColor != null) {
+                onPick("FF${pendingHex.takeLast(6).uppercase()}")
+            },
+    ) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = SheetPadding)) {
+            presets.chunked(5).forEach { rowColors ->
+                Row(modifier = Modifier.padding(vertical = 4.dp)) {
+                    rowColors.forEach { (hex, color) ->
+                        val isSelected = pendingHex.equals(hex.takeLast(6), ignoreCase = true)
+                        Box(
+                            modifier =
+                                Modifier
+                                    .padding(4.dp)
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(color)
+                                    .border(
+                                        width = if (isSelected) 3.dp else 0.dp,
+                                        color = if (isSelected) MaterialTheme.colorScheme.onSurface else Color.Transparent,
+                                        shape = CircleShape,
+                                    ).clickable { pendingHex = hex.takeLast(6) },
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            SonoraTextField(
+                value = pendingHex,
+                onValueChange = { pendingHex = it.removePrefix("#").take(8).uppercase() },
+                label = "HEX",
+                prefix = "#",
+                isError = parsedColor == null,
+            )
+        }
+    }
+}
+
+/**
+ * The sheet behind a setting that is typed, picked from a list or ticked from a list. [onChange]
+ * keeps what is typed, and gets null when the sheet goes away.
+ */
+@Composable
+private fun SettingAlertSheet(
+    alert: SettingAlertState,
+    onChange: (SettingAlertState?) -> Unit,
+) {
+    val message = alert.message
+    val field = alert.textField
+    val pickOne = alert.selectOne
+    val pickMany = alert.multipleSelect
+    when {
+        message == null && pickOne != null -> {
+            val items = pickOne.listSelect
+            PickerSheet(
+                title = alert.title,
+                options = items.mapIndexed { index, item -> PickerOption(index, item.second) },
+                selected = items.indexOfFirst { it.first }.takeIf { it >= 0 },
+                onSelect = { picked ->
+                    alert.confirm.second(
+                        alert.copy(
+                            selectOne = pickOne.copy(listSelect = items.mapIndexed { index, item -> (index == picked) to item.second }),
+                        ),
+                    )
+                },
+                onDismiss = { onChange(null) },
+            )
+        }
+
+        message == null && pickMany != null -> {
+            val items = pickMany.listSelect
+            MultiPickerSheet(
+                title = alert.title,
+                options = items.mapIndexed { index, item -> PickerOption(index, item.second) },
+                selected = items.indices.filter { items[it].first }.toSet(),
+                buttonText = alert.confirm.first,
+                onConfirm = { picked ->
+                    alert.confirm.second(
+                        alert.copy(
+                            multipleSelect =
+                                pickMany.copy(listSelect = items.mapIndexed { index, item -> (index in picked) to item.second }),
+                        ),
+                    )
+                },
+                onDismiss = { onChange(null) },
+            )
+        }
+
+        else -> {
+            val verify = field?.verifyCodeBlock?.invoke(field.value) ?: (true to null)
+            SonoraSheet(
+                onDismiss = { onChange(null) },
+                title = alert.title,
+                mainButton =
+                    SheetButton(text = alert.confirm.first, enabled = verify.first) {
+                        alert.confirm.second(alert)
+                    },
+            ) {
+                if (!message.isNullOrBlank()) SheetText(message)
+                if (message != null && field != null) {
+                    SonoraTextField(
+                        value = field.value,
+                        onValueChange = { onChange(alert.copy(textField = field.copy(value = it))) },
+                        modifier = Modifier.padding(horizontal = SheetPadding, vertical = 6.dp),
+                        label = field.label,
+                        error = if (verify.first) null else verify.second.orEmpty(),
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -952,83 +725,43 @@ private fun ImportProgressDialog(
     onDismiss: () -> Unit,
 ) {
     val finished = progress is ImportProgress.Success || progress is ImportProgress.Error
-    AlertDialog(
-        onDismissRequest = { if (finished) onDismiss() },
-        properties =
-            DialogProperties(
-                dismissOnBackPress = finished,
-                dismissOnClickOutside = finished,
-            ),
-        title = {
-            Text(
-                text =
+    val text =
+        when (progress) {
+            is ImportProgress.Preparing -> stringResource(Res.string.import_reading_file)
+
+            is ImportProgress.Importing ->
+                stringResource(Res.string.import_progress_songs, progress.processed, progress.total)
+
+            is ImportProgress.Success -> {
+                val made =
                     stringResource(
-                        if (progress is ImportProgress.Error) Res.string.import_failed else Res.string.import_data,
-                    ),
-                style = typo().titleSmall,
-            )
-        },
-        text = {
-            Column {
-                when (progress) {
-                    is ImportProgress.Preparing -> {
-                        Text(
-                            text = stringResource(Res.string.import_reading_file),
-                            style = typo().bodyMedium,
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                    }
-
-                    is ImportProgress.Importing -> {
-                        Text(
-                            text = stringResource(Res.string.import_progress_songs, progress.processed, progress.total),
-                            style = typo().bodyMedium,
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        LinearProgressIndicator(
-                            progress = {
-                                if (progress.total > 0) progress.processed.toFloat() / progress.total else 0f
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-
-                    is ImportProgress.Success -> {
-                        Text(
-                            text =
-                                stringResource(
-                                    Res.string.import_result,
-                                    progress.result.playlistsCreated,
-                                    progress.result.songsImported,
-                                ),
-                            style = typo().bodyMedium,
-                        )
-                        if (progress.result.skippedEntries > 0) {
-                            Spacer(Modifier.height(8.dp))
-                            Text(
-                                text = stringResource(Res.string.import_result_skipped, progress.result.skippedEntries),
-                                style = typo().bodySmall,
-                            )
-                        }
-                    }
-
-                    is ImportProgress.Error -> {
-                        Text(
-                            text = progress.message,
-                            style = typo().bodyMedium,
-                        )
-                    }
+                        Res.string.import_result,
+                        progress.result.playlistsCreated,
+                        progress.result.songsImported,
+                    )
+                if (progress.result.skippedEntries > 0) {
+                    made + "\n" + stringResource(Res.string.import_result_skipped, progress.result.skippedEntries)
+                } else {
+                    made
                 }
             }
-        },
-        confirmButton = {
-            if (finished) {
-                TextButton(onClick = onDismiss) {
-                    Text(text = stringResource(Res.string.ok))
-                }
-            }
-        },
+
+            is ImportProgress.Error -> progress.message
+        }
+    val done: (() -> Float)? =
+        (progress as? ImportProgress.Importing)?.let { importing ->
+            { if (importing.total > 0) importing.processed.toFloat() / importing.total else 0f }
+        }
+    ProgressDialog(
+        title =
+            stringResource(
+                if (progress is ImportProgress.Error) Res.string.import_failed else Res.string.import_data,
+            ),
+        text = text,
+        progress = done,
+        showProgress = !finished,
+        closeText = stringResource(Res.string.close),
+        onDismiss = if (finished) onDismiss else null,
     )
 }
 
@@ -1070,32 +803,22 @@ private fun SettingsSearchField(
     query: String,
     onQueryChange: (String) -> Unit,
 ) {
-    TextField(
+    SonoraTextField(
         value = query,
         onValueChange = onQueryChange,
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .padding(vertical = 8.dp),
-        placeholder = { Text(stringResource(Res.string.search_settings)) },
-        leadingIcon = {
-            Icon(SonoraIcons.Search, contentDescription = null)
-        },
-        trailingIcon = {
+        modifier = Modifier.padding(vertical = 8.dp),
+        placeholder = stringResource(Res.string.search_settings),
+        leading = { Icon(SonoraIcons.Search, contentDescription = null) },
+        trailing =
             if (query.isNotEmpty()) {
-                IconButton(onClick = { onQueryChange("") }) {
-                    Icon(SonoraIcons.Close, contentDescription = stringResource(Res.string.clear))
+                {
+                    PlainIconButton(onClick = { onQueryChange("") }) {
+                        Icon(SonoraIcons.Close, contentDescription = stringResource(Res.string.clear))
+                    }
                 }
-            }
-        },
-        singleLine = true,
-        shape = SonoraShapes.Capsule,
-        colors =
-            TextFieldDefaults.colors(
-                focusedIndicatorColor = Color.Transparent,
-                unfocusedIndicatorColor = Color.Transparent,
-                disabledIndicatorColor = Color.Transparent,
-            ),
+            } else {
+                null
+            },
     )
 }
 

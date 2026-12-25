@@ -19,17 +19,8 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import app.vanshajpahwa.sonora.ui.component.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Text
-import app.vanshajpahwa.sonora.ui.component.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -45,7 +36,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextDecoration
@@ -142,6 +132,9 @@ import app.vanshajpahwa.sonora.resources.your_recently_played
 import app.vanshajpahwa.sonora.resources.your_top_albums
 import app.vanshajpahwa.sonora.resources.your_top_artists
 import app.vanshajpahwa.sonora.resources.your_top_tracks
+import app.vanshajpahwa.sonora.ui.component.SonoraTopBar
+import app.vanshajpahwa.sonora.ui.component.QuietIconButton
+import app.vanshajpahwa.sonora.ui.component.TextLink
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalHazeMaterialsApi::class)
 @Composable
@@ -440,7 +433,8 @@ fun AnalyticsScreen(
                                         color = MaterialTheme.colorScheme.onSurface,
                                         modifier = Modifier.weight(1f),
                                     )
-                                    TextButton(
+                                    TextLink(
+                                        text = stringResource(Res.string.see_all),
                                         onClick = {
                                             navController.navigate(
                                                 LibraryDynamicPlaylistDestination(
@@ -448,19 +442,7 @@ fun AnalyticsScreen(
                                                 ),
                                             )
                                         },
-                                        colors =
-                                            ButtonDefaults
-                                                .textButtonColors()
-                                                .copy(
-                                                    contentColor = MaterialTheme.colorScheme.primary,
-                                                ),
-                                    ) {
-                                        Text(
-                                            stringResource(Res.string.see_all),
-                                            style = typo().bodySmall,
-                                            color = MaterialTheme.colorScheme.primary,
-                                        )
-                                    }
+                                    )
                                 }
 
                                 tracks.forEachIndexed { rank, pair ->
@@ -557,23 +539,12 @@ fun AnalyticsScreen(
                                         color = MaterialTheme.colorScheme.onSurface,
                                         modifier = Modifier.weight(1f),
                                     )
-                                    TextButton(
+                                    TextLink(
+                                        text = stringResource(Res.string.see_all),
                                         onClick = {
                                             navController.navigate(RecentlySongsDestination)
                                         },
-                                        colors =
-                                            ButtonDefaults
-                                                .textButtonColors()
-                                                .copy(
-                                                    contentColor = MaterialTheme.colorScheme.primary,
-                                                ),
-                                    ) {
-                                        Text(
-                                            stringResource(Res.string.see_all),
-                                            style = typo().bodySmall,
-                                            color = MaterialTheme.colorScheme.primary,
-                                        )
-                                    }
+                                    )
                                 }
 
                                 records.forEach { record ->
@@ -668,7 +639,8 @@ fun AnalyticsScreen(
                                         color = MaterialTheme.colorScheme.onSurface,
                                         modifier = Modifier.weight(1f),
                                     )
-                                    TextButton(
+                                    TextLink(
+                                        text = stringResource(Res.string.see_all),
                                         onClick = {
                                             navController.navigate(
                                                 LibraryDynamicPlaylistDestination(
@@ -676,19 +648,7 @@ fun AnalyticsScreen(
                                                 ),
                                             )
                                         },
-                                        colors =
-                                            ButtonDefaults
-                                                .textButtonColors()
-                                                .copy(
-                                                    contentColor = MaterialTheme.colorScheme.primary,
-                                                ),
-                                    ) {
-                                        Text(
-                                            stringResource(Res.string.see_all),
-                                            style = typo().bodySmall,
-                                            color = MaterialTheme.colorScheme.primary,
-                                        )
-                                    }
+                                    )
                                 }
                                 FiveImagesComponent(
                                     modifier =
@@ -741,7 +701,8 @@ fun AnalyticsScreen(
                                         color = MaterialTheme.colorScheme.onSurface,
                                         modifier = Modifier.weight(1f),
                                     )
-                                    TextButton(
+                                    TextLink(
+                                        text = stringResource(Res.string.see_all),
                                         onClick = {
                                             navController.navigate(
                                                 LibraryDynamicPlaylistDestination(
@@ -749,19 +710,7 @@ fun AnalyticsScreen(
                                                 ),
                                             )
                                         },
-                                        colors =
-                                            ButtonDefaults
-                                                .textButtonColors()
-                                                .copy(
-                                                    contentColor = MaterialTheme.colorScheme.primary,
-                                                ),
-                                    ) {
-                                        Text(
-                                            stringResource(Res.string.see_all),
-                                            style = typo().bodySmall,
-                                            color = MaterialTheme.colorScheme.primary,
-                                        )
-                                    }
+                                    )
                                 }
                                 FiveImagesComponent(
                                     modifier =
@@ -909,12 +858,12 @@ fun AnalyticsScreen(
         }
 
         // The bar itself is clear. Its back button floats over the page.
-        TopAppBar(
+        SonoraTopBar(
             modifier =
                 Modifier
                     .align(Alignment.TopCenter),
             title = {},
-            navigationIcon = {
+            navigation = {
                 Box(
                     modifier =
                         Modifier
@@ -934,29 +883,14 @@ fun AnalyticsScreen(
                             navController.navigateUp()
                         }
                     } else {
-                        IconButton(
+                        QuietIconButton(
+                            icon = SonoraIcons.ArrowBackIosNew,
+                            contentDescription = stringResource(Res.string.navigate_back),
                             onClick = { navController.navigateUp() },
-                            colors =
-                                IconButtonDefaults.iconButtonColors().copy(
-                                    containerColor =
-                                        MaterialTheme.colorScheme.surfaceContainerHighest.copy(
-                                            alpha = 0.8f,
-                                        ),
-                                    contentColor =
-                                        MaterialTheme.colorScheme.onSurface.copy(
-                                            alpha = 0.6f,
-                                        ),
-                                ),
-                        ) {
-                            Icon(SonoraIcons.ArrowBackIosNew, stringResource(Res.string.navigate_back))
-                        }
+                        )
                     }
                 }
             },
-            colors =
-                TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent,
-                ),
         )
     }
 }

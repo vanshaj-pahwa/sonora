@@ -26,12 +26,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -87,13 +83,11 @@ import app.vanshajpahwa.sonora.ui.component.GlassPromoStrip
 import app.vanshajpahwa.sonora.ui.component.HomeArtistBubble
 import app.vanshajpahwa.sonora.ui.component.HomeGutter
 import app.vanshajpahwa.sonora.ui.component.HomeSectionHeader
-import app.vanshajpahwa.sonora.ui.component.RippleIconButton
 import app.vanshajpahwa.sonora.ui.component.SignInCard
 import app.vanshajpahwa.sonora.ui.component.SignInIntro
 import app.vanshajpahwa.sonora.ui.component.glassPageCardFill
 import app.vanshajpahwa.sonora.ui.component.rememberGlassTheme
 import app.vanshajpahwa.sonora.ui.component.rememberHolderPainter
-import app.vanshajpahwa.sonora.ui.icon.ArrowBackIosNew
 import app.vanshajpahwa.sonora.ui.icon.RssFeed
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.AlbumDestination
@@ -120,6 +114,10 @@ import kotlinx.datetime.minus
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
+import app.vanshajpahwa.sonora.ui.component.SonoraTopBar
+import app.vanshajpahwa.sonora.ui.component.BackButton
+import app.vanshajpahwa.sonora.ui.component.SonoraProgressBar
+import app.vanshajpahwa.sonora.ui.component.SonoraSwitch
 
 /**
  * The What's new page: releases from followed artists, grouped by the day they were found.
@@ -160,14 +158,10 @@ fun NotificationScreen(
             ArtworkGlowBackground(ArtworkGlow.color, Modifier.matchParentSize())
         }
         Column {
-            TopAppBar(
-                // The bar's own fill would cover the glow behind the page.
-                colors =
-                    if (glassTheme) {
-                        TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
-                    } else {
-                        TopAppBarDefaults.topAppBarColors()
-                    },
+            SonoraTopBar(
+                // A fill would cover the glow behind the page.
+                modifier = if (glassTheme) Modifier else Modifier.background(MaterialTheme.colorScheme.surface),
+                contentColor = MaterialTheme.colorScheme.onSurface,
                 title = {
                     Column {
                         Text(
@@ -185,22 +179,15 @@ fun NotificationScreen(
                         )
                     }
                 },
-                navigationIcon = {
-                    RippleIconButton(
-                        imageVector = SonoraIcons.ArrowBackIosNew,
-                        tint = MaterialTheme.colorScheme.onSurface,
-                    ) {
-                        navController.navigateUp()
-                    }
-                },
+                navigation = { BackButton(onBack = { navController.navigateUp() }) },
             )
             // Shown while a release check runs. The strip keeps its height when idle, so the list
             // does not move when a check starts or ends.
             Box(Modifier.fillMaxWidth().height(2.dp)) {
                 if (checking) {
-                    LinearProgressIndicator(
+                    SonoraProgressBar(
+                        progress = null,
                         modifier = Modifier.fillMaxSize(),
-                        color = MaterialTheme.colorScheme.primary,
                         trackColor = Color.Transparent,
                     )
                 }
@@ -379,7 +366,7 @@ private fun ReleaseAlertsCard(
                 )
             }
             Spacer(Modifier.width(12.dp))
-            Switch(
+            SonoraSwitch(
                 checked = checked,
                 onCheckedChange = onCheckedChange,
             )

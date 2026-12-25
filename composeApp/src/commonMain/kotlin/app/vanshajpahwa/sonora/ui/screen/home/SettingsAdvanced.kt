@@ -33,7 +33,6 @@ import app.vanshajpahwa.sonora.resources.ai_api_key
 import app.vanshajpahwa.sonora.resources.ai_provider
 import app.vanshajpahwa.sonora.resources.artist_logo_lookup_description
 import app.vanshajpahwa.sonora.resources.artist_logo_lookup_title
-import app.vanshajpahwa.sonora.resources.cancel
 import app.vanshajpahwa.sonora.resources.categories_sponsor_block
 import app.vanshajpahwa.sonora.resources.change
 import app.vanshajpahwa.sonora.resources.custom_ai_model_id
@@ -84,6 +83,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
+import app.vanshajpahwa.sonora.ui.component.PickerOption
 
 @Composable
 internal fun SettingsNetworkSection(
@@ -142,8 +142,8 @@ internal fun SettingsProxySection(
                     title = stringResource(Res.string.proxy_type),
                     options =
                         listOf(
-                            SettingOption(DataStoreManager.ProxyType.PROXY_TYPE_HTTP, stringResource(Res.string.http)),
-                            SettingOption(DataStoreManager.ProxyType.PROXY_TYPE_SOCKS, stringResource(Res.string.socks)),
+                            PickerOption(DataStoreManager.ProxyType.PROXY_TYPE_HTTP, stringResource(Res.string.http)),
+                            PickerOption(DataStoreManager.ProxyType.PROXY_TYPE_SOCKS, stringResource(Res.string.socks)),
                         ),
                     selected = proxyType,
                     onSelect = { viewModel.setProxy(it, proxyHost, proxyPort) },
@@ -173,7 +173,6 @@ internal fun SettingsProxySection(
                                             proxyPort,
                                         )
                                     },
-                                dismiss = runBlocking { getString(Res.string.cancel) },
                             ),
                         )
                     },
@@ -202,7 +201,6 @@ internal fun SettingsProxySection(
                                             state.textField?.value?.toIntOrNull() ?: 0,
                                         )
                                     },
-                                dismiss = runBlocking { getString(Res.string.cancel) },
                             ),
                         )
                     },
@@ -232,7 +230,6 @@ internal fun SettingsProxySection(
                                             proxyPassword,
                                         )
                                     },
-                                dismiss = runBlocking { getString(Res.string.cancel) },
                             ),
                         )
                     },
@@ -257,7 +254,6 @@ internal fun SettingsProxySection(
                                             state.textField?.value ?: "",
                                         )
                                     },
-                                dismiss = runBlocking { getString(Res.string.cancel) },
                             ),
                         )
                     },
@@ -281,9 +277,9 @@ internal fun SettingsAiSection(
 
     val providers =
         listOf(
-            SettingOption(DataStoreManager.AI_PROVIDER_OPENAI, stringResource(Res.string.openai)),
-            SettingOption(DataStoreManager.AI_PROVIDER_GEMINI, stringResource(Res.string.gemini)),
-            SettingOption(DataStoreManager.AI_PROVIDER_CUSTOM_OPENAI, stringResource(Res.string.openai_api_compatible)),
+            PickerOption(DataStoreManager.AI_PROVIDER_OPENAI, stringResource(Res.string.openai)),
+            PickerOption(DataStoreManager.AI_PROVIDER_GEMINI, stringResource(Res.string.gemini)),
+            PickerOption(DataStoreManager.AI_PROVIDER_CUSTOM_OPENAI, stringResource(Res.string.openai_api_compatible)),
         )
 
     Column(Modifier.fillMaxWidth()) {
@@ -330,7 +326,6 @@ internal fun SettingsAiSection(
                                     runBlocking { getString(Res.string.set) } to { state ->
                                         viewModel.setAIApiKey(state.textField?.value ?: "")
                                     },
-                                dismiss = runBlocking { getString(Res.string.cancel) },
                             ),
                         )
                     },
@@ -358,7 +353,6 @@ internal fun SettingsAiSection(
                                     runBlocking { getString(Res.string.set) } to { state ->
                                         viewModel.setCustomModelId(state.textField?.value ?: "")
                                     },
-                                dismiss = runBlocking { getString(Res.string.cancel) },
                             ),
                         )
                     },
@@ -391,7 +385,6 @@ internal fun SettingsAiSection(
                                     runBlocking { getString(Res.string.set) } to { state ->
                                         viewModel.setCustomOpenAIBaseUrl(state.textField?.value ?: "")
                                     },
-                                dismiss = runBlocking { getString(Res.string.cancel) },
                             ),
                         )
                     },
@@ -422,7 +415,6 @@ internal fun SettingsAiSection(
                                     runBlocking { getString(Res.string.set) } to { state ->
                                         viewModel.setCustomOpenAIHeaders(state.textField?.value ?: "")
                                     },
-                                dismiss = runBlocking { getString(Res.string.cancel) },
                             ),
                         )
                     },
@@ -489,7 +481,6 @@ internal fun SettingsSponsorBlockSection(
                                                 ?.toCollection(ArrayList()) ?: arrayListOf(),
                                         )
                                     },
-                                dismiss = runBlocking { getString(Res.string.cancel) },
                             ),
                         )
                     },

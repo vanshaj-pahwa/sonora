@@ -15,9 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -59,7 +57,6 @@ import app.vanshajpahwa.sonora.ui.component.AppSnackbar
 import app.vanshajpahwa.sonora.ui.component.AppSnackbarMessage
 import app.vanshajpahwa.sonora.ui.component.DevLogInBottomSheet
 import app.vanshajpahwa.sonora.ui.component.DevLogInType
-import app.vanshajpahwa.sonora.ui.component.IconButton
 import app.vanshajpahwa.sonora.ui.component.MainButton
 import app.vanshajpahwa.sonora.ui.component.QuietIconButton
 import app.vanshajpahwa.sonora.ui.component.SignInIntro
@@ -77,6 +74,9 @@ import io.ktor.http.encodeURLParameter
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
+import app.vanshajpahwa.sonora.ui.component.PlainIconButton
+import app.vanshajpahwa.sonora.ui.component.SonoraProgressBar
+import app.vanshajpahwa.sonora.ui.component.SonoraSpinner
 
 private enum class SignInFailure {
     NoConnection,
@@ -188,7 +188,7 @@ fun LoginScreen(
             )
             Spacer(Modifier.width(8.dp))
             AddressLine(url = address, modifier = Modifier.weight(1f))
-            IconButton(onClick = { devLoginSheet = true }) {
+            PlainIconButton(onClick = { devLoginSheet = true }) {
                 Icon(
                     imageVector = SonoraIcons.LogoDev,
                     contentDescription = "Developer Mode",
@@ -200,10 +200,9 @@ fun LoginScreen(
         Box(Modifier.fillMaxWidth().height(2.dp)) {
             val loading = state.value as? WebViewState.Loading
             if (loading != null && failure == null && !finishing) {
-                LinearProgressIndicator(
+                SonoraProgressBar(
                     progress = { loading.progress.coerceIn(0, 100) / 100f },
                     modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.primary,
                     trackColor = Color.Transparent,
                 )
             }
@@ -246,7 +245,7 @@ fun LoginScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Spacer(Modifier.height(96.dp))
-                        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                        SonoraSpinner()
                         Spacer(Modifier.height(16.dp))
                         Text(
                             text = stringResource(Res.string.sign_in_finishing),

@@ -51,6 +51,7 @@ import app.vanshajpahwa.sonora.viewModel.SettingsViewModel
 import kotlinx.coroutines.flow.map
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import app.vanshajpahwa.sonora.ui.component.PickerOption
 
 // The lengths a crossfade can be set to, in milliseconds as they are stored.
 private val CROSSFADE_LENGTHS =
@@ -106,7 +107,7 @@ internal fun SettingsPlaybackSection(
                         stringResource(
                             if (searching) Res.string.crossfade_duration else Res.string.settings_crossfade_length,
                         ),
-                    options = CROSSFADE_LENGTHS.map { SettingOption(it, crossfadeLengthLabel(it)) },
+                    options = CROSSFADE_LENGTHS.map { PickerOption(it, crossfadeLengthLabel(it)) },
                     selected = crossfadeDuration,
                     onSelect = { viewModel.setCrossfadeDuration(it) },
                     description = castingNote,

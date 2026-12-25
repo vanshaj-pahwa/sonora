@@ -21,6 +21,7 @@ import app.vanshajpahwa.sonora.viewModel.SettingBasicAlertState
 import app.vanshajpahwa.sonora.viewModel.SettingsViewModel
 import app.vanshajpahwa.sonora.viewModel.SharedViewModel
 import org.jetbrains.compose.resources.stringResource
+import app.vanshajpahwa.sonora.ui.component.PickerOption
 
 @Composable
 internal fun SettingsAccountSection(
@@ -47,7 +48,7 @@ internal fun SettingsAccountSection(
     val languageOptions =
         remember {
             SUPPORTED_LANGUAGE.codes.mapIndexed { index, code ->
-                SettingOption(code, SUPPORTED_LANGUAGE.items.getOrNull(index)?.toString() ?: code)
+                PickerOption(code, SUPPORTED_LANGUAGE.items.getOrNull(index)?.toString() ?: code)
             }
         }
     // Resolved through the name so that an older code for the same language still selects its entry.
@@ -58,7 +59,7 @@ internal fun SettingsAccountSection(
     val countryOptions =
         remember {
             SUPPORTED_LOCATION.items
-                .map { SettingOption(it.toString(), countryDisplayName(it.toString())) }
+                .map { PickerOption(it.toString(), countryDisplayName(it.toString())) }
                 .sortedBy { it.label }
         }
 

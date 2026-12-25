@@ -61,7 +61,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
-import app.vanshajpahwa.sonora.ui.component.IconButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -287,6 +286,8 @@ import app.vanshajpahwa.sonora.ui.navigation.destination.home.NotificationDestin
 import app.vanshajpahwa.sonora.viewModel.ChartsViewModel
 import app.vanshajpahwa.sonora.ui.component.ChartTrackRow
 import app.vanshajpahwa.sonora.viewModel.CHART_TOP_TRACKS_SHOWN
+import app.vanshajpahwa.sonora.ui.component.PlainIconButton
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 
 // DataStore key for blog-promo one-shot dialog. Bump the suffix (v2, v3, …) to re-promote.
 
@@ -492,7 +493,7 @@ fun HomeScreen(
     // Light theme: pull the artwork color toward white for a soft pastel header; dark theme keeps
     // the original darkened tone.
     val animatedColor by animateColorAsState(
-        if (isLightTheme) lerp(artworkColor, Color.White, 0.85f) else artworkColor.rgbFactor(0.3f),
+        if (isLightTheme) lerp(artworkColor, SonoraColors.GlassLight, 0.85f) else artworkColor.rgbFactor(0.3f),
         tween(500),
     )
 
@@ -1535,7 +1536,7 @@ private fun LogInRequiredNote(
             onClick = onLogIn,
             size = SonoraButtonSize.Card,
         )
-        IconButton(
+        PlainIconButton(
             onClick = onDismiss,
             modifier = Modifier.size(40.dp),
         ) {

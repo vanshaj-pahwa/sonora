@@ -12,15 +12,14 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import multiplatform.network.cmptoast.ToastDuration
-import multiplatform.network.cmptoast.ToastGravity
-import multiplatform.network.cmptoast.showToast
 import org.jetbrains.compose.resources.StringResource
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.error
 import app.vanshajpahwa.sonora.resources.loading
+import app.vanshajpahwa.sonora.ui.component.AppSnackbar
+import app.vanshajpahwa.sonora.ui.component.AppSnackbarMessage
 
 abstract class BaseViewModel :
     ViewModel(),
@@ -68,11 +67,7 @@ abstract class BaseViewModel :
     }
 
     fun makeToast(message: String?) {
-        showToast(
-            message = message ?: getString(Res.string.error),
-            duration = ToastDuration.Short,
-            gravity = ToastGravity.Bottom,
-        )
+        AppSnackbar.show(AppSnackbarMessage(message ?: getString(Res.string.error)))
     }
 
     protected fun getString(resId: StringResource): String =

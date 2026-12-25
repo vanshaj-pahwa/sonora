@@ -23,8 +23,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,7 +31,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -66,10 +63,8 @@ import app.vanshajpahwa.sonora.ui.component.NowPlayingBottomSheet
 import app.vanshajpahwa.sonora.ui.component.QuietButton
 import app.vanshajpahwa.sonora.ui.component.SonoraButtonSize
 import app.vanshajpahwa.sonora.ui.component.rememberHolderPainter
-import app.vanshajpahwa.sonora.ui.component.RippleIconButton
 import app.vanshajpahwa.sonora.ui.component.SkeletonRow
 import app.vanshajpahwa.sonora.ui.component.rememberGlassTheme
-import app.vanshajpahwa.sonora.ui.icon.ArrowBackIosNew
 import app.vanshajpahwa.sonora.ui.icon.PlayArrow
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.ArtistDestination
@@ -84,6 +79,7 @@ import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.rememberHazeState
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
+import app.vanshajpahwa.sonora.ui.component.SonoraTopBar
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalHazeMaterialsApi::class)
 @Composable
@@ -240,7 +236,9 @@ fun ChartsScreen(
                     .fillMaxWidth()
                     .height(innerPadding.calculateTopPadding() + 64.dp),
         )
-        TopAppBar(
+        SonoraTopBar(
+            title = stringResource(Res.string.chart),
+            onBack = { navController.navigateUp() },
             modifier =
                 Modifier
                     .align(Alignment.TopCenter)
@@ -251,25 +249,6 @@ fun ChartsScreen(
                             Modifier.pinnedBarBackground(null, hazeState)
                         },
                     ),
-            title = {
-                Text(
-                    text = stringResource(Res.string.chart),
-                    style = typo().titleMedium,
-                )
-            },
-            navigationIcon = {
-                Box(Modifier.padding(horizontal = 5.dp)) {
-                    RippleIconButton(
-                        SonoraIcons.ArrowBackIosNew,
-                        Modifier.size(32.dp),
-                        true,
-                        tint = MaterialTheme.colorScheme.onSurface,
-                    ) {
-                        navController.navigateUp()
-                    }
-                }
-            },
-            colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
         )
     }
 }

@@ -8,11 +8,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 import app.vanshajpahwa.logger.Logger
 import kotlinx.coroutines.runBlocking
-import multiplatform.network.cmptoast.ToastGravity
-import multiplatform.network.cmptoast.showToast
 import org.jetbrains.compose.resources.getString
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.no_equalizer
+import app.vanshajpahwa.sonora.ui.component.AppSnackbar
+import app.vanshajpahwa.sonora.ui.component.AppSnackbarMessage
 
 @Composable
 actual fun openEqResult(audioSessionId: Int): OpenEqLauncher {
@@ -28,7 +28,7 @@ actual fun openEqResult(audioSessionId: Int): OpenEqLauncher {
             val resolveInfo: List<*> = packageManager.queryIntentActivities(eqIntent, 0)
             Logger.d("EQ", resolveInfo.toString())
             if (resolveInfo.isEmpty()) {
-                showToast(runBlocking { getString(Res.string.no_equalizer) }, ToastGravity.Bottom)
+                AppSnackbar.show(AppSnackbarMessage(runBlocking { getString(Res.string.no_equalizer) }))
             } else {
                 resultLauncher.launch(eqIntent)
             }

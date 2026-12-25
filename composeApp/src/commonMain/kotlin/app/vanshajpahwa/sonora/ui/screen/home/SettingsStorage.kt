@@ -25,7 +25,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.vanshajpahwa.sonora.extension.bytesToMB
 import app.vanshajpahwa.sonora.resources.Res
@@ -69,6 +68,7 @@ import app.vanshajpahwa.sonora.viewModel.SettingsViewModel
 import coil3.annotation.ExperimentalCoilApi
 import coil3.compose.LocalPlatformContext
 import org.jetbrains.compose.resources.stringResource
+import app.vanshajpahwa.sonora.ui.component.PickerOption
 
 private const val NO_LIMIT = -1
 
@@ -146,6 +146,7 @@ internal fun SettingsStorageSection(
                 message = message,
                 confirm = clearLabel to clear,
                 dismiss = cancelLabel,
+                danger = true,
             ),
         )
     }
@@ -155,7 +156,7 @@ internal fun SettingsStorageSection(
         if (!searching) {
             Text(
                 text = storageSizeText(total),
-                style = typo().headlineLarge.copy(fontSize = 32.sp),
+                style = typo().titleLarge,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(start = 4.dp, top = 8.dp),
             )
@@ -305,7 +306,7 @@ internal fun SettingsStorageSection(
                 } else {
                     LIMIT_CHOICES
                 }
-            val options = values.map { SettingOption(value = it, label = limitText(it)) }
+            val options = values.map { PickerOption(value = it, label = limitText(it)) }
             SettingPickerRow(
                 title = stringResource(Res.string.storage_limit_title),
                 options = options,

@@ -86,11 +86,9 @@ import app.vanshajpahwa.sonora.ui.component.ArtworkGlowBackground
 import app.vanshajpahwa.sonora.ui.component.Choice
 import app.vanshajpahwa.sonora.ui.component.ChoiceChipRow
 import app.vanshajpahwa.sonora.ui.component.ErrorState
-import app.vanshajpahwa.sonora.ui.component.IconButton
 import app.vanshajpahwa.sonora.ui.component.MainButton
 import app.vanshajpahwa.sonora.ui.component.NoResultsState
 import app.vanshajpahwa.sonora.ui.component.SkeletonArtist
-import app.vanshajpahwa.sonora.ui.component.TextButton
 import app.vanshajpahwa.sonora.ui.component.glassPageCardFill
 import app.vanshajpahwa.sonora.ui.component.glassSearchFieldBackground
 import app.vanshajpahwa.sonora.ui.component.rememberHolderPainter
@@ -114,6 +112,8 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
+import app.vanshajpahwa.sonora.ui.component.PlainIconButton
+import app.vanshajpahwa.sonora.ui.component.TextLink
 
 private val PageGutter = 16.dp
 private const val GRID_COLUMNS = 3
@@ -189,13 +189,11 @@ private fun FirstRunScreen(viewModel: FirstRunViewModel = koinViewModel()) {
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
                 horizontalArrangement = Arrangement.End,
             ) {
-                TextButton(onClick = { viewModel.skip() }) {
-                    Text(
-                        text = stringResource(Res.string.first_run_skip),
-                        style = typo().labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                TextLink(
+                    text = stringResource(Res.string.first_run_skip),
+                    onClick = { viewModel.skip() },
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             Text(
                 text = stringResource(Res.string.first_run_title),
@@ -347,7 +345,7 @@ private fun FirstRunSearchField(
             )
         }
         if (query.isNotEmpty()) {
-            IconButton(onClick = { onQueryChange("") }) {
+            PlainIconButton(onClick = { onQueryChange("") }) {
                 Icon(
                     imageVector = SonoraIcons.Close,
                     contentDescription = stringResource(Res.string.clear),

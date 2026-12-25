@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -340,7 +339,7 @@ fun HomeJumpTile(
             modifier
                 // A floor, so the two lines are not cut at a large system font size.
                 .heightIn(min = JumpTileHeight)
-                .clip(JumpTileShape)
+                .clip(SonoraShapes.Tile)
                 .then(
                     if (glass) {
                         Modifier.glassPageCardBackground(interactionSource)
@@ -406,7 +405,6 @@ fun HomeJumpTile(
 }
 
 private val JumpTileHeight = 56.dp
-private val JumpTileShape = RoundedCornerShape(12.dp)
 
 /**
  * Circular portrait for the Home top artists row. The row passes [size] so a set number of

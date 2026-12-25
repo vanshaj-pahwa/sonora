@@ -1735,7 +1735,6 @@ data class SettingAlertState(
     val selectOne: SelectData? = null,
     val multipleSelect: SelectData? = null,
     val confirm: Pair<String, (SettingAlertState) -> Unit>,
-    val dismiss: String,
 ) {
     data class TextFieldData(
         val label: String,
@@ -1759,6 +1758,8 @@ data class SettingBasicAlertState(
     val message: String? = null,
     val confirm: Pair<String, () -> Unit>,
     val dismiss: String,
+    /** Whether confirming deletes something. */
+    val danger: Boolean = false,
 )
 
 expect suspend fun calculateDataFraction(cacheRepository: CacheRepository): SettingsStorageSectionFraction?

@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Icon
-import app.vanshajpahwa.sonora.ui.component.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -20,16 +18,13 @@ import app.vanshajpahwa.sonora.ui.component.ArtworkGlowBackground
 import app.vanshajpahwa.sonora.ui.component.CenterLoadingBox
 import app.vanshajpahwa.sonora.ui.component.EndOfPage
 import app.vanshajpahwa.sonora.ui.component.MoodAndGenresContentItem
-import app.vanshajpahwa.sonora.ui.component.NormalAppBar
 import app.vanshajpahwa.sonora.ui.component.rememberGlassTheme
-import app.vanshajpahwa.sonora.ui.icon.ArrowBackIosNew
-import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
 import app.vanshajpahwa.sonora.ui.theme.typo
 import app.vanshajpahwa.sonora.viewModel.MoodViewModel
 import org.jetbrains.compose.resources.painterResource
-import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
-import app.vanshajpahwa.sonora.resources.*
+import app.vanshajpahwa.sonora.ui.component.SonoraTopBar
+import app.vanshajpahwa.sonora.ui.component.BackButton
 
 @Composable
 fun MoodScreen(
@@ -52,21 +47,14 @@ fun MoodScreen(
             ArtworkGlowBackground(ArtworkGlow.color, Modifier.matchParentSize())
         }
         Column {
-            NormalAppBar(
+            SonoraTopBar(
                 title = {
                     Text(
                         text = moodData?.header ?: "",
                         style = typo().labelMedium,
                     )
                 },
-                leftIcon = {
-                    IconButton(onClick = { navController.navigateUp() }) {
-                        Icon(
-                            SonoraIcons.ArrowBackIosNew,
-                            contentDescription = stringResource(Res.string.navigate_back),
-                        )
-                    }
-                },
+                navigation = { BackButton(onBack = { navController.navigateUp() }) },
             )
             AnimatedVisibility(visible = !loading) {
                 LazyColumn(

@@ -25,7 +25,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -38,6 +37,7 @@ import app.vanshajpahwa.sonora.ui.icon.WaterDrop
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import app.vanshajpahwa.sonora.ui.theme.typo
 import org.jetbrains.compose.resources.stringResource
+import app.vanshajpahwa.sonora.ui.theme.PromptColors
 
 /**
  * A one line capsule that offers a change of look, liquid glass or back to classic. Tapping it
@@ -58,10 +58,10 @@ fun GlassPromoStrip(
     }
     // Picked by the page colour rather than the system setting, so it follows the app's own theme.
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val container = if (dark) Color(0xFF12304A) else Color(0xFFDCEBFA)
-    val border = if (dark) Color(0xFF2B5576) else Color(0xFFB4D0EC)
-    val content = if (dark) Color(0xFFE3EEFA) else Color(0xFF12304A)
-    val accent = if (dark) MaterialTheme.colorScheme.primary else Color(0xFF1F5A8C)
+    val container = if (dark) PromptColors.DarkContainer else PromptColors.LightContainer
+    val border = if (dark) PromptColors.DarkBorder else PromptColors.LightBorder
+    val content = if (dark) PromptColors.DarkContent else PromptColors.DarkContainer
+    val accent = if (dark) MaterialTheme.colorScheme.primary else PromptColors.LightAccent
     SwipeToDismissBox(
         state = swipeState,
         backgroundContent = {},

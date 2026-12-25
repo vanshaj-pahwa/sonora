@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -77,11 +76,12 @@ import coil3.request.crossfade
 import com.kmpalette.rememberPaletteState
 import kotlinx.coroutines.flow.map
 import org.jetbrains.compose.resources.stringResource
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 
 /** The space the settings app bar takes above the page content. */
 private val AppBarHeight = 64.dp
 private val PreviewArtworkSize = 56.dp
-private val PreviewGlassShape = RoundedCornerShape(12.dp)
+private val PreviewGlassShape = SonoraShapes.Tile
 private val PlayerPreviewArtworkSize = 152.dp
 
 /** Where the ring and the seek bar stand when no position is known. */
@@ -271,7 +271,7 @@ private fun PreviewBackground(
             if (picked == null) {
                 scrimColor.copy(alpha = 0f)
             } else if (LocalIsDarkTheme.current) {
-                (if (picked.luminance() > 0.35f) lerp(picked, Color.Black, 0.5f) else picked).copy(alpha = 0.8f)
+                (if (picked.luminance() > 0.35f) lerp(picked, SonoraColors.Shade, 0.5f) else picked).copy(alpha = 0.8f)
             } else {
                 picked.copy(alpha = 0.3f)
             },

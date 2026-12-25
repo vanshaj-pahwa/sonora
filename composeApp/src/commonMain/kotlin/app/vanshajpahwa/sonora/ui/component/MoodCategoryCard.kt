@@ -33,6 +33,7 @@ import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import app.vanshajpahwa.sonora.ui.theme.typo
 import coil3.compose.AsyncImage
 import com.kmpalette.rememberPaletteState
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 
 /**
  * Tile colours already worked out, by artwork url. A tile that scrolls back into view takes its
@@ -92,7 +93,7 @@ fun MoodCategoryCard(
         Text(
             text = title,
             style = typo().titleSmall,
-            color = Color.White,
+            color = SonoraColors.OnArtwork,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).padding(end = 8.dp),
@@ -102,7 +103,7 @@ fun MoodCategoryCard(
                 Modifier
                     .size(40.dp)
                     .clip(SonoraShapes.Media)
-                    .background(Color.White.copy(alpha = 0.16f)),
+                    .background(SonoraColors.OnArtwork.copy(alpha = 0.16f)),
         ) {
             if (artworkUrl != null) {
                 AsyncImage(

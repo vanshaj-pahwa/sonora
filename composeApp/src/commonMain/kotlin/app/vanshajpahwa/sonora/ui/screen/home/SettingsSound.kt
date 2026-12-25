@@ -15,6 +15,7 @@ import app.vanshajpahwa.sonora.resources.video_download_quality
 import app.vanshajpahwa.sonora.resources.video_quality
 import app.vanshajpahwa.sonora.viewModel.SettingsViewModel
 import org.jetbrains.compose.resources.stringResource
+import app.vanshajpahwa.sonora.ui.component.PickerOption
 
 @Composable
 internal fun SettingsStreamingSection(
@@ -27,8 +28,8 @@ internal fun SettingsStreamingSection(
     val videoQuality by viewModel.videoQuality.collectAsStateWithLifecycle()
 
     // The value of each option is the string that is stored; only the label is for reading.
-    val audioOptions = QUALITY.items.mapIndexed { i, item -> SettingOption(item.toString(), QUALITY.labels[i]) }
-    val videoOptions = VIDEO_QUALITY.items.map { SettingOption(it.toString(), it.toString()) }
+    val audioOptions = QUALITY.items.mapIndexed { i, item -> PickerOption(item.toString(), QUALITY.labels[i]) }
+    val videoOptions = VIDEO_QUALITY.items.map { PickerOption(it.toString(), it.toString()) }
 
     Column {
         SettingsGroup(

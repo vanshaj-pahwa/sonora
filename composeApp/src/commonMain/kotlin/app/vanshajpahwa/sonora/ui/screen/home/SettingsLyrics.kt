@@ -10,7 +10,6 @@ import app.vanshajpahwa.sonora.extension.isTwoLetterCode
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.anonymous
 import app.vanshajpahwa.sonora.resources.better_lyrics
-import app.vanshajpahwa.sonora.resources.cancel
 import app.vanshajpahwa.sonora.resources.change
 import app.vanshajpahwa.sonora.resources.contributor_email
 import app.vanshajpahwa.sonora.resources.contributor_name
@@ -35,6 +34,7 @@ import app.vanshajpahwa.sonora.viewModel.SettingsViewModel
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
+import app.vanshajpahwa.sonora.ui.component.PickerOption
 
 @Composable
 internal fun SettingsLyricsSection(
@@ -49,10 +49,10 @@ internal fun SettingsLyricsSection(
 
     val providerOptions =
         listOf(
-            SettingOption(DataStoreManager.SONORA, stringResource(Res.string.sonora_lyrics)),
-            SettingOption(DataStoreManager.YOUTUBE, stringResource(Res.string.youtube_transcript)),
-            SettingOption(DataStoreManager.LRCLIB, stringResource(Res.string.lrclib)),
-            SettingOption(DataStoreManager.BETTER_LYRICS, stringResource(Res.string.better_lyrics)),
+            PickerOption(DataStoreManager.SONORA, stringResource(Res.string.sonora_lyrics)),
+            PickerOption(DataStoreManager.YOUTUBE, stringResource(Res.string.youtube_transcript)),
+            PickerOption(DataStoreManager.LRCLIB, stringResource(Res.string.lrclib)),
+            PickerOption(DataStoreManager.BETTER_LYRICS, stringResource(Res.string.better_lyrics)),
         )
 
     Column {
@@ -94,7 +94,6 @@ internal fun SettingsLyricsSection(
                                     runBlocking { getString(Res.string.set) } to { state ->
                                         viewModel.setContributorName(state.textField?.value ?: "")
                                     },
-                                dismiss = runBlocking { getString(Res.string.cancel) },
                             ),
                         )
                     },
@@ -126,7 +125,6 @@ internal fun SettingsLyricsSection(
                                     runBlocking { getString(Res.string.set) } to { state ->
                                         viewModel.setContributorEmail(state.textField?.value ?: "")
                                     },
-                                dismiss = runBlocking { getString(Res.string.cancel) },
                             ),
                         )
                     },
@@ -158,7 +156,6 @@ internal fun SettingsLyricsSection(
                                 runBlocking { getString(Res.string.change) } to { state ->
                                     viewModel.setTranslationLanguage(state.textField?.value ?: "")
                                 },
-                            dismiss = runBlocking { getString(Res.string.cancel) },
                         ),
                     )
                 },
@@ -184,7 +181,6 @@ internal fun SettingsLyricsSection(
                                 runBlocking { getString(Res.string.change) } to { state ->
                                     viewModel.setYoutubeSubtitleLanguage(state.textField?.value ?: "")
                                 },
-                            dismiss = runBlocking { getString(Res.string.cancel) },
                         ),
                     )
                 },

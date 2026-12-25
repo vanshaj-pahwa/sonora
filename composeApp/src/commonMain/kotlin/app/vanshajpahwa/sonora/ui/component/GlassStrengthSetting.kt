@@ -21,7 +21,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import app.vanshajpahwa.domain.manager.DataStoreManager
 import app.vanshajpahwa.sonora.expect.ui.isLiquidGlassSupported
@@ -33,7 +32,6 @@ import app.vanshajpahwa.sonora.resources.glass_strength_clear
 import app.vanshajpahwa.sonora.resources.glass_strength_description
 import app.vanshajpahwa.sonora.resources.glass_strength_tinted
 import app.vanshajpahwa.sonora.resources.glass_strength_title
-import app.vanshajpahwa.sonora.ui.screen.home.SettingOption
 import app.vanshajpahwa.sonora.ui.screen.home.SettingSegmentedRow
 import app.vanshajpahwa.sonora.ui.theme.GlassStrength
 import app.vanshajpahwa.sonora.ui.theme.LocalGlassStrength
@@ -41,13 +39,12 @@ import app.vanshajpahwa.sonora.ui.theme.LocalIsDarkTheme
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import app.vanshajpahwa.sonora.ui.theme.typo
 import org.jetbrains.compose.resources.stringResource
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
+import app.vanshajpahwa.sonora.ui.theme.TileColors
 
 private val PreviewHeight = 132.dp
 private val PreviewBarHeight = 48.dp
 
-/** Stand-ins for artwork in the sample, so the glass has colour behind it to blur. */
-private val PreviewTiles =
-    listOf(Color(0xFFC0392B), Color(0xFFB9770E), Color(0xFF1F7A8C), Color(0xFF6C4AB6))
 
 /**
  * The glass strength choice: a live sample above three segments, Clear, Balanced and Tinted, as one
@@ -67,9 +64,9 @@ fun GlassStrengthSetting(
 ) {
     val options =
         listOf(
-            SettingOption(DataStoreManager.GLASS_STRENGTH_CLEAR, stringResource(Res.string.glass_strength_clear)),
-            SettingOption(DataStoreManager.GLASS_STRENGTH_BALANCED, stringResource(Res.string.glass_strength_balanced)),
-            SettingOption(DataStoreManager.GLASS_STRENGTH_TINTED, stringResource(Res.string.glass_strength_tinted)),
+            PickerOption(DataStoreManager.GLASS_STRENGTH_CLEAR, stringResource(Res.string.glass_strength_clear)),
+            PickerOption(DataStoreManager.GLASS_STRENGTH_BALANCED, stringResource(Res.string.glass_strength_balanced)),
+            PickerOption(DataStoreManager.GLASS_STRENGTH_TINTED, stringResource(Res.string.glass_strength_tinted)),
         )
     // Follows the tap at once and falls back to the stored value when that arrives, so the
     // selection does not wait on the write.
@@ -107,7 +104,7 @@ private fun GlassStrengthPreview(
     label: String,
 ) {
     val isDark = LocalIsDarkTheme.current
-    val veil = if (isDark) Color.Black else Color.White
+    val veil = if (isDark) SonoraColors.GlassShade else SonoraColors.GlassLight
     val backdrop = rememberBackdrop(veil)
     val glass = isLiquidGlassSupported()
     Box(
@@ -124,9 +121,7 @@ private fun GlassStrengthPreview(
                     .matchParentSize()
                     .then(if (glass) Modifier.layerBackdrop(backdrop) else Modifier)
                     .background(
-                        Brush.linearGradient(
-                            listOf(Color(0xFF7A2A1D), Color(0xFF1E3A5F), Color(0xFF6B4A12)),
-                        ),
+                        Brush.linearGradient(TileColors.SampleGlow),
                     ).drawBehind {
                         val tile = 22.dp.toPx()
                         val gap = 10.dp.toPx()
@@ -137,13 +132,13 @@ private fun GlassStrengthPreview(
                         var row = 0
                         while (top < size.height) {
                             drawRoundRect(
-                                color = PreviewTiles[row % PreviewTiles.size],
+                                color = TileColors.SampleArt[row % TileColors.SampleArt.size],
                                 topLeft = Offset(inset, top),
                                 size = Size(tile, tile),
                                 cornerRadius = CornerRadius(4.dp.toPx()),
                             )
                             drawRoundRect(
-                                color = Color.White.copy(alpha = 0.92f),
+                                color = SonoraColors.OnArtwork.copy(alpha = 0.92f),
                                 topLeft = Offset(inset + tile + gap, top + (tile - line) / 2f),
                                 size = Size(size.width * widths[row % widths.size], line),
                                 cornerRadius = CornerRadius(line / 2f),
@@ -176,7 +171,7 @@ private fun GlassStrengthPreview(
                 Text(
                     text = label,
                     style = typo().labelMedium,
-                    color = if (isDark) Color.White else Color.Black,
+                    color = if (isDark) SonoraColors.GlassLight else SonoraColors.GlassShade,
                     maxLines = 1,
                 )
             }

@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -59,6 +58,7 @@ import coil3.compose.AsyncImage
 import app.vanshajpahwa.sonora.ui.icon.ArrowForwardIos
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
 import app.vanshajpahwa.sonora.ui.theme.typo
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 
 /** Horizontal gutter every Home section shares, so section titles and cards line up down the page. */
 val HomeGutter = 16.dp
@@ -471,8 +471,8 @@ fun SpeedDialDiceTile(
                     .offset(y = (-8).dp)
                     .fillMaxSize(0.42f)
                     .rotate(-14f)
-                    .shadow(10.dp, RoundedCornerShape(22))
-                    .background(face, RoundedCornerShape(22))
+                    .shadow(10.dp, SonoraShapes.Tile)
+                    .background(face, SonoraShapes.Tile)
                     .drawBehind {
                         val radius = size.minDimension * 0.1f
                         listOf(0.27f, 0.5f, 0.73f).forEach { f ->
@@ -483,7 +483,7 @@ fun SpeedDialDiceTile(
         Text(
             text = label,
             style = typo().bodyMedium.copy(fontWeight = FontWeight.Medium),
-            color = Color.White,
+            color = SonoraColors.OnArtwork,
             maxLines = 1,
             modifier =
                 Modifier
@@ -532,7 +532,7 @@ fun SpeedDialTile(
                     .background(
                         Brush.verticalGradient(
                             0.45f to Color.Transparent,
-                            1f to Color.Black.copy(alpha = 0.75f),
+                            1f to SonoraColors.Shade.copy(alpha = 0.75f),
                         ),
                     ),
         )
@@ -547,7 +547,7 @@ fun SpeedDialTile(
         Text(
             text = title,
             style = typo().bodyMedium.copy(fontWeight = FontWeight.Medium),
-            color = Color.White,
+            color = SonoraColors.OnArtwork,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier =
@@ -629,7 +629,7 @@ fun HomeCollageCard(
                     .background(
                         Brush.verticalGradient(
                             0.35f to Color.Transparent,
-                            1f to Color.Black.copy(alpha = 0.85f),
+                            1f to SonoraColors.Shade.copy(alpha = 0.85f),
                         ),
                     ),
         )
@@ -644,7 +644,7 @@ fun HomeCollageCard(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = Color.White,
+                tint = SonoraColors.OnArtwork,
                 modifier = Modifier.size(22.dp),
             )
             Spacer(Modifier.width(8.dp))
@@ -652,14 +652,14 @@ fun HomeCollageCard(
                 Text(
                     text = label,
                     style = typo().titleSmall,
-                    color = Color.White,
+                    color = SonoraColors.OnArtwork,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = count.toString(),
                     style = typo().bodySmall,
-                    color = Color.White.copy(alpha = 0.75f),
+                    color = SonoraColors.OnArtwork.copy(alpha = 0.75f),
                     maxLines = 1,
                 )
             }

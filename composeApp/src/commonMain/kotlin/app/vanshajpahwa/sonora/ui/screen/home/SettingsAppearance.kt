@@ -21,16 +21,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -101,8 +98,10 @@ import app.vanshajpahwa.sonora.ui.theme.typo
 import app.vanshajpahwa.sonora.viewModel.SettingsViewModel
 import app.vanshajpahwa.sonora.viewModel.SharedViewModel
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import app.vanshajpahwa.sonora.ui.component.PickerOption
+import app.vanshajpahwa.sonora.ui.component.SonoraSheet
+import app.vanshajpahwa.sonora.ui.component.SheetPadding
 
 @Composable
 internal fun SettingsAppearanceSection(
@@ -133,9 +132,9 @@ internal fun SettingsAppearanceSection(
                 title = stringResource(Res.string.theme),
                 options =
                     listOf(
-                        SettingOption(DataStoreManager.THEME_MODE_LIGHT, stringResource(Res.string.theme_mode_light)),
-                        SettingOption(DataStoreManager.THEME_MODE_DARK, stringResource(Res.string.theme_mode_dark)),
-                        SettingOption(DataStoreManager.THEME_MODE_SYSTEM, stringResource(Res.string.appearance_theme_system)),
+                        PickerOption(DataStoreManager.THEME_MODE_LIGHT, stringResource(Res.string.theme_mode_light)),
+                        PickerOption(DataStoreManager.THEME_MODE_DARK, stringResource(Res.string.theme_mode_dark)),
+                        PickerOption(DataStoreManager.THEME_MODE_SYSTEM, stringResource(Res.string.appearance_theme_system)),
                     ),
                 selected = themeMode,
                 onSelect = { sharedViewModel.setThemeMode(it) },
@@ -145,12 +144,12 @@ internal fun SettingsAppearanceSection(
             val isCustomColor = themeColorSource == DataStoreManager.THEME_COLOR_CUSTOM
             val colorSourceOptions =
                 buildList {
-                    add(SettingOption(DataStoreManager.THEME_COLOR_DEFAULT, stringResource(Res.string.theme_color_default)))
+                    add(PickerOption(DataStoreManager.THEME_COLOR_DEFAULT, stringResource(Res.string.theme_color_default)))
                     if (isWallpaperDynamicColorSupported()) {
-                        add(SettingOption(DataStoreManager.THEME_COLOR_WALLPAPER, stringResource(Res.string.theme_color_wallpaper)))
+                        add(PickerOption(DataStoreManager.THEME_COLOR_WALLPAPER, stringResource(Res.string.theme_color_wallpaper)))
                     }
                     add(
-                        SettingOption(
+                        PickerOption(
                             value = DataStoreManager.THEME_COLOR_CUSTOM,
                             label = stringResource(Res.string.theme_color_custom),
                             description = customHex.takeIf { isCustomColor },
@@ -299,7 +298,6 @@ private fun Reveal(
  * [choices] drawn side by side. A tap picks the choice and closes the sheet. [note] is shown under
  * the choices.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SettingChoiceSheetRow(
     title: String,
@@ -317,16 +315,14 @@ private fun SettingChoiceSheetRow(
         onClick = { open = true },
     )
     if (open) {
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        val scope = rememberCoroutineScope()
-        SettingsSheet(title = title, onDismiss = { open = false }, sheetState = sheetState) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 24.dp)) {
+        SonoraSheet(onDismiss = { open = false }, title = title) { sheet ->
+            Column(Modifier.fillMaxWidth().padding(horizontal = SheetPadding).padding(bottom = 12.dp)) {
                 SettingChoiceRow(
                     choices = choices,
                     selected = selected,
                     onSelect = {
                         onSelect(it)
-                        scope.launch { sheetState.hide() }.invokeOnCompletion { open = false }
+                        sheet.close()
                     },
                 )
                 if (note != null) {
@@ -343,7 +339,6 @@ private fun SettingChoiceSheetRow(
 }
 
 /** The typeface setting. Each name in the sheet is drawn in its own typeface. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun FontPickerRow(
     selected: String,
@@ -371,35 +366,34 @@ private fun FontPickerRow(
         onClick = { open = true },
     )
     if (open) {
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        val scope = rememberCoroutineScope()
-        SettingsSheet(title = title, onDismiss = { open = false }, sheetState = sheetState) {
-            LazyColumn(Modifier.fillMaxWidth().selectableGroup().padding(bottom = 16.dp)) {
+        SonoraSheet(onDismiss = { open = false }, title = title, scrolls = false) { sheet ->
+            LazyColumn(Modifier.fillMaxWidth().selectableGroup()) {
                 items(fonts) { (key, name) ->
                     val isSelected = key == selected
+                    // Not a SheetRow, which draws every title in the app's own typeface.
                     Row(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
                                 .selectable(selected = isSelected, role = Role.RadioButton) {
                                     onSelect(key)
-                                    scope.launch { sheetState.hide() }.invokeOnCompletion { open = false }
+                                    sheet.close()
                                 }.defaultMinSize(minHeight = 52.dp)
-                                .padding(horizontal = 24.dp, vertical = 10.dp),
+                                .padding(horizontal = SheetPadding, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
                             text = name,
                             style = typo().labelMedium.copy(fontFamily = fontFamily(key)),
-                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                            color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.weight(1f),
                         )
                         if (isSelected) {
                             Icon(
                                 imageVector = SonoraIcons.Check,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(start = 12.dp).size(20.dp),
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(start = 12.dp).size(22.dp),
                             )
                         }
                     }

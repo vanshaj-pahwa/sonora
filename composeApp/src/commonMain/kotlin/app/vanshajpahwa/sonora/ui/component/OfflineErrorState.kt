@@ -13,12 +13,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import app.vanshajpahwa.sonora.ui.component.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import app.vanshajpahwa.sonora.ui.icon.CheckCircle
 import app.vanshajpahwa.sonora.ui.icon.CloudOff
@@ -29,6 +27,7 @@ import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.back_online
 import app.vanshajpahwa.sonora.resources.offline_banner
 import app.vanshajpahwa.sonora.resources.retry
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 
 /**
  * Bar reporting the connection: offline while nothing remote is reaching us, then briefly back
@@ -51,8 +50,8 @@ fun ConnectionBanner(
     modifier: Modifier = Modifier,
     backdrop: PlatformBackdrop? = null,
 ) {
-    val container = if (backOnline) BackOnlineGreen else MaterialTheme.colorScheme.errorContainer
-    val content = if (backOnline) Color.White else MaterialTheme.colorScheme.onErrorContainer
+    val container = if (backOnline) SonoraColors.Positive else MaterialTheme.colorScheme.errorContainer
+    val content = if (backOnline) SonoraColors.OnArtwork else MaterialTheme.colorScheme.onErrorContainer
     Row(
         modifier =
             modifier
@@ -81,21 +80,15 @@ fun ConnectionBanner(
             color = content,
             modifier = Modifier.weight(1f),
         )
-        // TextButton, not a filled one: retry is worth offering, not worth competing with the
+        // Words only, not a filled button: retry is worth offering, not worth competing with the
         // player directly above it. heightIn holds the 48dp target even though the bar is short.
         if (!backOnline) {
-            TextButton(
+            TextLink(
+                text = stringResource(Res.string.retry),
                 onClick = onRetry,
                 modifier = Modifier.heightIn(min = 48.dp),
-            ) {
-                Text(
-                    text = stringResource(Res.string.retry),
-                    style = typo().labelMedium,
-                    color = content,
-                )
-            }
+                color = content,
+            )
         }
     }
 }
-
-private val BackOnlineGreen = Color(0xFF1E7B3A)

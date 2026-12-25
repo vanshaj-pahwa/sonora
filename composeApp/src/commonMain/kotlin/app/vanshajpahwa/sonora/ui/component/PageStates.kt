@@ -21,7 +21,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -45,6 +44,7 @@ import app.vanshajpahwa.sonora.viewModel.ConnectionStatus
 import app.vanshajpahwa.sonora.viewModel.RemoteFeedHealth
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 
 /** True while the app has no connection, by the same signal the rest of the app reports it with. */
 @Composable
@@ -237,7 +237,7 @@ fun DetailPageStateBox(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    Box(modifier = modifier.fillMaxSize().then(if (glass) Modifier else Modifier.background(Color.Black))) {
+    Box(modifier = modifier.fillMaxSize().then(if (glass) Modifier else Modifier.background(SonoraColors.Shade))) {
         if (glass) ArtworkGlowBackground(ArtworkGlow.color, Modifier.matchParentSize())
         content()
         DetailBackButton(onBack = onBack, modifier = Modifier.align(Alignment.TopStart))

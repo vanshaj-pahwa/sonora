@@ -48,6 +48,7 @@ import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
+import app.vanshajpahwa.sonora.ui.component.PickerOption
 
 @Composable
 internal fun SettingsAboutSection(
@@ -84,8 +85,8 @@ internal fun SettingsAboutSection(
 
     val channels =
         listOf(
-            SettingOption(DataStoreManager.FDROID, "F-Droid"),
-            SettingOption(DataStoreManager.GITHUB, "Sonora GitHub Release"),
+            PickerOption(DataStoreManager.FDROID, "F-Droid"),
+            PickerOption(DataStoreManager.GITHUB, "Sonora GitHub Release"),
         )
 
     Column(Modifier.fillMaxWidth()) {

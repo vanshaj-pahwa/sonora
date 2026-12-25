@@ -55,6 +55,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import org.jetbrains.compose.resources.stringResource
+import app.vanshajpahwa.sonora.ui.component.PickerOption
 
 @Composable
 internal fun SettingsBackupSection(
@@ -115,9 +116,9 @@ internal fun SettingsBackupSection(
                 AnimatedVisibility(visible = autoBackupEnabled) {
                     val frequencies =
                         listOf(
-                            SettingOption(DataStoreManager.AUTO_BACKUP_FREQUENCY_DAILY, stringResource(Res.string.daily)),
-                            SettingOption(DataStoreManager.AUTO_BACKUP_FREQUENCY_WEEKLY, stringResource(Res.string.weekly)),
-                            SettingOption(DataStoreManager.AUTO_BACKUP_FREQUENCY_MONTHLY, stringResource(Res.string.monthly)),
+                            PickerOption(DataStoreManager.AUTO_BACKUP_FREQUENCY_DAILY, stringResource(Res.string.daily)),
+                            PickerOption(DataStoreManager.AUTO_BACKUP_FREQUENCY_WEEKLY, stringResource(Res.string.weekly)),
+                            PickerOption(DataStoreManager.AUTO_BACKUP_FREQUENCY_MONTHLY, stringResource(Res.string.monthly)),
                         )
                     SettingSegmentedRow(
                         title = stringResource(Res.string.backup_how_often),
@@ -134,7 +135,7 @@ internal fun SettingsBackupSection(
                 AnimatedVisibility(visible = autoBackupEnabled) {
                     SettingPickerRow(
                         title = stringResource(Res.string.backup_how_many),
-                        options = listOf(3, 5, 10, 15).map { SettingOption(it, it.toString()) },
+                        options = listOf(3, 5, 10, 15).map { PickerOption(it, it.toString()) },
                         selected = autoBackupMaxFiles,
                         value = autoBackupMaxFiles.toString(),
                         onSelect = { viewModel.setAutoBackupMaxFiles(it) },

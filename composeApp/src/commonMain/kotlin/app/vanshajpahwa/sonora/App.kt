@@ -32,13 +32,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import app.vanshajpahwa.sonora.ui.component.TextButton
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -59,7 +55,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -113,7 +108,6 @@ import app.vanshajpahwa.sonora.ui.theme.LocalReduceMotion
 import app.vanshajpahwa.sonora.expect.systemAnimationsRemoved
 import app.vanshajpahwa.sonora.ui.theme.parseThemeColorHex
 import app.vanshajpahwa.sonora.ui.theme.fontFamily
-import app.vanshajpahwa.sonora.ui.theme.typo
 import app.vanshajpahwa.sonora.utils.VersionManager
 import app.vanshajpahwa.sonora.viewModel.FirstRunGate
 import app.vanshajpahwa.sonora.viewModel.SharedViewModel
@@ -146,13 +140,14 @@ import app.vanshajpahwa.sonora.resources.this_link_is_not_supported
 import app.vanshajpahwa.sonora.resources.unknown
 import app.vanshajpahwa.sonora.resources.update_message
 import app.vanshajpahwa.sonora.resources.version_format
-import app.vanshajpahwa.sonora.resources.yes
 import kotlin.time.ExperimentalTime
 import androidx.compose.foundation.shape.CircleShape
-import app.vanshajpahwa.sonora.ui.component.IconButton
 import androidx.compose.material3.Icon
 import app.vanshajpahwa.sonora.ui.icon.Close
 import app.vanshajpahwa.sonora.resources.update
+import app.vanshajpahwa.sonora.ui.component.ProgressDialog
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
+import app.vanshajpahwa.sonora.resources.close
 
 private const val SHORTCUT_ACTION_HOME = "app.vanshajpahwa.sonora.action.HOME"
 private const val SHORTCUT_ACTION_SEARCH = "app.vanshajpahwa.sonora.action.SEARCH"
@@ -431,7 +426,7 @@ fun App(
         // Read inside AppTheme so MaterialTheme reflects the resolved scheme (light background is #FFFFFF).
         val backdrop =
             rememberBackdrop(
-                if (MaterialTheme.colorScheme.background.luminance() > 0.5f) Color.White else Color.Black,
+                if (MaterialTheme.colorScheme.background.luminance() > 0.5f) SonoraColors.GlassLight else SonoraColors.GlassShade,
             )
         SignInIntroHost(navController)
         FirstRunFrame(gate = firstRunGate) {
@@ -665,37 +660,12 @@ fun App(
 
                 if (sleepTimerState.isDone) {
                     Logger.w("MainActivity", "Sleep Timer Done: $sleepTimerState")
-                    AlertDialog(
-                        properties =
-                            DialogProperties(
-                                dismissOnBackPress = false,
-                                dismissOnClickOutside = false,
-                            ),
-                        onDismissRequest = {
-                            viewModel.stopSleepTimer()
-                        },
-                        confirmButton = {
-                            TextButton(onClick = {
-                                viewModel.stopSleepTimer()
-                            }) {
-                                Text(
-                                    stringResource(Res.string.yes),
-                                    style = typo().bodySmall,
-                                )
-                            }
-                        },
-                        text = {
-                            Text(
-                                stringResource(Res.string.sleep_timer_off),
-                                style = typo().labelSmall,
-                            )
-                        },
-                        title = {
-                            Text(
-                                stringResource(Res.string.good_night),
-                                style = typo().bodySmall,
-                            )
-                        },
+                    ProgressDialog(
+                        title = stringResource(Res.string.good_night),
+                        text = stringResource(Res.string.sleep_timer_off),
+                        showProgress = false,
+                        closeText = stringResource(Res.string.close),
+                        onDismiss = { viewModel.stopSleepTimer() },
                     )
                 }
 
