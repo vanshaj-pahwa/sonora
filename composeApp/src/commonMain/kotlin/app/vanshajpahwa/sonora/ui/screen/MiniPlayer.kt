@@ -14,7 +14,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -120,6 +119,7 @@ import app.vanshajpahwa.sonora.ui.component.SonoraSlider
 import app.vanshajpahwa.sonora.ui.component.miniPlayerArtworkSource
 import app.vanshajpahwa.sonora.ui.component.PlayerControlLayout
 import app.vanshajpahwa.sonora.ui.component.QueueBottomSheet
+import app.vanshajpahwa.sonora.ui.component.followLuminance
 import app.vanshajpahwa.sonora.ui.component.liquidGlass
 import app.vanshajpahwa.sonora.ui.component.rememberHolderPainter
 import app.vanshajpahwa.sonora.ui.icon.Close
@@ -144,12 +144,17 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.skip_next
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 import kotlin.time.Duration.Companion.seconds
 import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 
 private const val TAG = "MiniPlayer"
+
+/** How many places the played line has: under a pixel each on a phone, and at most a few a second. */
+private const val PROGRESS_STEPS = 1000f
+private const val PROGRESS_JUMP = 0.02f
 
 /**
  * One width for every control in the mini player row, and one gap between them.
@@ -206,10 +211,6 @@ fun MiniPlayer(
         animationSpec = tween(500),
     )
 
-    LaunchedEffect(luminanceAnimation.value) {
-        Logger.w("GlassDbg", "luminanceAnimation: ${luminanceAnimation.value}")
-    }
-
     LaunchedEffect(layer, isLiquidGlassEnabled) {
         val buffer = IntArray(25)
         while (isActive && isLiquidGlassEnabled == DataStoreManager.TRUE) {
@@ -230,10 +231,7 @@ fun MiniPlayer(
                     val b = (color and 0xFF) / 255f
                     0.2126 * r + 0.7152 * g + 0.0722 * b
                 } / 25
-            luminanceAnimation.animateTo(
-                averageLuminance.coerceIn(0.3, 0.8).toFloat(),
-                tween(500),
-            )
+            luminanceAnimation.followLuminance(averageLuminance.toFloat())
             delay(1.seconds)
         }
     }
@@ -261,11 +259,17 @@ fun MiniPlayer(
 
     val coroutineScope = rememberCoroutineScope()
 
-    val animatedProgress by animateFloatAsState(
-        targetValue = progress,
-        animationSpec = ProgressIndicatorDefaults.ProgressAnimationSpec,
-        label = "",
-    )
+    // Only a jump is animated. The position arrives ten times a second, and an animation started for
+    // each one never ends, which redraws the glass under the bar on every frame.
+    val shownProgress = remember { Animatable(0f) }
+    val animatedProgress by shownProgress.asState()
+    LaunchedEffect(progress) {
+        if (abs(progress - shownProgress.value) > PROGRESS_JUMP) {
+            shownProgress.animateTo(progress, ProgressIndicatorDefaults.ProgressAnimationSpec)
+        } else {
+            shownProgress.snapTo(progress)
+        }
+    }
 
     // Palette state
     val paletteState = rememberPaletteState()
@@ -331,7 +335,7 @@ fun MiniPlayer(
                         } else {
                             0f
                         }
-                    setProgress(prog)
+                    setProgress((prog * PROGRESS_STEPS).toInt() / PROGRESS_STEPS)
                 }
             }
         job1.join()

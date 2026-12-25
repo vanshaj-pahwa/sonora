@@ -46,6 +46,8 @@ val LocalCoveredByPlayer = compositionLocalOf { false }
 /** The width of the sign where a list row would show the running time. */
 val NowPlayingSignWidth = 26.dp
 
+private const val SIGN_STEP_NANOS = 33_000_000L
+
 /**
  * The Sonora logo as five moving bars, which marks the song that is loaded in the player.
  *
@@ -72,7 +74,8 @@ fun NowPlayingSign(
         elapsed = 0L
         if (!moving) return@LaunchedEffect
         val start = withFrameNanos { it }
-        while (true) withFrameNanos { elapsed = it - start }
+        // Held for a step: every change also draws the glass bars again, up to 120 times a second.
+        while (true) withFrameNanos { elapsed = (it - start) / SIGN_STEP_NANOS * SIGN_STEP_NANOS }
     }
 
     val label = stringResource(if (playing) Res.string.now_playing_sign_playing else Res.string.now_playing_sign_paused)

@@ -1,5 +1,8 @@
 package app.vanshajpahwa.sonora.ui.component
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.size
@@ -16,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import app.vanshajpahwa.sonora.expect.ui.PlatformBackdrop
 import app.vanshajpahwa.sonora.ui.theme.LocalIsDarkTheme
 import org.jetbrains.compose.resources.DrawableResource
+import kotlin.math.abs
 import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 
 /**
@@ -94,6 +98,17 @@ expect fun Modifier.liquidGlassButtonBlur(
     shape: Shape,
     minBlurRadius: Dp = 0.dp,
 ): Modifier
+
+private const val LUMINANCE_STEP = 0.04f
+
+/**
+ * Fades towards a new [sample] of the brightness behind a glass bar. Samples of a still page differ
+ * by a hair, and a fade for each would keep the whole page drawing, so those are left alone.
+ */
+internal suspend fun Animatable<Float, AnimationVector1D>.followLuminance(sample: Float) {
+    val target = sample.coerceIn(0.3f, 0.8f)
+    if (abs(target - value) > LUMINANCE_STEP) animateTo(target, tween(500))
+}
 
 /**
  * A liquid-glass surface wrapping arbitrary [content] (e.g. a pill of icon

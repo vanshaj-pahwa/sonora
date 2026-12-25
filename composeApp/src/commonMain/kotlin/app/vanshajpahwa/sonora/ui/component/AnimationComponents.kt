@@ -1,6 +1,7 @@
 package app.vanshajpahwa.sonora.ui.component
 
 import androidx.compose.animation.animateContentSize
+import app.vanshajpahwa.sonora.extension.hsvToColor
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -184,4 +185,23 @@ fun LimitedBorderAnimationView(
             content()
         }
     }
+}
+
+/**
+ * The colour that runs through the seek bar while one song fades into the next. Call it only during
+ * a crossfade: it builds its caller again on every frame.
+ */
+@Composable
+internal fun crossfadeRainbowColor(): Color {
+    val hue by rememberInfiniteTransition(label = "crossfadeRainbow").animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec =
+            infiniteRepeatable(
+                animation = tween(1000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+        label = "rainbowHue",
+    )
+    return hsvToColor(hue, 1f, 1f)
 }

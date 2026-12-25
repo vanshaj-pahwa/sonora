@@ -36,7 +36,7 @@ import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.layoutId
-import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
 import androidx.constraintlayout.compose.ConstraintLayout
 import androidx.constraintlayout.compose.ConstraintSet
@@ -115,10 +115,7 @@ actual fun LiquidGlassAppBottomNavigationBar(
                     val b = (color and 0xFF) / 255f
                     0.2126 * r + 0.7152 * g + 0.0722 * b
                 } / 25
-            luminanceAnimation.animateTo(
-                averageLuminance.coerceIn(0.3, 0.8).toFloat(),
-                tween(500),
-            )
+            luminanceAnimation.followLuminance(averageLuminance.toFloat())
             delay(1.seconds)
         }
     }
@@ -247,7 +244,9 @@ actual fun LiquidGlassAppBottomNavigationBar(
                             Modifier.padding(start = 16.dp).wrapContentSize()
                         },
                     ).layoutId("toolbar")
-                    .onGloballyPositioned { updateConstraints = true },
+                    // Only a new size. A new constraint set places the bar again, so reacting to its
+                    // position would lay out and draw the page on every frame.
+                    .onSizeChanged { updateConstraints = true },
         ) {
             if (isExpanded) {
                 LiquidGlassTabBar(

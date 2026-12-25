@@ -21,7 +21,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.MarqueeAnimationMode
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -69,6 +68,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -96,7 +96,6 @@ import app.vanshajpahwa.sonora.extension.KeepScreenOn
 import app.vanshajpahwa.sonora.extension.ParsedRichSyncLine
 import app.vanshajpahwa.sonora.extension.animateScrollAndCentralizeItem
 import app.vanshajpahwa.sonora.extension.formatDuration
-import app.vanshajpahwa.sonora.extension.hsvToColor
 import app.vanshajpahwa.sonora.extension.parseRichSyncWords
 import app.vanshajpahwa.sonora.ui.icon.Info
 import app.vanshajpahwa.sonora.ui.icon.KeyboardArrowDown
@@ -644,7 +643,7 @@ fun FullscreenLyricsSheet(
     // Replaces the previous `while(true) { delay(16) }` loop with a Compose
     // infinite transition.
     val gradientTransition = rememberInfiniteTransition(label = "lyricsGradient")
-    val animatedAngle by gradientTransition.animateFloat(
+    val gradientAngle by gradientTransition.animateFloat(
         initialValue = -45f,
         targetValue = 45f,
         animationSpec =
@@ -654,7 +653,7 @@ fun FullscreenLyricsSheet(
             ),
         label = "lyricsGradientAngle",
     )
-    val animatedOffsetX by gradientTransition.animateFloat(
+    val gradientOffsetX by gradientTransition.animateFloat(
         initialValue = -1500f,
         targetValue = 1500f,
         animationSpec =
@@ -664,7 +663,7 @@ fun FullscreenLyricsSheet(
             ),
         label = "lyricsGradientOffsetX",
     )
-    val animatedOffsetY by gradientTransition.animateFloat(
+    val gradientOffsetY by gradientTransition.animateFloat(
         initialValue = -1000f,
         targetValue = 1000f,
         animationSpec =
@@ -674,9 +673,6 @@ fun FullscreenLyricsSheet(
             ),
         label = "lyricsGradientOffsetY",
     )
-    val gradientAngle = animatedAngle
-    val gradientOffsetX = animatedOffsetX
-    val gradientOffsetY = animatedOffsetY
 
     // Smooth color animation based on lyrics color
     LaunchedEffect(color) {
@@ -757,21 +753,8 @@ fun FullscreenLyricsSheet(
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         shape = RectangleShape,
     ) {
-        // Crossfade: RGB rainbow color cycling when transitioning between tracks
-        val infiniteTransition = rememberInfiniteTransition(label = "crossfadeRainbow")
-        val rainbowHue by infiniteTransition.animateFloat(
-            initialValue = 0f,
-            targetValue = 360f,
-            animationSpec =
-                infiniteRepeatable(
-                    animation = tween(1000, easing = LinearEasing),
-                    repeatMode = RepeatMode.Restart,
-                ),
-            label = "rainbowHue",
-        )
-        val rainbowColor = hsvToColor(rainbowHue, 1f, 1f)
         val sliderTrackColor by animateColorAsState(
-            targetValue = if (timelineState.isCrossfading) rainbowColor else SonoraColors.OnArtwork,
+            targetValue = if (timelineState.isCrossfading) crossfadeRainbowColor() else SonoraColors.OnArtwork,
             animationSpec = tween(300),
             label = "sliderCrossfadeColor",
         )
@@ -781,28 +764,31 @@ fun FullscreenLyricsSheet(
                 modifier =
                     Modifier
                         .fillMaxSize()
-                        .background(
-                            Brush.linearGradient(
-                                colors =
-                                    listOf(
-                                        startColor.value,
-                                        midColor1.value,
-                                        midColor2.value,
-                                        endColor.value.copy(alpha = 0.9f),
-                                        endColor.value,
-                                    ),
-                                start =
-                                    Offset(
-                                        x = gradientOffsetX + (cos(gradientAngle * PI.toFloat() / 180f) * 800f),
-                                        y = gradientOffsetY + (sin(gradientAngle * PI.toFloat() / 180f) * 800f),
-                                    ),
-                                end =
-                                    Offset(
-                                        x = gradientOffsetX + 2500f + (cos((gradientAngle + 180f) * PI.toFloat() / 180f) * 800f),
-                                        y = gradientOffsetY + 2500f + (sin((gradientAngle + 180f) * PI.toFloat() / 180f) * 800f),
-                                    ),
-                            ),
-                        ),
+                        // Read while drawing, so the slow drift does not build the page again each frame.
+                        .drawBehind {
+                            drawRect(
+                                Brush.linearGradient(
+                                    colors =
+                                        listOf(
+                                            startColor.value,
+                                            midColor1.value,
+                                            midColor2.value,
+                                            endColor.value.copy(alpha = 0.9f),
+                                            endColor.value,
+                                        ),
+                                    start =
+                                        Offset(
+                                            x = gradientOffsetX + (cos(gradientAngle * PI.toFloat() / 180f) * 800f),
+                                            y = gradientOffsetY + (sin(gradientAngle * PI.toFloat() / 180f) * 800f),
+                                        ),
+                                    end =
+                                        Offset(
+                                            x = gradientOffsetX + 2500f + (cos((gradientAngle + 180f) * PI.toFloat() / 180f) * 800f),
+                                            y = gradientOffsetY + 2500f + (sin((gradientAngle + 180f) * PI.toFloat() / 180f) * 800f),
+                                        ),
+                                ),
+                            )
+                        },
             )
 
             // ── Foreground content column ─────────────────────────────────────
