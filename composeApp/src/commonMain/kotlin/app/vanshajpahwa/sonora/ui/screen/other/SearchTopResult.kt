@@ -964,11 +964,12 @@ private fun Color.dimmedForLightText(): Color {
 }
 
 /**
- * Search sends an artist's picture at list size, which blurs at the size the card draws it. The
- * size is part of the url, so the larger one is the same address with the numbers changed.
+ * YouTube sends some pictures at list size, which blurs at the size a card draws them. The size is
+ * part of the url, so the larger one is the same address with the numbers changed.
  */
-private fun largerArtwork(url: String?): String? =
-    if (url != null && url.contains("w120")) Regex("([wh])120").replace(url, "$1544") else url
+internal fun largerArtwork(url: String?): String? = url?.let { ListSizeArtwork.replace(it, "=w544-h544") }
+
+private val ListSizeArtwork = Regex("=w(60|120)-h(60|120)(?!\\d)")
 
 // YouTube usually sends a display string; the seconds cover the results that arrive without one.
 private fun durationLabel(

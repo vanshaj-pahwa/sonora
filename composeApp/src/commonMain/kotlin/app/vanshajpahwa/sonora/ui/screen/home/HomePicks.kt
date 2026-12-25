@@ -31,6 +31,7 @@ import app.vanshajpahwa.sonora.ui.component.HomeGutter
 import app.vanshajpahwa.sonora.ui.component.HomeSectionHeader
 import app.vanshajpahwa.sonora.ui.component.HomeTrackCard
 import app.vanshajpahwa.sonora.ui.component.SpeedDialTile
+import app.vanshajpahwa.sonora.ui.screen.other.largerArtwork
 import app.vanshajpahwa.sonora.viewModel.FirstRunArtist
 import app.vanshajpahwa.sonora.viewModel.HomePicksState
 import org.jetbrains.compose.resources.stringResource
@@ -97,7 +98,7 @@ fun HomePicksSections(
                         HomeTrackCard(
                             title = track.title,
                             subtitle = null,
-                            thumbnail = track.thumbnails?.lastOrNull()?.url,
+                            thumbnail = largerArtwork(track.thumbnails?.lastOrNull()?.url),
                             modifier = Modifier.width(cardWidth),
                             isPlaying = track.videoId == nowPlayingVideoId,
                             onPlay = { onPlaySong(index) },
@@ -108,7 +109,7 @@ fun HomePicksSections(
                         HomeTrackCard(
                             title = release.title,
                             subtitle = null,
-                            thumbnail = release.thumbnail,
+                            thumbnail = largerArtwork(release.thumbnail),
                             modifier = Modifier.width(cardWidth),
                             onPlay = { onOpenRelease(release.browseId) },
                         )
