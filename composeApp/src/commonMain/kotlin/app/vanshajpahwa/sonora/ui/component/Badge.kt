@@ -15,7 +15,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -25,6 +24,7 @@ import app.vanshajpahwa.sonora.ui.theme.typo
 import org.jetbrains.compose.resources.stringResource
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.ai
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 
 @Composable
 fun ExplicitBadge(modifier: Modifier = Modifier) {
@@ -35,7 +35,7 @@ fun ExplicitBadge(modifier: Modifier = Modifier) {
         Icon(
             imageVector = SonoraIcons.Explicit,
             "Explicit",
-            tint = Color.LightGray,
+            tint = SonoraColors.OnArtworkQuiet,
         )
     }
 }
@@ -47,12 +47,12 @@ fun AIBadge() {
             .padding(3.dp)
             .wrapContentWidth()
             .clip(SonoraShapes.Container)
-            .background(Color.LightGray),
+            .background(SonoraColors.OnArtworkQuiet),
         contentAlignment = Alignment.Center,
     ) {
         BasicText(
             text = stringResource(Res.string.ai),
-            color = { Color.Black },
+            color = { SonoraColors.Ink },
             maxLines = 1,
             autoSize = TextAutoSize.StepBased(minFontSize = 6.sp),
             style = typo().labelSmall,

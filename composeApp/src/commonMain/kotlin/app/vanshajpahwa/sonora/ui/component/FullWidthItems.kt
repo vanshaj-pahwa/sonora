@@ -110,6 +110,7 @@ import app.vanshajpahwa.sonora.resources.you
 import kotlin.math.roundToInt
 import app.vanshajpahwa.sonora.viewModel.DurationBackfill
 import androidx.compose.runtime.LaunchedEffect
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 
 /**
  * This is the song item in the playlist or other places.
@@ -152,8 +153,8 @@ fun SongFullWidthItems(
     // Marks a song that is in Favourites with a small heart ahead of the running time.
     isLiked: Boolean = false,
 ) {
-    val contentColor = if (forceDark) Color.White else MaterialTheme.colorScheme.onSurface
-    val subtitleColor = if (forceDark) Color(0xC4FFFFFF) else MaterialTheme.colorScheme.onSurfaceVariant
+    val contentColor = if (forceDark) SonoraColors.OnArtwork else MaterialTheme.colorScheme.onSurface
+    val subtitleColor = if (forceDark) SonoraColors.OnArtworkMuted else MaterialTheme.colorScheme.onSurfaceVariant
     // The current track needs to be findable in a list of hundreds. The equalizer bars alone sit
     // over the artwork and are easy to miss while scrolling, so the title takes the brand accent and
     // the row takes a wash of it. 8% keeps the row legible on both themes and never fights the text.
@@ -336,7 +337,7 @@ fun SongFullWidthItems(
                                 Icon(
                                     imageVector = SonoraIcons.Check,
                                     contentDescription = null,
-                                    tint = Color.Black,
+                                    tint = MaterialTheme.colorScheme.onPrimary,
                                     modifier = Modifier.size(16.dp),
                                 )
                             }
@@ -539,8 +540,8 @@ fun SuggestItems(
     onAddClickListener: (() -> Unit)? = null,
     forceDark: Boolean = LocalForceDarkText.current,
 ) {
-    val contentColor = if (forceDark) Color.White else MaterialTheme.colorScheme.onSurface
-    val subtitleColor = if (forceDark) Color(0xC4FFFFFF) else MaterialTheme.colorScheme.onSurfaceVariant
+    val contentColor = if (forceDark) SonoraColors.OnArtwork else MaterialTheme.colorScheme.onSurface
+    val subtitleColor = if (forceDark) SonoraColors.OnArtworkMuted else MaterialTheme.colorScheme.onSurfaceVariant
     Box(
         modifier =
             Modifier
@@ -637,8 +638,8 @@ fun PlaylistFullWidthItems(
     // See SongFullWidthItems: the fixed slot for a list that mixes row types.
     thumbnailSlot: ThumbnailShape? = null,
 ) {
-    val contentColor = if (forceDark) Color.White else MaterialTheme.colorScheme.onSurface
-    val subtitleColor = if (forceDark) Color(0xC4FFFFFF) else MaterialTheme.colorScheme.onSurfaceVariant
+    val contentColor = if (forceDark) SonoraColors.OnArtwork else MaterialTheme.colorScheme.onSurface
+    val subtitleColor = if (forceDark) SonoraColors.OnArtworkMuted else MaterialTheme.colorScheme.onSurfaceVariant
     Box(
         modifier =
             modifier
@@ -759,7 +760,7 @@ fun PlaylistFullWidthItems(
                         Image(
                             imageVector = SonoraIcons.PushPin,
                             contentDescription = null,
-                            colorFilter = ColorFilter.tint(if (forceDark) Color.Cyan else MaterialTheme.colorScheme.primary),
+                            colorFilter = ColorFilter.tint(if (forceDark) SonoraColors.VoteUp else MaterialTheme.colorScheme.primary),
                             modifier =
                                 Modifier
                                     .rotate(30f)
@@ -810,8 +811,8 @@ fun ArtistFullWidthItems(
     // True puts the portrait in the fixed slot, for a list that mixes row types.
     useThumbnailSlot: Boolean = false,
 ) {
-    val contentColor = if (forceDark) Color.White else MaterialTheme.colorScheme.onSurface
-    val subtitleColor = if (forceDark) Color(0xC4FFFFFF) else MaterialTheme.colorScheme.onSurfaceVariant
+    val contentColor = if (forceDark) SonoraColors.OnArtwork else MaterialTheme.colorScheme.onSurface
+    val subtitleColor = if (forceDark) SonoraColors.OnArtworkMuted else MaterialTheme.colorScheme.onSurfaceVariant
     val (name: String, thumbnails: String?) =
         when (data) {
             is ArtistEntity -> Pair(data.name, data.thumbnails)

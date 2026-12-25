@@ -51,7 +51,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.vanshajpahwa.common.Config
 import app.vanshajpahwa.domain.data.entities.SongEntity
 import app.vanshajpahwa.domain.data.model.browse.album.Track
@@ -592,7 +591,7 @@ private fun MediaTopResult(
                     )
                     Text(
                         text = title,
-                        style = typo().titleMedium.copy(fontSize = 20.sp, fontWeight = FontWeight.Medium),
+                        style = typo().headlineMedium.copy(fontWeight = FontWeight.Medium),
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -723,7 +722,7 @@ private fun ArtistTopResult(
                 )
                 Text(
                     text = artist.artist,
-                    style = typo().titleMedium.copy(fontSize = 22.sp, fontWeight = FontWeight.Medium),
+                    style = typo().headlineLarge.copy(fontWeight = FontWeight.Medium),
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,

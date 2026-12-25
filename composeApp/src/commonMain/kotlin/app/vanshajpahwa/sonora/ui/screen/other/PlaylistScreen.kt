@@ -44,15 +44,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import app.vanshajpahwa.sonora.ui.component.IconButton
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.SearchBar
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Text
-import app.vanshajpahwa.sonora.ui.component.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -176,6 +172,9 @@ import app.vanshajpahwa.sonora.resources.playlist
 import app.vanshajpahwa.sonora.resources.radio
 import app.vanshajpahwa.sonora.resources.search
 import app.vanshajpahwa.sonora.resources.unlimited
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
+import app.vanshajpahwa.sonora.ui.component.PlainIconButton
+import app.vanshajpahwa.sonora.ui.component.SonoraTopBar
 
 @OptIn(ExperimentalCoroutinesApi::class, ExperimentalMaterial3Api::class, ExperimentalHazeMaterialsApi::class)
 @Composable
@@ -207,7 +206,7 @@ fun PlaylistScreen(
     val glassOn = rememberGlassTheme(sharedViewModel)
     // The list and the glow behind it, sampled by the bars pinned over them. The header buttons
     // keep the artwork backdrop: they sit inside this source and may not sample it.
-    val pageBackdrop = rememberBackdrop(Color.Black)
+    val pageBackdrop = rememberBackdrop(SonoraColors.Shade)
     val authorThumbnail by viewModel.authorThumbnail.collectAsStateWithLifecycle()
     // Feeds the author id to the view model so it can look the picture up locally. Without this the
     // flow never has an id and the chip silently renders the name only. Uses the uiState already
@@ -351,7 +350,7 @@ fun PlaylistScreen(
         snapshotFlow { paletteState.palette }
             .distinctUntilChanged()
             .collectLatest {
-                viewModel.setBrush(listOf(it.getColorFromPalette(), Color.Black))
+                viewModel.setBrush(listOf(it.getColorFromPalette(), SonoraColors.Shade))
             }
     }
 
@@ -359,7 +358,7 @@ fun PlaylistScreen(
     // foldable open state, landscape orientation, and Desktop keep the existing layout.
     val screenInfo = getScreenSizeInfo()
     val isMobilePortrait = getPlatform() == Platform.Android && screenInfo.wDP < screenInfo.hDP
-    val dominantColor = listColors.firstOrNull() ?: Color.Black
+    val dominantColor = listColors.firstOrNull() ?: SonoraColors.Shade
     // Apple Music-style page background from the artwork's dominant tone (see UIExt.toImmersiveBackground).
     val mutedPaletteBg = paletteState.palette.toImmersiveBackground()
     val artworkSizeDp =
@@ -410,7 +409,7 @@ fun PlaylistScreen(
                                     when {
                                         glassOn -> Color.Transparent
                                         isMobilePortrait -> mutedPaletteBg
-                                        else -> Color.Black
+                                        else -> SonoraColors.Shade
                                     },
                                 )
                                 .hazeSource(hazeState),
@@ -447,7 +446,7 @@ fun PlaylistScreen(
                                                         .fillMaxWidth()
                                                         .height(180.dp)
                                                         .align(Alignment.BottomCenter)
-                                                        .background(artworkScrimBrush(Color.Black)),
+                                                        .background(artworkScrimBrush(SonoraColors.Shade)),
                                             )
                                         }
                                     }
@@ -464,13 +463,14 @@ fun PlaylistScreen(
                                                         .windowInsetsPadding(WindowInsets.statusBars),
                                             ) {
                                                 Spacer(Modifier.weight(1f))
-                                                IconButton(
+                                                PlainIconButton(
                                                     modifier = Modifier.artworkControlScrim(),
                                                     onClick = {
                                                         showSearchBar = !showSearchBar
                                                     },
+                                                    contentDescription = stringResource(Res.string.search),
                                                 ) {
-                                                    Icon(SonoraIcons.Search, stringResource(Res.string.search), tint = Color.White)
+                                                    Icon(SonoraIcons.Search, contentDescription = null, tint = SonoraColors.OnArtwork)
                                                 }
                                             }
                                         }
@@ -481,7 +481,7 @@ fun PlaylistScreen(
                                                 // Apple Music-style: edge-to-edge artwork + liquid glass buttons.
                                                 // Glass buttons MUST be siblings of the backdrop source (not children)
                                                 // to avoid render feedback loop / RuntimeShader crash.
-                                                val artworkBackdrop = rememberBackdrop(Color.Black)
+                                                val artworkBackdrop = rememberBackdrop(SonoraColors.Shade)
                                                 Box(
                                                     modifier =
                                                         Modifier
@@ -539,7 +539,7 @@ fun PlaylistScreen(
                                                             Text(
                                                                 text = data.title,
                                                                 style = typo().titleLarge,
-                                                                color = Color.White,
+                                                                color = SonoraColors.OnArtwork,
                                                                 maxLines = 2,
                                                                 overflow = TextOverflow.Ellipsis,
                                                                 textAlign = TextAlign.Center,
@@ -562,7 +562,7 @@ fun PlaylistScreen(
                                                             Text(
                                                                 text = playlistDetailsLine(data.isRadio, data.year, data.trackCount),
                                                                 style = typo().bodyMedium,
-                                                                color = Color(0xC4FFFFFF),
+                                                                color = SonoraColors.OnArtworkMuted,
                                                                 textAlign = TextAlign.Center,
                                                             )
                                                         }
@@ -575,7 +575,7 @@ fun PlaylistScreen(
                                                                 .fillMaxWidth()
                                                                 // Keeps the clock and the buttons legible on bright artwork.
                                                                 .background(
-                                                                    Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.45f), Color.Transparent)),
+                                                                    Brush.verticalGradient(listOf(SonoraColors.Shade.copy(alpha = 0.45f), Color.Transparent)),
                                                                 ).padding(horizontal = 12.dp, vertical = 4.dp)
                                                                 .windowInsetsPadding(WindowInsets.statusBars),
                                                         verticalAlignment = Alignment.CenterVertically,
@@ -597,7 +597,7 @@ fun PlaylistScreen(
                                                                         } else {
                                                                             Modifier
                                                                                 .clip(SonoraShapes.Capsule)
-                                                                                .background(Color.Black.copy(alpha = 0.35f))
+                                                                                .background(SonoraColors.Shade.copy(alpha = 0.35f))
                                                                         },
                                                                     ),
                                                             verticalAlignment = Alignment.CenterVertically,
@@ -616,20 +616,22 @@ fun PlaylistScreen(
                                                                     )
                                                                 }
                                                             }
-                                                            IconButton(
+                                                            PlainIconButton(
                                                                 onClick = {
                                                                     showSearchBar = !showSearchBar
                                                                 },
+                                                                contentDescription = stringResource(Res.string.search),
                                                             ) {
-                                                                Icon(SonoraIcons.Search, stringResource(Res.string.search), tint = Color.White)
+                                                                Icon(SonoraIcons.Search, contentDescription = null, tint = SonoraColors.OnArtwork)
                                                             }
-                                                            IconButton(
+                                                            PlainIconButton(
                                                                 onClick = onPlaylistMoreClick,
+                                                                contentDescription = stringResource(Res.string.more),
                                                             ) {
                                                                 Icon(
                                                                     imageVector = SonoraIcons.MoreVert,
-                                                                    contentDescription = stringResource(Res.string.more),
-                                                                    tint = Color.White,
+                                                                    contentDescription = null,
+                                                                    tint = SonoraColors.OnArtwork,
                                                                 )
                                                             }
                                                         }
@@ -672,7 +674,7 @@ fun PlaylistScreen(
                                                         Text(
                                                             text = data.title,
                                                             style = typo().titleMedium,
-                                                            color = Color.White,
+                                                            color = SonoraColors.OnArtwork,
                                                             maxLines = 2,
                                                             overflow = TextOverflow.Ellipsis,
                                                         )
@@ -851,7 +853,7 @@ fun PlaylistScreen(
                                         HorizontalDivider(
                                             modifier = Modifier.padding(start = 72.dp, end = 16.dp),
                                             thickness = 0.5.dp,
-                                            color = Color.White.copy(alpha = 0.12f),
+                                            color = SonoraColors.OnArtwork.copy(alpha = 0.12f),
                                         )
                                     }
                                 }
@@ -923,7 +925,7 @@ fun PlaylistScreen(
                             .onGloballyPositioned { searchBarHeightPx = it.size.height }
                             .then(
                                 if (glassOn) {
-                                    Modifier.glassPanelBackground(pageBackdrop, RectangleShape, Color.Black)
+                                    Modifier.glassPanelBackground(pageBackdrop, RectangleShape, SonoraColors.Shade)
                                 } else if (isMobilePortrait) {
                                     Modifier.hazeEffect(hazeState) {
                                         blurEnabled = true
@@ -932,7 +934,7 @@ fun PlaylistScreen(
                                         tints = listOf(HazeTint(mutedPaletteBg.copy(alpha = 0.55f)))
                                     }
                                 } else {
-                                    Modifier.background(Color.Black)
+                                    Modifier.background(SonoraColors.Shade)
                                 },
                             ),
                     ) {
@@ -981,12 +983,13 @@ fun PlaylistScreen(
                                 windowInsets = WindowInsets(0, 0, 0, 0),
                             ) {
                             }
-                            IconButton(
+                            PlainIconButton(
                                 onClick = {
                                     showSearchBar = !showSearchBar
                                 },
+                                contentDescription = stringResource(Res.string.close),
                             ) {
-                                Icon(SonoraIcons.Close, stringResource(Res.string.close), tint = Color.White)
+                                Icon(SonoraIcons.Close, contentDescription = null, tint = SonoraColors.OnArtwork)
                             }
                         }
                     }
@@ -1051,7 +1054,7 @@ fun PlaylistScreen(
                     enter = fadeIn() + slideInVertically(),
                     exit = fadeOut() + slideOutVertically(),
                 ) {
-                    TopAppBar(
+                    SonoraTopBar(
                         title = {
                             Text(
                                 text = stringResource(Res.string.n_selected, selection.count),
@@ -1059,58 +1062,46 @@ fun PlaylistScreen(
                                 maxLines = 1,
                             )
                         },
-                        navigationIcon = {
-                            IconButton(onClick = { selection.clear() }) {
-                                Icon(
-                                    imageVector = SonoraIcons.Close,
-                                    contentDescription = stringResource(Res.string.cancel),
-                                    tint = Color.White,
-                                )
+                        modifier = Modifier.background(mutedPaletteBg),
+                        navigation = {
+                            PlainIconButton(
+                                onClick = { selection.clear() },
+                                contentDescription = stringResource(Res.string.cancel),
+                            ) {
+                                Icon(imageVector = SonoraIcons.Close, contentDescription = null)
                             }
                         },
+                        contentColor = SonoraColors.OnArtwork,
                         actions = {
-                            IconButton(
+                            PlainIconButton(
                                 onClick = { selection.selectAll(filteredTrack.map { it.videoId }) },
+                                contentDescription = stringResource(Res.string.select_all),
                             ) {
-                                Icon(
-                                    imageVector = SonoraIcons.Check,
-                                    contentDescription = stringResource(Res.string.select_all),
-                                    tint = Color.White,
-                                )
+                                Icon(imageVector = SonoraIcons.Check, contentDescription = null)
                             }
-                            IconButton(
+                            PlainIconButton(
                                 onClick = {
                                     viewModel.onUIEvent(
                                         PlaylistUIEvent.DownloadTracks(selection.selected.toList()),
                                     )
                                     selection.clear()
                                 },
+                                contentDescription = stringResource(Res.string.download),
                             ) {
-                                Icon(
-                                    imageVector = SonoraIcons.DownloadForOffline,
-                                    contentDescription = stringResource(Res.string.download),
-                                    tint = Color.White,
-                                )
+                                Icon(imageVector = SonoraIcons.DownloadForOffline, contentDescription = null)
                             }
-                            IconButton(
+                            PlainIconButton(
                                 onClick = {
                                     viewModel.onUIEvent(
                                         PlaylistUIEvent.LikeTracks(selection.selected.toList()),
                                     )
                                     selection.clear()
                                 },
+                                contentDescription = stringResource(Res.string.like),
                             ) {
-                                Icon(
-                                    imageVector = SonoraIcons.Favorite,
-                                    contentDescription = stringResource(Res.string.like),
-                                    tint = Color.White,
-                                )
+                                Icon(imageVector = SonoraIcons.Favorite, contentDescription = null)
                             }
                         },
-                        colors =
-                            TopAppBarDefaults.topAppBarColors(
-                                containerColor = mutedPaletteBg,
-                            ),
                     )
                 }
             }

@@ -37,12 +37,9 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import app.vanshajpahwa.sonora.ui.component.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -149,6 +146,8 @@ import app.vanshajpahwa.sonora.resources.shuffle
 import app.vanshajpahwa.sonora.resources.start_radio
 import app.vanshajpahwa.sonora.resources.unknown
 import app.vanshajpahwa.sonora.resources.videos
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
+import app.vanshajpahwa.sonora.ui.component.TextLink
 
 @Composable
 @ExperimentalMaterial3Api
@@ -211,9 +210,9 @@ fun ArtistScreen(
 
     val glassOn = rememberGlassTheme(sharedViewModel)
     // The list and the glow behind it, sampled by the header pinned over them.
-    val pageBackdrop = rememberBackdrop(Color.Black)
+    val pageBackdrop = rememberBackdrop(SonoraColors.Shade)
     // With glass on the foot of the photo is the page itself, which is light on the light theme.
-    val headerText = if (glassOn) MaterialTheme.colorScheme.onBackground else Color.White
+    val headerText = if (glassOn) MaterialTheme.colorScheme.onBackground else SonoraColors.OnArtwork
 
     val lazyState = rememberLazyListState()
     val headerState = remember(lazyState) { DetailHeaderState { lazyState.firstVisibleItemIndex > 0 } }
@@ -491,14 +490,14 @@ fun ArtistScreen(
                                     Text(
                                         text = state.data.subscribers?.toShortViewCount() ?: stringResource(Res.string.unknown),
                                         style = typo().bodySmall,
-                                        color = Color.White,
+                                        color = SonoraColors.OnArtwork,
                                         textAlign = TextAlign.Start,
                                         modifier = Modifier.weight(1f),
                                     )
                                     Text(
                                         text = state.data.playCount ?: stringResource(Res.string.unknown),
                                         style = typo().bodySmall,
-                                        color = Color.White,
+                                        color = SonoraColors.OnArtwork,
                                         textAlign = TextAlign.End,
                                         modifier = Modifier.weight(1f),
                                     )
@@ -512,7 +511,7 @@ fun ArtistScreen(
                                             val canvas = canvasUrl ?: return@Row
                                             LimitedBorderAnimationView(
                                                 isAnimated = true,
-                                                brush = Brush.sweepGradient(listOf(Color.Transparent, Color.White)),
+                                                brush = Brush.sweepGradient(listOf(Color.Transparent, SonoraColors.OnArtwork)),
                                                 backgroundColor = Color.Transparent,
                                                 contentPadding = 2.dp,
                                                 borderWidth = 1.dp,
@@ -530,7 +529,7 @@ fun ArtistScreen(
                                                             .border(
                                                                 width = 0.5.dp,
                                                                 color =
-                                                                    Color.White.copy(
+                                                                    SonoraColors.OnArtwork.copy(
                                                                         alpha = 0.8f,
                                                                     ),
                                                                 shape = SonoraShapes.Container,
@@ -660,10 +659,11 @@ private fun ArtistSections(
                     Text(
                         text = stringResource(Res.string.popular),
                         style = typo().labelMedium,
-                        color = Color.White,
+                        color = SonoraColors.OnArtwork,
                         modifier = Modifier.weight(1f),
                     )
-                    TextButton(
+                    TextLink(
+                        text = stringResource(Res.string.see_all),
                         onClick = {
                             val id = state.data.listSongParam
                             if (id != null) {
@@ -672,19 +672,7 @@ private fun ArtistSections(
                                 viewModel.makeToast(runBlocking { getString(Res.string.error) })
                             }
                         },
-                        colors =
-                            ButtonDefaults
-                                .textButtonColors()
-                                .copy(
-                                    contentColor = MaterialTheme.colorScheme.primary,
-                                ),
-                    ) {
-                        Text(
-                            stringResource(Res.string.see_all),
-                            style = typo().bodySmall,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    }
+                    )
                 }
                 // Columns of four that scroll sideways and snap, each a little narrower than the
                 // screen so the next one shows at the edge and says there is more. A single column
@@ -739,10 +727,11 @@ private fun ArtistSections(
                     Text(
                         text = stringResource(Res.string.singles),
                         style = typo().labelMedium,
-                        color = Color.White,
+                        color = SonoraColors.OnArtwork,
                         modifier = Modifier.weight(1f),
                     )
-                    TextButton(
+                    TextLink(
+                        text = stringResource(Res.string.see_all),
                         onClick = {
                             if (state.data.channelId != null) {
                                 val id = "MPAD${state.data.channelId}"
@@ -756,19 +745,7 @@ private fun ArtistSections(
                                 viewModel.makeToast(getStringBlocking(Res.string.error))
                             }
                         },
-                        colors =
-                            ButtonDefaults
-                                .textButtonColors()
-                                .copy(
-                                    contentColor = MaterialTheme.colorScheme.primary,
-                                ),
-                    ) {
-                        Text(
-                            stringResource(Res.string.see_all),
-                            style = typo().bodySmall,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    }
+                    )
                 }
                 LazyRow(
                     verticalAlignment = Alignment.CenterVertically,
@@ -814,10 +791,11 @@ private fun ArtistSections(
                     Text(
                         text = stringResource(Res.string.albums),
                         style = typo().labelMedium,
-                        color = Color.White,
+                        color = SonoraColors.OnArtwork,
                         modifier = Modifier.weight(1f),
                     )
-                    TextButton(
+                    TextLink(
+                        text = stringResource(Res.string.see_all),
                         onClick = {
                             if (state.data.channelId != null) {
                                 val id = "MPAD${state.data.channelId}"
@@ -831,19 +809,7 @@ private fun ArtistSections(
                                 viewModel.makeToast(getStringBlocking(Res.string.error))
                             }
                         },
-                        colors =
-                            ButtonDefaults
-                                .textButtonColors()
-                                .copy(
-                                    contentColor = MaterialTheme.colorScheme.primary,
-                                ),
-                    ) {
-                        Text(
-                            stringResource(Res.string.see_all),
-                            style = typo().bodySmall,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    }
+                    )
                 }
                 LazyRow(
                     verticalAlignment = Alignment.CenterVertically,
@@ -889,10 +855,11 @@ private fun ArtistSections(
                     Text(
                         text = stringResource(Res.string.videos),
                         style = typo().labelMedium,
-                        color = Color.White,
+                        color = SonoraColors.OnArtwork,
                         modifier = Modifier.weight(1f),
                     )
-                    TextButton(
+                    TextLink(
+                        text = stringResource(Res.string.see_all),
                         onClick = {
                             val videoListParam = state.data.video?.videoListParam
                             if (videoListParam != null) {
@@ -905,19 +872,7 @@ private fun ArtistSections(
                                 viewModel.makeToast(getStringBlocking(Res.string.error))
                             }
                         },
-                        colors =
-                            ButtonDefaults
-                                .textButtonColors()
-                                .copy(
-                                    contentColor = MaterialTheme.colorScheme.primary,
-                                ),
-                    ) {
-                        Text(
-                            stringResource(Res.string.see_all),
-                            style = typo().bodySmall,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    }
+                    )
                 }
                 LazyRow(
                     verticalAlignment = Alignment.CenterVertically,
@@ -982,7 +937,7 @@ private fun ArtistSections(
                     Text(
                         text = stringResource(Res.string.featured_inArtist),
                         style = typo().labelMedium,
-                        color = Color.White,
+                        color = SonoraColors.OnArtwork,
                         modifier =
                             Modifier
                                 .weight(1f)
@@ -1033,7 +988,7 @@ private fun ArtistSections(
                     Text(
                         text = stringResource(Res.string.related_artists),
                         style = typo().labelMedium,
-                        color = Color.White,
+                        color = SonoraColors.OnArtwork,
                         modifier =
                             Modifier
                                 .weight(1f)
@@ -1100,7 +1055,7 @@ private fun ArtistSections(
                 Text(
                     text = stringResource(Res.string.description),
                     style = typo().labelMedium,
-                    color = Color.White,
+                    color = SonoraColors.OnArtwork,
                     modifier =
                         Modifier
                             .weight(1f)
@@ -1108,13 +1063,12 @@ private fun ArtistSections(
                 )
             }
             val urlHandler = LocalUriHandler.current
-            ElevatedCard(
-                modifier = Modifier.padding(horizontal = 16.dp),
-                shape = SonoraShapes.Container,
-                colors =
-                    CardDefaults.elevatedCardColors().copy(
-                        containerColor = descriptionTint.rgbFactor(0.5f),
-                    ),
+            Box(
+                modifier =
+                    Modifier
+                        .padding(horizontal = 16.dp)
+                        .clip(SonoraShapes.Container)
+                        .background(descriptionTint.rgbFactor(0.5f)),
             ) {
                 DescriptionView(
                     modifier = Modifier.padding(16.dp),

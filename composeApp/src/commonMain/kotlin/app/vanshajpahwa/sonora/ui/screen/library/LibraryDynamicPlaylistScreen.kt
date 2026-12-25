@@ -16,7 +16,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import app.vanshajpahwa.sonora.ui.component.IconButton
 import app.vanshajpahwa.sonora.resources.cancel
 import app.vanshajpahwa.sonora.resources.n_selected
 import app.vanshajpahwa.sonora.resources.remove_download
@@ -57,8 +56,6 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.SearchBar
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -153,6 +150,9 @@ import app.vanshajpahwa.sonora.resources.seconds
 import app.vanshajpahwa.sonora.resources.your_top_albums
 import app.vanshajpahwa.sonora.resources.your_top_artists
 import app.vanshajpahwa.sonora.resources.your_top_tracks
+import app.vanshajpahwa.sonora.ui.component.SonoraTopBar
+import app.vanshajpahwa.sonora.ui.component.PlainIconButton
+import androidx.compose.foundation.background
 
 @OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
@@ -828,7 +828,7 @@ fun LibraryDynamicPlaylistScreen(
                     visible = { listState.canScrollBackward },
                     modifier = Modifier.matchParentSize(),
                 )
-                TopAppBar(
+                SonoraTopBar(
                     title = {
                         Column {
                             Text(
@@ -851,7 +851,7 @@ fun LibraryDynamicPlaylistScreen(
                             }
                         }
                     },
-                    navigationIcon = {
+                    navigation = {
                         Box(Modifier.padding(horizontal = 5.dp)) {
                             RippleIconButton(
                                 SonoraIcons.ArrowBackIosNew,
@@ -886,10 +886,6 @@ fun LibraryDynamicPlaylistScreen(
                                     blurEnabled = true
                                 }
                         },
-                    colors =
-                        TopAppBarDefaults.topAppBarColors(
-                            containerColor = Color.Transparent,
-                        ),
                 )
             }
             // Drawn over the normal bar while rows are selected, so the count is the topmost thing.
@@ -898,7 +894,7 @@ fun LibraryDynamicPlaylistScreen(
                 enter = fadeIn() + slideInVertically(),
                 exit = fadeOut() + slideOutVertically(),
             ) {
-                TopAppBar(
+                SonoraTopBar(
                     title = {
                         Text(
                             text = stringResource(Res.string.n_selected, selection.count),
@@ -906,28 +902,33 @@ fun LibraryDynamicPlaylistScreen(
                             maxLines = 1,
                         )
                     },
-                    navigationIcon = {
-                        IconButton(onClick = { selection.clear() }) {
-                            Icon(SonoraIcons.Close, contentDescription = stringResource(Res.string.cancel))
+                    modifier = Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                    navigation = {
+                        PlainIconButton(
+                            onClick = { selection.clear() },
+                            contentDescription = stringResource(Res.string.cancel),
+                        ) {
+                            Icon(SonoraIcons.Close, contentDescription = null)
                         }
                     },
+                    contentColor = MaterialTheme.colorScheme.onSurface,
                     actions = {
-                        IconButton(onClick = { selection.selectAll(downloaded.map { it.videoId }) }) {
-                            Icon(SonoraIcons.Check, contentDescription = stringResource(Res.string.select_all))
+                        PlainIconButton(
+                            onClick = { selection.selectAll(downloaded.map { it.videoId }) },
+                            contentDescription = stringResource(Res.string.select_all),
+                        ) {
+                            Icon(SonoraIcons.Check, contentDescription = null)
                         }
-                        IconButton(
+                        PlainIconButton(
                             onClick = {
                                 viewModel.removeDownloads(selection.selected.toList())
                                 selection.clear()
                             },
+                            contentDescription = stringResource(Res.string.remove_download),
                         ) {
-                            Icon(SonoraIcons.Delete, contentDescription = stringResource(Res.string.remove_download))
+                            Icon(SonoraIcons.Delete, contentDescription = null)
                         }
                     },
-                    colors =
-                        TopAppBarDefaults.topAppBarColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        ),
                 )
             }
         }

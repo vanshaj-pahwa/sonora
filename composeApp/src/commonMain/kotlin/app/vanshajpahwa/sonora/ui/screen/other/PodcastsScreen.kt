@@ -15,11 +15,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -31,16 +29,10 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.Text
-import app.vanshajpahwa.sonora.ui.component.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -60,7 +52,6 @@ import app.vanshajpahwa.sonora.expect.ui.toImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
@@ -108,6 +99,9 @@ import org.koin.compose.viewmodel.koinViewModel
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.n_song
 import app.vanshajpahwa.sonora.resources.podcasts
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
+import app.vanshajpahwa.sonora.ui.component.ArtistChip
+import app.vanshajpahwa.sonora.ui.component.SonoraTopBar
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -120,7 +114,7 @@ fun PodcastScreen(
     val isFavorite by viewModel.isFavorite.collectAsStateWithLifecycle()
 
     val glassTheme = rememberGlassTheme()
-    val pageBackdrop = rememberBackdrop(Color.Black)
+    val pageBackdrop = rememberBackdrop(SonoraColors.Shade)
 
     val lazyState = rememberLazyListState()
     val firstItemVisible by remember {
@@ -140,7 +134,7 @@ fun PodcastScreen(
     }
 
     // Theo dõi gradient cho background
-    var gradientColors by remember { mutableStateOf(listOf(Color.Black, Color.Black)) }
+    var gradientColors by remember { mutableStateOf(listOf(SonoraColors.Shade, SonoraColors.Shade)) }
 
     val paletteState = rememberPaletteState()
     var bitmap by remember { mutableStateOf<ImageBitmap?>(null) }
@@ -156,7 +150,7 @@ fun PodcastScreen(
         snapshotFlow { paletteState.palette }
             .distinctUntilChanged()
             .collectLatest {
-                gradientColors = listOf(it.getColorFromPalette(), Color.Black)
+                gradientColors = listOf(it.getColorFromPalette(), SonoraColors.Shade)
             }
     }
 
@@ -178,7 +172,7 @@ fun PodcastScreen(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
-                                .background(if (glassTheme) Color.Transparent else Color.Black),
+                                .background(if (glassTheme) Color.Transparent else SonoraColors.Shade),
                         state = lazyState,
                     ) {
                         item(contentType = "header") {
@@ -208,7 +202,7 @@ fun PodcastScreen(
                                                 .fillMaxWidth()
                                                 .height(180.dp)
                                                 .align(Alignment.BottomCenter)
-                                                .background(artworkScrimBrush(Color.Black)),
+                                                .background(artworkScrimBrush(SonoraColors.Shade)),
                                     )
                                 }
                                 Column(
@@ -264,62 +258,27 @@ fun PodcastScreen(
                                                 Text(
                                                     text = data.title,
                                                     style = typo().titleLarge,
-                                                    color = Color.White,
+                                                    color = SonoraColors.OnArtwork,
                                                     maxLines = 2,
                                                     overflow = TextOverflow.Ellipsis,
                                                 )
                                                 Column(
                                                     modifier = Modifier.padding(vertical = 8.dp),
                                                 ) {
-                                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                                        AsyncImage(
-                                                            model =
-                                                                ImageRequest
-                                                                    .Builder(LocalPlatformContext.current)
-                                                                    .data(data.authorThumbnail)
-                                                                    .diskCachePolicy(CachePolicy.ENABLED)
-                                                                    .diskCacheKey(data.authorThumbnail)
-                                                                    .crossfade(true)
-                                                                    .build(),
-                                                            placeholder = rememberHolderPainter(),
-                                                            error = rememberHolderPainter(),
-                                                            contentDescription = null,
-                                                            modifier =
-                                                                Modifier
-                                                                    .size(25.dp)
-                                                                    .clip(
-                                                                        CircleShape,
+                                                    ArtistChip(
+                                                        name = data.author.name,
+                                                        thumbnail = data.authorThumbnail,
+                                                        onClick = {
+                                                            val authorId = data.author.id
+                                                            if (authorId.isNullOrEmpty().not()) {
+                                                                navController.navigate(
+                                                                    ArtistDestination(
+                                                                        authorId,
                                                                     ),
-                                                        )
-                                                        Spacer(modifier = Modifier.size(8.dp))
-                                                        CompositionLocalProvider(
-                                                            LocalMinimumInteractiveComponentSize provides Dp.Unspecified,
-                                                        ) {
-                                                            TextButton(
-                                                                modifier =
-                                                                    Modifier
-                                                                        .wrapContentHeight()
-                                                                        .defaultMinSize(minHeight = 1.dp, minWidth = 1.dp),
-                                                                contentPadding = PaddingValues(vertical = 1.dp),
-                                                                onClick = {
-                                                                    val authorId = data.author.id
-                                                                    if (authorId.isNullOrEmpty().not()) {
-                                                                        navController.navigate(
-                                                                            ArtistDestination(
-                                                                                authorId,
-                                                                            ),
-                                                                        )
-                                                                    }
-                                                                },
-                                                            ) {
-                                                                Text(
-                                                                    text = data.author.name,
-                                                                    style = typo().labelSmall,
-                                                                    color = Color.White,
                                                                 )
                                                             }
-                                                        }
-                                                    }
+                                                        },
+                                                    )
                                                     Spacer(modifier = Modifier.size(8.dp))
                                                     Text(
                                                         text = stringResource(Res.string.podcasts),
@@ -397,7 +356,7 @@ fun PodcastScreen(
                                                             data.listEpisode.size,
                                                             data.listEpisode.size,
                                                         ),
-                                                    color = Color.White,
+                                                    color = SonoraColors.OnArtwork,
                                                     style = typo().bodyMedium,
                                                     modifier = Modifier.padding(vertical = 8.dp),
                                                 )
@@ -444,7 +403,7 @@ fun PodcastScreen(
                     enter = fadeIn() + slideInVertically(),
                     exit = fadeOut() + slideOutVertically(),
                 ) {
-                    TopAppBar(
+                    SonoraTopBar(
                         title = {
                             Text(
                                 text = data.title,
@@ -460,7 +419,7 @@ fun PodcastScreen(
                                         ).focusable(),
                             )
                         },
-                        navigationIcon = {
+                        navigation = {
                             Box(Modifier.padding(horizontal = 5.dp)) {
                                 RippleIconButton(
                                     SonoraIcons.ArrowBackIosNew,
@@ -471,13 +430,10 @@ fun PodcastScreen(
                                 }
                             }
                         },
-                        colors =
-                            TopAppBarDefaults.topAppBarColors(
-                                containerColor = Color.Transparent,
-                            ),
+                        contentColor = SonoraColors.OnArtwork,
                         modifier =
                             if (glassTheme) {
-                                Modifier.pinnedBarBackground(pageBackdrop, fallbackColor = Color.Black)
+                                Modifier.pinnedBarBackground(pageBackdrop, fallbackColor = SonoraColors.Shade)
                             } else {
                                 Modifier.fadingPinnedBarFill(Modifier.angledGradientBackground(gradientColors, 90f))
                             },

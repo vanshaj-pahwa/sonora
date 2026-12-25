@@ -17,7 +17,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -32,6 +31,7 @@ import org.jetbrains.compose.resources.stringResource
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.less
 import app.vanshajpahwa.sonora.resources.more
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 
 @Composable
 fun DescriptionView(
@@ -65,7 +65,7 @@ fun DescriptionView(
     var currentIndex = 0
     val style =
         SpanStyle(
-            color = Color(0xFF00B0FF),
+            color = SonoraColors.Link,
             fontWeight = FontWeight.Normal,
         )
     val combinedRegex = Regex("${timeRegex.pattern}|${urlRegex.pattern}")
@@ -144,7 +144,7 @@ fun DescriptionView(
         androidx.compose.animation.AnimatedVisibility(!shouldHideExpandButton) {
             Text(
                 text = if (expanded) stringResource(Res.string.less) else stringResource(Res.string.more),
-                color = Color.LightGray,
+                color = SonoraColors.OnArtworkQuiet,
                 modifier =
                     Modifier.clickable {
                         expanded = !expanded

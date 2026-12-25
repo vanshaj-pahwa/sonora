@@ -48,12 +48,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import app.vanshajpahwa.sonora.ui.component.pinnedBarBackground
-import app.vanshajpahwa.sonora.ui.component.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SearchBar
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Text
-import app.vanshajpahwa.sonora.ui.component.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -205,6 +203,7 @@ import app.vanshajpahwa.sonora.resources.playlist
 import app.vanshajpahwa.sonora.resources.video
 import app.vanshajpahwa.sonora.resources.videos
 import app.vanshajpahwa.sonora.resources.what_do_you_want_to_listen_to
+import app.vanshajpahwa.sonora.ui.component.PlainIconButton
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalHazeMaterialsApi::class)
 @Composable
@@ -1473,13 +1472,14 @@ fun SearchScreen(
                         // Anything but the landing page needs a visible way back to it. isExpanded covers
                         // the history list, which stays up after the field loses focus.
                         if (isFocused || isExpanded || searchText.isNotEmpty()) {
-                            IconButton(
+                            PlainIconButton(
                                 modifier = Modifier.clip(CircleShape),
                                 onClick = leaveSearch,
+                                contentDescription = stringResource(Res.string.navigate_back),
                             ) {
                                 Icon(
                                     imageVector = SonoraIcons.ArrowBackIosNew,
-                                    contentDescription = stringResource(Res.string.navigate_back),
+                                    contentDescription = null,
                                 )
                             }
                         } else {
@@ -1493,38 +1493,41 @@ fun SearchScreen(
                         // Clear while typing. The mic shows only while the field is empty, which is
                         // the only time speaking a query makes sense, and Settings sits beside it.
                         if (searchText.isNotEmpty()) {
-                            IconButton(
+                            PlainIconButton(
                                 modifier = Modifier.clip(CircleShape),
                                 onClick = {
                                     searchText = ""
                                     isSearchSubmitted = false
                                 },
+                                contentDescription = stringResource(Res.string.clear),
                             ) {
                                 Icon(
                                     imageVector = SonoraIcons.Close,
-                                    contentDescription = stringResource(Res.string.clear),
+                                    contentDescription = null,
                                 )
                             }
                         } else {
                             Row {
                                 if (voiceSearch != null) {
-                                    IconButton(
+                                    PlainIconButton(
                                         modifier = Modifier.clip(CircleShape),
                                         onClick = { showVoiceSheet = true },
+                                        contentDescription = stringResource(Res.string.search_voice),
                                     ) {
                                         Icon(
                                             imageVector = SonoraIcons.Mic,
-                                            contentDescription = stringResource(Res.string.search_voice),
+                                            contentDescription = null,
                                         )
                                     }
                                 }
-                                IconButton(
+                                PlainIconButton(
                                     modifier = Modifier.clip(CircleShape),
                                     onClick = { navController.navigate(SettingsDestination) },
+                                    contentDescription = stringResource(Res.string.settings),
                                 ) {
                                     Icon(
                                         imageVector = SonoraIcons.Settings,
-                                        contentDescription = stringResource(Res.string.settings),
+                                        contentDescription = null,
                                     )
                                 }
                             }
@@ -1722,10 +1725,10 @@ private fun SearchHistoryRow(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
-        IconButton(onClick = onRemove) {
+        PlainIconButton(onClick = onRemove, contentDescription = stringResource(Res.string.hide)) {
             Icon(
                 imageVector = SonoraIcons.Close,
-                contentDescription = stringResource(Res.string.hide),
+                contentDescription = null,
                 modifier = Modifier.size(20.dp),
             )
         }
@@ -1771,10 +1774,10 @@ private fun SuggestQueryRow(
             modifier = Modifier.weight(1f),
         )
         // Points at the field because it puts the query there for editing instead of running it.
-        IconButton(onClick = onFill) {
+        PlainIconButton(onClick = onFill, contentDescription = stringResource(Res.string.search_edit_suggestion)) {
             Icon(
                 imageVector = SonoraIcons.ArrowUpLeft,
-                contentDescription = stringResource(Res.string.search_edit_suggestion),
+                contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(20.dp),
             )

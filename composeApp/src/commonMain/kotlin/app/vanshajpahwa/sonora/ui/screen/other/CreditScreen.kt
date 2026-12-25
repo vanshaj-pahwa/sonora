@@ -24,15 +24,11 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import app.vanshajpahwa.sonora.ui.component.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
@@ -54,6 +50,10 @@ import dev.chrisbanes.haze.rememberHazeState
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import app.vanshajpahwa.sonora.resources.*
+import app.vanshajpahwa.sonora.ui.component.SonoraTopBar
+import app.vanshajpahwa.sonora.ui.component.TextLink
+import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
+import androidx.compose.ui.semantics.Role
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalHazeMaterialsApi::class)
 @Composable
@@ -129,8 +129,30 @@ fun CreditScreen(
         Spacer(modifier = Modifier.height(10.dp))
 
         CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-            // Developer blog button
-            TextButton(
+            // Two lines under one target, which a TextLink cannot hold. The padding is the one a
+            // TextLink has, so this lines up with the links below it.
+            Column(
+                modifier =
+                    Modifier
+                        .align(Alignment.Start)
+                        .padding(horizontal = 16.dp)
+                        .clip(SonoraShapes.Capsule)
+                        .clickable(role = Role.Button) { openUrl("https://github.com/vanshaj-pahwa") }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+            ) {
+                Text(
+                    text = stringResource(Res.string.developer_blog),
+                    style = typo().labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Text(
+                    text = stringResource(Res.string.developer_blog_tagline),
+                    style = typo().bodySmall,
+                )
+            }
+
+            TextLink(
+                text = stringResource(Res.string.github),
                 onClick = {
                     openUrl("https://github.com/vanshaj-pahwa")
                 },
@@ -139,18 +161,10 @@ fun CreditScreen(
                         .align(Alignment.Start)
                         .padding(horizontal = 16.dp)
                         .defaultMinSize(minHeight = 1.dp, minWidth = 1.dp),
-            ) {
-                Column {
-                    Text(text = stringResource(Res.string.developer_blog))
-                    Text(
-                        text = stringResource(Res.string.developer_blog_tagline),
-                        style = typo().bodySmall,
-                    )
-                }
-            }
+            )
 
-            // GitHub button
-            TextButton(
+            TextLink(
+                text = stringResource(Res.string.issue_tracker),
                 onClick = {
                     openUrl("https://github.com/vanshaj-pahwa")
                 },
@@ -159,26 +173,10 @@ fun CreditScreen(
                         .align(Alignment.Start)
                         .padding(horizontal = 16.dp)
                         .defaultMinSize(minHeight = 1.dp, minWidth = 1.dp),
-            ) {
-                Text(text = stringResource(Res.string.github))
-            }
+            )
 
-            // Issue tracker button
-            TextButton(
-                onClick = {
-                    openUrl("https://github.com/vanshaj-pahwa")
-                },
-                modifier =
-                    Modifier
-                        .align(Alignment.Start)
-                        .padding(horizontal = 16.dp)
-                        .defaultMinSize(minHeight = 1.dp, minWidth = 1.dp),
-            ) {
-                Text(text = stringResource(Res.string.issue_tracker))
-            }
-
-            // Buy me a coffee button
-            TextButton(
+            TextLink(
+                text = stringResource(Res.string.buy_me_a_coffee),
                 onClick = {
                     openUrl("https://github.com/sponsors/vanshaj-pahwa")
                 },
@@ -187,9 +185,7 @@ fun CreditScreen(
                         .align(Alignment.Start)
                         .padding(horizontal = 16.dp)
                         .defaultMinSize(minHeight = 1.dp, minWidth = 1.dp),
-            ) {
-                Text(text = stringResource(Res.string.buy_me_a_coffee))
-            }
+            )
         }
 
         Spacer(modifier = Modifier.height(10.dp))
@@ -208,7 +204,7 @@ fun CreditScreen(
         // Bottom spacing
         Spacer(modifier = Modifier.height(200.dp))
     }
-    TopAppBar(
+    SonoraTopBar(
         // The page scrolls below the bar, never under it, and the bar's blur would paint an opaque
         // band over the glow.
         modifier =
@@ -234,7 +230,7 @@ fun CreditScreen(
                         ).focusable(),
             )
         },
-        navigationIcon = {
+        navigation = {
             Box(Modifier.padding(horizontal = 5.dp)) {
                 RippleIconButton(
                     SonoraIcons.ArrowBackIosNew,
@@ -247,13 +243,5 @@ fun CreditScreen(
                 }
             }
         },
-        colors =
-            TopAppBarDefaults.topAppBarColors(
-                Color.Transparent,
-                Color.Unspecified,
-                Color.Unspecified,
-                Color.Unspecified,
-                Color.Unspecified,
-            ),
     )
 }

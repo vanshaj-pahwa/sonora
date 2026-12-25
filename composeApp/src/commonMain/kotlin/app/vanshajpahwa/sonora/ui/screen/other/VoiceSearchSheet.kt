@@ -12,12 +12,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,26 +34,25 @@ import app.vanshajpahwa.sonora.ui.icon.Mic
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
 import app.vanshajpahwa.sonora.ui.theme.typo
 import org.jetbrains.compose.resources.stringResource
+import app.vanshajpahwa.sonora.ui.component.SonoraSheet
+import app.vanshajpahwa.sonora.ui.component.rememberSurfaceDarkColors
 
 /**
  * The listening sheet behind the search bar's mic: what has been heard so far, and a mic that
  * swells with the voice level. Tapping the mic stops listening early, or starts again after a miss.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VoiceSearchSheet(
     voice: VoiceSearchController,
     onDismiss: () -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val colors = rememberSurfaceDarkColors()
     LaunchedEffect(Unit) { voice.start() }
-    ModalBottomSheet(
-        onDismissRequest = {
+    SonoraSheet(
+        onDismiss = {
             voice.stop()
             onDismiss()
         },
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         Column(
             modifier =
@@ -77,9 +73,9 @@ fun VoiceSearchSheet(
                 style = typo().headlineMedium,
                 color =
                     if (voice.transcript.isNotBlank() && !voice.failed) {
-                        MaterialTheme.colorScheme.onSurface
+                        colors.content
                     } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
+                        colors.subtitle
                     },
                 textAlign = TextAlign.Center,
                 minLines = 2,
@@ -89,7 +85,7 @@ fun VoiceSearchSheet(
             Text(
                 text = if (voice.failed) stringResource(Res.string.voice_search_retry) else " ",
                 style = typo().bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = colors.subtitle,
             )
             Spacer(Modifier.height(32.dp))
             val pulse by animateFloatAsState(

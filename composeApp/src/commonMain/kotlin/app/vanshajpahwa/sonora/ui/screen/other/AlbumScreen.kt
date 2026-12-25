@@ -38,7 +38,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import app.vanshajpahwa.sonora.ui.component.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.SearchBar
@@ -142,6 +141,8 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
+import app.vanshajpahwa.sonora.ui.component.PlainIconButton
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -167,7 +168,7 @@ fun AlbumScreen(
     val glassOn = rememberGlassTheme(sharedViewModel)
     // The list and the glow behind it, sampled by the bars pinned over them. The header buttons
     // keep the artwork backdrop: they sit inside this source and may not sample it.
-    val pageBackdrop = rememberBackdrop(Color.Black)
+    val pageBackdrop = rememberBackdrop(SonoraColors.Shade)
 
     var showBottomSheet by rememberSaveable { mutableStateOf(false) }
     var albumBottomSheetShow by rememberSaveable { mutableStateOf(false) }
@@ -233,7 +234,7 @@ fun AlbumScreen(
         snapshotFlow { paletteState.palette }
             .distinctUntilChanged()
             .collectLatest {
-                viewModel.setBrush(listOf(it.getColorFromPalette(), Color.Black))
+                viewModel.setBrush(listOf(it.getColorFromPalette(), SonoraColors.Shade))
             }
     }
 
@@ -241,7 +242,7 @@ fun AlbumScreen(
     // foldable open state, landscape orientation, and Desktop keep the existing layout.
     val screenInfo = getScreenSizeInfo()
     val isMobilePortrait = getPlatform() == Platform.Android && screenInfo.wDP < screenInfo.hDP
-    val dominantColor = uiState.colors.firstOrNull() ?: Color.Black
+    val dominantColor = uiState.colors.firstOrNull() ?: SonoraColors.Shade
     // Apple Music-style page background from the artwork's dominant tone (see UIExt.toImmersiveBackground).
     val mutedPaletteBg = paletteState.palette.toImmersiveBackground()
     val artworkSizeDp =
@@ -264,7 +265,7 @@ fun AlbumScreen(
                                     when {
                                         glassOn -> Color.Transparent
                                         isMobilePortrait -> mutedPaletteBg
-                                        else -> Color.Black
+                                        else -> SonoraColors.Shade
                                     },
                                 )
                                 .hazeSource(hazeState),
@@ -299,7 +300,7 @@ fun AlbumScreen(
                                                     .fillMaxWidth()
                                                     .height(180.dp)
                                                     .align(Alignment.BottomCenter)
-                                                    .background(artworkScrimBrush(Color.Black)),
+                                                    .background(artworkScrimBrush(SonoraColors.Shade)),
                                         )
                                     }
                                 }
@@ -319,7 +320,7 @@ fun AlbumScreen(
                                             // ~half screen height) with title overlay + liquid glass buttons.
                                             // Glass buttons MUST be siblings of the backdrop source (not children)
                                             // to avoid render feedback loop / RuntimeShader crash.
-                                            val artworkBackdrop = rememberBackdrop(Color.Black)
+                                            val artworkBackdrop = rememberBackdrop(SonoraColors.Shade)
                                             Box(
                                                 modifier =
                                                     Modifier
@@ -380,7 +381,7 @@ fun AlbumScreen(
                                                         Text(
                                                             text = uiState.title,
                                                             style = typo().titleLarge,
-                                                            color = Color.White,
+                                                            color = SonoraColors.OnArtwork,
                                                             maxLines = 2,
                                                             overflow = TextOverflow.Ellipsis,
                                                             textAlign = TextAlign.Center,
@@ -402,7 +403,7 @@ fun AlbumScreen(
                                                         Text(
                                                             text = albumDetailsLine(uiState.year, uiState.trackCount, uiState.length),
                                                             style = typo().bodyMedium,
-                                                            color = Color(0xC4FFFFFF),
+                                                            color = SonoraColors.OnArtworkMuted,
                                                         )
                                                     }
                                                 }
@@ -419,7 +420,7 @@ fun AlbumScreen(
                                                                 // legible on bright artwork, glass or not.
                                                                 Modifier.background(
                                                                     Brush.verticalGradient(
-                                                                        listOf(Color.Black.copy(alpha = 0.45f), Color.Transparent),
+                                                                        listOf(SonoraColors.Shade.copy(alpha = 0.45f), Color.Transparent),
                                                                     ),
                                                                 ),
                                                             ).padding(horizontal = 12.dp, vertical = 4.dp)
@@ -450,14 +451,20 @@ fun AlbumScreen(
                                                                 onStateChange = { viewModel.setAlbumLike() },
                                                             )
                                                         }
-                                                        IconButton(onClick = { showSearchBar = !showSearchBar }) {
-                                                            Icon(SonoraIcons.Search, stringResource(Res.string.search), tint = Color.White)
+                                                        PlainIconButton(
+                                                            onClick = { showSearchBar = !showSearchBar },
+                                                            contentDescription = stringResource(Res.string.search),
+                                                        ) {
+                                                            Icon(SonoraIcons.Search, contentDescription = null, tint = SonoraColors.OnArtwork)
                                                         }
-                                                        IconButton(onClick = { albumBottomSheetShow = true }) {
+                                                        PlainIconButton(
+                                                            onClick = { albumBottomSheetShow = true },
+                                                            contentDescription = stringResource(Res.string.more),
+                                                        ) {
                                                             Icon(
                                                                 imageVector = SonoraIcons.MoreVert,
-                                                                contentDescription = stringResource(Res.string.more),
-                                                                tint = Color.White,
+                                                                contentDescription = null,
+                                                                tint = SonoraColors.OnArtwork,
                                                             )
                                                         }
                                                     }
@@ -510,7 +517,7 @@ fun AlbumScreen(
                                             if (!isMobilePortrait) {
                                                 Text(
                                                     text = albumDetailsLine(uiState.year, uiState.trackCount, uiState.length),
-                                                    color = Color.White,
+                                                    color = SonoraColors.OnArtwork,
                                                     style = typo().bodyMedium,
                                                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                                                 )
@@ -551,7 +558,7 @@ fun AlbumScreen(
                                         HorizontalDivider(
                                             modifier = Modifier.padding(start = 56.dp, end = 16.dp),
                                             thickness = 0.5.dp,
-                                            color = Color.White.copy(alpha = 0.12f),
+                                            color = SonoraColors.OnArtwork.copy(alpha = 0.12f),
                                         )
                                     }
                                 }
@@ -628,7 +635,7 @@ fun AlbumScreen(
                             .fillMaxWidth()
                             .then(
                                 if (glassOn) {
-                                    Modifier.glassPanelBackground(pageBackdrop, RectangleShape, Color.Black)
+                                    Modifier.glassPanelBackground(pageBackdrop, RectangleShape, SonoraColors.Shade)
                                 } else if (isMobilePortrait) {
                                     Modifier.hazeEffect(hazeState) {
                                         blurEnabled = true
@@ -637,7 +644,7 @@ fun AlbumScreen(
                                         tints = listOf(HazeTint(mutedPaletteBg.copy(alpha = 0.55f)))
                                     }
                                 } else {
-                                    Modifier.background(Color.Black)
+                                    Modifier.background(SonoraColors.Shade)
                                 },
                             ),
                     ) {
@@ -686,13 +693,14 @@ fun AlbumScreen(
                                 windowInsets = WindowInsets(0, 0, 0, 0),
                             ) {
                             }
-                            IconButton(
+                            PlainIconButton(
                                 onClick = {
                                     showSearchBar = false
                                     query = ""
                                 },
+                                contentDescription = stringResource(Res.string.close),
                             ) {
-                                Icon(SonoraIcons.Close, stringResource(Res.string.close), tint = Color.White)
+                                Icon(SonoraIcons.Close, contentDescription = null, tint = SonoraColors.OnArtwork)
                             }
                         }
                     }

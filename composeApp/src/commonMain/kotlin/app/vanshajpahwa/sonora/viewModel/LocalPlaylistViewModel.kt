@@ -81,6 +81,7 @@ import app.vanshajpahwa.sonora.resources.unsyncing
 import app.vanshajpahwa.sonora.resources.updated
 import app.vanshajpahwa.sonora.resources.updated_to_youtube_playlist
 import app.vanshajpahwa.sonora.resources.updating
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 
 // An empty playlist shows this many suggested songs at once, found from this many library songs,
 // with up to this many kept to swap in.
@@ -1213,8 +1214,8 @@ data class LocalPlaylistState(
     val thumbnail: String? = null,
     val colors: List<Color> =
         listOf(
-            Color.Black,
-            Color.Black,
+            SonoraColors.Shade,
+            SonoraColors.Shade,
         ),
     val inLibrary: LocalDateTime? = null,
     val downloadState: Int = DownloadState.STATE_NOT_DOWNLOADED,

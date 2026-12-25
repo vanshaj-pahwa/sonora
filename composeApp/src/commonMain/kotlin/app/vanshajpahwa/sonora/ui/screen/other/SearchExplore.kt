@@ -100,6 +100,8 @@ import coil3.compose.AsyncImage
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
+import app.vanshajpahwa.sonora.ui.theme.TileColors
 
 /** Rows under "Recent" on the landing page, opened items and typed searches together. */
 private const val RECENT_ROWS = 3
@@ -256,21 +258,21 @@ fun SearchExplore(
                 ) {
                     BrowseTile(
                         title = stringResource(Res.string.new_releases),
-                        colors = listOf(Color(0xFF1D3557), Color(0xFF2B5282)),
+                        colors = TileColors.NewReleases,
                         glyph = SonoraIcons.Album,
                         onClick = onOpenNewReleases,
                         modifier = Modifier.weight(1f),
                     )
                     BrowseTile(
                         title = stringResource(Res.string.chart),
-                        colors = listOf(Color(0xFF3A1F5D), Color(0xFF5B2F8F)),
+                        colors = TileColors.Charts,
                         glyph = SonoraIcons.TrendingUp,
                         onClick = onOpenCharts,
                         modifier = Modifier.weight(1f),
                     )
                     BrowseTile(
                         title = stringResource(Res.string.moods_and_genres),
-                        colors = listOf(Color(0xFF5A2A1B), Color(0xFF8F4A2F)),
+                        colors = TileColors.Moods,
                         glyph = SonoraIcons.MusicNote,
                         onClick = onOpenMoodsGenres,
                         modifier = Modifier.weight(1f),
@@ -454,7 +456,7 @@ private fun BrowseTile(
         Icon(
             imageVector = glyph,
             contentDescription = null,
-            tint = Color.White.copy(alpha = 0.22f),
+            tint = SonoraColors.OnArtwork.copy(alpha = 0.22f),
             modifier =
                 Modifier
                     .align(Alignment.BottomEnd)
@@ -467,7 +469,7 @@ private fun BrowseTile(
         Icon(
             painter = painterResource(Res.drawable.mono),
             contentDescription = null,
-            tint = Color.White.copy(alpha = 0.9f),
+            tint = SonoraColors.OnArtwork.copy(alpha = 0.9f),
             modifier = Modifier.align(Alignment.TopStart).padding(start = 3.dp, top = 4.dp).size(28.dp),
         )
         BrowseTileLabel(
@@ -496,7 +498,7 @@ private fun BrowseTileLabel(
         text = text,
         style = style,
         fontSize = size,
-        color = Color.White,
+        color = SonoraColors.OnArtwork,
         maxLines = 1,
         softWrap = false,
         // Clipped while measuring, since an ellipsis would hide that the text did not fit.

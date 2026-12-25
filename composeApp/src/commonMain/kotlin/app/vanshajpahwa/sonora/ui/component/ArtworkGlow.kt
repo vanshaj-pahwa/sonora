@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.isUnspecified
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import kotlin.math.max
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 
 /**
  * The colour of the artwork that is playing, held in one place so any screen can glow with it.
@@ -58,7 +59,7 @@ fun ArtworkGlowBackground(
     val target =
         when {
             color.isUnspecified -> page
-            page.luminance() > 0.5f -> lerp(color, Color.White, 0.6f)
+            page.luminance() > 0.5f -> lerp(color, SonoraColors.GlassLight, 0.6f)
             else -> color
         }
     val glow by animateColorAsState(target, tween(600), label = "ArtworkGlow")

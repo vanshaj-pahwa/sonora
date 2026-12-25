@@ -15,7 +15,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -26,6 +25,7 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import app.vanshajpahwa.sonora.extension.artworkScrimBrush
 import app.vanshajpahwa.sonora.ui.theme.typo
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 
 @Composable
 fun FiveImagesComponent(
@@ -66,7 +66,7 @@ fun FiveImagesComponent(
             Box(
                 Modifier
                     .fillMaxSize()
-                    .background(artworkScrimBrush(Color.Black)),
+                    .background(artworkScrimBrush(SonoraColors.Shade)),
             )
             Column(
                 modifier =
@@ -78,7 +78,7 @@ fun FiveImagesComponent(
                 Text(
                     text = images.first().title,
                     style = typo().labelSmall,
-                    color = Color.White,
+                    color = SonoraColors.OnArtwork,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier =
@@ -89,7 +89,7 @@ fun FiveImagesComponent(
                 Text(
                     text = images.first().subtitle,
                     style = typo().bodySmall,
-                    color = Color.White,
+                    color = SonoraColors.OnArtwork,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier =
@@ -146,7 +146,7 @@ fun FiveImagesComponent(
                     Box(
                         Modifier
                             .fillMaxSize()
-                            .background(artworkScrimBrush(Color.Black)),
+                            .background(artworkScrimBrush(SonoraColors.Shade)),
                     )
                     Column(
                         modifier =
@@ -158,7 +158,7 @@ fun FiveImagesComponent(
                         Text(
                             text = image.title,
                             style = typo().labelSmall,
-                            color = Color.White,
+                            color = SonoraColors.OnArtwork,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier =
@@ -169,7 +169,7 @@ fun FiveImagesComponent(
                         Text(
                             text = image.subtitle,
                             style = typo().bodySmall,
-                            color = Color.White,
+                            color = SonoraColors.OnArtwork,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier =
@@ -228,7 +228,7 @@ fun FiveImagesComponent(
                     Box(
                         Modifier
                             .fillMaxSize()
-                            .background(artworkScrimBrush(Color.Black)),
+                            .background(artworkScrimBrush(SonoraColors.Shade)),
                     )
                     Column(
                         modifier =
@@ -240,7 +240,7 @@ fun FiveImagesComponent(
                         Text(
                             text = image.title,
                             style = typo().labelSmall,
-                            color = Color.White,
+                            color = SonoraColors.OnArtwork,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier =
@@ -251,7 +251,7 @@ fun FiveImagesComponent(
                         Text(
                             text = image.subtitle,
                             style = typo().bodySmall,
-                            color = Color.White,
+                            color = SonoraColors.OnArtwork,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier =

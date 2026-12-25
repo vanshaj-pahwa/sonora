@@ -31,7 +31,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
@@ -76,6 +75,7 @@ import app.vanshajpahwa.sonora.resources.no_playlists_downloaded
 import app.vanshajpahwa.sonora.resources.radio
 import app.vanshajpahwa.sonora.resources.recently_played
 import app.vanshajpahwa.domain.mediaservice.handler.PlaylistType as DomainPlaylistType
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -287,7 +287,7 @@ fun LibraryItem(
                                         Text(
                                             text = song.title,
                                             style = typo().labelSmall,
-                                            color = Color.White,
+                                            color = SonoraColors.OnArtwork,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                             modifier =

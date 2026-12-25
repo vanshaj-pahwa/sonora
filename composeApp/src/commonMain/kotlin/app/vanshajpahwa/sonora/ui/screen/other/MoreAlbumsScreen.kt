@@ -23,14 +23,11 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
@@ -57,6 +54,7 @@ import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.rememberHazeState
 import org.koin.compose.viewmodel.koinViewModel
 import app.vanshajpahwa.sonora.resources.Res
+import app.vanshajpahwa.sonora.ui.component.SonoraTopBar
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalHazeMaterialsApi::class)
 @Composable
@@ -140,7 +138,7 @@ fun MoreAlbumsScreen(
                     visible = { gridState.canScrollBackward },
                     modifier = Modifier.fillMaxWidth().height(innerPadding.calculateTopPadding() + 64.dp),
                 )
-                TopAppBar(
+                SonoraTopBar(
                     modifier =
                         if (glassTheme) {
                             Modifier
@@ -164,7 +162,7 @@ fun MoreAlbumsScreen(
                                     ).focusable(),
                         )
                     },
-                    navigationIcon = {
+                    navigation = {
                         Box(Modifier.padding(horizontal = 5.dp)) {
                             RippleIconButton(
                                 SonoraIcons.ArrowBackIosNew,
@@ -176,14 +174,6 @@ fun MoreAlbumsScreen(
                             }
                         }
                     },
-                    colors =
-                        TopAppBarDefaults.topAppBarColors(
-                            Color.Transparent,
-                            Color.Unspecified,
-                            Color.Unspecified,
-                            Color.Unspecified,
-                            Color.Unspecified,
-                        ),
                 )
             }
 

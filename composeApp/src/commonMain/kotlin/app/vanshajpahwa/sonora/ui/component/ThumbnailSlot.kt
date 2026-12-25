@@ -14,7 +14,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
@@ -25,6 +24,7 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import coil3.request.crossfade
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 
 /** The shape says what a row is: a circle is an artist, a square a song or album, a wide frame a video. */
 enum class ThumbnailShape {
@@ -99,7 +99,7 @@ fun ThumbnailSlot(
 @Composable
 internal fun NowPlayingArtOverlay(modifier: Modifier) {
     Box(
-        modifier = modifier.background(Color.Black.copy(alpha = 0.5f)),
+        modifier = modifier.background(SonoraColors.Shade.copy(alpha = 0.5f)),
         contentAlignment = Alignment.Center,
     ) {
         NowPlayingIndicator(modifier = Modifier.size(24.dp))

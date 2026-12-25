@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -54,7 +53,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.vanshajpahwa.sonora.expect.ui.PlatformBackdrop
 import app.vanshajpahwa.sonora.expect.ui.isLiquidGlassSupported
 import app.vanshajpahwa.sonora.extension.smoothScrimBrush
@@ -71,6 +69,8 @@ import app.vanshajpahwa.sonora.ui.theme.LocalReduceMotion
 import app.vanshajpahwa.sonora.ui.theme.typo
 import coil3.compose.AsyncImage
 import org.jetbrains.compose.resources.stringResource
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
+import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 
 /** The shape of the small picture in a [DetailHeader]. */
 enum class DetailHeaderPicture { Circle, Square }
@@ -87,7 +87,6 @@ private val BackStart = 16.dp - (BackTouch - BackArrow) / 2
 private val BackChip = 40.dp
 private const val GLASS_TINT_ALPHA = 0.85f
 private const val MIN_TEXT_CONTRAST = 4.5f
-private val LightInk = Color(0xFF0B0D10)
 
 /**
  * Where the big Play of a detail page is against its scrolled header. The page puts [playModifier]
@@ -182,7 +181,7 @@ fun DetailHeader(
     val dark = LocalIsDarkTheme.current
     val glass = backdrop != null && rememberGlassTheme() && isLiquidGlassSupported()
     val page = MaterialTheme.colorScheme.background
-    val content = if (dark) Color.White else LightInk
+    val content = if (dark) SonoraColors.OnArtwork else SonoraColors.Ink
     val fill =
         remember(color, dark, glass, page) {
             detailHeaderFill(
@@ -192,7 +191,7 @@ fun DetailHeader(
                 alpha = if (glass) GLASS_TINT_ALPHA else 1f,
             )
         }
-    val restingArrow = if (overPhoto) Color.White else quietButtonContentColor()
+    val restingArrow = if (overPhoto) SonoraColors.OnArtwork else quietButtonContentColor()
 
     Box(modifier = modifier.fillMaxWidth()) {
         if (composed) {
@@ -220,8 +219,8 @@ fun DetailHeader(
                         }.drawWithCache {
                             val fade =
                                 smoothScrimBrush(
-                                    from = Color.Black,
-                                    to = Color.Black.copy(alpha = 0f),
+                                    from = SonoraColors.Shade,
+                                    to = SonoraColors.Shade.copy(alpha = 0f),
                                     startFraction = 1f - FadeTail.toPx() / size.height,
                                 )
                             onDrawWithContent {
@@ -301,13 +300,13 @@ fun DetailHeader(
                                 modifier =
                                     Modifier
                                         .size(32.dp)
-                                        .clip(if (picture == DetailHeaderPicture.Circle) CircleShape else RoundedCornerShape(6.dp)),
+                                        .clip(if (picture == DetailHeaderPicture.Circle) CircleShape else SonoraShapes.SmallMedia),
                             )
                         }
                         Text(
                             text = title,
                             color = content,
-                            style = typo().titleMedium.copy(fontSize = 17.sp, fontWeight = FontWeight.Medium),
+                            style = typo().titleMedium.copy(fontWeight = FontWeight.Medium),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f).padding(start = if (pictureUrl != null) 10.dp else 2.dp, end = 10.dp),
@@ -369,7 +368,7 @@ fun DetailBackButton(
             Icon(
                 imageVector = SonoraIcons.ArrowBackIosNew,
                 contentDescription = stringResource(Res.string.navigate_back),
-                tint = Color.White,
+                tint = SonoraColors.OnArtwork,
                 modifier = Modifier.size(BackArrow),
             )
         }
@@ -389,9 +388,9 @@ internal fun detailHeaderFill(
     dark: Boolean,
     alpha: Float,
 ): Color {
-    val base = if (dark) artwork else lerp(Color.White, artwork, 0.25f)
-    val limit = if (dark) Color.Black else Color.White
-    val behind = if (dark) Color.White else Color.Black
+    val base = if (dark) artwork else lerp(SonoraColors.GlassLight, artwork, 0.25f)
+    val limit = if (dark) SonoraColors.GlassShade else SonoraColors.GlassLight
+    val behind = if (dark) SonoraColors.GlassLight else SonoraColors.GlassShade
     var step = 0
     while (step <= 20) {
         val candidate = lerp(base, limit, step / 20f)

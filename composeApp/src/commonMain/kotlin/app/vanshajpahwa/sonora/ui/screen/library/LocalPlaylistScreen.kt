@@ -22,7 +22,6 @@ import app.vanshajpahwa.sonora.resources.playlist_suggested
 import app.vanshajpahwa.sonora.resources.playlist_suggested_from_history
 import app.vanshajpahwa.domain.data.model.browse.album.Track
 import app.vanshajpahwa.sonora.ui.icon.Sync
-import androidx.compose.material3.MaterialTheme
 import app.vanshajpahwa.sonora.ui.icon.Add
 import app.vanshajpahwa.sonora.ui.icon.QueueMusic
 import app.vanshajpahwa.sonora.ui.component.PlaylistCollageArtwork
@@ -69,13 +68,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import app.vanshajpahwa.sonora.ui.component.IconButton
 import androidx.compose.material3.Text
-import app.vanshajpahwa.sonora.ui.component.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -193,7 +189,6 @@ import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.n_song
-import app.vanshajpahwa.sonora.resources.cancel
 import app.vanshajpahwa.sonora.resources.created_at
 import app.vanshajpahwa.sonora.resources.download
 import app.vanshajpahwa.sonora.resources.more
@@ -205,8 +200,14 @@ import app.vanshajpahwa.sonora.resources.sync_playlist_warning
 import app.vanshajpahwa.sonora.resources.synced_playlist_cannot_change_order
 import app.vanshajpahwa.sonora.resources.unsync_playlist_warning
 import app.vanshajpahwa.sonora.resources.warning
-import app.vanshajpahwa.sonora.resources.yes
 import app.vanshajpahwa.sonora.resources.your_playlist
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
+import app.vanshajpahwa.sonora.ui.component.PlainIconButton
+import app.vanshajpahwa.sonora.ui.component.TextLink
+import app.vanshajpahwa.sonora.ui.component.ConfirmDialog
+import app.vanshajpahwa.sonora.ui.component.MainButton
+import app.vanshajpahwa.sonora.resources.sync
+import app.vanshajpahwa.sonora.resources.unsync_playlist
 
 private const val TAG = "LocalPlaylistScreen"
 
@@ -254,7 +255,7 @@ fun LocalPlaylistScreen(
     val glassOn = rememberGlassTheme(sharedViewModel)
     // The list and the glow behind it, sampled by the bar pinned over them. The header buttons
     // keep the artwork backdrop: they sit inside this source and may not sample it.
-    val pageBackdrop = rememberBackdrop(Color.Black)
+    val pageBackdrop = rememberBackdrop(SonoraColors.Shade)
 
     val playingTrack by remember(sharedViewModel) {
         sharedViewModel.nowPlayingState.mapLatest { it?.songEntity }
@@ -389,7 +390,7 @@ fun LocalPlaylistScreen(
         snapshotFlow { paletteState.palette }
             .distinctUntilChanged()
             .collectLatest {
-                viewModel.setBrush(listOf(it.getColorFromPalette(), Color.Black))
+                viewModel.setBrush(listOf(it.getColorFromPalette(), SonoraColors.Shade))
             }
     }
 
@@ -462,7 +463,7 @@ fun LocalPlaylistScreen(
         when {
             glassOn -> rememberSurfaceDarkColors().container
             isMobilePortrait -> mutedPaletteBg
-            else -> Color.Black
+            else -> SonoraColors.Shade
         }
     // With glass on the glow is the page background, so the list paints none of its own.
     GlassPageBody(glassOn, pageBackdrop, Modifier.fillMaxSize()) {
@@ -474,7 +475,7 @@ fun LocalPlaylistScreen(
                         when {
                             glassOn -> Color.Transparent
                             isMobilePortrait -> mutedPaletteBg
-                            else -> Color.Black
+                            else -> SonoraColors.Shade
                         },
                     )
                     .hazeSource(hazeState)
@@ -510,7 +511,7 @@ fun LocalPlaylistScreen(
                                         .fillMaxWidth()
                                         .height(180.dp)
                                         .align(Alignment.BottomCenter)
-                                        .background(artworkScrimBrush(Color.Black)),
+                                        .background(artworkScrimBrush(SonoraColors.Shade)),
                             )
                         }
                     }
@@ -529,7 +530,7 @@ fun LocalPlaylistScreen(
                                 // Apple Music-style: edge-to-edge artwork + liquid glass buttons.
                                 // Glass buttons MUST be siblings of the backdrop source (not children)
                                 // to avoid render feedback loop / RuntimeShader crash.
-                                val artworkBackdrop = rememberBackdrop(Color.Black)
+                                val artworkBackdrop = rememberBackdrop(SonoraColors.Shade)
                                 Box(
                                     modifier =
                                         Modifier
@@ -590,7 +591,7 @@ fun LocalPlaylistScreen(
                                             Text(
                                                 text = uiState.title,
                                                 style = typo().titleLarge,
-                                                color = Color.White,
+                                                color = SonoraColors.OnArtwork,
                                                 maxLines = 2,
                                                 overflow = TextOverflow.Ellipsis,
                                                 textAlign = TextAlign.Center,
@@ -599,7 +600,7 @@ fun LocalPlaylistScreen(
                                             Text(
                                                 text = playlistSummary(uiState.trackCount, uiState.totalSeconds),
                                                 style = typo().bodyMedium,
-                                                color = Color(0xC4FFFFFF),
+                                                color = SonoraColors.OnArtworkMuted,
                                                 textAlign = TextAlign.Center,
                                             )
                                         }
@@ -614,7 +615,7 @@ fun LocalPlaylistScreen(
                                                 // A scrim under the clock and the buttons keeps both legible on bright
                                                 // artwork, glass or not.
                                                 .background(
-                                                    Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.45f), Color.Transparent)),
+                                                    Brush.verticalGradient(listOf(SonoraColors.Shade.copy(alpha = 0.45f), Color.Transparent)),
                                                 ).padding(horizontal = 12.dp, vertical = 4.dp)
                                                 .windowInsetsPadding(WindowInsets.statusBars),
                                         verticalAlignment = Alignment.CenterVertically,
@@ -635,11 +636,11 @@ fun LocalPlaylistScreen(
                                         ) {
                                             // AI Suggest — only when synced with YouTube
                                             if (shouldShowSuggestButton) {
-                                                IconButton(
+                                                PlainIconButton(
                                                     onClick = {
                                                         shouldShowSuggestions = !shouldShowSuggestions
                                                     },
-                                                    modifier = Modifier.semantics { contentDescription = suggestLabel },
+                                                    contentDescription = suggestLabel,
                                                 ) {
                                                     Box(
                                                         modifier =
@@ -656,7 +657,7 @@ fun LocalPlaylistScreen(
                                                                             colors =
                                                                                 listOf(
                                                                                     seed,
-                                                                                    Color(0xFFD96570),
+                                                                                    SonoraColors.AiHint,
                                                                                 ),
                                                                             start = Offset(offsetDraw, 0f),
                                                                             end =
@@ -676,13 +677,14 @@ fun LocalPlaylistScreen(
                                                     )
                                                 }
                                             }
-                                            IconButton(
+                                            PlainIconButton(
                                                 onClick = onPlaylistMoreClick,
+                                                contentDescription = stringResource(Res.string.more),
                                             ) {
                                                 Icon(
                                                     imageVector = SonoraIcons.MoreVert,
-                                                    contentDescription = stringResource(Res.string.more),
-                                                    tint = Color.White,
+                                                    contentDescription = null,
+                                                    tint = SonoraColors.OnArtwork,
                                                 )
                                             }
                                         }
@@ -728,7 +730,7 @@ fun LocalPlaylistScreen(
                                         Text(
                                             text = uiState.title,
                                             style = typo().titleMedium,
-                                            color = Color.White,
+                                            color = SonoraColors.OnArtwork,
                                         )
                                         Column(
                                             modifier = Modifier.padding(vertical = 8.dp),
@@ -736,7 +738,7 @@ fun LocalPlaylistScreen(
                                             Text(
                                                 text = stringResource(Res.string.your_playlist),
                                                 style = typo().titleSmall,
-                                                color = Color.White,
+                                                color = SonoraColors.OnArtwork,
                                             )
                                             Spacer(modifier = Modifier.height(8.dp))
                                             Text(
@@ -760,7 +762,7 @@ fun LocalPlaylistScreen(
                                                         ) ?: "",
                                                     ),
                                                 style = typo().bodyMedium,
-                                                color = Color(0xC4FFFFFF),
+                                                color = SonoraColors.OnArtworkMuted,
                                             )
                                         }
                                     }
@@ -823,7 +825,7 @@ fun LocalPlaylistScreen(
                                                                 val gradientColors =
                                                                     listOf(
                                                                         seed,
-                                                                        Color(0xFFD96570),
+                                                                        SonoraColors.AiHint,
                                                                     )
                                                                 val brush =
                                                                     Brush.linearGradient(
@@ -863,7 +865,7 @@ fun LocalPlaylistScreen(
                                     }
                                     if (!isMobilePortrait) Text(
                                         text = playlistSummary(uiState.trackCount, uiState.totalSeconds),
-                                        color = Color.White,
+                                        color = SonoraColors.OnArtwork,
                                         style = typo().bodyMedium,
                                         modifier = Modifier.padding(vertical = 8.dp),
                                     )
@@ -880,27 +882,20 @@ fun LocalPlaylistScreen(
                                                         stringResource(
                                                             Res.string.suggest,
                                                         ),
-                                                    color = Color.White,
+                                                    color = SonoraColors.OnArtwork,
                                                     modifier =
                                                         Modifier
                                                             .padding(vertical = 8.dp)
                                                             .weight(1f),
                                                 )
-                                                TextButton(
+                                                TextLink(
+                                                    text = stringResource(Res.string.reload),
                                                     onClick = { viewModel.reloadSuggestion() },
                                                     modifier =
                                                         Modifier
                                                             .padding(horizontal = 8.dp),
-                                                ) {
-                                                    Text(
-                                                        text = stringResource(Res.string.reload),
-                                                        color = Color.White,
-                                                        modifier =
-                                                            Modifier.align(
-                                                                Alignment.CenterVertically,
-                                                            ),
-                                                    )
-                                                }
+                                                    color = SonoraColors.OnArtwork,
+                                                )
                                             }
                                             Spacer(modifier = Modifier.size(8.dp))
                                             Crossfade(targetState = suggestionsLoading) {
@@ -934,7 +929,7 @@ fun LocalPlaylistScreen(
                                             }
                                             Spacer(modifier = Modifier.size(12.dp))
                                             HorizontalDivider(
-                                                color = Color.Gray,
+                                                color = SonoraColors.OnArtworkFaint,
                                                 thickness = 0.5.dp,
                                             )
                                             Spacer(modifier = Modifier.size(8.dp))
@@ -980,22 +975,11 @@ fun LocalPlaylistScreen(
                                                 enter = fadeIn(),
                                                 exit = fadeOut(),
                                             ) {
-                                                TextButton(
-                                                    onClick = {
-                                                        changingOrder = !changingOrder
-                                                    },
-                                                ) {
-                                                    Text(
-                                                        text =
-                                                            if (changingOrder) {
-                                                                "Done"
-                                                            } else {
-                                                                "Change order"
-                                                            },
-                                                        style = typo().bodySmall,
-                                                        color = if (isMobilePortrait) Color.White else Color.Gray,
-                                                    )
-                                                }
+                                                TextLink(
+                                                    text = if (changingOrder) "Done" else "Change order",
+                                                    onClick = { changingOrder = !changingOrder },
+                                                    color = SonoraColors.OnArtworkFaint,
+                                                )
                                             }
                                         }
                                     }
@@ -1082,7 +1066,7 @@ fun LocalPlaylistScreen(
                                 HorizontalDivider(
                                     modifier = Modifier.padding(start = 72.dp, end = 16.dp),
                                     thickness = 0.5.dp,
-                                    color = Color.White.copy(alpha = 0.12f),
+                                    color = SonoraColors.OnArtwork.copy(alpha = 0.12f),
                                 )
                             }
                         }
@@ -1152,53 +1136,27 @@ fun LocalPlaylistScreen(
         )
     }
     if (showSyncAlertDialog) {
-        AlertDialog(
-            containerColor = rememberSurfaceDarkColors().container,
-            titleContentColor = rememberSurfaceDarkColors().content,
-            textContentColor = rememberSurfaceDarkColors().content,
-            title = { Text(text = stringResource(Res.string.warning)) },
-            text = { Text(text = stringResource(Res.string.sync_playlist_warning)) },
-            onDismissRequest = { showSyncAlertDialog = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    viewModel.syncPlaylistWithYouTubePlaylist(uiState.id)
-                    showSyncAlertDialog = false
-                }) {
-                    Text(text = stringResource(Res.string.yes))
-                }
+        ConfirmDialog(
+            title = stringResource(Res.string.warning),
+            text = stringResource(Res.string.sync_playlist_warning),
+            confirmText = stringResource(Res.string.sync),
+            onConfirm = {
+                viewModel.syncPlaylistWithYouTubePlaylist(uiState.id)
+                showSyncAlertDialog = false
             },
-            dismissButton = {
-                TextButton(onClick = {
-                    showSyncAlertDialog = false
-                }) {
-                    Text(text = stringResource(Res.string.cancel))
-                }
-            },
+            onDismiss = { showSyncAlertDialog = false },
         )
     }
     if (showUnsyncAlertDialog) {
-        AlertDialog(
-            containerColor = rememberSurfaceDarkColors().container,
-            titleContentColor = rememberSurfaceDarkColors().content,
-            textContentColor = rememberSurfaceDarkColors().content,
-            title = { Text(text = stringResource(Res.string.warning)) },
-            text = { Text(text = stringResource(Res.string.unsync_playlist_warning)) },
-            onDismissRequest = { showUnsyncAlertDialog = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    viewModel.unsyncPlaylistWithYouTubePlaylist(uiState.id)
-                    showUnsyncAlertDialog = false
-                }) {
-                    Text(text = stringResource(Res.string.yes))
-                }
+        ConfirmDialog(
+            title = stringResource(Res.string.warning),
+            text = stringResource(Res.string.unsync_playlist_warning),
+            confirmText = stringResource(Res.string.unsync_playlist),
+            onConfirm = {
+                viewModel.unsyncPlaylistWithYouTubePlaylist(uiState.id)
+                showUnsyncAlertDialog = false
             },
-            dismissButton = {
-                TextButton(onClick = {
-                    showUnsyncAlertDialog = false
-                }) {
-                    Text(text = stringResource(Res.string.cancel))
-                }
-            },
+            onDismiss = { showUnsyncAlertDialog = false },
         )
     }
     if (sortBottomSheetShow) {
@@ -1218,7 +1176,7 @@ fun LocalPlaylistScreen(
         isPlaying = showPause,
         onPlay = onPlayLocal,
         onBack = { navController.navigateUp() },
-        color = if (isMobilePortrait) mutedPaletteBg else uiState.colors.firstOrNull() ?: Color.Black,
+        color = if (isMobilePortrait) mutedPaletteBg else uiState.colors.firstOrNull() ?: SonoraColors.Shade,
         pictureUrl = currentThumbnail,
         backdrop = pageBackdrop.takeIf { glassOn },
         playEnabled = !isEmptyPlaylist,
@@ -1239,13 +1197,13 @@ private fun StarterSuggestions(
         Text(
             text = stringResource(Res.string.playlist_suggested),
             style = typo().labelMedium,
-            color = Color.White,
+            color = SonoraColors.OnArtwork,
         )
         if (fromHistory) {
             Text(
                 text = stringResource(Res.string.playlist_suggested_from_history),
                 style = typo().bodySmall,
-                color = Color(0xC4FFFFFF),
+                color = SonoraColors.OnArtworkMuted,
                 modifier = Modifier.padding(top = 2.dp),
             )
         }
@@ -1268,7 +1226,7 @@ private fun StarterSuggestions(
                     modifier =
                         Modifier
                             .clip(SonoraShapes.Capsule)
-                            .background(Color.White.copy(alpha = 0.12f))
+                            .background(SonoraColors.OnArtwork.copy(alpha = 0.12f))
                             .clickable { onShowDifferent() }
                             .padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1276,14 +1234,14 @@ private fun StarterSuggestions(
                     Icon(
                         imageVector = SonoraIcons.Sync,
                         contentDescription = null,
-                        tint = Color.White,
+                        tint = SonoraColors.OnArtwork,
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = stringResource(Res.string.playlist_show_different_songs),
                         style = typo().labelLarge,
-                        color = Color.White,
+                        color = SonoraColors.OnArtwork,
                     )
                 }
             }
@@ -1310,13 +1268,13 @@ private fun EmptyPlaylistHeader(
                 Modifier
                     .size(120.dp)
                     .clip(SonoraShapes.Container)
-                    .background(Color.White.copy(alpha = 0.08f)),
+                    .background(SonoraColors.OnArtwork.copy(alpha = 0.08f)),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = SonoraIcons.QueueMusic,
                 contentDescription = null,
-                tint = Color.White.copy(alpha = 0.7f),
+                tint = SonoraColors.OnArtwork.copy(alpha = 0.7f),
                 modifier = Modifier.size(40.dp),
             )
         }
@@ -1324,7 +1282,7 @@ private fun EmptyPlaylistHeader(
         Text(
             text = title,
             style = typo().titleLarge,
-            color = Color.White,
+            color = SonoraColors.OnArtwork,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
@@ -1333,34 +1291,14 @@ private fun EmptyPlaylistHeader(
         Text(
             text = stringResource(Res.string.no_songs_yet),
             style = typo().bodyMedium,
-            color = Color(0xC4FFFFFF),
+            color = SonoraColors.OnArtworkMuted,
         )
         Spacer(Modifier.height(16.dp))
-        Box(
-            modifier =
-                Modifier
-                    .height(48.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary)
-                    .clickable { onAddSongs() }
-                    .padding(horizontal = 20.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = SonoraIcons.Add,
-                    contentDescription = null,
-                    tint = Color.Black,
-                    modifier = Modifier.size(22.dp),
-                )
-                Spacer(Modifier.width(4.dp))
-                Text(
-                    text = stringResource(Res.string.add_songs),
-                    color = Color.Black,
-                    style = typo().labelLarge,
-                )
-            }
-        }
+        MainButton(
+            text = stringResource(Res.string.add_songs),
+            onClick = onAddSongs,
+            icon = SonoraIcons.Add,
+        )
     }
 }
 
@@ -1398,18 +1336,16 @@ private fun PlaylistSongsHeader(
         Text(
             text = stringResource(Res.string.songs),
             style = typo().titleMedium,
-            color = Color.White,
+            color = SonoraColors.OnArtwork,
             modifier = Modifier.weight(1f),
         )
         if (showSort) {
             if (filterState == FilterState.CustomOrder) {
-                TextButton(onClick = onChangeOrder) {
-                    Text(
-                        text = if (changingOrder) "Done" else "Change order",
-                        style = typo().bodySmall,
-                        color = Color.White,
-                    )
-                }
+                TextLink(
+                    text = if (changingOrder) "Done" else "Change order",
+                    onClick = onChangeOrder,
+                    color = SonoraColors.OnArtwork,
+                )
             }
             SortCapsule(
                 selected = filterState,

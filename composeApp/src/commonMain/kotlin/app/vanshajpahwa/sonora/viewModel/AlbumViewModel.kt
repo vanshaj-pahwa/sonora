@@ -40,6 +40,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 
 class AlbumViewModel(
     private val songRepository: SongRepository,
@@ -324,7 +325,7 @@ data class AlbumUIState(
     val browseId: String = "",
     val title: String = "",
     val thumbnail: String? = null,
-    val colors: List<Color> = listOf(Color.Black, Color.Black),
+    val colors: List<Color> = listOf(SonoraColors.Shade, SonoraColors.Shade),
     val artist: Artist =
         Artist(
             id = null,

@@ -21,19 +21,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.Icon
 import app.vanshajpahwa.sonora.ui.component.pinnedBarBackground
-import app.vanshajpahwa.sonora.ui.component.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
@@ -83,7 +77,6 @@ import app.vanshajpahwa.sonora.ui.component.LocalPlaylistBottomSheet
 import app.vanshajpahwa.sonora.ui.component.SignInCard
 import app.vanshajpahwa.sonora.ui.component.SignInIntro
 import app.vanshajpahwa.sonora.ui.component.SwitchBar
-import app.vanshajpahwa.sonora.ui.component.rememberSurfaceDarkColors
 import app.vanshajpahwa.sonora.ui.component.GridLibraryPlaylist
 import app.vanshajpahwa.sonora.ui.component.LibraryItem
 import app.vanshajpahwa.sonora.ui.component.LibraryItemState
@@ -107,7 +100,6 @@ import app.vanshajpahwa.domain.manager.YouTubeSession
 import app.vanshajpahwa.sonora.ui.navigation.destination.home.AnalyticsDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.home.SettingsDestination
 import app.vanshajpahwa.sonora.ui.component.RippleIconButton
-import app.vanshajpahwa.sonora.ui.theme.typo
 import app.vanshajpahwa.sonora.viewModel.LibraryViewModel
 import app.vanshajpahwa.sonora.viewModel.SharedViewModel
 import dev.chrisbanes.haze.hazeSource
@@ -121,7 +113,6 @@ import org.koin.compose.koinInject
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.all
 import app.vanshajpahwa.sonora.resources.analytics
-import app.vanshajpahwa.sonora.resources.cancel
 import app.vanshajpahwa.sonora.resources.downloaded
 import app.vanshajpahwa.sonora.resources.go_to_log_in_page
 import app.vanshajpahwa.sonora.resources.sign_in_again
@@ -138,11 +129,15 @@ import app.vanshajpahwa.sonora.resources.state_error_retry
 import app.vanshajpahwa.sonora.resources.sync_playlist_warning
 import app.vanshajpahwa.sonora.resources.unsync_playlist_warning
 import app.vanshajpahwa.sonora.resources.warning
-import app.vanshajpahwa.sonora.resources.yes
 import app.vanshajpahwa.sonora.resources.chart
 import app.vanshajpahwa.sonora.resources.library
 import app.vanshajpahwa.sonora.resources.no_mixes_found
 import app.vanshajpahwa.sonora.resources.playlist_name_cannot_be_empty
+import app.vanshajpahwa.sonora.ui.component.ConfirmDialog
+import app.vanshajpahwa.sonora.ui.component.SonoraTopBar
+import app.vanshajpahwa.sonora.ui.component.PlainIconButton
+import app.vanshajpahwa.sonora.resources.sync
+import app.vanshajpahwa.sonora.resources.unsync_playlist
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalHazeMaterialsApi::class)
 @Composable
@@ -552,33 +547,18 @@ fun LibraryScreen(
         )
     }
     confirmSync?.let { (playlistId, isSynced) ->
-        AlertDialog(
-            containerColor = rememberSurfaceDarkColors().container,
-            titleContentColor = rememberSurfaceDarkColors().content,
-            textContentColor = rememberSurfaceDarkColors().content,
-            title = { Text(text = stringResource(Res.string.warning)) },
-            text = {
-                Text(
-                    text =
-                        stringResource(
-                            if (isSynced) Res.string.unsync_playlist_warning else Res.string.sync_playlist_warning,
-                        ),
-                )
+        ConfirmDialog(
+            title = stringResource(Res.string.warning),
+            text =
+                stringResource(
+                    if (isSynced) Res.string.unsync_playlist_warning else Res.string.sync_playlist_warning,
+                ),
+            confirmText = stringResource(if (isSynced) Res.string.unsync_playlist else Res.string.sync),
+            onConfirm = {
+                if (isSynced) viewModel.unsyncLocalPlaylist(playlistId) else viewModel.syncLocalPlaylist(playlistId)
+                confirmSync = null
             },
-            onDismissRequest = { confirmSync = null },
-            confirmButton = {
-                TextButton(onClick = {
-                    if (isSynced) viewModel.unsyncLocalPlaylist(playlistId) else viewModel.syncLocalPlaylist(playlistId)
-                    confirmSync = null
-                }) {
-                    Text(text = stringResource(Res.string.yes))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmSync = null }) {
-                    Text(text = stringResource(Res.string.cancel))
-                }
-            },
+            onDismiss = { confirmSync = null },
         )
     }
     val loadingDialog by viewModel.showLoadingDialog.collectAsStateWithLifecycle()
@@ -604,34 +584,25 @@ fun LibraryScreen(
                     topAppBarHeightPx = coordinates.size.height
                 },
         ) {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = stringResource(Res.string.library),
-                        style = typo().titleMedium,
-                        color = MaterialTheme.colorScheme.onBackground,
-                    )
-                },
-                colors =
-                    TopAppBarDefaults.topAppBarColors(
-                        containerColor = Color.Transparent,
-                    ),
+            SonoraTopBar(
+                title = stringResource(Res.string.library),
                 actions = {
                     // Hidden while local tracking is off. Nothing is recorded in that state, so the
                     // screen behind this icon can only show zeroes, and an entry point to a guaranteed
                     // empty screen is worse than no entry point.
                     if (localTrackingEnabled) {
-                        IconButton(
+                        PlainIconButton(
                             onClick = {
                                 navController.navigate(AnalyticsDestination)
                             },
+                            contentDescription = stringResource(Res.string.analytics),
                         ) {
                             // The "NEW" tag that used to sit here was rendered at 5sp, less than half
                             // the smallest role in the scale and unreadable at arm's length, which is
                             // the one distance this app is designed for. A label nobody can read is not
                             // a label. Analytics is also no longer new, so the tag went rather than
                             // growing to a legible size and permanently crowding the icon.
-                            Icon(SonoraIcons.AutoGraph, stringResource(Res.string.analytics), tint = MaterialTheme.colorScheme.onBackground)
+                            Icon(SonoraIcons.AutoGraph, contentDescription = null, tint = MaterialTheme.colorScheme.onBackground)
                         }
                     }
                     // Rightmost, the same slot it occupies on Home and Search, so reaching Settings

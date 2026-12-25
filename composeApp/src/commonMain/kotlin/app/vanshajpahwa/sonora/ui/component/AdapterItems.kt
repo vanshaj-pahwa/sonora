@@ -106,13 +106,13 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.layout.PaddingValues
 import app.vanshajpahwa.sonora.ui.component.TextButton
-import app.vanshajpahwa.sonora.ui.component.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.ui.graphics.Brush
 import app.vanshajpahwa.sonora.resources.play_all
 import app.vanshajpahwa.sonora.ui.icon.MoreVert
 import app.vanshajpahwa.sonora.ui.icon.PlayArrow
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 
 @Composable
 fun HomeItem(
@@ -435,7 +435,7 @@ fun HomeItemContentPlaylist(
     subtitleOverride: String? = null,
     plainEmptyCover: Boolean = false,
 ) {
-    val titleColor = if (forceDark) Color.White else MaterialTheme.colorScheme.onSurface
+    val titleColor = if (forceDark) SonoraColors.OnArtwork else MaterialTheme.colorScheme.onSurface
     Box(
         Modifier
             .wrapContentSize()
@@ -873,7 +873,7 @@ fun HomeItemVideo(
     data: Content,
     forceDark: Boolean = LocalForceDarkText.current,
 ) {
-    val titleColor = if (forceDark) Color.White else MaterialTheme.colorScheme.onSurface
+    val titleColor = if (forceDark) SonoraColors.OnArtwork else MaterialTheme.colorScheme.onSurface
     Box(
         Modifier
             .fillMaxSize()
@@ -950,7 +950,7 @@ fun HomeItemArtist(
     data: Content,
     forceDark: Boolean = LocalForceDarkText.current,
 ) {
-    val titleColor = if (forceDark) Color.White else MaterialTheme.colorScheme.onSurface
+    val titleColor = if (forceDark) SonoraColors.OnArtwork else MaterialTheme.colorScheme.onSurface
     Box(
         Modifier
             .fillMaxSize()
@@ -1478,9 +1478,9 @@ private fun DailyDiscoverPager(
                         .background(
                             Brush.verticalGradient(
                                 listOf(
-                                    Color.Black.copy(alpha = 0.55f),
+                                    SonoraColors.Shade.copy(alpha = 0.55f),
                                     Color.Transparent,
-                                    Color.Black.copy(alpha = 0.65f),
+                                    SonoraColors.Shade.copy(alpha = 0.65f),
                                 ),
                             ),
                         ),
@@ -1490,7 +1490,7 @@ private fun DailyDiscoverPager(
                     Text(
                         text = item.title,
                         style = typo().titleMedium,
-                        color = Color.White,
+                        color = SonoraColors.OnArtwork,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
@@ -1500,7 +1500,7 @@ private fun DailyDiscoverPager(
                         Icon(
                             SonoraIcons.ArrowForwardIos,
                             contentDescription = null,
-                            tint = Color.White,
+                            tint = SonoraColors.OnArtwork,
                             modifier = Modifier.size(14.dp),
                         )
                     }
@@ -1508,7 +1508,7 @@ private fun DailyDiscoverPager(
                 Text(
                     text = item.artists?.joinToString(", ") { it.name }.orEmpty(),
                     style = typo().bodyMedium,
-                    color = Color.White.copy(alpha = 0.75f),
+                    color = SonoraColors.OnArtwork.copy(alpha = 0.75f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -1517,7 +1517,7 @@ private fun DailyDiscoverPager(
                 Text(
                     text = context,
                     style = typo().bodySmall,
-                    color = Color.White.copy(alpha = 0.85f),
+                    color = SonoraColors.OnArtwork.copy(alpha = 0.85f),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier =
@@ -1594,10 +1594,13 @@ private fun TrendingSongColumns(
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
-                        IconButton(onClick = { onMore(item) }) {
+                        PlainIconButton(
+                            onClick = { onMore(item) },
+                            contentDescription = stringResource(Res.string.more),
+                        ) {
                             Icon(
                                 imageVector = SonoraIcons.MoreVert,
-                                contentDescription = stringResource(Res.string.more),
+                                contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onSurface,
                             )
                         }

@@ -47,6 +47,7 @@ import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import kotlin.math.abs
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 
 /**
  * A playlist's artwork: its own cover when it has one, otherwise a 2x2 collage of four song
@@ -139,7 +140,7 @@ fun PlaylistThumbnail(
         // Title in bottom right
         Text(
             text = title,
-            color = Color.White,
+            color = SonoraColors.OnArtwork,
             
             fontWeight = FontWeight.Bold,
             modifier = Modifier
@@ -299,7 +300,7 @@ fun painterPlaylistThumbnail(
             textMeasurer.measure(
                 title,
                 style.copy(
-                    color = Color.White,
+                    color = SonoraColors.OnArtwork,
                     textAlign = TextAlign.Start
                 ),
                 maxLines = 2,

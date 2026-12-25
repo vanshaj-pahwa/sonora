@@ -16,7 +16,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 import app.vanshajpahwa.domain.data.entities.DownloadState
@@ -32,13 +31,14 @@ import app.vanshajpahwa.sonora.ui.icon.PauseFilled
 import app.vanshajpahwa.sonora.ui.icon.PlayArrowFilled
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
 import org.jetbrains.compose.resources.stringResource
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 
 /**
  * The dark floor under a white control that sits on artwork or on a tinted bar, so it stays
  * readable over a pale cover. Pages with liquid glass on draw the glass in its place.
  */
 fun Modifier.artworkControlScrim(shape: Shape = CircleShape): Modifier =
-    clip(shape).background(Color.Black.copy(alpha = 0.35f))
+    clip(shape).background(SonoraColors.Shade.copy(alpha = 0.35f))
 
 /**
  * The buttons of a detail page: Play as the Main button, then [actions] as Quiet ones, in a row
