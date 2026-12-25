@@ -774,6 +774,7 @@ fun LocalPlaylistScreen(
                                             playModifier = headerState.playModifier,
                                             // The column around this already carries the page margin.
                                             contentPadding = PaddingValues(vertical = 8.dp),
+                                            centered = true,
                                         ) {
                                             QuietIconButton(
                                                 icon = SonoraIcons.Shuffle,

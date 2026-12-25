@@ -42,10 +42,10 @@ fun Modifier.artworkControlScrim(shape: Shape = CircleShape): Modifier =
 
 /**
  * The buttons of a detail page: Play as the Main button, then [actions] as Quiet ones, in a row
- * that starts at the page margin. The row starts at the same place on every page and Play has a
- * floor under its width, so an action sits in the same position whether or not the page has the
- * one after it.
+ * that starts at the page margin, or sits in the middle under a centred title. Play has a floor
+ * under its width, so it does not change size between Play and Pause.
  *
+ * @param centered true on a page whose title is centred above the row.
  * @param playModifier goes on the Play button itself, for a page that follows its position.
  * @param contentPadding the page margin, for a page whose content is already inset.
  * @param actions the Quiet buttons after Play, in the order they are read. Use [QuietIconButton],
@@ -59,11 +59,16 @@ fun DetailActionRow(
     playModifier: Modifier = Modifier,
     playEnabled: Boolean = true,
     contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+    centered: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     Row(
         modifier = modifier.fillMaxWidth().padding(contentPadding),
-        horizontalArrangement = Arrangement.spacedBy(SonoraButtonGap),
+        horizontalArrangement =
+            Arrangement.spacedBy(
+                SonoraButtonGap,
+                if (centered) Alignment.CenterHorizontally else Alignment.Start,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         MainButton(

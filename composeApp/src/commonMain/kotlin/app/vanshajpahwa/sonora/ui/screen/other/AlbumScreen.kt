@@ -474,6 +474,7 @@ fun AlbumScreen(
                                                 isPlaying = showPause,
                                                 onPlayPause = onPlayAlbum,
                                                 playModifier = headerState.playModifier,
+                                                centered = isMobilePortrait,
                                             ) {
                                                 QuietIconButton(
                                                     icon = SonoraIcons.Shuffle,

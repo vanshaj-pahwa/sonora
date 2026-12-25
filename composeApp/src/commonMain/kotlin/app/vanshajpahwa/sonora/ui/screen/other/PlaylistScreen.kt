@@ -723,6 +723,7 @@ fun PlaylistScreen(
                                                             },
                                                         playModifier = headerState.playModifier,
                                                         contentPadding = PaddingValues(vertical = 8.dp),
+                                                        centered = isMobilePortrait,
                                                     ) {
                                                         // A radio has no fixed order to shuffle and
                                                         // no fixed set of songs to download.

@@ -417,6 +417,7 @@ fun ArtistScreen(
                                             isPlaying = showPause,
                                             onPlayPause = onPlayArtist,
                                             playModifier = headerState.playModifier,
+                                            centered = true,
                                         ) {
                                             QuietIconButton(
                                                 icon = SonoraIcons.Sensors,
