@@ -62,10 +62,12 @@ import app.vanshajpahwa.domain.repository.StreamRepository
 import app.vanshajpahwa.domain.utils.FilterState
 import app.vanshajpahwa.domain.utils.Resource
 import app.vanshajpahwa.domain.utils.connectArtists
+import app.vanshajpahwa.domain.utils.identity
 import app.vanshajpahwa.domain.utils.toArrayListTrack
 import app.vanshajpahwa.domain.utils.toListName
 import app.vanshajpahwa.domain.utils.toSongEntity
 import app.vanshajpahwa.domain.utils.toTrack
+import app.vanshajpahwa.domain.utils.withoutRepeatsOf
 import app.vanshajpahwa.logger.Logger
 import app.vanshajpahwa.logger.SpeedLog
 import com.my.kizzy.DiscordRPC
@@ -134,6 +136,9 @@ private const val PREFETCH_DELAY_MS = 5_000L
 
 /** How long to wait for an extended queue before accepting that there is nothing more to play. */
 private const val ENDLESS_CONTINUE_TIMEOUT_MS = 15_000L
+
+/** How many pages in a row may hold nothing but songs already queued before the radio stops asking. */
+private const val MAX_PAGES_OF_REPEATS = 3
 
 internal class MediaServiceHandlerImpl(
     private val dataStoreManager: DataStoreManager,
@@ -1469,7 +1474,7 @@ internal class MediaServiceHandlerImpl(
                             val list = response?.first
                             if (list != null) {
                                 Logger.w(TAG, "Check loadMore response $response")
-                                loadMoreCatalog(list)
+                                val added = addToQueueWithoutRepeats(list)
                                 _queueData.update {
                                     it.copy(
                                         data =
@@ -1478,6 +1483,7 @@ internal class MediaServiceHandlerImpl(
                                             ),
                                     )
                                 }
+                                loadPastRepeats(added)
                             } else {
                                 _queueData.update {
                                     it.copy(
@@ -1550,13 +1556,49 @@ internal class MediaServiceHandlerImpl(
         getRelated(lastTrack.videoId)
     }
 
+    /**
+     * Appends [tracks] to the queue and returns how many went in. In a queue that fills itself a
+     * song it already holds is left out, whichever upload of it comes back. A list the listener
+     * chose is appended as it is, repeats included.
+     */
+    private suspend fun addToQueueWithoutRepeats(tracks: List<Track>): Int {
+        val data = queueData.value.data
+        val fresh =
+            if (data.fillsItself()) {
+                val queued = player.getCurrentMediaTimeLine().map { it.identity() } + data.listTracks.map { it.identity() }
+                tracks.withoutRepeatsOf(queued)
+            } else {
+                tracks
+            }
+        if (data.isRecommendation) {
+            _queueData.update {
+                it.copy(data = it.data.copy(autoAddedIds = it.data.autoAddedIds + fresh.map { track -> track.videoId }))
+            }
+        }
+        loadMoreCatalog(ArrayList(fresh))
+        return fresh.size
+    }
+
+    private var pagesOfRepeats = 0
+
+    /** Asks for the next page when the last one held nothing new, a few times at most. */
+    private fun loadPastRepeats(added: Int) {
+        if (added > 0) {
+            pagesOfRepeats = 0
+            return
+        }
+        if (queueData.value.data.continuation == null || pagesOfRepeats >= MAX_PAGES_OF_REPEATS) return
+        pagesOfRepeats++
+        loadMore()
+    }
+
     override fun getRelated(videoId: String) {
         if (queueData.value.queueState == QueueData.StateSource.STATE_INITIALIZING) return
         coroutineScope.launch {
             songRepository.getRelatedData(videoId).collect { response ->
                 when (response) {
                     is Resource.Success -> {
-                        loadMoreCatalog(response.data?.first?.toCollection(arrayListOf()) ?: arrayListOf())
+                        val added = addToQueueWithoutRepeats(response.data?.first.orEmpty())
                         _queueData.update {
                             it.copy(
                                 data =
@@ -1565,6 +1607,7 @@ internal class MediaServiceHandlerImpl(
                                     ),
                             )
                         }
+                        loadPastRepeats(added)
                     }
 
                     is Resource.Error -> {
@@ -1797,7 +1840,15 @@ internal class MediaServiceHandlerImpl(
             )
         }
         val tempQueue: ArrayList<Track> = arrayListOf()
-        tempQueue.addAll(queueData.value.data.listTracks)
+        val source = queueData.value.data
+        // The song being played is the first of a radio, so leaving repeats out moves no index.
+        tempQueue.addAll(
+            if (source.playlistType == PlaylistType.RADIO && (index ?: 0) == 0) {
+                source.listTracks.withoutRepeatsOf(emptyList())
+            } else {
+                source.listTracks
+            },
+        )
         val chunkedList = tempQueue.chunked(100)
         // Reset queue
         _queueData.update {
@@ -2701,9 +2752,12 @@ internal class MediaServiceHandlerImpl(
             nowPlayingState.value.songEntity?.let { updateDiscordRpc(it) }
         }
         queueData.value.data.listTracks.let { list ->
+            // The place in the order of play: a shuffled song's place in the list says nothing about
+            // how many are left.
+            val position = if (player.shuffleModeEnabled) currentOrderIndex() else player.currentMediaItemIndex
             if ((list.size > 3 || endlessQueueEnabled) &&
-                list.size - player.currentMediaItemIndex < 3 &&
-                list.size - player.currentMediaItemIndex >= 0 &&
+                list.size - position < 3 &&
+                list.size - position >= 0 &&
                 queueData.value.queueState == QueueData.StateSource.STATE_INITIALIZED
             ) {
                 Logger.d("Check loadMore", "loadMore")

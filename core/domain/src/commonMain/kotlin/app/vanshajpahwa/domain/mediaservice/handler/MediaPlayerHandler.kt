@@ -289,7 +289,13 @@ data class QueueData(
          * the player says what it is actually doing instead of still claiming the album it began on.
          */
         val isRecommendation: Boolean = false,
-    )
+        /** The songs the endless queue added by itself, by video id. */
+        val autoAddedIds: Set<String> = emptySet(),
+    ) {
+        /** True when the songs that follow are picked for the listener instead of read from a list. */
+        fun fillsItself(): Boolean =
+            isRecommendation || playlistType == PlaylistType.RADIO || playlistId?.startsWith("RDAMVM") == true
+    }
 
     enum class StateSource {
         STATE_CREATED,
