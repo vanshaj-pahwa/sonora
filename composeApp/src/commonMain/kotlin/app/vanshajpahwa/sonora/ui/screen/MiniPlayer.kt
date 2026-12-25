@@ -520,6 +520,7 @@ fun MiniPlayer(
                                                                 .size(20.dp)
                                                                 .padding(end = 4.dp)
                                                                 .weight(1f),
+                                                        tint = textColor,
                                                     )
                                                 }
                                                 Text(

@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -27,7 +28,10 @@ import app.vanshajpahwa.sonora.resources.ai
 import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 
 @Composable
-fun ExplicitBadge(modifier: Modifier = Modifier) {
+fun ExplicitBadge(
+    modifier: Modifier = Modifier,
+    tint: Color = SonoraColors.OnArtworkQuiet,
+) {
     Box(
         modifier = modifier,
         contentAlignment = Alignment.Center,
@@ -35,7 +39,7 @@ fun ExplicitBadge(modifier: Modifier = Modifier) {
         Icon(
             imageVector = SonoraIcons.Explicit,
             "Explicit",
-            tint = SonoraColors.OnArtworkQuiet,
+            tint = tint,
         )
     }
 }
