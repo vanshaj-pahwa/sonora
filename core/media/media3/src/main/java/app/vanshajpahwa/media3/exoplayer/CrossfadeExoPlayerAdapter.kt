@@ -789,7 +789,13 @@ internal class CrossfadeExoPlayerAdapter(
         playlist.add(mediaItem)
 
         if (internalShuffleModeEnabled) {
-            createShuffleOrder()
+            // Anywhere after the playing song, so songs that have already played stay behind it.
+            val currentShufflePos = shuffleIndices.getOrNull(localCurrentMediaItemIndex)
+            if (currentShufflePos != null && currentShufflePos in shuffleOrder.indices) {
+                insertIntoShuffleOrder(playlist.lastIndex, (currentShufflePos..shuffleOrder.lastIndex).random())
+            } else {
+                createShuffleOrder()
+            }
         }
 
         notifyTimelineChanged("TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED")
