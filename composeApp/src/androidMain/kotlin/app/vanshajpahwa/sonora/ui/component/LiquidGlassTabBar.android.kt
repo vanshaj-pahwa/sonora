@@ -203,6 +203,7 @@ fun LiquidGlassTabBar(
                     shape = CapsuleShape,
                     interaction = barInteraction,
                     strength = strength,
+                    carriesText = true,
                 ),
         )
 
@@ -250,11 +251,12 @@ fun LiquidGlassTabBar(
                         if (isDark) {
                             // The bar's own veil first and a white lift over it, so the pill is the
                             // brighter of the two whatever is behind them.
-                            drawRect(Color.Black.copy(alpha = strength.tintAlphaFor(luminance)))
+                            drawRect(Color.Black.copy(alpha = strength.barTintAlphaFor(luminance, true)))
                             drawRect(Color.White.copy(alpha = ACTIVE_PILL_LIFT))
                         } else {
                             // The light bar is already near white, so there is nothing brighter to
                             // lift to: a faint grey veil and the shadow separate the pill instead.
+                            drawRect(Color.White.copy(alpha = strength.barTintAlphaFor(luminance, false)))
                             val lumNorm = ((luminance - 0.3f) / 0.5f).coerceIn(0f, 1f)
                             drawRect(Color.Black.copy(alpha = lerp(0.06f, 0.14f, lumNorm)))
                         }
@@ -295,6 +297,16 @@ fun LiquidGlassTabBar(
     }
 }
 
+internal const val GLASS_BAR_INACTIVE_ALPHA = 0.85f
+
+/**
+ * The colour of icons and labels on the glass bar. The bar's veil is black on the dark theme and
+ * white on the light one, so the content is the opposite whatever scrolls behind the bar.
+ */
+@Composable
+internal fun glassBarContentColor(): Color =
+    if (LocalIsDarkTheme.current) Color.White else MaterialTheme.colorScheme.onSurface
+
 @Composable
 private fun LiquidGlassTab(
     screen: BottomNavScreen,
@@ -304,8 +316,8 @@ private fun LiquidGlassTab(
 ) {
     // Full strength on the bright pill, dimmed elsewhere: the accent colour loses its contrast once
     // the surface under the active tab is lifted toward white.
-    val onBar = MaterialTheme.colorScheme.onSurface
-    val color = if (selected) onBar else onBar.copy(alpha = 0.7f)
+    val onBar = glassBarContentColor()
+    val color = if (selected) onBar else onBar.copy(alpha = GLASS_BAR_INACTIVE_ALPHA)
     Column(
         modifier
             .fillMaxHeight()

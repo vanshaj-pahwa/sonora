@@ -36,7 +36,30 @@ data class GlassStrength(
     fun tintAlphaFor(luminance: Float): Float =
         lerp(tintAlpha, brightTintAlpha, ((luminance - 0.3f) / 0.5f).coerceIn(0f, 1f))
 
+    /**
+     * Veil alpha for the nav bar and the mini player, which carry icons and text over whatever
+     * scrolls behind them. It never drops below [BAR_TINT_FLOOR], and the floor rises toward the
+     * backdrop that works against the text: a bright one under the white text of the dark theme, a
+     * dark one under the dark text of the light theme. A strength that already veils more keeps
+     * its own value.
+     */
+    fun barTintAlphaFor(
+        luminance: Float,
+        isDark: Boolean,
+    ): Float {
+        val bright = ((luminance - 0.3f) / 0.5f).coerceIn(0f, 1f)
+        val floor = lerp(BAR_TINT_FLOOR, BAR_TINT_CONTRAST_FLOOR, if (isDark) bright else 1f - bright)
+        return maxOf(tintAlphaFor(luminance), floor)
+    }
+
     companion object {
+        /** The least veil under the nav bar and the mini player. */
+        const val BAR_TINT_FLOOR = 0.35f
+
+        // At 0.60 the text on the bar keeps a 4.5:1 contrast over a pure white backdrop in the
+        // dark theme and over a pure black one in the light theme.
+        private const val BAR_TINT_CONTRAST_FLOOR = 0.60f
+
         // Clear has to read as a different material at a glance, not as a slightly weaker
         // Balanced: over the app's dark screens a small change in veil is invisible, so the
         // difference is carried by the blur. At 4dp shapes and colours behind the glass stay

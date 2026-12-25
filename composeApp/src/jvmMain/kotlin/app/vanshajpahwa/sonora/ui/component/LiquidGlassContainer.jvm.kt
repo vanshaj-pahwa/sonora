@@ -5,6 +5,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.unit.Dp
 import app.vanshajpahwa.sonora.expect.ui.PlatformBackdrop
 
 /**
@@ -31,4 +32,12 @@ actual fun Modifier.liquidGlass(
 actual fun Modifier.liquidGlassPanel(
     backdrop: PlatformBackdrop,
     shape: Shape,
+    minBlurRadius: Dp,
+): Modifier = this.clip(shape)
+
+@Composable
+actual fun Modifier.liquidGlassButtonBlur(
+    backdrop: PlatformBackdrop,
+    shape: Shape,
+    minBlurRadius: Dp,
 ): Modifier = this.clip(shape)

@@ -3,18 +3,27 @@ package app.vanshajpahwa.sonora.ui.component
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import app.vanshajpahwa.sonora.expect.ui.PlatformBackdrop
 import app.vanshajpahwa.sonora.expect.ui.isLiquidGlassSupported
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeEffect
 
 // Glass for the floating parts of a screen that are bigger than a button. Every one of these
 // follows the same two rules.
@@ -78,8 +87,93 @@ fun GlassSheetSurface(
 }
 
 /**
+ * The background of a bar pinned over scrolling content. It covers the bar and runs [PinnedBarFade]
+ * past its bottom edge, fading out over that tail, so the bar ends without a line. The tail is
+ * drawn outside the bar's own bounds and takes no room in the layout.
+ *
+ * With a [backdrop] it is glass, blurred at least [PinnedBarMinBlur] wide whatever the glass
+ * strength, so text passing under the bar cannot be read. Without one it blurs [hazeState] under a
+ * veil of [fallbackColor], and with neither it is [fallbackColor] alone.
+ *
+ * @param backdrop the backdrop of a sibling source, or null when liquid glass is off.
+ * @param hazeState the haze source behind the bar, for when it is not drawn as glass.
+ */
+@Composable
+fun Modifier.pinnedBarBackground(
+    backdrop: PlatformBackdrop?,
+    hazeState: HazeState? = null,
+    fallbackColor: Color = MaterialTheme.colorScheme.background,
+): Modifier {
+    val surface =
+        when {
+            backdrop != null && isLiquidGlassSupported() -> {
+                Modifier
+                    .fadeOutBottom(PinnedBarFade)
+                    .liquidGlassPanel(backdrop, RectangleShape, minBlurRadius = PinnedBarMinBlur)
+            }
+
+            hazeState != null -> {
+                val fadePx = with(LocalDensity.current) { PinnedBarFade.toPx() }
+                val fade = remember(fadePx) { EdgeFadeBrush(fadePx) }
+                Modifier.hazeEffect(hazeState) {
+                    blurEnabled = true
+                    blurRadius = PinnedBarHazeBlur
+                    backgroundColor = fallbackColor
+                    tints = listOf(HazeTint(fallbackColor.copy(alpha = PINNED_BAR_HAZE_VEIL)))
+                    mask = fade
+                }
+            }
+
+            else -> {
+                Modifier.fadeOutBottom(PinnedBarFade).background(fallbackColor)
+            }
+        }
+    return this.fadingPinnedBar(surface)
+}
+
+/**
+ * Draws [surface] behind a pinned bar and [PinnedBarFade] past its bottom edge, fading out over
+ * that tail. For a bar whose fill is its own: [pinnedBarBackground] is this with the app's glass
+ * and blur.
+ */
+fun Modifier.fadingPinnedBar(surface: Modifier): Modifier =
+    this
+        .overhangBelow(PinnedBarFade)
+        .then(surface)
+        .padding(bottom = PinnedBarFade)
+
+/** [fadingPinnedBar] for a [surface] that has no fade of its own, such as a plain colour. */
+fun Modifier.fadingPinnedBarFill(surface: Modifier): Modifier =
+    fadingPinnedBar(Modifier.fadeOutBottom(PinnedBarFade).then(surface))
+
+// Measures what follows this much taller and reports the height without it, so the extra part is
+// drawn below the element and nothing around it moves.
+private fun Modifier.overhangBelow(extra: Dp): Modifier =
+    layout { measurable, constraints ->
+        val extraPx = extra.roundToPx()
+        val placeable =
+            measurable.measure(
+                constraints.copy(
+                    minHeight = constraints.minHeight + extraPx,
+                    maxHeight =
+                        if (constraints.hasBoundedHeight) constraints.maxHeight + extraPx else constraints.maxHeight,
+                ),
+            )
+        layout(placeable.width, (placeable.height - extraPx).coerceAtLeast(0)) {
+            placeable.place(0, 0)
+        }
+    }
+
+/** The least blur behind a pinned bar drawn as glass. */
+private val PinnedBarMinBlur = 24.dp
+
+private val PinnedBarHazeBlur = 40.dp
+private const val PINNED_BAR_HAZE_VEIL = 0.72f
+
+/**
  * A pinned top bar drawn as glass: a full width band with square corners and no rim, so the only
- * thing marking it is the blur of the list passing underneath.
+ * thing marking it is the blur of the list passing underneath. It fades out below its bottom edge
+ * as [pinnedBarBackground] describes.
  *
  * The caller provides [backdrop] from the scrolling content the bar floats over, and places this
  * bar beside that content in the same Box, never inside it. Size and insets come from [modifier].
@@ -96,7 +190,7 @@ fun GlassTopBarSurface(
     content: @Composable BoxScope.() -> Unit,
 ) {
     Box(
-        modifier = modifier.glassPanelBackground(backdrop, RectangleShape, fallbackColor),
+        modifier = modifier.pinnedBarBackground(backdrop, fallbackColor = fallbackColor),
         contentAlignment = contentAlignment,
         content = content,
     )

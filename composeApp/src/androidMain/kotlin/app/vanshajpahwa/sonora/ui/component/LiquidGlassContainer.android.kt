@@ -28,6 +28,7 @@ import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastFirstOrNull
 import androidx.compose.ui.util.lerp
@@ -93,6 +94,7 @@ actual fun Modifier.liquidGlass(
         // shared 1.12 press scale bulges too hard; use a gentler scale here.
         pressedScale = 1.04f,
         strength = strength,
+        carriesText = true,
     )
 }
 
@@ -100,6 +102,7 @@ actual fun Modifier.liquidGlass(
 actual fun Modifier.liquidGlassPanel(
     backdrop: PlatformBackdrop,
     shape: Shape,
+    minBlurRadius: Dp,
 ): Modifier {
     val isDark = LocalIsDarkTheme.current
     val strength = LocalGlassStrength.current
@@ -118,13 +121,32 @@ actual fun Modifier.liquidGlassPanel(
             )
             // No lens: over a surface this size the refraction band would bend whole rows, and a
             // sheet redraws it on every frame of its slide.
-            blur(strength.blurRadius.toPx() * PANEL_BLUR_SCALE)
+            blur(maxOf(strength.blurRadius.toPx() * PANEL_BLUR_SCALE, minBlurRadius.toPx()))
         },
         highlight = highlight,
         shadow = null,
         onDrawSurface = {
             drawRect((if (isDark) Color.Black else Color.White).copy(alpha = strength.surfaceOpacity))
         },
+    )
+}
+
+@Composable
+actual fun Modifier.liquidGlassButtonBlur(
+    backdrop: PlatformBackdrop,
+    shape: Shape,
+    minBlurRadius: Dp,
+): Modifier {
+    val strength = LocalGlassStrength.current
+    return this.drawBackdrop(
+        backdrop = backdrop,
+        shape = { shape },
+        effects = {
+            vibrancy()
+            blur(maxOf(strength.blurRadius.toPx() * PANEL_BLUR_SCALE, minBlurRadius.toPx()))
+        },
+        highlight = null,
+        shadow = null,
     )
 }
 
@@ -197,6 +219,9 @@ fun rememberGlassInteraction(): GlassInteraction {
  *
  * [strength] sets the blur, the veil and the rim. Composable callers pass
  * [LocalGlassStrength], so the setting reaches every surface drawn through here.
+ *
+ * [carriesText] is for the nav bar and the mini player: the veil, drawn over the blurred backdrop
+ * and under the content, then follows [GlassStrength.barTintAlphaFor] and has a floor.
  */
 fun Modifier.drawInteractiveGlass(
     isDark: Boolean,
@@ -207,6 +232,7 @@ fun Modifier.drawInteractiveGlass(
     interaction: GlassInteraction?,
     pressedScale: Float = 1.12f,
     strength: GlassStrength = GlassStrength.Balanced,
+    carriesText: Boolean = false,
 ): Modifier {
     val edge = softGlassHighlight(strength)
     return this
@@ -240,7 +266,12 @@ fun Modifier.drawInteractiveGlass(
             },
             onDrawSurface = {
                 // The veil thickens as the backdrop brightens, so the glass never washes out.
-                val veil = strength.tintAlphaFor(luminanceAnimation)
+                val veil =
+                    if (carriesText) {
+                        strength.barTintAlphaFor(luminanceAnimation, isDark)
+                    } else {
+                        strength.tintAlphaFor(luminanceAnimation)
+                    }
                 drawRect((if (isDark) Color.Black else Color.White).copy(alpha = veil))
                 val press = interaction?.pressProgress ?: 0f
                 if (press > 0f) {

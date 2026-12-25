@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.vanshajpahwa.sonora.expect.ui.PlatformBackdrop
 import app.vanshajpahwa.sonora.ui.theme.LocalIsDarkTheme
@@ -68,11 +69,29 @@ expect fun Modifier.liquidGlass(
  * The same sibling rule applies: the element must sit beside the box carrying
  * [app.vanshajpahwa.sonora.expect.ui.layerBackdrop], never inside it. Callers normally reach this
  * through the surfaces in GlassSurfaces.kt, which add the fallback for when glass is off.
+ *
+ * @param minBlurRadius a floor under the blur of the glass strength, for a surface that has to hide
+ * what is behind it at every strength.
  */
 @Composable
 expect fun Modifier.liquidGlassPanel(
     backdrop: PlatformBackdrop,
     shape: Shape,
+    minBlurRadius: Dp = 0.dp,
+): Modifier
+
+/**
+ * The blur behind a glass button, and nothing else: no veil, no lens, no rim and no press response.
+ * The caller draws its own fill and edge over it. The sibling rule of [liquidGlass] applies.
+ *
+ * @param minBlurRadius a floor under the blur of the glass strength, for a surface that has to hide
+ * what is behind it at every strength.
+ */
+@Composable
+expect fun Modifier.liquidGlassButtonBlur(
+    backdrop: PlatformBackdrop,
+    shape: Shape,
+    minBlurRadius: Dp = 0.dp,
 ): Modifier
 
 /**

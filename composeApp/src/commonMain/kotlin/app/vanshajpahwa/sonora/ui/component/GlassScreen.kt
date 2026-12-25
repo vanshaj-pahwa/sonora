@@ -21,13 +21,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.LinearGradientShader
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shader
+import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.vanshajpahwa.domain.manager.DataStoreManager
 import app.vanshajpahwa.sonora.Platform
@@ -189,12 +197,74 @@ fun Modifier.fadeOutBottom(startFraction: Float): Modifier =
             )
         }
 
+/** How far the bottom edge of a pinned bar, and the top edge of a list under one, takes to fade. */
+val PinnedBarFade = 24.dp
+
+/**
+ * An alpha mask that is opaque except for a ramp of [fadePx] at the bottom edge, or at the top edge
+ * with [atTop]. The size is only known when it is drawn, which a plain gradient cannot wait for.
+ */
+internal data class EdgeFadeBrush(
+    val fadePx: Float,
+    val atTop: Boolean = false,
+) : ShaderBrush() {
+    override fun createShader(size: Size): Shader =
+        LinearGradientShader(
+            from = Offset(0f, if (atTop) fadePx else size.height - fadePx),
+            to = Offset(0f, if (atTop) 0f else size.height),
+            colors = EdgeFadeColors,
+            colorStops = EdgeFadeStops,
+        )
+}
+
+private const val EDGE_FADE_STEPS = 12
+private val EdgeFadeStops = List(EDGE_FADE_STEPS + 1) { it / EDGE_FADE_STEPS.toFloat() }
+
+// Eased, because a linear ramp shows where it starts.
+private val EdgeFadeColors =
+    EdgeFadeStops.map { t -> Color.Black.copy(alpha = 1f - t * t * (3f - 2f * t)) }
+
+/**
+ * Fades the content out to nothing over its last [height], so a surface pinned over a list ends
+ * without an edge.
+ */
+fun Modifier.fadeOutBottom(height: Dp): Modifier =
+    this
+        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+        .drawWithCache {
+            val mask = EdgeFadeBrush(height.toPx())
+            onDrawWithContent {
+                drawContent()
+                drawRect(brush = mask, blendMode = BlendMode.DstIn)
+            }
+        }
+
+/**
+ * Fades the content in from nothing over its first [height], so a list that starts under a pinned
+ * surface is not cut in a line there. [height] is read when drawing, so it can be animated, and at
+ * zero the content is drawn as it is.
+ */
+fun Modifier.fadeInTop(height: () -> Dp): Modifier =
+    this
+        .graphicsLayer {
+            compositingStrategy =
+                if (height() > 0.dp) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+        }.drawWithContent {
+            drawContent()
+            val fadePx = height().toPx()
+            if (fadePx > 0f) {
+                drawRect(brush = EdgeFadeBrush(fadePx, atTop = true), blendMode = BlendMode.DstIn)
+            }
+        }
+
 /**
  * The glass behind a pinned top bar. It draws nothing while the list rests at its top, so the glow
  * reaches the top edge of the screen unbroken, and fades in once content has moved under the bar.
  *
  * Place it beside the [GlassPageBody] that carries [backdrop], under the bar's own content, with
  * the position and size of the bar in [modifier]. A null [backdrop] draws nothing at all.
+ *
+ * The surface runs [PinnedBarFade] past the bottom of [modifier] and fades out over that tail.
  *
  * @param backdrop the backdrop of the page body, or null when liquid glass is off.
  * @param visible whether content sits under the bar, for example `{ listState.canScrollBackward }`.

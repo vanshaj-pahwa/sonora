@@ -18,7 +18,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -283,6 +285,7 @@ actual fun LiquidGlassAppBottomNavigationBar(
                                 CircleShape,
                                 toolbarInteraction,
                                 strength = glassStrength,
+                                carriesText = true,
                             // Goes where the icon says it goes. The bar still re-expands on its own
                             // when the content scrolls back to the top, so nothing is lost by this
                             // button navigating instead of unfolding the bar.
@@ -290,7 +293,12 @@ actual fun LiquidGlassAppBottomNavigationBar(
                             .semantics { contentDescription = collapsedLabel },
                     contentAlignment = Alignment.Center,
                 ) {
-                    collapsedScreen.icon(false)
+                    CompositionLocalProvider(
+                        LocalContentColor provides
+                            glassBarContentColor().copy(alpha = GLASS_BAR_INACTIVE_ALPHA),
+                    ) {
+                        collapsedScreen.icon(false)
+                    }
                 }
             }
         }
