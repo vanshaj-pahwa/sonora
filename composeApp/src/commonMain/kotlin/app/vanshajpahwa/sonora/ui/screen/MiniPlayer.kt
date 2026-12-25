@@ -81,6 +81,7 @@ import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -156,6 +157,9 @@ private const val PROGRESS_JUMP = 0.02f
 private val MINI_CONTROL_BOX = 40.dp
 private val MINI_CONTROL_ICON = 20.dp
 private val MINI_CONTROL_GAP = 8.dp
+
+// The bar has a fixed height. Above this text size the artist line would be cut in half.
+private const val MINI_TWO_LINE_FONT_SCALE = 1.5f
 
 /**
  * How much of the artwork colour reaches the bar.
@@ -507,29 +511,31 @@ fun MiniPlayer(
                                                         align = Alignment.CenterVertically,
                                                     ),
                                         )
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            androidx.compose.animation.AnimatedVisibility(visible = songEntity?.isExplicit == true) {
-                                                ExplicitBadge(
+                                        if (LocalDensity.current.fontScale <= MINI_TWO_LINE_FONT_SCALE) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                androidx.compose.animation.AnimatedVisibility(visible = songEntity?.isExplicit == true) {
+                                                    ExplicitBadge(
+                                                        modifier =
+                                                            Modifier
+                                                                .size(20.dp)
+                                                                .padding(end = 4.dp)
+                                                                .weight(1f),
+                                                    )
+                                                }
+                                                Text(
+                                                    text = (songEntity?.artistName?.connectArtists() ?: ""),
+                                                    style = typo().bodySmall,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    color = textColor,
                                                     modifier =
                                                         Modifier
-                                                            .size(20.dp)
-                                                            .padding(end = 4.dp)
-                                                            .weight(1f),
+                                                            .weight(1f)
+                                                            .wrapContentHeight(
+                                                                align = Alignment.CenterVertically,
+                                                            ),
                                                 )
                                             }
-                                            Text(
-                                                text = (songEntity?.artistName?.connectArtists() ?: ""),
-                                                style = typo().bodySmall,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                                color = textColor,
-                                                modifier =
-                                                    Modifier
-                                                        .weight(1f)
-                                                        .wrapContentHeight(
-                                                            align = Alignment.CenterVertically,
-                                                        ),
-                                            )
                                         }
                                     }
                                 }
