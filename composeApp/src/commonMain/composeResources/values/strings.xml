@@ -696,8 +696,6 @@ Read this to learn how to log in on desktop:
     <string name="output_display">TV or display</string>
     <string name="output_car">Car</string>
     <string name="media_volume">Volume</string>
-    <string name="connect_a_device">Connect a device</string>
-    <string name="connect_a_device_description">Bluetooth, cast and other outputs</string>
     <string name="not_available_while_casting">Not available while casting</string>
     <string name="import_data">Import playlists</string>
     <string name="import_playlists_from_other_apps">Import playlists converted from Spotify or another app</string>
@@ -764,7 +762,6 @@ Read this to learn how to log in on desktop:
     <string name="queue_move">Move</string>
     <string name="queue_move_up_short">Up</string>
     <string name="queue_move_down_short">Down</string>
-    <string name="output_more_devices">More devices</string>
     <string name="settings_category_advanced">Advanced</string>
     <string name="settings_summary_appearance">Theme, player look, liquid glass</string>
     <string name="settings_summary_playback">Crossfade, equalizer, background play</string>

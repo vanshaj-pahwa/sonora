@@ -7,7 +7,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,7 +36,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,7 +44,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -57,22 +54,18 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.vanshajpahwa.domain.mediaservice.handler.MediaPlayerHandler
 import app.vanshajpahwa.sonora.expect.OutputDevice
 import app.vanshajpahwa.sonora.expect.OutputKind
-import app.vanshajpahwa.sonora.expect.openOutputSwitcher
 import app.vanshajpahwa.sonora.expect.rememberMediaVolume
 import app.vanshajpahwa.sonora.expect.rememberOutputDevice
 import app.vanshajpahwa.sonora.resources.Res
-import app.vanshajpahwa.sonora.resources.connect_a_device_description
 import app.vanshajpahwa.sonora.resources.media_volume
 import app.vanshajpahwa.sonora.resources.output_bluetooth
 import app.vanshajpahwa.sonora.resources.output_car
 import app.vanshajpahwa.sonora.resources.output_display
-import app.vanshajpahwa.sonora.resources.output_more_devices
 import app.vanshajpahwa.sonora.resources.output_phone_speaker
 import app.vanshajpahwa.sonora.resources.output_playing_on
 import app.vanshajpahwa.sonora.resources.output_speaker
 import app.vanshajpahwa.sonora.resources.output_this_phone
 import app.vanshajpahwa.sonora.resources.output_wired
-import app.vanshajpahwa.sonora.ui.icon.ArrowForwardIos
 import app.vanshajpahwa.sonora.ui.icon.Bluetooth
 import app.vanshajpahwa.sonora.ui.icon.Cast
 import app.vanshajpahwa.sonora.ui.icon.DirectionsCar
@@ -83,7 +76,6 @@ import app.vanshajpahwa.sonora.ui.icon.VolumeOff
 import app.vanshajpahwa.sonora.ui.icon.VolumeUp
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import app.vanshajpahwa.sonora.ui.theme.typo
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import kotlin.math.roundToInt
@@ -120,13 +112,7 @@ private fun OutputDevice.title(): String =
         else -> kind.label()
     }
 
-/**
- * Where the sound is going, its volume, and the way to send it somewhere else.
- *
- * Only the system can move audio between outputs or pair a new one: MediaRouter2.transferTo
- * refuses a system route from an app without routing permission. So there is one row for that,
- * and it opens the system picker rather than a list of devices that would each open the same one.
- */
+/** Where the sound is going, and its volume. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OutputSheet(
@@ -139,23 +125,6 @@ fun OutputSheet(
     val colors = rememberSurfaceDarkColors()
     val accent = MaterialTheme.colorScheme.primary
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val scope = rememberCoroutineScope()
-    var handingOff by remember { mutableStateOf(false) }
-    // The system picker is a sheet of its own. This one slides away first and the picker opens
-    // only once it has gone, so the two are never on screen together.
-    val handOff: () -> Unit = {
-        if (!handingOff) {
-            handingOff = true
-            scope.launch { sheetState.hide() }.invokeOnCompletion {
-                if (sheetState.isVisible) {
-                    handingOff = false
-                } else {
-                    onDismiss()
-                    openOutputSwitcher()
-                }
-            }
-        }
-    }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -235,15 +204,6 @@ fun OutputSheet(
                         thumb = colors.content,
                     )
                 }
-                Spacer(Modifier.height(8.dp))
-                OutputRow(
-                    icon = SonoraIcons.Cast,
-                    title = stringResource(Res.string.output_more_devices),
-                    subtitle = stringResource(Res.string.connect_a_device_description),
-                    colors = colors,
-                    showChevron = true,
-                    onClick = handOff,
-                )
             }
         }
     }
@@ -318,44 +278,6 @@ private fun VolumeRow(
             textAlign = TextAlign.End,
             modifier = Modifier.widthIn(min = 40.dp),
         )
-    }
-}
-
-@Composable
-private fun OutputRow(
-    icon: ImageVector,
-    title: String,
-    subtitle: String?,
-    colors: SurfaceDarkColors,
-    showChevron: Boolean,
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .clip(SonoraShapes.Media)
-                .clickable(role = Role.Button, onClick = onClick)
-                .padding(vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier.size(44.dp).clip(CircleShape).background(colors.content.copy(alpha = 0.08f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(icon, contentDescription = null, tint = colors.content, modifier = Modifier.size(22.dp))
-        }
-        Spacer(Modifier.width(14.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(text = title, style = typo().labelMedium, color = colors.content, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (subtitle != null) {
-                Text(text = subtitle, style = typo().bodyMedium, color = colors.subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
-        if (showChevron) {
-            Spacer(Modifier.width(12.dp))
-            Icon(SonoraIcons.ArrowForwardIos, contentDescription = null, tint = colors.subtitle, modifier = Modifier.size(14.dp))
-        }
     }
 }
 
