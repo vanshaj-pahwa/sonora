@@ -1036,8 +1036,8 @@ fun NowPlayingScreenContent(
                     val pageTrack = artworkQueue.getOrNull(page)
                     val isCurrentArtworkPage = page == currentOrderIndex
                     val pageHasCanvas = isCurrentArtworkPage && screenDataState.canvasData != null
-                    // The video plays in a 16:9 card in the artwork slot. While it shows, the canvas
-                    // stays off: two moving pictures on one page compete.
+                    // The video covers the whole player, upright and cropped to it, with the controls
+                    // on top. The canvas stays off meanwhile: two moving pictures on one page compete.
                     val pageShowsVideo =
                         isCurrentArtworkPage && screenDataState.isVideo && shouldShowVideo
                     val pageShowsCanvas = pageHasCanvas && !pageShowsVideo
@@ -1119,10 +1119,27 @@ fun NowPlayingScreenContent(
                             )
                         }
 
-                        // ── Layer 1: fullscreen canvas backdrop (current track + canvas data) ──
-                        if (pageShowsCanvas) {
+                        // ── Layer 1: the video, or the canvas, behind the whole player ──
+                        if (pageShowsVideo) {
+                            MediaPlayerViewWithSubtitle(
+                                playerName = MAIN_PLAYER,
+                                modifier = Modifier.fillMaxSize(),
+                                // The lyric line over the title shows the words here.
+                                shouldShowSubtitle = false,
+                                shouldPip = false,
+                                shouldScaleDownSubtitle = true,
+                                timelineState = timelineState,
+                                lyricsData = screenDataState.lyricsData?.lyrics,
+                                translatedLyricsData = screenDataState.lyricsData?.translatedLyrics?.first,
+                                isInPipMode = isInPipMode,
+                                mainTextStyle = typo().bodyLarge,
+                                translatedTextStyle = typo().bodyMedium,
+                                cropToBounds = true,
+                            )
+                        }
+                        if (pageShowsCanvas || pageShowsVideo) {
                             Crossfade(
-                                targetState = screenDataState.canvasData?.isVideo,
+                                targetState = if (pageShowsCanvas) screenDataState.canvasData?.isVideo else null,
                             ) { isVideo ->
                                 if (isVideo == true) {
                                     screenDataState.canvasData?.url?.let { url ->
@@ -1249,7 +1266,9 @@ fun NowPlayingScreenContent(
                                     Modifier
                                         .fillMaxWidth()
                                         .padding(horizontal = coverSidePadding)
-                                        .alpha(if (pageShowsCanvas) 0f else 1f),
+                                        // A wide thumbnail sits in the middle of the square a cover has.
+                                        .then(if (screenDataState.isVideo) Modifier.aspectRatio(1f) else Modifier)
+                                        .alpha(if (pageShowsCanvas || pageShowsVideo) 0f else 1f),
                             ) {
                                 if (isCurrentArtworkPage) {
                                     // Live artwork (drives palette extraction via setBitmap).
@@ -1294,66 +1313,12 @@ fun NowPlayingScreenContent(
                                                     .fillMaxWidth()
                                                     .background(Color.Transparent)
                                                     .aspectRatio(
-                                                        // A video track keeps one 16:9 footprint for
-                                                        // its thumbnail and its video card, so
-                                                        // switching between them moves nothing.
                                                         if (screenDataState.isVideo) 16f / 9 else 1f,
                                                     ).artworkFlightClip(
                                                         pageFlight,
                                                         SonoraShapes.Container,
-                                                    ).alpha(
-                                                        if (!screenDataState.isVideo || !shouldShowVideo) 1f else 0f,
                                                     ),
                                         )
-                                    }
-
-                                    // The whole video in a 16:9 card, over the slot its thumbnail holds.
-                                    // Only the current page composes it, so there is one surface.
-                                    if (screenDataState.isVideo && shouldShowVideo) {
-                                        Box(
-                                            modifier =
-                                                Modifier
-                                                    .align(Alignment.Center)
-                                                    .padding(3.dp)
-                                                    .fillMaxWidth()
-                                                    .aspectRatio(16f / 9)
-                                                    .clip(SonoraShapes.Container)
-                                                    .background(SonoraColors.Shade),
-                                        ) {
-                                            MediaPlayerViewWithSubtitle(
-                                                playerName = MAIN_PLAYER,
-                                                modifier = Modifier.fillMaxSize(),
-                                                shouldShowSubtitle = true,
-                                                shouldPip = false,
-                                                shouldScaleDownSubtitle = true,
-                                                timelineState = timelineState,
-                                                lyricsData = screenDataState.lyricsData?.lyrics,
-                                                translatedLyricsData = screenDataState.lyricsData?.translatedLyrics?.first,
-                                                isInPipMode = isInPipMode,
-                                                mainTextStyle = typo().bodyLarge,
-                                                translatedTextStyle = typo().bodyMedium,
-                                            )
-                                            Box(
-                                                modifier =
-                                                    Modifier
-                                                        .align(Alignment.BottomEnd)
-                                                        .padding(10.dp)
-                                                        .size(36.dp)
-                                                        .clip(CircleShape)
-                                                        .background(SonoraColors.Shade.copy(alpha = 0.45f))
-                                                        .clickable {
-                                                            navController.navigate(FullscreenDestination)
-                                                        },
-                                                contentAlignment = Alignment.Center,
-                                            ) {
-                                                Icon(
-                                                    imageVector = SonoraIcons.Fullscreen,
-                                                    contentDescription = stringResource(Res.string.lyrics_full_screen),
-                                                    tint = SonoraColors.OnArtwork,
-                                                    modifier = Modifier.size(20.dp),
-                                                )
-                                            }
-                                        }
                                     }
                                 } else if (pageTrack != null) {
                                     // Adjacent page — static thumbnail from Track.thumbnails.
@@ -1535,12 +1500,7 @@ fun NowPlayingScreenContent(
                             // sits under it. Spacer has no pointer input so it does not block the pager
                             // swipe gesture beneath it.
                             //
-                            // A video track reserves 16:9, the shape of its card and of its thumbnail.
-                            // Audio mode under a canvas keeps the square, because the canvas covers the
-                            // page and the info layout belongs at the bottom of it.
-                            val artworkIsWide =
-                                screenDataState.isVideo &&
-                                    (shouldShowVideo || screenDataState.canvasData == null)
+                            // Always the square, so nothing moves between songs or when a video turns on.
                             Spacer(
                                 modifier =
                                     Modifier
@@ -1554,7 +1514,7 @@ fun NowPlayingScreenContent(
                                                         .value
                                                         .toInt()
                                                 }
-                                        }.aspectRatio(if (artworkIsWide) 16f / 9 else 1f),
+                                        }.aspectRatio(1f),
                             )
 
                             // Breathing room under the square only. The square fills the frame while
@@ -1583,7 +1543,9 @@ fun NowPlayingScreenContent(
                                     inlineLyrics.syncType != "UNSYNCED" &&
                                     inlineLyrics.lines != null
                             // Canvas mode has its own subtitle overlay, so the line stays out of it.
-                            val showLyricLine = hasSyncedLyrics && screenDataState.canvasData == null
+                            val showLyricLine =
+                                hasSyncedLyrics &&
+                                    (screenDataState.canvasData == null || (screenDataState.isVideo && shouldShowVideo))
                             val currentLyricLineText =
                                 if (!showLyricLine || currentLyricLineIndex < 0) {
                                     ""
@@ -1653,6 +1615,25 @@ fun NowPlayingScreenContent(
                                                     style = typo().bodySmall,
                                                     color = SonoraColors.OnArtwork.copy(alpha = 0.7f),
                                                 )
+                                            }
+                                            if (shouldShowVideo) {
+                                                Spacer(Modifier.weight(1f))
+                                                Box(
+                                                    modifier =
+                                                        Modifier
+                                                            .size(36.dp)
+                                                            .clip(CircleShape)
+                                                            .background(SonoraColors.Shade.copy(alpha = 0.28f))
+                                                            .clickable { navController.navigate(FullscreenDestination) },
+                                                    contentAlignment = Alignment.Center,
+                                                ) {
+                                                    Icon(
+                                                        imageVector = SonoraIcons.Fullscreen,
+                                                        contentDescription = stringResource(Res.string.lyrics_full_screen),
+                                                        tint = SonoraColors.OnArtwork,
+                                                        modifier = Modifier.size(20.dp),
+                                                    )
+                                                }
                                             }
                                         }
                                     }
