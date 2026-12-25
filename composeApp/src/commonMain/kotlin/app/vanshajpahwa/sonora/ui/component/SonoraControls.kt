@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -46,6 +48,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.navigate_back
@@ -58,7 +61,7 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * An icon that can be pressed and has no surface of its own, for rows, bars and the player. A
- * button that stands alone on a page is a [QuietIconButton].
+ * button that stands alone on a page is a [QuietIconButton]. It shrinks while it is pressed.
  *
  * @param contentDescription left out when [content] carries its own.
  */
@@ -68,20 +71,25 @@ fun PlainIconButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     contentDescription: String? = null,
-    interactionSource: MutableInteractionSource? = null,
     content: @Composable () -> Unit,
 ) {
+    val source = remember { MutableInteractionSource() }
+    val pressed = Modifier.pressScale(source).then(modifier)
     IconButton(
         onClick = onClick,
         modifier =
-            if (contentDescription != null) modifier.semantics { this.contentDescription = contentDescription } else modifier,
+            if (contentDescription != null) pressed.semantics { this.contentDescription = contentDescription } else pressed,
         enabled = enabled,
-        interactionSource = interactionSource,
+        interactionSource = source,
         content = content,
     )
 }
 
-/** Words that can be pressed, inside a page: "See all", "Clear", "Show more". Never on a dialog. */
+/**
+ * Words that can be pressed, inside a page: "See all", "Clear", "Show more". Never on a dialog.
+ *
+ * @param contentPadding zero where the words line up with the text above or below them.
+ */
 @Composable
 fun TextLink(
     text: String,
@@ -89,8 +97,16 @@ fun TextLink(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     color: Color = MaterialTheme.colorScheme.primary,
+    contentPadding: PaddingValues = ButtonDefaults.TextButtonContentPadding,
 ) {
-    TextButton(onClick = onClick, modifier = modifier, enabled = enabled) {
+    val source = remember { MutableInteractionSource() }
+    TextButton(
+        onClick = onClick,
+        modifier = Modifier.pressScale(source).then(modifier),
+        enabled = enabled,
+        contentPadding = contentPadding,
+        interactionSource = source,
+    ) {
         Text(
             text = text,
             style = typo().labelLarge,
@@ -195,13 +211,18 @@ fun sonoraSliderColors(): SliderColors {
     )
 }
 
-/** How far something is. A null [progress] means that is not known, and the bar keeps moving. */
+/**
+ * How far something is. A null [progress] means that is not known, and the bar keeps moving.
+ *
+ * @param gapSize the space between the part that is done and the rest. The player's bars have one.
+ */
 @Composable
 fun SonoraProgressBar(
     progress: (() -> Float)?,
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.primary,
     trackColor: Color = color.copy(alpha = 0.16f),
+    gapSize: Dp = 0.dp,
 ) {
     if (progress == null) {
         LinearProgressIndicator(modifier = modifier, color = color, trackColor = trackColor)
@@ -211,7 +232,7 @@ fun SonoraProgressBar(
             modifier = modifier,
             color = color,
             trackColor = trackColor,
-            gapSize = 0.dp,
+            gapSize = gapSize,
             drawStopIndicator = {},
         )
     }
@@ -253,12 +274,14 @@ fun SonoraTextField(
     error: String? = null,
     isError: Boolean = error != null,
     prefix: String? = null,
+    suffix: String? = null,
     enabled: Boolean = true,
     singleLine: Boolean = true,
     minLines: Int = 1,
     maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
+    leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     TextField(
@@ -270,6 +293,8 @@ fun SonoraTextField(
         label = label?.let { { Text(it) } },
         placeholder = placeholder?.let { { Text(it) } },
         prefix = prefix?.let { { Text(it) } },
+        suffix = suffix?.let { { Text(it) } },
+        leadingIcon = leading,
         trailingIcon = trailing,
         supportingText = supporting(help, error),
         isError = isError,

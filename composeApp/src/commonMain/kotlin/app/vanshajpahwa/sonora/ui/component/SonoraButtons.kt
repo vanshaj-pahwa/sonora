@@ -74,14 +74,14 @@ fun mainButtonColors(): Pair<Color, Color> {
     val dark = LocalIsDarkTheme.current
     return when {
         !glass -> MainFill to MainText
-        dark -> Color.White to GlassInk
-        else -> GlassInk to Color.White
+        dark -> SonoraColors.GlassLight to GlassInk
+        else -> GlassInk to SonoraColors.GlassLight
     }
 }
 
 /** Content colour of a Quiet button in the current theme. */
 @Composable
-fun quietButtonContentColor(): Color = if (LocalIsDarkTheme.current) Color.White else MaterialTheme.colorScheme.onSurface
+fun quietButtonContentColor(): Color = if (LocalIsDarkTheme.current) SonoraColors.GlassLight else MaterialTheme.colorScheme.onSurface
 
 /**
  * The fill of a Quiet button. On the glass theme it is a white gradient with a light line along
@@ -95,17 +95,17 @@ fun Modifier.quietButtonSurface(backdrop: PlatformBackdrop? = null): Modifier {
     val shape = SonoraShapes.Capsule
     val dark = LocalIsDarkTheme.current
     if (!rememberGlassTheme()) {
-        return clip(shape).background(if (dark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.06f))
+        return clip(shape).background(if (dark) SonoraColors.GlassLight.copy(alpha = 0.10f) else SonoraColors.GlassShade.copy(alpha = 0.06f))
     }
     val blurred = if (backdrop != null && isLiquidGlassSupported()) liquidGlassButtonBlur(backdrop, shape) else this
     return if (dark) {
         blurred
             .clip(shape)
-            .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.20f), Color.White.copy(alpha = 0.11f))))
+            .background(Brush.verticalGradient(listOf(SonoraColors.GlassLight.copy(alpha = 0.20f), SonoraColors.GlassLight.copy(alpha = 0.11f))))
             // The brush runs out halfway down, so only the top edge carries the line.
-            .border(1.dp, Brush.verticalGradient(0f to Color.White.copy(alpha = 0.35f), 0.5f to Color.Transparent), shape)
+            .border(1.dp, Brush.verticalGradient(0f to SonoraColors.GlassLight.copy(alpha = 0.35f), 0.5f to Color.Transparent), shape)
     } else {
-        blurred.clip(shape).background(Color.White.copy(alpha = 0.60f))
+        blurred.clip(shape).background(SonoraColors.GlassLight.copy(alpha = 0.60f))
     }
 }
 

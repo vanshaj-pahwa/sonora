@@ -3,10 +3,11 @@ package app.vanshajpahwa.sonora.ui.component
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -23,6 +24,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 import app.vanshajpahwa.sonora.ui.theme.GlassStrength
 import app.vanshajpahwa.sonora.ui.theme.LocalGlassStrength
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import kotlin.math.max
 
@@ -69,7 +71,7 @@ fun Modifier.glassSheetBackground(
     val strength = LocalGlassStrength.current
     val light = solidColor.luminance() > 0.5f
     // The same veil the glass surfaces use: darker glass on a dark sheet, whiter on a light one.
-    val veil = if (light) Color.White else Color.Black
+    val veil = if (light) SonoraColors.GlassLight else SonoraColors.GlassShade
     val fill = lerp(solidColor, veil, strength.tintAlpha).copy(alpha = strength.sheetOpacity(blurredBehind))
     val artwork = ArtworkGlow.color
     // Unspecified cannot be animated to, so no artwork is the fill at zero alpha, which draws as
@@ -77,11 +79,11 @@ fun Modifier.glassSheetBackground(
     val glowTarget =
         when {
             artwork.isUnspecified -> fill.copy(alpha = 0f)
-            light -> lerp(artwork, Color.White, 0.6f)
+            light -> lerp(artwork, SonoraColors.GlassLight, 0.6f)
             else -> artwork
         }
     val glow by animateColorAsState(glowTarget, tween(600), label = "GlassSheetGlow")
-    val rim = Color.White.copy(alpha = SHEET_RIM_ALPHA * strength.highlightAlpha)
+    val rim = SonoraColors.GlassLight.copy(alpha = SHEET_RIM_ALPHA * strength.highlightAlpha)
 
     return this
         .clip(shape)
@@ -111,8 +113,8 @@ fun Modifier.glassSheetBackground(
 }
 
 /**
- * The card a bottom sheet or menu puts its content in. With the glass theme off it is the plain
- * card in [solidColor]; with it on it is drawn by [glassSheetBackground].
+ * The card a bottom sheet or menu puts its content in: [solidColor] with the glass theme off,
+ * tinted glass with it on, both drawn by [glassSheetBackground].
  *
  * The ModalBottomSheet around it must have a transparent container, or that colour shows through
  * the glass.
@@ -130,23 +132,17 @@ fun GlassSheetCard(
     val glass = rememberGlassTheme()
     val blurHost = LocalSheetBlurHost.current.takeIf { glass }
     val cover = rememberSheetCover(blurHost)
-    Card(
-        modifier =
-            if (glass) {
-                modifier
-                    .reportSheetCover(cover)
-                    .blurredUnderSheets(blurHost, below = cover)
-                    .glassSheetBackground(
-                        shape = shape,
-                        solidColor = solidColor,
-                        glass = true,
-                        blurredBehind = blurHost != null && !blurHost.hasUnblurredSurface,
-                    )
-            } else {
-                modifier
-            },
-        shape = shape,
-        colors = CardDefaults.cardColors().copy(containerColor = if (glass) Color.Transparent else solidColor),
-        content = content,
-    )
+    val placed = if (glass) modifier.reportSheetCover(cover).blurredUnderSheets(blurHost, below = cover) else modifier
+    CompositionLocalProvider(LocalContentColor provides rememberSurfaceDarkColors().content) {
+        Column(
+            modifier =
+                placed.glassSheetBackground(
+                    shape = shape,
+                    solidColor = solidColor,
+                    glass = glass,
+                    blurredBehind = blurHost != null && !blurHost.hasUnblurredSurface,
+                ),
+            content = content,
+        )
+    }
 }
