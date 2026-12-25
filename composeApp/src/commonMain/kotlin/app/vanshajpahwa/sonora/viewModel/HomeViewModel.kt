@@ -189,6 +189,17 @@ class HomeViewModel(
     private val _lowHistory = MutableStateFlow(false)
     val lowHistory: StateFlow<Boolean> = _lowHistory
 
+    /** The sections for the artists picked on first run, offered while [lowHistory] holds. */
+    val picks =
+        HomePicksController(
+            host = this,
+            dataStoreManager = dataStoreManager,
+            artistRepository = artistRepository,
+            songRepository = songRepository,
+            retries = remoteFeedHealth.retries,
+            lowHistory = lowHistory,
+        )
+
     private val playlistRepository: PlaylistRepository by inject()
 
     // The region's main chart for the starter layout. Null until it has loaded, and after a

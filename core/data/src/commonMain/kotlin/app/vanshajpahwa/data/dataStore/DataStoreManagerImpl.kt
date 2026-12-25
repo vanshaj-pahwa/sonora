@@ -2,6 +2,7 @@ package app.vanshajpahwa.data.dataStore
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
@@ -1551,6 +1552,32 @@ internal class DataStoreManagerImpl(
         }
     }
 
+    override val firstRunDone: Flow<Boolean> =
+        settingsDataStore.data.map { preferences ->
+            preferences[FIRST_RUN_DONE] ?: false
+        }
+
+    override suspend fun setFirstRunDone(done: Boolean) {
+        withContext(Dispatchers.IO) {
+            settingsDataStore.edit { settings ->
+                settings[FIRST_RUN_DONE] = done
+            }
+        }
+    }
+
+    override val firstRunPicks: Flow<String> =
+        settingsDataStore.data.map { preferences ->
+            preferences[FIRST_RUN_PICKS] ?: ""
+        }
+
+    override suspend fun setFirstRunPicks(picks: String) {
+        withContext(Dispatchers.IO) {
+            settingsDataStore.edit { settings ->
+                settings[FIRST_RUN_PICKS] = picks
+            }
+        }
+    }
+
     override val songStatsLookupEnabled: Flow<String> =
         settingsDataStore.data.map { preferences ->
             preferences[SONG_STATS_LOOKUP_ENABLED] ?: TRUE
@@ -1738,6 +1765,8 @@ internal class DataStoreManagerImpl(
         val BLOG_NOTIFICATION_ENABLED = stringPreferencesKey("blog_notification_enabled")
         val RELEASE_ALERTS_ENABLED = stringPreferencesKey("release_alerts_enabled")
         val RELEASE_CHECK_LAST_TIME = longPreferencesKey("release_check_last_time")
+        val FIRST_RUN_DONE = booleanPreferencesKey("first_run_done")
+        val FIRST_RUN_PICKS = stringPreferencesKey("first_run_picks")
         val SONG_STATS_LOOKUP_ENABLED = stringPreferencesKey("song_stats_lookup_enabled")
         val ARTIST_LOGO_LOOKUP_ENABLED = stringPreferencesKey("artist_logo_lookup_enabled")
 

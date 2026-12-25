@@ -22,6 +22,8 @@ import app.vanshajpahwa.sonora.viewModel.PlaylistViewModel
 import app.vanshajpahwa.sonora.viewModel.PodcastViewModel
 import app.vanshajpahwa.sonora.viewModel.RecentlySongsViewModel
 import app.vanshajpahwa.sonora.viewModel.DurationBackfill
+import app.vanshajpahwa.sonora.viewModel.FirstRunGate
+import app.vanshajpahwa.sonora.viewModel.FirstRunViewModel
 import app.vanshajpahwa.sonora.viewModel.RemoteFeedHealth
 import app.vanshajpahwa.sonora.viewModel.SearchViewModel
 import app.vanshajpahwa.sonora.viewModel.SettingsViewModel
@@ -66,6 +68,16 @@ val viewModelModule =
         single { MoodArtworkStore(get()) }
         single { RemoteFeedHealth() }
         single { DurationBackfill(get(), get()) }
+        single { FirstRunGate(get(), get()) }
+        viewModel {
+            FirstRunViewModel(
+                get(),
+                get(),
+                get(),
+                get(),
+                get(),
+            )
+        }
         viewModel {
             LibraryViewModel(
                 get(),

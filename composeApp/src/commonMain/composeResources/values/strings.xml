@@ -817,4 +817,32 @@ Read this to learn how to log in on desktop:
         <item quantity="one">Played %1$d time</item>
         <item quantity="other">Played %1$d times</item>
     </plurals>
+    <string name="state_offline_title">You're offline</string>
+    <string name="state_offline_body">Play your downloads</string>
+    <string name="state_error_title">Couldn't load this</string>
+    <string name="state_error_body">Check your connection and try again</string>
+    <string name="state_error_retry">Try again</string>
+    <string name="state_no_results_title">No results for %1$s</string>
+    <string name="state_no_results_body">Check the spelling or try fewer words</string>
+    <string name="empty_list_find_songs">Find songs</string>
+    <string name="empty_list_find_artists">Find artists</string>
+    <string name="first_run_title">Pick a few artists you like</string>
+    <string name="first_run_subtitle">We'll fill your Home with their music</string>
+    <string name="first_run_search_artists">Search artists</string>
+    <string name="first_run_pick_more">Pick 3 or more</string>
+    <string name="first_run_picked_count">%1$d picked</string>
+    <string name="first_run_done">Done</string>
+    <string name="first_run_skip">Skip</string>
+    <string name="first_run_artist_picked">%1$s, picked</string>
+    <string name="first_run_artist_not_picked">%1$s, not picked</string>
+    <string name="first_run_language_punjabi">Punjabi</string>
+    <string name="first_run_language_hindi">Hindi</string>
+    <string name="first_run_language_english">English</string>
+    <string name="first_run_language_tamil">Tamil</string>
+    <string name="first_run_language_telugu">Telugu</string>
+    <string name="first_run_language_urdu">Urdu</string>
+    <string name="first_run_language_bengali">Bengali</string>
+    <string name="home_picks_start">Start with your picks</string>
+    <string name="home_picks_mix">%1$s mix</string>
+    <string name="home_picks_because">Because you picked %1$s</string>
 </resources>

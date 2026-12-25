@@ -57,7 +57,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import app.vanshajpahwa.sonora.ui.component.IconButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -139,7 +139,9 @@ import app.vanshajpahwa.sonora.ui.component.Chip
 import app.vanshajpahwa.sonora.ui.component.EndOfPage
 import app.vanshajpahwa.sonora.ui.component.HomeItem
 import app.vanshajpahwa.sonora.ui.component.HomeShimmer
-import app.vanshajpahwa.sonora.ui.component.OfflineErrorState
+import app.vanshajpahwa.sonora.ui.component.ErrorState
+import app.vanshajpahwa.sonora.ui.component.OfflineCard
+import app.vanshajpahwa.sonora.ui.component.SkeletonShelf
 import app.vanshajpahwa.sonora.ui.component.NowPlayingBottomSheet
 import app.vanshajpahwa.sonora.ui.component.QuickPicksItem
 import app.vanshajpahwa.sonora.ui.component.RippleIconButton
@@ -153,6 +155,7 @@ import app.vanshajpahwa.sonora.ui.navigation.destination.home.MoodDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.home.RecentlySongsDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.home.SettingsDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.library.LibraryDynamicPlaylistDestination
+import app.vanshajpahwa.sonora.ui.navigation.destination.list.AlbumDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.ArtistDestination
 import app.vanshajpahwa.sonora.ui.screen.library.LibraryDynamicPlaylistType
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.MoreLikeDestination
@@ -214,7 +217,6 @@ import app.vanshajpahwa.sonora.resources.your_top_artists
 import app.vanshajpahwa.sonora.resources.n_play
 import app.vanshajpahwa.sonora.resources.n_song
 import org.jetbrains.compose.resources.pluralStringResource
-import app.vanshajpahwa.sonora.resources.while_youre_offline
 import app.vanshajpahwa.sonora.resources.local_files_subtitle
 import app.vanshajpahwa.sonora.resources.local_files
 import app.vanshajpahwa.sonora.resources.more_like
@@ -386,6 +388,10 @@ fun HomeScreen(
     val fullLayout = speedDial.size >= SPEED_DIAL_MIN_SONGS
     val starterLayout = lowHistory && !fullLayout
     val topChart by viewModel.topChart.collectAsStateWithLifecycle()
+    // The artists picked on first run. They fill the top of the page for as long as the starter
+    // layout lasts, and are gone with it.
+    val homePicks by viewModel.picks.state.collectAsStateWithLifecycle()
+    val showPicks = starterLayout && homePicks != null
 
     // The feed's mood filter. Kept while a mood is selected even if that mood returns nothing, so
     // there is always a way back to All.
@@ -572,22 +578,6 @@ fun HomeScreen(
             val showFullScreenShimmer = loading && !hasLocalContent
             Crossfade(targetState = showFullScreenShimmer, label = "Home Shimmer") { shimmering ->
                 if (!shimmering) {
-                    // Only surrender the whole screen when there is nothing at all to show. With
-                    // local sections on Home an empty remote feed usually just means no network, and
-                    // that is precisely when the downloads and liked songs below are worth reaching.
-                    if (homeData.isEmpty() && !hasLocalContent) {
-                        OfflineErrorState(
-                            onRetry = onRefresh,
-                            onOpenDownloaded = {
-                                navController.navigate(
-                                    LibraryDynamicPlaylistDestination(
-                                        type = LibraryDynamicPlaylistType.Downloaded.toStringParams(),
-                                    ),
-                                )
-                            },
-                        )
-                        return@Crossfade
-                    }
                     LazyColumn(
                         state = scrollState,
                         // 18 rather than 28: the shelves used to need the extra air because each
@@ -640,7 +630,16 @@ fun HomeScreen(
                                     Spacer(Modifier.height(8.dp))
                                     HomeUpdateSlot(sharedViewModel, glassBackdrop)
                                     HomeGlassSlot(sharedViewModel, glassBackdrop)
-                                    HomeConnectionSlot()
+                                    HomeConnectionSlot(
+                                        glass = useGlass,
+                                        onOpenDownloaded = {
+                                            navController.navigate(
+                                                LibraryDynamicPlaylistDestination(
+                                                    type = LibraryDynamicPlaylistType.Downloaded.toStringParams(),
+                                                ),
+                                            )
+                                        },
+                                    )
                                     if (shouldShowLogInAlert && !logInNoteDismissed) {
                                         Box(Modifier.padding(horizontal = HomeGutter)) {
                                             LogInRequiredNote(
@@ -670,6 +669,23 @@ fun HomeScreen(
                                                 viewModel = viewModel,
                                             )
                                             Spacer(Modifier.height(8.dp))
+                                        }
+                                    }
+                                    if (showPicks) {
+                                        homePicks?.let { picks ->
+                                            HomePicksSections(
+                                                state = picks,
+                                                nowPlayingVideoId = nowPlayingVideoId,
+                                                onPlayMix = { viewModel.picks.playMix(it) },
+                                                onPlaySong = { viewModel.picks.playSong(it) },
+                                                onSongMenu = { menuSong = it.toSongEntity() },
+                                                onOpenRelease = {
+                                                    navController.navigate(AlbumDestination(browseId = it))
+                                                },
+                                                onOpenArtist = {
+                                                    navController.navigate(ArtistDestination(channelId = it))
+                                                },
+                                            )
                                         }
                                     }
                                     // Shown until the first play of the session, then retired. See
@@ -791,7 +807,9 @@ fun HomeScreen(
                                         Spacer(Modifier.height(26.dp))
                                     }
                                     // Fewer than three is not yet a ranking, so the section waits until there is one.
-                                    if (topArtists.size >= 3) {
+                                    // With nothing played the row is only the followed artists, and
+                                    // the picks sections above already show those.
+                                    if (topArtists.size >= 3 && !showPicks) {
                                         HomeSectionHeader(title = stringResource(Res.string.your_top_artists))
                                         Spacer(Modifier.height(12.dp))
                                         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
@@ -1012,19 +1030,29 @@ fun HomeScreen(
                                 )
                             }
                         }
-                        if (homeData.isEmpty()) {
-                            // No feed means no network in almost every case. Rather than only saying
-                            // so, point at the two things that still work: what is already downloaded,
-                            // and the music sitting on the device that never needed a connection.
-                            item(key = "offline_inline") {
+                        if (homeData.isEmpty() && loading) {
+                            // The feed is on its way. Shelves stand in for it under the local
+                            // sections, which are already drawn.
+                            item(key = "feed_loading") {
+                                Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                                    repeat(2) { SkeletonShelf() }
+                                }
+                            }
+                        } else if (homeData.isEmpty()) {
+                            // The feed did not load. The offline card at the top of the page is the
+                            // only thing that says offline, so this says what failed and offers the
+                            // retry, with the music on the device under it.
+                            item(key = "feed_failed") {
                                 Column {
-                                    HomeSectionHeader(title = stringResource(Res.string.while_youre_offline))
+                                    ErrorState(
+                                        onRetry = onRefresh,
+                                        // With nothing else on the page the message sits lower,
+                                        // where it reads as the page and not as a stray footer.
+                                        modifier = if (hasLocalContent) Modifier else Modifier.padding(top = 96.dp),
+                                    )
                                     Spacer(Modifier.height(12.dp))
-                                    // Local files only. Downloaded is deliberately NOT repeated here:
-                                    // the local block above always carries it, online and offline, so
-                                    // adding it again put the same destination on screen twice a few
-                                    // hundred pixels apart. Local files is the one entry point that is
-                                    // genuinely specific to being offline, so it takes the full width.
+                                    // Local files only. Downloaded is not repeated here: the local
+                                    // block above carries it, and so does the offline card.
                                     HomeFolderTile(
                                         label = stringResource(Res.string.local_files),
                                         subtitle = stringResource(Res.string.local_files_subtitle),
@@ -1616,14 +1644,19 @@ private fun HomeGlassSlot(
 }
 
 /**
- * Offline or back online, as one strip under the header. It scrolls with the page rather than
- * floating at the bottom, where it stacked a third bar on the mini player and the navigation bar.
+ * The offline card while there is no connection, then the back online strip for a moment once it
+ * returns. Both scroll with the page rather than floating at the bottom, where a strip stacked a
+ * third bar on the mini player and the navigation bar.
  */
 @Composable
-private fun HomeConnectionSlot(remoteFeedHealth: RemoteFeedHealth = koinInject()) {
+private fun HomeConnectionSlot(
+    glass: Boolean,
+    onOpenDownloaded: () -> Unit,
+    remoteFeedHealth: RemoteFeedHealth = koinInject(),
+) {
     val status by remoteFeedHealth.status.collectAsStateWithLifecycle()
-    // What the strip last said, kept while it animates out, so a leaving "Back online" strip is not
-    // repainted as offline for the length of the exit animation.
+    // What the slot last showed, kept while it animates out, so a leaving "Back online" strip is
+    // not repainted as the offline card for the length of the exit animation.
     var shown by remember { mutableStateOf(ConnectionStatus.Offline) }
     if (status != ConnectionStatus.Online) shown = status
     AnimatedVisibility(
@@ -1632,11 +1665,19 @@ private fun HomeConnectionSlot(remoteFeedHealth: RemoteFeedHealth = koinInject()
         exit = shrinkVertically() + fadeOut(),
     ) {
         Column {
-            ConnectionBanner(
-                backOnline = shown == ConnectionStatus.BackOnline,
-                onRetry = { remoteFeedHealth.requestRetry() },
-                modifier = Modifier.padding(horizontal = HomeGutter),
-            )
+            if (shown == ConnectionStatus.BackOnline) {
+                ConnectionBanner(
+                    backOnline = true,
+                    onRetry = { remoteFeedHealth.requestRetry() },
+                    modifier = Modifier.padding(horizontal = HomeGutter),
+                )
+            } else {
+                OfflineCard(
+                    onOpenDownloaded = onOpenDownloaded,
+                    modifier = Modifier.padding(horizontal = HomeGutter),
+                    glass = glass,
+                )
+            }
             Spacer(Modifier.height(16.dp))
         }
     }

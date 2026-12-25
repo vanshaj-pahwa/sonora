@@ -428,6 +428,19 @@ interface DataStoreManager {
 
     suspend fun setReleaseCheckLastTime(time: Long)
 
+    /** True once the first run artist picker has been finished or skipped. It is not shown again. */
+    val firstRunDone: Flow<Boolean>
+
+    suspend fun setFirstRunDone(done: Boolean)
+
+    /**
+     * The artists picked on first run, in the order they were picked: one per line, as the channel
+     * id, the name and the image address separated by tabs. Empty when nobody was picked.
+     */
+    val firstRunPicks: Flow<String>
+
+    suspend fun setFirstRunPicks(picks: String)
+
     val songStatsLookupEnabled: Flow<String>
 
     suspend fun setSongStatsLookupEnabled(enabled: Boolean)

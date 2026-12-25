@@ -38,7 +38,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import app.vanshajpahwa.sonora.ui.component.TextButton
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -101,16 +101,20 @@ import app.vanshajpahwa.sonora.ui.navigation.destination.list.PlaylistDestinatio
 import app.vanshajpahwa.sonora.ui.navigation.destination.player.FullscreenDestination
 import app.vanshajpahwa.sonora.ui.navigation.graph.AppNavigationGraph
 import app.vanshajpahwa.sonora.ui.screen.MiniPlayer
+import app.vanshajpahwa.sonora.ui.screen.onboarding.FirstRunFrame
 import app.vanshajpahwa.sonora.ui.screen.player.NowPlayingScreen
 import app.vanshajpahwa.sonora.ui.screen.player.NowPlayingScreenContent
 import app.vanshajpahwa.sonora.ui.theme.AppTheme
 import app.vanshajpahwa.sonora.ui.theme.ForceDarkContent
 import app.vanshajpahwa.sonora.ui.theme.GlassStrength
 import app.vanshajpahwa.sonora.ui.theme.LocalGlassStrength
+import app.vanshajpahwa.sonora.ui.theme.LocalReduceMotion
+import app.vanshajpahwa.sonora.expect.systemAnimationsRemoved
 import app.vanshajpahwa.sonora.ui.theme.parseThemeColorHex
 import app.vanshajpahwa.sonora.ui.theme.fontFamily
 import app.vanshajpahwa.sonora.ui.theme.typo
 import app.vanshajpahwa.sonora.utils.VersionManager
+import app.vanshajpahwa.sonora.viewModel.FirstRunGate
 import app.vanshajpahwa.sonora.viewModel.SharedViewModel
 import com.mikepenz.markdown.m3.Markdown
 import com.mikepenz.markdown.m3.markdownTypography
@@ -144,7 +148,7 @@ import app.vanshajpahwa.sonora.resources.version_format
 import app.vanshajpahwa.sonora.resources.yes
 import kotlin.time.ExperimentalTime
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.IconButton
+import app.vanshajpahwa.sonora.ui.component.IconButton
 import androidx.compose.material3.Icon
 import app.vanshajpahwa.sonora.ui.icon.Close
 import app.vanshajpahwa.sonora.resources.update
@@ -194,6 +198,7 @@ fun App(
     val isTranslucentBottomBar by viewModel.getTranslucentBottomBar().collectAsStateWithLifecycle(DataStoreManager.FALSE)
     val isLiquidGlassEnabled by viewModel.getEnableLiquidGlass().collectAsStateWithLifecycle(DataStoreManager.FALSE)
     val dataStoreManager: DataStoreManager = koinInject()
+    val firstRunGate: FirstRunGate = koinInject()
     val glassStrengthKey by dataStoreManager.glassStrength
         .collectAsStateWithLifecycle(DataStoreManager.GLASS_STRENGTH_BALANCED)
     val glassStrength = GlassStrength.fromKey(glassStrengthKey)
@@ -313,6 +318,14 @@ fun App(
                         }
                     }
 
+                    // sonora://firstrun opens the first run picker as a preview, on a debuggable
+                    // build only. Any other build treats it as a link it does not know.
+                    "firstrun" -> {
+                        if (!firstRunGate.openPreview()) {
+                            viewModel.makeToast(getString(Res.string.this_link_is_not_supported))
+                        }
+                    }
+
                     else -> {
                         viewModel.makeToast(getString(Res.string.this_link_is_not_supported))
                     }
@@ -404,6 +417,7 @@ fun App(
     CompositionLocalProvider(
         LocalUpdateInstaller provides updateInstaller,
         LocalGlassStrength provides glassStrength,
+        LocalReduceMotion provides systemAnimationsRemoved(),
     ) {
     AppTheme(
         themeMode = themeMode,
@@ -418,6 +432,7 @@ fun App(
             rememberBackdrop(
                 if (MaterialTheme.colorScheme.background.luminance() > 0.5f) Color.White else Color.Black,
             )
+        FirstRunFrame(gate = firstRunGate) {
         Scaffold(
             snackbarHost = { AppSnackbarHost() },
             bottomBar = {
@@ -685,6 +700,7 @@ fun App(
 
             },
         )
+        }
     }
     }
 }
