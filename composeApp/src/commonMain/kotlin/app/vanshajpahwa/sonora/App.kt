@@ -391,10 +391,17 @@ fun App(
     }
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
+    // The page under the full screen video, kept while the player was open over it, so that going
+    // back from the video opens the player again.
+    var pageUnderVideo by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(navBackStackEntry) {
         Logger.d("MainActivity", "Current destination: ${navBackStackEntry?.destination?.route}")
         if (navBackStackEntry?.destination?.route?.contains("FullscreenDestination") == true) {
+            if (viewModel.isNowPlayingOpen.value) pageUnderVideo = navController.previousBackStackEntry?.id
             viewModel.setNowPlayingOpen(false)
+        } else if (navBackStackEntry != null) {
+            if (navBackStackEntry?.id == pageUnderVideo) viewModel.setNowPlayingOpen(true)
+            pageUnderVideo = null
         }
         isInFullscreen = navBackStackEntry?.destination?.hierarchy?.any {
             it.hasRoute(FullscreenDestination::class)
