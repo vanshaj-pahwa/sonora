@@ -1271,6 +1271,10 @@ fun NowPlayingScreenContent(
                             // shows progress, or the plain rounded square. Both occupy the same
                             // square, so nothing below shifts. Seeking is the bar under the title in
                             // either shape.
+                            val roundCover = artworkStyle == DataStoreManager.ARTWORK_STYLE_RING && !screenDataState.isVideo
+                            // Room for the shadow of a square cover. Inside the round clip it would
+                            // cut the four sides of the circle flat.
+                            val artworkEdge = if (roundCover) 0.dp else 3.dp
                             PlayerArtworkFrame(
                                 useRing = artworkStyle == DataStoreManager.ARTWORK_STYLE_RING,
                                 // Four conditions, all required: the user asked for it, the ring
@@ -1341,7 +1345,7 @@ fun NowPlayingScreenContent(
                                             modifier =
                                                 Modifier
                                                     .align(Alignment.Center)
-                                                    .padding(3.dp)
+                                                    .padding(artworkEdge)
                                                     .fillMaxWidth()
                                                     .background(Color.Transparent)
                                                     .aspectRatio(
@@ -1398,7 +1402,7 @@ fun NowPlayingScreenContent(
                                             modifier =
                                                 Modifier
                                                     .align(Alignment.Center)
-                                                    .padding(3.dp)
+                                                    .padding(artworkEdge)
                                                     .fillMaxWidth()
                                                     .aspectRatio(1f)
                                                     .clip(SonoraShapes.Container),
