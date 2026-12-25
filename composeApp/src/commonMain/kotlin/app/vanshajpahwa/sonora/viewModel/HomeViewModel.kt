@@ -732,6 +732,21 @@ class HomeViewModel(
     private val _mainHomeThumbnail: MutableStateFlow<String?> = MutableStateFlow(null)
     val mainHomeThumbnail: StateFlow<String?> = _mainHomeThumbnail
 
+    /** A feed read in the background, held until it can be shown without moving the page. */
+    private class WaitingFeed(
+        val home: Pair<String?, List<HomeItem>>,
+        val moods: Mood?,
+        val newRelease: List<HomeItem>?,
+    )
+
+    private var waitingFeed: WaitingFeed? = null
+    private val _feedWaiting = MutableStateFlow(false)
+    val feedWaiting: StateFlow<Boolean> = _feedWaiting.asStateFlow()
+    private var feedReadAt: Instant? = null
+    private var staleRefreshJob: Job? = null
+
+    // Keep this below every property: the first load can run before the constructor returns, and a
+    // property declared further down is still null then.
     init {
         if (runBlocking { dataStoreManager.cookie.first() }.isEmpty() &&
             runBlocking {
@@ -832,19 +847,6 @@ class HomeViewModel(
             }
         }
     }
-
-    /** A feed read in the background, held until it can be shown without moving the page. */
-    private class WaitingFeed(
-        val home: Pair<String?, List<HomeItem>>,
-        val moods: Mood?,
-        val newRelease: List<HomeItem>?,
-    )
-
-    private var waitingFeed: WaitingFeed? = null
-    private val _feedWaiting = MutableStateFlow(false)
-    val feedWaiting: StateFlow<Boolean> = _feedWaiting.asStateFlow()
-    private var feedReadAt: Instant? = null
-    private var staleRefreshJob: Job? = null
 
     /** Reads the feed again in the background when the one on the page is old. */
     fun refreshIfStale() {
