@@ -56,11 +56,15 @@ interface LocalPlaylistRepository {
         videoId: String,
     ): Flow<PairSongLocalPlaylist?>
 
-    fun changePositionOfSongInPlaylist(
+    /**
+     * Moves a song to the place [targetPairId] holds in the custom order, on this device only. The
+     * songs in between shift by one.
+     */
+    suspend fun movePlaylistTrack(
         playlistId: Long,
-        videoId: String,
-        newPosition: Int,
-    ): Flow<String>
+        movedPairId: Int,
+        targetPairId: Int,
+    )
 
     /**
      * Move a song within a synced playlist: updates both YouTube (via API) and local DB positions.
@@ -87,6 +91,9 @@ interface LocalPlaylistRepository {
     ): Flow<PagingData<Pair<SongEntity, PairSongLocalPlaylist>>>
 
     suspend fun getFullPlaylistTracks(id: Long): List<SongEntity>
+
+    /** Every song of the playlist in its custom order, with the row that places it. */
+    suspend fun getFullPlaylistPairs(id: Long): List<Pair<SongEntity, PairSongLocalPlaylist>>
 
     suspend fun getListTrackVideoId(id: Long): List<String>
 

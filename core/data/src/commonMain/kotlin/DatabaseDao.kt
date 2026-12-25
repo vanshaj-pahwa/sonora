@@ -913,6 +913,32 @@ interface DatabaseDao {
     )
     suspend fun getAllPlaylistPairSongByPosition(playlistId: Long): List<PairSongLocalPlaylist>
 
+    @Query("UPDATE pair_song_local_playlist SET position = :position WHERE id = :id")
+    suspend fun setPlaylistPairPosition(
+        id: Int,
+        position: Int,
+    )
+
+    /**
+     * Moves one row of a playlist to the place another one holds, and the rows between them by one.
+     * Positions are rewritten from 0 where they differ, which also closes gaps left by removed songs.
+     */
+    @Transaction
+    suspend fun movePlaylistPair(
+        playlistId: Long,
+        movedId: Int,
+        targetId: Int,
+    ) {
+        val pairs = getAllPlaylistPairSongByPosition(playlistId).toMutableList()
+        val from = pairs.indexOfFirst { it.id == movedId }
+        val to = pairs.indexOfFirst { it.id == targetId }
+        if (from < 0 || to < 0 || from == to) return
+        pairs.add(to, pairs.removeAt(from))
+        pairs.forEachIndexed { index, pair ->
+            if (pair.position != index) setPlaylistPairPosition(pair.id, index)
+        }
+    }
+
     @Query(
         "UPDATE pair_song_local_playlist SET position = position + 1 WHERE playlistId = :playlistId AND position >= :from AND position < :to",
     )

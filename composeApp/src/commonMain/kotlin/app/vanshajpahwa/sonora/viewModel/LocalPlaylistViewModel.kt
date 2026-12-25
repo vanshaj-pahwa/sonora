@@ -56,6 +56,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.singleOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.LocalDateTime
 import org.koin.core.component.inject
 import app.vanshajpahwa.sonora.resources.Res
@@ -876,6 +878,7 @@ class LocalPlaylistViewModel(
                                 Res.string.playlist,
                             )
                         } \"${uiState.value.title}\"",
+                        sourceName = uiState.value.title,
                         playlistType = PlaylistType.LOCAL_PLAYLIST,
                         continuation =
                             if (offset.value > 0) {
@@ -953,6 +956,7 @@ class LocalPlaylistViewModel(
                                 Res.string.playlist,
                             )
                         } \"${uiState.value.title}\"",
+                        sourceName = uiState.value.title,
                         playlistType = PlaylistType.LOCAL_PLAYLIST,
                         continuation =
                             if (offset.value > 0) {
@@ -1011,6 +1015,7 @@ class LocalPlaylistViewModel(
                                     Res.string.playlist,
                                 )
                             } \"${uiState.value.title}\"",
+                            sourceName = uiState.value.title,
                             playlistType = PlaylistType.LOCAL_PLAYLIST,
                             continuation = "",
                         ),
@@ -1120,52 +1125,66 @@ class LocalPlaylistViewModel(
         }
     }
 
-    suspend fun changeLocalPlaylistItemPosition(
-        from: Int,
-        to: Int,
-    ) {
-        val isSynced =
-            uiState.value.syncState == LocalPlaylistEntity.YouTubeSyncState.Synced
-        if (isSynced) {
-            // Synced playlist: show loading dialog to block user interaction during API call
-            showLoadingDialog(message = getString(Res.string.updating))
-            localPlaylistRepository
-                .moveItemInSyncedPlaylist(
-                    playlistId = uiState.value.id,
-                    fromIndex = from,
-                    toIndex = to,
-                ).collectResource(
-                    onLoading = {
-                        log("changeLocalPlaylistItemPosition (synced): loading")
-                    },
-                    onSuccess = {
-                        log("changeLocalPlaylistItemPosition (synced): success $it")
-                        hideLoadingDialog()
-                    },
-                    onError = { message ->
-                        log("changeLocalPlaylistItemPosition (synced): error $message")
-                        makeToast(getString(Res.string.error))
-                        hideLoadingDialog()
-                    },
-                )
-        } else {
-            // Unsynced playlist: local only, no loading dialog needed
-            val loadedList =
-                lazyTrackPagingItems.value?.itemSnapshotList?.toList() ?: return
-            val fromItem = loadedList.getOrNull(from)?.first ?: return
-            val toItem = loadedList.getOrNull(to)?.first ?: return
-            val fromPosition = loadedList.getOrNull(from)?.second?.position ?: from
-            val toPosition = loadedList.getOrNull(to)?.second?.position ?: to
-            val playlistId = uiState.value.id
+    private val _reorderTracks = MutableStateFlow<List<Pair<SongEntity, PairSongLocalPlaylist>>?>(null)
 
-            localPlaylistRepository
-                .changePositionOfSongInPlaylist(playlistId, fromItem.videoId, toPosition)
-                .lastOrNull()
-                ?.let { log("changeLocalPlaylistItemPosition: from $it") }
-            localPlaylistRepository
-                .changePositionOfSongInPlaylist(playlistId, toItem.videoId, fromPosition)
-                .lastOrNull()
-                ?.let { log("changeLocalPlaylistItemPosition: to $it") }
+    /**
+     * The whole playlist in its custom order while the order is being changed, null otherwise. The
+     * paged list holds only what has been scrolled to and shows a move only after a reload.
+     */
+    val reorderTracks: StateFlow<List<Pair<SongEntity, PairSongLocalPlaylist>>?> = _reorderTracks
+    private val moveLock = Mutex()
+
+    suspend fun loadReorderTracks() {
+        // Behind the lock, so a move still being written is in what gets read.
+        moveLock.withLock {
+            _reorderTracks.value = localPlaylistRepository.getFullPlaylistPairs(uiState.value.id)
+        }
+    }
+
+    fun clearReorderTracks() {
+        _reorderTracks.value = null
+    }
+
+    /** Returns once every move made so far has been written. */
+    suspend fun awaitMoves() = moveLock.withLock { }
+
+    /** Moves a song to the place [targetPairId] holds. The list on screen changes at once. */
+    fun moveTrack(
+        movedPairId: Int,
+        targetPairId: Int,
+    ) {
+        val tracks = _reorderTracks.value ?: return
+        val from = tracks.indexOfFirst { it.second.id == movedPairId }
+        val to = tracks.indexOfFirst { it.second.id == targetPairId }
+        if (from < 0 || to < 0 || from == to) return
+        val playlistId = uiState.value.id
+        _reorderTracks.value = tracks.toMutableList().apply { add(to, removeAt(from)) }
+        viewModelScope.launch {
+            moveLock.withLock {
+                if (uiState.value.syncState != LocalPlaylistEntity.YouTubeSyncState.Synced) {
+                    localPlaylistRepository.movePlaylistTrack(playlistId, movedPairId, targetPairId)
+                    return@withLock
+                }
+                // A synced playlist changes on YouTube first, behind a dialog that blocks the page.
+                showLoadingDialog(message = getString(Res.string.updating))
+                var refused = false
+                localPlaylistRepository
+                    .moveItemInSyncedPlaylist(
+                        playlistId = playlistId,
+                        fromIndex = from,
+                        toIndex = to,
+                    ).collectResource(
+                        onSuccess = { hideLoadingDialog() },
+                        onError = { message ->
+                            log("moveTrack: $message")
+                            refused = true
+                            makeToast(getString(Res.string.error))
+                            hideLoadingDialog()
+                        },
+                    )
+                // The list goes back to the order that is stored.
+                if (refused) _reorderTracks.value = localPlaylistRepository.getFullPlaylistPairs(playlistId)
+            }
         }
     }
 }

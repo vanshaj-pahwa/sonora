@@ -41,7 +41,6 @@ import app.vanshajpahwa.kotlinytmusicscraper.parser.getPlaylistContinuation
 import app.vanshajpahwa.logger.Logger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
@@ -137,10 +136,11 @@ internal class LocalPlaylistRepositoryImpl(
         }
     }
 
-    override suspend fun getFullPlaylistTracks(id: Long): List<SongEntity> {
-        val playlist = localDataSource.getLocalPlaylist(id) ?: return emptyList()
-        Logger.d(TAG, "getFullPlaylistTracks: $playlist")
-        val tracks = mutableListOf<SongEntity>()
+    override suspend fun getFullPlaylistTracks(id: Long): List<SongEntity> = getFullPlaylistPairs(id).map { it.first }
+
+    override suspend fun getFullPlaylistPairs(id: Long): List<Pair<SongEntity, PairSongLocalPlaylist>> {
+        if (localDataSource.getLocalPlaylist(id) == null) return emptyList()
+        val tracks = mutableListOf<Pair<SongEntity, PairSongLocalPlaylist>>()
         var currentPage = 0
         while (true) {
             val pairs =
@@ -159,8 +159,8 @@ internal class LocalPlaylistRepositoryImpl(
                     )
             val idValue = songs.associateBy { it.videoId }
             val sorted =
-                pairs.mapNotNull {
-                    idValue[it.songId]
+                pairs.mapNotNull { pair ->
+                    idValue[pair.songId]?.let { song -> Pair(song, pair) }
                 }
             tracks.addAll(sorted)
             currentPage++
@@ -562,20 +562,11 @@ internal class LocalPlaylistRepositoryImpl(
             )
         }.flowOn(Dispatchers.IO)
 
-    override fun changePositionOfSongInPlaylist(
+    override suspend fun movePlaylistTrack(
         playlistId: Long,
-        videoId: String,
-        newPosition: Int,
-    ): Flow<String> =
-        flow {
-            localDataSource.editPositionOfSongInPlaylist(
-                playlistId,
-                videoId,
-                newPosition,
-            )
-            delay(100)
-            emit("Position updated")
-        }.flowOn(Dispatchers.IO)
+        movedPairId: Int,
+        targetPairId: Int,
+    ) = withContext(Dispatchers.IO) { localDataSource.movePlaylistPair(playlistId, movedPairId, targetPairId) }
 
     /**
      * Move a song within a synced playlist.

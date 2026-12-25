@@ -1,9 +1,14 @@
 package app.vanshajpahwa.sonora.ui.screen.library
 
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import app.vanshajpahwa.sonora.ui.component.ReorderableRow
+import app.vanshajpahwa.sonora.ui.component.rememberReorderState
+import app.vanshajpahwa.sonora.ui.component.reorderGestures
+import app.vanshajpahwa.sonora.ui.component.reorderedRow
 import app.vanshajpahwa.sonora.ui.component.titleMarquee
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.MarqueeAnimationMode
@@ -30,7 +35,6 @@ import androidx.compose.animation.AnimatedVisibility
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -45,9 +49,6 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.animateScrollBy
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -92,7 +93,6 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -111,7 +111,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -151,7 +150,6 @@ import app.vanshajpahwa.sonora.extension.toImmersiveBackground
 import app.vanshajpahwa.sonora.getPlatform
 import app.vanshajpahwa.sonora.ui.component.CenterLoadingBox
 import app.vanshajpahwa.sonora.ui.component.rememberSurfaceDarkColors
-import app.vanshajpahwa.sonora.ui.component.DraggableItem
 import app.vanshajpahwa.sonora.ui.component.EndOfPage
 import app.vanshajpahwa.sonora.ui.component.GlassPageBody
 import app.vanshajpahwa.sonora.ui.component.LiquidGlassIconButton
@@ -168,7 +166,6 @@ import app.vanshajpahwa.sonora.ui.component.SortPlaylistBottomSheet
 import app.vanshajpahwa.sonora.ui.component.SuggestItems
 import app.vanshajpahwa.sonora.ui.component.liquidGlass
 import app.vanshajpahwa.sonora.ui.component.painterPlaylistThumbnail
-import app.vanshajpahwa.sonora.ui.component.rememberDragDropState
 import app.vanshajpahwa.sonora.ui.component.thumbnailShape
 import app.vanshajpahwa.sonora.ui.icon.ArrowBackIosNew
 import app.vanshajpahwa.sonora.ui.icon.Download
@@ -198,14 +195,15 @@ import io.github.alexzhirkevich.compottie.LottieCompositionSpec
 import io.github.alexzhirkevich.compottie.rememberLottieComposition
 import io.github.alexzhirkevich.compottie.rememberLottiePainter
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.dropWhile
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.format
 import kotlinx.datetime.format.MonthNames
@@ -365,7 +363,9 @@ fun LocalPlaylistScreen(
         )
     }
     val onItemMoreClick: (videoId: String) -> Unit = { videoId ->
-        currentItem = trackPagingItems.itemSnapshotList.findLast { it?.first?.videoId == videoId }?.first
+        currentItem =
+            trackPagingItems.itemSnapshotList.findLast { it?.first?.videoId == videoId }?.first
+                ?: viewModel.reorderTracks.value?.firstOrNull { it.first.videoId == videoId }?.first
         if (currentItem != null) {
             itemBottomSheetShow = true
         }
@@ -453,16 +453,51 @@ fun LocalPlaylistScreen(
             showLoadingDialog.second,
         )
     }
-    val coroutineScope = rememberCoroutineScope()
-    val dragDropState =
-        rememberDragDropState(lazyState) { from, to ->
-            coroutineScope.launch {
-                Logger.d(TAG, "onMove from $from to $to")
-                viewModel.changeLocalPlaylistItemPosition(from - 1, to - 1)
-                trackPagingItems.refresh()
+    val reordering = changingOrder && uiState.filterState == FilterState.CustomOrder
+    val reorderTracks by viewModel.reorderTracks.collectAsStateWithLifecycle()
+    LaunchedEffect(reordering, uiState.trackCount) {
+        if (reordering) {
+            viewModel.loadReorderTracks()
+        } else if (viewModel.reorderTracks.value != null) {
+            // The paged list takes over once it has read the new order back.
+            viewModel.awaitMoves()
+            trackPagingItems.refresh()
+            withTimeoutOrNull(3000) {
+                snapshotFlow { trackPagingItems.loadState.refresh }
+                    .dropWhile { it !is LoadState.Loading }
+                    .first { it !is LoadState.Loading }
             }
+            viewModel.clearReorderTracks()
         }
-    var overscrollJob by remember { mutableStateOf<Job?>(null) }
+    }
+    val liveOrder =
+        reorderTracks?.takeIf { tracks ->
+            uiState.filterState == FilterState.CustomOrder && tracks.firstOrNull()?.second?.playlistId == uiState.id
+        }
+    // Held still during a drag, and until the list has taken the drop.
+    val heldOrder = remember { arrayOf(liveOrder) }
+    val reorderState =
+        rememberReorderState(
+            list = lazyState,
+            // The page header is row 0, so the first song is row 1.
+            canLift = { row -> row - 1 in heldOrder[0].orEmpty().indices },
+            canDrop = { _, target -> target - 1 in heldOrder[0].orEmpty().indices },
+            onDrop = { from, to ->
+                val held = heldOrder[0].orEmpty()
+                val moved = held.getOrNull(from - 1)
+                val target = held.getOrNull(to - 1)
+                if (moved != null && target != null) viewModel.moveTrack(moved.second.id, target.second.id)
+            },
+        )
+    val shownOrder = if (reorderState.isHolding) heldOrder[0] else liveOrder
+    SideEffect { if (!reorderState.isHolding) heldOrder[0] = liveOrder }
+    LaunchedEffect(reorderTracks) { reorderState.release() }
+    val liftedRowFill =
+        when {
+            glassOn -> rememberSurfaceDarkColors().container
+            isMobilePortrait -> mutedPaletteBg
+            else -> Color.Black
+        }
     // With glass on the glow is the page background, so the list paints none of its own.
     GlassPageBody(glassOn, pageBackdrop, Modifier.fillMaxSize()) {
         LazyColumn(
@@ -477,62 +512,7 @@ fun LocalPlaylistScreen(
                         },
                     )
                     .hazeSource(hazeState)
-                    .pointerInput(changingOrder) {
-                        if (!changingOrder) return@pointerInput
-                        val onDrag: (change: androidx.compose.ui.input.pointer.PointerInputChange, offset: Offset) -> Unit =
-                            { change, offset ->
-                                Logger.d(TAG, "onDrag $offset")
-                                change.consume()
-                                dragDropState.onDrag(offset = offset)
-
-                                if (overscrollJob?.isActive != true) {
-                                    dragDropState
-                                        .checkForOverScroll()
-                                        .takeIf { it != 0f }
-                                        ?.let {
-                                            overscrollJob =
-                                                coroutineScope.launch {
-                                                    dragDropState.state.animateScrollBy(
-                                                        it * 1.3f,
-                                                        tween(easing = FastOutLinearInEasing),
-                                                    )
-                                                }
-                                        }
-                                        ?: run { overscrollJob?.cancel() }
-                                }
-                            }
-                        val onDragStart: (Offset) -> Unit = { offset ->
-                            Logger.d(TAG, "onDragStart $offset")
-                            dragDropState.onDragStart(offset)
-                        }
-                        val onDragEnd: () -> Unit = {
-                            Logger.d(TAG, "onDragEnd")
-                            dragDropState.onDragInterrupted(true)
-                            overscrollJob?.cancel()
-                        }
-                        val onDragCancel: () -> Unit = {
-                            Logger.d(TAG, "onDragCancel")
-                            dragDropState.onDragInterrupted()
-                            overscrollJob?.cancel()
-                        }
-                        if (getPlatform() == Platform.Desktop) {
-                            // Desktop: normal drag (click-and-drag), no long press needed
-                            detectDragGestures(
-                                onDrag = onDrag,
-                                onDragStart = onDragStart,
-                                onDragEnd = onDragEnd,
-                                onDragCancel = onDragCancel,
-                            )
-                        } else {
-                            // Android: long press then drag (touch-friendly)
-                            detectDragGesturesAfterLongPress(
-                                onDrag = onDrag,
-                                onDragStart = onDragStart,
-                                onDragEnd = onDragEnd,
-                                onDragCancel = onDragCancel,
-                            )
-                        }
-                    },
+                    .reorderGestures(reorderState, enabled = reordering && liveOrder != null),
             state = lazyState,
         ) {
             item(contentType = "header") {
@@ -1312,13 +1292,23 @@ fun LocalPlaylistScreen(
                     }
                 }
             }
-            items(count = trackPagingItems.itemCount, key = { index ->
+            val origin = reorderState.origin
+            val target = reorderState.target
+            items(count = shownOrder?.size ?: trackPagingItems.itemCount, key = { index ->
+                if (shownOrder != null) {
+                    return@items "order" + shownOrder[reorderedRow(index + 1, origin, target) - 1].second.id
+                }
                 // peek, not get: the list asks for keys well beyond the rows on screen, and get
                 // would tell paging each of those rows had been reached.
                 val item = trackPagingItems.peek(index)
                 (item?.first?.videoId ?: "") + "item_$index" + item?.second?.inPlaylist + item?.second?.position
             }, contentType = { "song" }) { index ->
-                val item = trackPagingItems[index]?.first
+                val item =
+                    if (shownOrder != null) {
+                        shownOrder[reorderedRow(index + 1, origin, target) - 1].first
+                    } else {
+                        trackPagingItems[index]?.first
+                    }
                 if (item != null) {
                     // Through toTrack, so a song gets the shape here that it gets in the queue.
                     val rowShape = remember(item.thumbnails) { item.toTrack().thumbnailShape() }
@@ -1328,8 +1318,8 @@ fun LocalPlaylistScreen(
                                 forceDark = true,
                                 isPlaying = true,
                                 showDuration = true,
-                                shouldShowDragHandle = changingOrder,
-                                longPressOpensMenu = !changingOrder,
+                                shouldShowDragHandle = reordering,
+                                longPressOpensMenu = !reordering,
                                 songEntity = item,
                                 thumbnailSlot = rowShape,
                                 onMoreClickListener = { onItemMoreClick(it) },
@@ -1349,8 +1339,8 @@ fun LocalPlaylistScreen(
                                 forceDark = true,
                                 isPlaying = false,
                                 showDuration = true,
-                                shouldShowDragHandle = changingOrder,
-                                longPressOpensMenu = !changingOrder,
+                                shouldShowDragHandle = reordering,
+                                longPressOpensMenu = !reordering,
                                 songEntity = item,
                                 thumbnailSlot = rowShape,
                                 onMoreClickListener = { onItemMoreClick(it) },
@@ -1367,13 +1357,10 @@ fun LocalPlaylistScreen(
                             )
                         }
                     }
-                    if (changingOrder) {
-                        DraggableItem(
-                            dragDropState,
-                            index + 1,
-                            Modifier.animateItem(),
-                        ) {
-                            content(Modifier)
+                    if (shownOrder != null) {
+                        ReorderableRow(state = reorderState, row = index + 1) { isLifted ->
+                            // Only a lifted row needs a fill, to cover the rows it passes over.
+                            content(if (isLifted) Modifier.background(liftedRowFill) else Modifier)
                         }
                     } else {
                         Column(modifier = Modifier.animateItem()) {

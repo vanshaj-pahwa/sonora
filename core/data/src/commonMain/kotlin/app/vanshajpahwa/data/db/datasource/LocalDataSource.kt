@@ -501,6 +501,12 @@ internal class LocalDataSource(
         newPosition,
     )
 
+    suspend fun movePlaylistPair(
+        playlistId: Long,
+        movedId: Int,
+        targetId: Int,
+    ) = databaseDao.movePlaylistPair(playlistId, movedId, targetId)
+
     suspend fun getAllPlaylistPairSongByPosition(playlistId: Long) =
         databaseDao.getAllPlaylistPairSongByPosition(playlistId)
 
