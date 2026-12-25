@@ -116,8 +116,13 @@ private val mediaServiceModule =
         single<SimpleCache>(qualifier = named(PLAYER_CACHE), createdAtStart = true) {
             provideSimpleCache(
                 context = androidContext(),
-                cacheName = "exoplayer",
-                cacheSize = runBlocking { get<DataStoreManager>().maxSongCacheSize.first() },
+                cacheName = PLAYER_CACHE_FOLDER,
+                cacheSize =
+                    runBlocking {
+                        val dataStoreManager = get<DataStoreManager>()
+                        dataStoreManager.settleSongCacheLimit(isNewInstall(androidContext()))
+                        dataStoreManager.maxSongCacheSize.first()
+                    },
                 databaseProvider = get<DatabaseProvider>(),
             )
         }
@@ -598,6 +603,19 @@ private fun provideAudioAttributes(): AudioAttributes =
 
 @UnstableApi
 private fun provideDatabaseProvider(context: Context) = StandaloneDatabaseProvider(context)
+
+private const val PLAYER_CACHE_FOLDER = "exoplayer"
+
+/**
+ * True only on the first start of a fresh install: the package has never been updated and the
+ * played songs folder does not exist yet. Anything unclear counts as an existing user, whose
+ * settings must stay as they are.
+ */
+private fun isNewInstall(context: Context): Boolean =
+    runCatching {
+        val info = context.packageManager.getPackageInfo(context.packageName, 0)
+        info.firstInstallTime == info.lastUpdateTime && !context.filesDir.resolve(PLAYER_CACHE_FOLDER).exists()
+    }.getOrDefault(false)
 
 @UnstableApi
 private fun provideSimpleCache(

@@ -132,7 +132,9 @@ import app.vanshajpahwa.sonora.ui.icon.PlaylistAdd
 import app.vanshajpahwa.sonora.ui.icon.Search
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
 import app.vanshajpahwa.sonora.ui.navigation.destination.home.SettingsCategoryDestination
+import app.vanshajpahwa.sonora.ui.navigation.destination.library.LibraryDynamicPlaylistDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.login.LoginDestination
+import app.vanshajpahwa.sonora.ui.screen.library.LibraryDynamicPlaylistType
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import app.vanshajpahwa.sonora.ui.theme.parseThemeColorHex
 import app.vanshajpahwa.sonora.ui.theme.typo
@@ -281,6 +283,8 @@ fun SettingScreen(
     val settingsGlass = enableLiquidGlass && getPlatform() == Platform.Android && isLiquidGlassSupported()
     val settingsBackdrop = rememberBackdrop(MaterialTheme.colorScheme.background)
     val listState = rememberLazyListState()
+    // The Appearance page holds its player preview above the list when the window has the height.
+    val pinPreview = category == SettingsCategory.Appearance && appearancePreviewFits()
 
     LaunchedEffect(true) {
         viewModel.getData()
@@ -292,16 +296,24 @@ fun SettingScreen(
         LocalSettingsSectionHeaders provides (category?.showSectionHeaders ?: true),
     ) {
     GlassPageBody(settingsGlass, settingsBackdrop, Modifier.fillMaxSize()) {
+    WithPinnedAppearancePreview(pinPreview, innerPadding, sharedViewModel, settingsGlass) {
     LazyColumn(
         state = listState,
-        contentPadding = innerPadding,
+        contentPadding = if (pinPreview) innerPadding.belowPinnedPreview() else innerPadding,
         modifier =
             Modifier
                 .padding(horizontal = 16.dp)
                 .hazeSource(hazeState),
     ) {
-        item {
-            Spacer(Modifier.height(64.dp))
+        if (!pinPreview) {
+            item {
+                Spacer(Modifier.height(64.dp))
+            }
+        }
+        if (category == SettingsCategory.Appearance && !pinPreview) {
+            item(key = "appearance_preview") {
+                SettingsAppearancePreview(sharedViewModel = sharedViewModel, translucentCards = settingsGlass)
+            }
         }
         if (category == null) {
             item(key = "settings_search") {
@@ -394,18 +406,8 @@ fun SettingScreen(
             item(key = "proxy") {
                 SettingsProxySection(
                     viewModel = viewModel,
+                    translucentCards = settingsGlass,
                 )
-            }
-        }
-        if (getPlatform() == Platform.Android) {
-            if (shows(SettingsCategory.Sound)) {
-                item(key = "audio") {
-                    SettingsAudioSection(
-                        viewModel = viewModel,
-                        translucentCards = settingsGlass,
-                        onOpenEqualizer = { coroutineScope.launch { resultLauncher.launch() } },
-                    )
-                }
             }
         }
         if (shows(SettingsCategory.Playback)) {
@@ -413,14 +415,7 @@ fun SettingScreen(
                 SettingsPlaybackSection(
                     viewModel = viewModel,
                     translucentCards = settingsGlass,
-                )
-            }
-        }
-        if (shows(SettingsCategory.Playback)) {
-            item(key = "crossfade_settings") {
-                SettingsCrossfadeSection(
-                    viewModel = viewModel,
-                    translucentCards = settingsGlass,
+                    onOpenEqualizer = { coroutineScope.launch { resultLauncher.launch() } },
                 )
             }
         }
@@ -454,6 +449,13 @@ fun SettingScreen(
                     SettingsStorageSection(
                         viewModel = viewModel,
                         translucentCards = settingsGlass,
+                        onOpenDownloads = {
+                            navController.navigate(
+                                LibraryDynamicPlaylistDestination(
+                                    type = LibraryDynamicPlaylistType.Downloaded.toStringParams(),
+                                ),
+                            )
+                        },
                     )
                 }
             }
@@ -483,6 +485,7 @@ fun SettingScreen(
         item(key = "end") {
             EndOfPage()
         }
+    }
     }
     }
     }
@@ -1051,7 +1054,8 @@ fun SettingScreen(
     Box {
         GlassPinnedBar(
             backdrop = settingsBackdrop.takeIf { settingsGlass },
-            visible = { listState.canScrollBackward },
+            // With the preview pinned the list starts under it, so nothing scrolls behind the bar.
+            visible = { listState.canScrollBackward && !pinPreview },
             modifier = Modifier.matchParentSize(),
         )
         TopAppBar(

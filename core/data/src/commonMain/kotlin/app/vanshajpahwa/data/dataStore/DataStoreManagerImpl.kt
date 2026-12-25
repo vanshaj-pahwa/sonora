@@ -8,8 +8,10 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import app.vanshajpahwa.common.FIRST_TIME_MIGRATION
 import app.vanshajpahwa.common.SELECTED_LANGUAGE
 import app.vanshajpahwa.common.SUPPORTED_LANGUAGE
+import app.vanshajpahwa.common.SUPPORTED_LOCATION
 import app.vanshajpahwa.common.SponsorBlockType
 import app.vanshajpahwa.domain.data.model.network.ProxyConfiguration
 import app.vanshajpahwa.domain.manager.DataStoreManager
@@ -86,7 +88,12 @@ internal class DataStoreManagerImpl(
             // That default is inherited from upstream and feeds YouTubeLocale.gl, so every browse
             // and chart request asked YouTube for Vietnamese content until the user found the
             // Content country setting. It is not a bad default, it is somebody else's default.
-            preferences[LOCATION] ?: defaultRegionCode()
+            //
+            // A region YouTube Music has no catalogue for becomes "US", the same answer first
+            // start gives when it stores a country.
+            preferences[LOCATION]
+                ?: defaultRegionCode().takeIf { SUPPORTED_LOCATION.items.contains(it) }
+                ?: "US"
         }
 
     override suspend fun setLocation(location: String) {
@@ -514,6 +521,41 @@ internal class DataStoreManagerImpl(
         withContext(Dispatchers.IO) {
             settingsDataStore.edit { settings ->
                 settings[MAX_SONG_CACHE_SIZE] = size
+                settings[SONG_CACHE_LIMIT_HINT] = false
+            }
+        }
+    }
+
+    override suspend fun settleSongCacheLimit(newInstall: Boolean) {
+        withContext(Dispatchers.IO) {
+            if (settingsDataStore.data.first()[SONG_CACHE_LIMIT_SETTLED] == true) return@withContext
+            settingsDataStore.edit { settings ->
+                if (settings[SONG_CACHE_LIMIT_SETTLED] == true) return@edit
+                // The launch marker is stored the first time the app is opened, so finding it
+                // means this is not a first start, whatever the caller concluded.
+                val neverOpened =
+                    settings[MAX_SONG_CACHE_SIZE] == null &&
+                        settings[stringPreferencesKey(FIRST_TIME_MIGRATION)] == null
+                if (newInstall && neverOpened) {
+                    settings[MAX_SONG_CACHE_SIZE] = SONG_CACHE_LIMIT_NEW_INSTALL
+                    settings[SONG_CACHE_LIMIT_HINT] = false
+                } else {
+                    settings[SONG_CACHE_LIMIT_HINT] = true
+                }
+                settings[SONG_CACHE_LIMIT_SETTLED] = true
+            }
+        }
+    }
+
+    override val songCacheLimitHint: Flow<Boolean> =
+        settingsDataStore.data.map { preferences ->
+            preferences[SONG_CACHE_LIMIT_HINT] ?: false
+        }
+
+    override suspend fun dismissSongCacheLimitHint() {
+        withContext(Dispatchers.IO) {
+            settingsDataStore.edit { settings ->
+                settings[SONG_CACHE_LIMIT_HINT] = false
             }
         }
     }
@@ -1657,6 +1699,19 @@ internal class DataStoreManagerImpl(
         }
     }
 
+    override val manualBackupLastTime: Flow<Long> =
+        settingsDataStore.data.map { preferences ->
+            preferences[MANUAL_BACKUP_LAST_TIME] ?: 0L
+        }
+
+    override suspend fun setManualBackupLastTime(time: Long) {
+        withContext(Dispatchers.IO) {
+            settingsDataStore.edit { settings ->
+                settings[MANUAL_BACKUP_LAST_TIME] = time
+            }
+        }
+    }
+
     companion object Settings {
         val APP_VERSION = stringPreferencesKey("app_version")
         val COOKIE = stringPreferencesKey("cookie")
@@ -1692,6 +1747,11 @@ internal class DataStoreManagerImpl(
 
         val SPONSOR_BLOCK_ENABLED = stringPreferencesKey("sponsor_block_enabled")
         val MAX_SONG_CACHE_SIZE = intPreferencesKey("maxSongCacheSize")
+        val SONG_CACHE_LIMIT_SETTLED = booleanPreferencesKey("song_cache_limit_settled")
+        val SONG_CACHE_LIMIT_HINT = booleanPreferencesKey("song_cache_limit_hint")
+
+        /** The played songs limit a new install starts with, in MB. */
+        const val SONG_CACHE_LIMIT_NEW_INSTALL = 2000
         val WATCH_VIDEO_INSTEAD_OF_PLAYING_AUDIO =
             stringPreferencesKey("watch_video_instead_of_playing_audio")
         val VIDEO_QUALITY = stringPreferencesKey("video_quality")
@@ -1775,6 +1835,7 @@ internal class DataStoreManagerImpl(
         val AUTO_BACKUP_FREQUENCY = stringPreferencesKey("auto_backup_frequency")
         val AUTO_BACKUP_MAX_FILES = intPreferencesKey("auto_backup_max_files")
         val AUTO_BACKUP_LAST_TIME = longPreferencesKey("auto_backup_last_time")
+        val MANUAL_BACKUP_LAST_TIME = longPreferencesKey("manual_backup_last_time")
     }
 }
 

@@ -11,10 +11,8 @@ import app.vanshajpahwa.domain.manager.DataStoreManager.Values.TRUE
 import app.vanshajpahwa.sonora.Platform
 import app.vanshajpahwa.sonora.getPlatform
 import app.vanshajpahwa.sonora.resources.Res
-import app.vanshajpahwa.sonora.resources.cancel
-import app.vanshajpahwa.sonora.resources.change
+import app.vanshajpahwa.sonora.resources.balance_media_loudness
 import app.vanshajpahwa.sonora.resources.crossfade
-import app.vanshajpahwa.sonora.resources.crossfade_auto
 import app.vanshajpahwa.sonora.resources.crossfade_description
 import app.vanshajpahwa.sonora.resources.crossfade_dj_mode
 import app.vanshajpahwa.sonora.resources.crossfade_dj_mode_description
@@ -23,156 +21,190 @@ import app.vanshajpahwa.sonora.resources.keep_service_alive
 import app.vanshajpahwa.sonora.resources.keep_service_alive_description
 import app.vanshajpahwa.sonora.resources.kill_service_on_exit
 import app.vanshajpahwa.sonora.resources.kill_service_on_exit_description
+import app.vanshajpahwa.sonora.resources.menu_equalizer
+import app.vanshajpahwa.sonora.resources.normalize_volume
 import app.vanshajpahwa.sonora.resources.not_available_while_casting
-import app.vanshajpahwa.sonora.resources.playback
+import app.vanshajpahwa.sonora.resources.open_system_equalizer
 import app.vanshajpahwa.sonora.resources.save_last_played
 import app.vanshajpahwa.sonora.resources.save_last_played_track_and_queue
 import app.vanshajpahwa.sonora.resources.save_playback_state
 import app.vanshajpahwa.sonora.resources.save_shuffle_and_repeat_mode
-import app.vanshajpahwa.sonora.ui.component.SettingItem
-import app.vanshajpahwa.sonora.viewModel.SettingAlertState
+import app.vanshajpahwa.sonora.resources.settings_crossfade_automatic
+import app.vanshajpahwa.sonora.resources.settings_crossfade_dj_blend
+import app.vanshajpahwa.sonora.resources.settings_crossfade_length
+import app.vanshajpahwa.sonora.resources.settings_crossfade_seconds
+import app.vanshajpahwa.sonora.resources.settings_group_between_songs
+import app.vanshajpahwa.sonora.resources.settings_group_in_the_background
+import app.vanshajpahwa.sonora.resources.settings_group_sound
+import app.vanshajpahwa.sonora.resources.settings_group_when_i_come_back
+import app.vanshajpahwa.sonora.resources.settings_keep_music_alive
+import app.vanshajpahwa.sonora.resources.settings_keep_music_alive_description
+import app.vanshajpahwa.sonora.resources.settings_remember_last_song_queue
+import app.vanshajpahwa.sonora.resources.settings_remember_shuffle_repeat
+import app.vanshajpahwa.sonora.resources.settings_same_volume
+import app.vanshajpahwa.sonora.resources.settings_stop_music_on_close
+import app.vanshajpahwa.sonora.resources.skip_no_music_part
+import app.vanshajpahwa.sonora.resources.skip_silent
+import app.vanshajpahwa.sonora.resources.use_your_system_equalizer
+import app.vanshajpahwa.sonora.ui.component.LocalSettingsSearchQuery
 import app.vanshajpahwa.sonora.viewModel.SettingsViewModel
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.runBlocking
-import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+
+// The lengths a crossfade can be set to, in milliseconds as they are stored.
+private val CROSSFADE_LENGTHS =
+    listOf(DataStoreManager.CROSSFADE_DURATION_AUTO, 1000, 2000, 3000, 5000, 8000, 10000, 12000, 15000, 20000, 30000)
+
+@Composable
+private fun crossfadeLengthLabel(durationMs: Int): String =
+    if (durationMs == DataStoreManager.CROSSFADE_DURATION_AUTO) {
+        stringResource(Res.string.settings_crossfade_automatic)
+    } else {
+        pluralStringResource(Res.plurals.settings_crossfade_seconds, durationMs / 1000, durationMs / 1000)
+    }
 
 @Composable
 internal fun SettingsPlaybackSection(
     viewModel: SettingsViewModel,
     translucentCards: Boolean,
+    onOpenEqualizer: () -> Unit,
 ) {
     val savePlaybackState by remember { viewModel.savedPlaybackState.map { it == TRUE } }.collectAsStateWithLifecycle(initialValue = false)
     val saveLastPlayed by remember { viewModel.saveRecentSongAndQueue.map { it == TRUE } }.collectAsStateWithLifecycle(initialValue = false)
     val killServiceOnExit by remember { viewModel.killServiceOnExit.map { it == TRUE } }.collectAsStateWithLifecycle(initialValue = true)
     val keepServiceAlive by viewModel.keepServiceAlive.collectAsStateWithLifecycle()
-
-    Column(SettingsSectionModifier(translucentCards)) {
-        SettingSectionHeader(stringResource(Res.string.playback))
-        SettingItem(
-            title = stringResource(Res.string.save_playback_state),
-            subtitle = stringResource(Res.string.save_shuffle_and_repeat_mode),
-            switch = (savePlaybackState to { viewModel.setSavedPlaybackState(it) }),
-        )
-        SettingItem(
-            title = stringResource(Res.string.save_last_played),
-            subtitle = stringResource(Res.string.save_last_played_track_and_queue),
-            switch = (saveLastPlayed to { viewModel.setSaveLastPlayed(it) }),
-        )
-        if (getPlatform() == Platform.Android) {
-            SettingItem(
-                title = stringResource(Res.string.kill_service_on_exit),
-                subtitle = stringResource(Res.string.kill_service_on_exit_description),
-                switch = (killServiceOnExit to { viewModel.setKillServiceOnExit(it) }),
-            )
-            SettingItem(
-                title = stringResource(Res.string.keep_service_alive),
-                subtitle = stringResource(Res.string.keep_service_alive_description),
-                switch = (keepServiceAlive to { viewModel.setKeepServiceAlive(it) }),
-            )
-        }
-    }
-}
-
-@Composable
-internal fun SettingsCrossfadeSection(
-    viewModel: SettingsViewModel,
-    translucentCards: Boolean,
-) {
     val crossfadeEnabled by viewModel.crossfadeEnabled.collectAsStateWithLifecycle()
     val crossfadeDuration by viewModel.crossfadeDuration.collectAsStateWithLifecycle()
     val crossfadeDjMode by viewModel.crossfadeDjMode.collectAsStateWithLifecycle()
+    val normalizeVolume by remember { viewModel.normalizeVolume.map { it == TRUE } }.collectAsStateWithLifecycle(initialValue = false)
+    val skipSilent by remember { viewModel.skipSilent.map { it == TRUE } }.collectAsStateWithLifecycle(initialValue = false)
     val castState by viewModel.castState.collectAsStateWithLifecycle()
 
-    Column(SettingsSectionModifier(translucentCards)) {
-        SettingItem(
-            title = stringResource(Res.string.crossfade),
-            subtitle =
-                if (castState.isRemote) {
-                    stringResource(Res.string.not_available_while_casting)
-                } else {
-                    stringResource(Res.string.crossfade_description)
-                },
-            switch = (crossfadeEnabled to { viewModel.setCrossfadeEnabled(it) }),
-            isEnable = !castState.isRemote,
-        )
-        AnimatedVisibility(visible = crossfadeEnabled) {
-            Column {
-                SettingItem(
-                    title = stringResource(Res.string.crossfade_duration),
-                    subtitle =
-                        if (castState.isRemote) {
-                            stringResource(Res.string.not_available_while_casting)
-                        } else if (crossfadeDuration == DataStoreManager.CROSSFADE_DURATION_AUTO) {
-                            stringResource(Res.string.crossfade_auto)
-                        } else {
-                            "${crossfadeDuration / 1000}s"
-                        },
-                    isEnable = !castState.isRemote,
-                    onClick = {
-                        viewModel.setAlertData(
-                            SettingAlertState(
-                                title = runBlocking { getString(Res.string.crossfade_duration) },
-                                selectOne =
-                                    SettingAlertState.SelectData(
-                                        listSelect =
-                                            listOf(
-                                                (crossfadeDuration == DataStoreManager.CROSSFADE_DURATION_AUTO) to
-                                                    runBlocking { getString(Res.string.crossfade_auto) },
-                                                (crossfadeDuration == 1000) to "1s",
-                                                (crossfadeDuration == 2000) to "2s",
-                                                (crossfadeDuration == 3000) to "3s",
-                                                (crossfadeDuration == 5000) to "5s",
-                                                (crossfadeDuration == 8000) to "8s",
-                                                (crossfadeDuration == 10000) to "10s",
-                                                (crossfadeDuration == 12000) to "12s",
-                                                (crossfadeDuration == 15000) to "15s",
-                                                (crossfadeDuration == 20000) to "20s",
-                                                (crossfadeDuration == 30000) to "30s",
-                                            ),
-                                    ),
-                                confirm =
-                                    runBlocking { getString(Res.string.change) } to { state ->
-                                        val duration =
-                                            when (state.selectOne?.getSelected()) {
-                                                runBlocking {
-                                                    getString(
-                                                        Res.string.crossfade_auto,
-                                                    )
-                                                },
-                                                -> DataStoreManager.CROSSFADE_DURATION_AUTO
-                                                "1s" -> 1000
-                                                "2s" -> 2000
-                                                "3s" -> 3000
-                                                "5s" -> 5000
-                                                "8s" -> 8000
-                                                "10s" -> 10000
-                                                "12s" -> 12000
-                                                "15s" -> 15000
-                                                "20s" -> 20000
-                                                "30s" -> 30000
-                                                else -> 5000
-                                            }
-                                        viewModel.setCrossfadeDuration(duration)
-                                    },
-                                dismiss = runBlocking { getString(Res.string.cancel) },
-                            ),
-                        )
-                    },
+    val onAndroid = getPlatform() == Platform.Android
+    val casting = castState.isRemote
+    val castingNote = if (casting) stringResource(Res.string.not_available_while_casting) else null
+    val searching = LocalSettingsSearchQuery.current.isNotBlank()
+
+    Column {
+        SettingsGroup(
+            title = stringResource(Res.string.settings_group_between_songs),
+            translucentCards = translucentCards,
+        ) {
+            SettingRow(
+                title = stringResource(Res.string.crossfade),
+                description = castingNote,
+                info = stringResource(Res.string.crossfade_description),
+                enabled = !casting,
+                checked = crossfadeEnabled,
+                onCheckedChange = { viewModel.setCrossfadeEnabled(it) },
+            )
+            AnimatedVisibility(visible = crossfadeEnabled) {
+                SettingPickerRow(
+                    // Search results are a flat list with no Crossfade row above to explain "Length".
+                    title =
+                        stringResource(
+                            if (searching) Res.string.crossfade_duration else Res.string.settings_crossfade_length,
+                        ),
+                    options = CROSSFADE_LENGTHS.map { SettingOption(it, crossfadeLengthLabel(it)) },
+                    selected = crossfadeDuration,
+                    onSelect = { viewModel.setCrossfadeDuration(it) },
+                    description = castingNote,
+                    value = crossfadeLengthLabel(crossfadeDuration),
+                    searchTerms =
+                        stringResource(Res.string.settings_crossfade_length) + " " +
+                            stringResource(Res.string.crossfade_duration),
+                    enabled = !casting,
                 )
-//                        if (getPlatform() == Platform.Android) {
-                SettingItem(
-                    title = stringResource(Res.string.crossfade_dj_mode),
-                    subtitle =
-                        if (castState.isRemote) {
-                            stringResource(Res.string.not_available_while_casting)
-                        } else {
-                            stringResource(Res.string.crossfade_dj_mode_description)
-                        },
-                    switch = ((crossfadeDjMode) to { viewModel.setCrossfadeDjMode(it) }),
-                    isEnable = !castState.isRemote,
+            }
+            AnimatedVisibility(visible = crossfadeEnabled) {
+                SettingRow(
+                    title = stringResource(Res.string.settings_crossfade_dj_blend),
+                    description = castingNote,
+                    info = stringResource(Res.string.crossfade_dj_mode_description),
+                    searchTerms = stringResource(Res.string.crossfade) + " " + stringResource(Res.string.crossfade_dj_mode),
+                    enabled = !casting,
+                    checked = crossfadeDjMode,
+                    onCheckedChange = { viewModel.setCrossfadeDjMode(it) },
                 )
-//                        }
+            }
+            if (onAndroid) {
+                SettingRow(
+                    title = stringResource(Res.string.skip_silent),
+                    searchTerms = stringResource(Res.string.skip_no_music_part),
+                    checked = skipSilent,
+                    onCheckedChange = { viewModel.setSkipSilent(it) },
+                )
+            }
+        }
+        if (onAndroid) {
+            SettingsGroup(
+                title = stringResource(Res.string.settings_group_sound),
+                translucentCards = translucentCards,
+            ) {
+                SettingRow(
+                    title = stringResource(Res.string.settings_same_volume),
+                    searchTerms =
+                        stringResource(Res.string.normalize_volume) + " " +
+                            stringResource(Res.string.balance_media_loudness),
+                    checked = normalizeVolume,
+                    onCheckedChange = { viewModel.setNormalizeVolume(it) },
+                )
+                SettingRow(
+                    title = stringResource(Res.string.menu_equalizer),
+                    description = castingNote,
+                    searchTerms =
+                        stringResource(Res.string.open_system_equalizer) + " " +
+                            stringResource(Res.string.use_your_system_equalizer),
+                    enabled = !casting,
+                    onClick = onOpenEqualizer,
+                    showArrow = true,
+                )
+            }
+        }
+        SettingsGroup(
+            title = stringResource(Res.string.settings_group_when_i_come_back),
+            translucentCards = translucentCards,
+        ) {
+            SettingRow(
+                title = stringResource(Res.string.settings_remember_last_song_queue),
+                searchTerms =
+                    stringResource(Res.string.save_last_played) + " " +
+                        stringResource(Res.string.save_last_played_track_and_queue),
+                checked = saveLastPlayed,
+                onCheckedChange = { viewModel.setSaveLastPlayed(it) },
+            )
+            SettingRow(
+                title = stringResource(Res.string.settings_remember_shuffle_repeat),
+                searchTerms =
+                    stringResource(Res.string.save_playback_state) + " " +
+                        stringResource(Res.string.save_shuffle_and_repeat_mode),
+                checked = savePlaybackState,
+                onCheckedChange = { viewModel.setSavedPlaybackState(it) },
+            )
+        }
+        if (onAndroid) {
+            SettingsGroup(
+                title = stringResource(Res.string.settings_group_in_the_background),
+                translucentCards = translucentCards,
+            ) {
+                SettingRow(
+                    title = stringResource(Res.string.settings_stop_music_on_close),
+                    searchTerms =
+                        stringResource(Res.string.kill_service_on_exit) + " " +
+                            stringResource(Res.string.kill_service_on_exit_description),
+                    checked = killServiceOnExit,
+                    onCheckedChange = { viewModel.setKillServiceOnExit(it) },
+                )
+                SettingRow(
+                    title = stringResource(Res.string.settings_keep_music_alive),
+                    description = stringResource(Res.string.settings_keep_music_alive_description),
+                    searchTerms =
+                        stringResource(Res.string.keep_service_alive) + " " +
+                            stringResource(Res.string.keep_service_alive_description),
+                    checked = keepServiceAlive,
+                    onCheckedChange = { viewModel.setKeepServiceAlive(it) },
+                )
             }
         }
     }

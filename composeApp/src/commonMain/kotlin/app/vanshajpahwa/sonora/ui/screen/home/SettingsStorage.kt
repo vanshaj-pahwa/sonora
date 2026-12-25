@@ -1,393 +1,385 @@
 package app.vanshajpahwa.sonora.ui.screen.home
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.vanshajpahwa.common.LIMIT_CACHE_SIZE
 import app.vanshajpahwa.sonora.extension.bytesToMB
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.cancel
-import app.vanshajpahwa.sonora.resources.change
 import app.vanshajpahwa.sonora.resources.clear
-import app.vanshajpahwa.sonora.resources.clear_canvas_cache
-import app.vanshajpahwa.sonora.resources.clear_downloaded_cache
-import app.vanshajpahwa.sonora.resources.clear_player_cache
-import app.vanshajpahwa.sonora.resources.clear_thumbnail_cache
-import app.vanshajpahwa.sonora.resources.database
 import app.vanshajpahwa.sonora.resources.downloaded_cache
-import app.vanshajpahwa.sonora.resources.free_space
+import app.vanshajpahwa.sonora.resources.glass_promo_dismiss
 import app.vanshajpahwa.sonora.resources.limit_player_cache
-import app.vanshajpahwa.sonora.resources.other_app
 import app.vanshajpahwa.sonora.resources.player_cache
 import app.vanshajpahwa.sonora.resources.spotify_canvas_cache
-import app.vanshajpahwa.sonora.resources.storage
+import app.vanshajpahwa.sonora.resources.storage_canvas
+import app.vanshajpahwa.sonora.resources.storage_clear_canvas_message
+import app.vanshajpahwa.sonora.resources.storage_clear_canvas_title
+import app.vanshajpahwa.sonora.resources.storage_clear_downloads_message
+import app.vanshajpahwa.sonora.resources.storage_clear_downloads_title
+import app.vanshajpahwa.sonora.resources.storage_clear_pictures_message
+import app.vanshajpahwa.sonora.resources.storage_clear_pictures_title
+import app.vanshajpahwa.sonora.resources.storage_clear_played_songs_message
+import app.vanshajpahwa.sonora.resources.storage_clear_played_songs_title
+import app.vanshajpahwa.sonora.resources.storage_downloads
+import app.vanshajpahwa.sonora.resources.storage_downloads_none
+import app.vanshajpahwa.sonora.resources.storage_limit_footer
+import app.vanshajpahwa.sonora.resources.storage_limit_group
+import app.vanshajpahwa.sonora.resources.storage_limit_hint
+import app.vanshajpahwa.sonora.resources.storage_limit_none
+import app.vanshajpahwa.sonora.resources.storage_limit_title
+import app.vanshajpahwa.sonora.resources.storage_pictures
+import app.vanshajpahwa.sonora.resources.storage_played_songs
+import app.vanshajpahwa.sonora.resources.storage_played_songs_size
+import app.vanshajpahwa.sonora.resources.storage_size_gb
+import app.vanshajpahwa.sonora.resources.storage_size_mb
+import app.vanshajpahwa.sonora.resources.storage_used_by_sonora
 import app.vanshajpahwa.sonora.resources.thumbnail_cache
 import app.vanshajpahwa.sonora.ui.component.LocalSettingsSearchQuery
-import app.vanshajpahwa.sonora.ui.component.SettingItem
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
-import app.vanshajpahwa.sonora.ui.theme.md_theme_dark_primary
 import app.vanshajpahwa.sonora.ui.theme.typo
-import app.vanshajpahwa.sonora.viewModel.SettingAlertState
 import app.vanshajpahwa.sonora.viewModel.SettingBasicAlertState
 import app.vanshajpahwa.sonora.viewModel.SettingsViewModel
 import coil3.annotation.ExperimentalCoilApi
 import coil3.compose.LocalPlatformContext
-import kotlinx.coroutines.runBlocking
-import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
+
+private const val NO_LIMIT = -1
+
+/** The limits offered for played songs, in MB as they are stored. */
+private val LIMIT_CHOICES = listOf(1000, 2000, 5000, 10000, NO_LIMIT)
+
+/** Played songs above this, with no limit set, are worth pointing out once. */
+private const val LIMIT_HINT_BYTES = 5L * 1024 * 1024 * 1024
+
+/** A size as the settings pages show it: whole MB up to 1000 MB, GB with one decimal above. */
+@Composable
+internal fun storageSizeText(bytes: Long): String {
+    val mb = bytes.bytesToMB()
+    if (mb <= 1000) return stringResource(Res.string.storage_size_mb, mb.toInt())
+    val tenths = (mb * 10 + 512) / 1024
+    return stringResource(Res.string.storage_size_gb, "${tenths / 10}.${tenths % 10}")
+}
+
+/**
+ * A stored limit in words. The choices are round thousands of MB and read as whole GB; any other
+ * stored value is shown as the size it is.
+ */
+@Composable
+private fun limitText(mb: Int): String =
+    when {
+        mb == NO_LIMIT -> stringResource(Res.string.storage_limit_none)
+        mb < 1000 -> stringResource(Res.string.storage_size_mb, mb)
+        mb % 1000 == 0 -> stringResource(Res.string.storage_size_gb, (mb / 1000).toString())
+        else -> stringResource(Res.string.storage_size_gb, "${mb / 1000}.${mb % 1000 / 100}")
+    }
 
 @OptIn(ExperimentalCoilApi::class)
 @Composable
 internal fun SettingsStorageSection(
     viewModel: SettingsViewModel,
     translucentCards: Boolean,
+    onOpenDownloads: (() -> Unit)? = null,
 ) {
     val platformContext = LocalPlatformContext.current
-    val localDensity = LocalDensity.current
-    var width by rememberSaveable { mutableIntStateOf(0) }
+    val searching = LocalSettingsSearchQuery.current.isNotBlank()
     val spotifyLoggedIn by viewModel.spotifyLogIn.collectAsStateWithLifecycle()
     val playerCache by viewModel.cacheSize.collectAsStateWithLifecycle()
     val downloadedCache by viewModel.downloadedCacheSize.collectAsStateWithLifecycle()
     val thumbnailCache by viewModel.thumbCacheSize.collectAsStateWithLifecycle()
     val canvasCache by viewModel.canvasCacheSize.collectAsStateWithLifecycle()
-    val limitPlayerCache by viewModel.playerCacheLimit.collectAsStateWithLifecycle()
+    val limit by viewModel.playerCacheLimit.collectAsStateWithLifecycle()
+    val limitHint by viewModel.playerCacheLimitHint.collectAsStateWithLifecycle()
     val fraction by viewModel.fraction.collectAsStateWithLifecycle()
 
-    Column(SettingsSectionModifier(translucentCards)) {
-        SettingSectionHeader(stringResource(Res.string.storage))
-        SettingItem(
-            title = stringResource(Res.string.player_cache),
-            subtitle = "${playerCache.bytesToMB()} MB",
-            onClick = {
-                viewModel.setBasicAlertData(
-                    SettingBasicAlertState(
-                        title = runBlocking { getString(Res.string.clear_player_cache) },
-                        message = null,
-                        confirm =
-                            runBlocking { getString(Res.string.clear) } to {
-                                viewModel.clearPlayerCache()
-                            },
-                        dismiss = runBlocking { getString(Res.string.cancel) },
-                    ),
-                )
-            },
+    val played = playerCache ?: 0L
+    val pictures = thumbnailCache ?: 0L
+    val downloads = downloadedCache ?: 0L
+    val canvas = canvasCache ?: 0L
+    val rest = fraction.otherBytes
+    val total = played + pictures + downloads + canvas + rest
+
+    val primary = MaterialTheme.colorScheme.primary
+    val restColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)
+    val playedColor = primary
+    val picturesColor = primary.copy(alpha = 0.6f)
+    val downloadsColor = primary.copy(alpha = 0.38f)
+    val canvasColor = primary.copy(alpha = 0.22f)
+
+    val playedSize = storageSizeText(played)
+    val picturesSize = storageSizeText(pictures)
+    val downloadsSize = storageSizeText(downloads)
+    val canvasSize = storageSizeText(canvas)
+
+    val clearLabel = stringResource(Res.string.clear)
+    val cancelLabel = stringResource(Res.string.cancel)
+    val askBeforeClearing: (String, String, () -> Unit) -> Unit = { title, message, clear ->
+        viewModel.setBasicAlertData(
+            SettingBasicAlertState(
+                title = title,
+                message = message,
+                confirm = clearLabel to clear,
+                dismiss = cancelLabel,
+            ),
         )
-        SettingItem(
-            title = stringResource(Res.string.downloaded_cache),
-            subtitle = "${downloadedCache.bytesToMB()} MB",
-            onClick = {
-                viewModel.setBasicAlertData(
-                    SettingBasicAlertState(
-                        title = runBlocking { getString(Res.string.clear_downloaded_cache) },
-                        message = null,
-                        confirm =
-                            runBlocking { getString(Res.string.clear) } to {
-                                viewModel.clearDownloadedCache()
-                            },
-                        dismiss = runBlocking { getString(Res.string.cancel) },
+    }
+
+    Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+        // The total, the bar and the hint are not settings, so a search has nothing to match in them.
+        if (!searching) {
+            Text(
+                text = storageSizeText(total),
+                style = typo().headlineLarge.copy(fontSize = 32.sp),
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(start = 4.dp, top = 8.dp),
+            )
+            Text(
+                text = stringResource(Res.string.storage_used_by_sonora),
+                style = typo().bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 4.dp, top = 2.dp),
+            )
+            StorageBar(
+                parts =
+                    listOf(
+                        played to playedColor,
+                        pictures to picturesColor,
+                        downloads to downloadsColor,
+                        canvas to canvasColor,
+                        rest to restColor,
                     ),
-                )
-            },
-        )
-        SettingItem(
-            title = stringResource(Res.string.thumbnail_cache),
-            subtitle = "${thumbnailCache.bytesToMB()} MB",
-            onClick = {
-                viewModel.setBasicAlertData(
-                    SettingBasicAlertState(
-                        title = runBlocking { getString(Res.string.clear_thumbnail_cache) },
-                        message = null,
-                        confirm =
-                            runBlocking { getString(Res.string.clear) } to {
-                                viewModel.clearThumbnailCache(platformContext)
-                            },
-                        dismiss = runBlocking { getString(Res.string.cancel) },
-                    ),
-                )
-            },
-        )
-        // Only when Spotify is actually connected. Canvas art is genuinely fetched from
-        // Spotify, so this is a real cache and not dead weight, but listing it to someone
-        // who has never linked an account advertises storage they cannot have used.
-        if (spotifyLoggedIn) {
-        SettingItem(
-            title = stringResource(Res.string.spotify_canvas_cache),
-            subtitle = "${canvasCache.bytesToMB()} MB",
-            onClick = {
-                viewModel.setBasicAlertData(
-                    SettingBasicAlertState(
-                        title = runBlocking { getString(Res.string.clear_canvas_cache) },
-                        message = null,
-                        confirm =
-                            runBlocking { getString(Res.string.clear) } to {
-                                viewModel.clearCanvasCache()
-                            },
-                        dismiss = runBlocking { getString(Res.string.cancel) },
-                    ),
-                )
-            },
-        )
-        }
-        SettingItem(
-            title = stringResource(Res.string.limit_player_cache),
-            subtitle = LIMIT_CACHE_SIZE.getItemFromData(limitPlayerCache).toString(),
-            onClick = {
-                viewModel.setAlertData(
-                    SettingAlertState(
-                        title = runBlocking { getString(Res.string.limit_player_cache) },
-                        selectOne =
-                            SettingAlertState.SelectData(
-                                listSelect =
-                                    LIMIT_CACHE_SIZE.items.map { item ->
-                                        (item == LIMIT_CACHE_SIZE.getItemFromData(limitPlayerCache)) to item.toString()
-                                    },
-                            ),
-                        confirm =
-                            runBlocking { getString(Res.string.change) } to { state ->
-                                viewModel.setPlayerCacheLimit(
-                                    LIMIT_CACHE_SIZE.getDataFromItem(state.selectOne?.getSelected()),
-                                )
-                            },
-                        dismiss = runBlocking { getString(Res.string.cancel) },
-                    ),
-                )
-            },
-        )
-        // Not a setting, so it has nothing to match a search against.
-        if (LocalSettingsSearchQuery.current.isBlank()) {
-            Box(
-                Modifier.padding(
-                    horizontal = 16.dp,
-                    vertical = 16.dp,
-                ),
-            ) {
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(0.dp),
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .height(8.dp)
-                            .clip(SonoraShapes.Container)
-                            .onGloballyPositioned { layoutCoordinates ->
-                                with(localDensity) {
-                                    width =
-                                        layoutCoordinates.size.width
-                                            .toDp()
-                                            .value
-                                            .toInt()
-                                }
-                            },
-                ) {
-                    item {
+                emptyColor = restColor,
+                modifier = Modifier.padding(top = 12.dp, bottom = 20.dp),
+            )
+            if (limitHint && limit == NO_LIMIT && played > LIMIT_HINT_BYTES) {
+                SettingsGroup(title = null, translucentCards = translucentCards) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.storage_limit_hint, playedSize),
+                            style = typo().bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f).padding(vertical = 8.dp),
+                        )
                         Box(
                             modifier =
                                 Modifier
-                                    .width(
-                                        (fraction.otherApp * width).dp,
-                                    ).background(
-                                        md_theme_dark_primary,
-                                    ).fillMaxHeight(),
-                        )
-                    }
-                    item {
-                        Box(
-                            modifier =
-                                Modifier
-                                    .width(
-                                        (fraction.downloadCache * width).dp,
-                                    ).background(
-                                        Color(0xD540FF17),
-                                    ).fillMaxHeight(),
-                        )
-                    }
-                    item {
-                        Box(
-                            modifier =
-                                Modifier
-                                    .width(
-                                        (fraction.playerCache * width).dp,
-                                    ).background(
-                                        Color(0xD5FFFF00),
-                                    ).fillMaxHeight(),
-                        )
-                    }
-                    item {
-                        Box(
-                            modifier =
-                                Modifier
-                                    .width(
-                                        (fraction.canvasCache * width).dp,
-                                    ).background(
-                                        Color.Cyan,
-                                    ).fillMaxHeight(),
-                        )
-                    }
-                    item {
-                        Box(
-                            modifier =
-                                Modifier
-                                    .width(
-                                        (fraction.thumbCache * width).dp,
-                                    ).background(
-                                        Color.Magenta,
-                                    ).fillMaxHeight(),
-                        )
-                    }
-                    item {
-                        Box(
-                            modifier =
-                                Modifier
-                                    .width(
-                                        (fraction.appDatabase * width).dp,
-                                    ).background(
-                                        Color.White,
-                                    ),
-                        )
-                    }
-                    item {
-                        Box(
-                            modifier =
-                                Modifier
-                                    .width(
-                                        (fraction.freeSpace * width).dp,
-                                    ).background(
-                                        Color.DarkGray,
-                                    ).fillMaxHeight(),
-                        )
+                                    .clip(SonoraShapes.Capsule)
+                                    .clickable(role = Role.Button) { viewModel.dismissPlayerCacheLimitHint() }
+                                    .heightIn(min = 48.dp)
+                                    .padding(horizontal = 12.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = stringResource(Res.string.glass_promo_dismiss),
+                                style = typo().labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
                     }
                 }
             }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-            ) {
-                Box(
-                    Modifier
-                        .size(12.dp)
-                        .clip(CircleShape)
-                        .background(
-                            md_theme_dark_primary,
-                        ),
+        }
+
+        SettingsGroup(title = null, translucentCards = translucentCards) {
+            val clearPlayedTitle = stringResource(Res.string.storage_clear_played_songs_title)
+            val clearPlayedMessage = stringResource(Res.string.storage_clear_played_songs_message, playedSize)
+            StorageRow(
+                title = stringResource(Res.string.storage_played_songs),
+                sizeText = stringResource(Res.string.storage_played_songs_size, playedSize),
+                dotColor = if (played > 0L) playedColor else restColor,
+                searchTerms = stringResource(Res.string.player_cache),
+                clearLabel = clearLabel,
+                clearDescription = clearPlayedTitle,
+                onClear =
+                    if (played > 0L) {
+                        { askBeforeClearing(clearPlayedTitle, clearPlayedMessage) { viewModel.clearPlayerCache() } }
+                    } else {
+                        null
+                    },
+            )
+
+            val clearPicturesTitle = stringResource(Res.string.storage_clear_pictures_title)
+            val clearPicturesMessage = stringResource(Res.string.storage_clear_pictures_message, picturesSize)
+            StorageRow(
+                title = stringResource(Res.string.storage_pictures),
+                sizeText = picturesSize,
+                dotColor = if (pictures > 0L) picturesColor else restColor,
+                searchTerms = stringResource(Res.string.thumbnail_cache),
+                clearLabel = clearLabel,
+                clearDescription = clearPicturesTitle,
+                onClear =
+                    if (pictures > 0L) {
+                        {
+                            askBeforeClearing(clearPicturesTitle, clearPicturesMessage) {
+                                viewModel.clearThumbnailCache(platformContext)
+                            }
+                        }
+                    } else {
+                        null
+                    },
+            )
+
+            val clearDownloadsTitle = stringResource(Res.string.storage_clear_downloads_title)
+            val clearDownloadsMessage = stringResource(Res.string.storage_clear_downloads_message, downloadsSize)
+            StorageRow(
+                title = stringResource(Res.string.storage_downloads),
+                sizeText = if (downloads > 0L) downloadsSize else stringResource(Res.string.storage_downloads_none),
+                dotColor = if (downloads > 0L) downloadsColor else restColor,
+                searchTerms = stringResource(Res.string.downloaded_cache),
+                clearLabel = clearLabel,
+                clearDescription = clearDownloadsTitle,
+                onClear =
+                    if (downloads > 0L) {
+                        {
+                            askBeforeClearing(clearDownloadsTitle, clearDownloadsMessage) {
+                                viewModel.clearDownloadedCache()
+                            }
+                        }
+                    } else {
+                        null
+                    },
+                onOpen = onOpenDownloads,
+            )
+
+            // Canvas videos come from Spotify, so the row is for someone who has linked an account
+            // or still has some of them stored.
+            if (spotifyLoggedIn || canvas > 0L) {
+                val clearCanvasTitle = stringResource(Res.string.storage_clear_canvas_title)
+                val clearCanvasMessage = stringResource(Res.string.storage_clear_canvas_message, canvasSize)
+                StorageRow(
+                    title = stringResource(Res.string.storage_canvas),
+                    sizeText = canvasSize,
+                    dotColor = if (canvas > 0L) canvasColor else restColor,
+                    searchTerms = stringResource(Res.string.spotify_canvas_cache),
+                    clearLabel = clearLabel,
+                    clearDescription = clearCanvasTitle,
+                    onClear =
+                        if (canvas > 0L) {
+                            { askBeforeClearing(clearCanvasTitle, clearCanvasMessage) { viewModel.clearCanvasCache() } }
+                        } else {
+                            null
+                        },
                 )
-                Spacer(Modifier.width(8.dp))
-                Text(text = stringResource(Res.string.other_app), style = typo().bodySmall)
-            }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-            ) {
-                Box(
-                    Modifier
-                        .size(12.dp)
-                        .clip(CircleShape)
-                        .background(
-                            Color.Green,
-                        ),
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(text = stringResource(Res.string.downloaded_cache), style = typo().bodySmall)
-            }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-            ) {
-                Box(
-                    Modifier
-                        .size(12.dp)
-                        .clip(CircleShape)
-                        .background(
-                            Color.Yellow,
-                        ),
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(text = stringResource(Res.string.player_cache), style = typo().bodySmall)
-            }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-            ) {
-                Box(
-                    Modifier
-                        .size(12.dp)
-                        .clip(CircleShape)
-                        .background(
-                            Color.Cyan,
-                        ),
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(text = stringResource(Res.string.spotify_canvas_cache), style = typo().bodySmall)
-            }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-            ) {
-                Box(
-                    Modifier
-                        .size(12.dp)
-                        .clip(CircleShape)
-                        .background(
-                            Color.Magenta,
-                        ),
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(text = stringResource(Res.string.thumbnail_cache), style = typo().bodySmall)
-            }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-            ) {
-                Box(
-                    Modifier
-                        .size(12.dp)
-                        .clip(CircleShape)
-                        .background(
-                            Color.White,
-                        ),
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(text = stringResource(Res.string.database), style = typo().bodySmall)
-            }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-            ) {
-                Box(
-                    Modifier
-                        .size(12.dp)
-                        .clip(CircleShape)
-                        .background(
-                            Color.LightGray,
-                        ),
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(text = stringResource(Res.string.free_space), style = typo().bodySmall)
             }
         }
+
+        SettingsGroup(
+            title = stringResource(Res.string.storage_limit_group),
+            translucentCards = translucentCards,
+            footer = stringResource(Res.string.storage_limit_footer),
+        ) {
+            // A stored limit that is not one of the choices stays selectable until another is picked.
+            val stored = limit
+            val values =
+                if (stored != null && stored !in LIMIT_CHOICES) {
+                    (LIMIT_CHOICES + stored).sortedBy { if (it == NO_LIMIT) Int.MAX_VALUE else it }
+                } else {
+                    LIMIT_CHOICES
+                }
+            val options = values.map { SettingOption(value = it, label = limitText(it)) }
+            SettingPickerRow(
+                title = stringResource(Res.string.storage_limit_title),
+                options = options,
+                selected = stored ?: NO_LIMIT,
+                onSelect = { viewModel.setPlayerCacheLimit(it) },
+                value = if (stored != null) limitText(stored) else "",
+                searchTerms = stringResource(Res.string.limit_player_cache),
+            )
+        }
     }
+}
+
+/** One bar split in proportion to [parts]. A part of zero bytes takes no room. */
+@Composable
+private fun StorageBar(
+    parts: List<Pair<Long, Color>>,
+    emptyColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    val shown = parts.filter { it.first > 0L }
+    Row(
+        modifier = modifier.fillMaxWidth().height(8.dp).clip(SonoraShapes.Capsule),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        if (shown.isEmpty()) {
+            Box(Modifier.weight(1f).fillMaxHeight().background(emptyColor))
+        }
+        shown.forEach { (bytes, color) ->
+            Box(Modifier.weight(bytes.toFloat()).fillMaxHeight().background(color))
+        }
+    }
+}
+
+/**
+ * One kind of stored data: a dot in its shade of the bar, the name, the size, and a Clear button
+ * when [onClear] is given. [onOpen] makes the row itself a link, with an arrow at the end.
+ */
+@Composable
+private fun StorageRow(
+    title: String,
+    sizeText: String,
+    dotColor: Color,
+    searchTerms: String,
+    clearLabel: String,
+    clearDescription: String,
+    onClear: (() -> Unit)?,
+    onOpen: (() -> Unit)? = null,
+) {
+    val clearButton: (@Composable () -> Unit)? =
+        if (onClear != null) {
+            {
+                Box(
+                    modifier =
+                        Modifier
+                            .clip(SonoraShapes.Capsule)
+                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+                            .clickable(onClickLabel = clearDescription, role = Role.Button, onClick = onClear)
+                            .heightIn(min = 40.dp)
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = clearLabel,
+                        style = typo().labelMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+        } else {
+            null
+        }
+    SettingRow(
+        title = title,
+        description = sizeText,
+        searchTerms = searchTerms,
+        onClick = onOpen,
+        showArrow = onOpen != null,
+        leading = { Box(Modifier.size(8.dp).clip(CircleShape).background(dotColor)) },
+        trailing = clearButton,
+    )
 }

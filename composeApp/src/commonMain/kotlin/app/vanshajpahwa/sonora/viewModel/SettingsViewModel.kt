@@ -231,6 +231,9 @@ class SettingsViewModel(
     private val _autoBackupLastTime = MutableStateFlow<Long>(0L)
     val autoBackupLastTime: StateFlow<Long> = _autoBackupLastTime
 
+    val manualBackupLastTime: StateFlow<Long> =
+        dataStoreManager.manualBackupLastTime.stateIn(viewModelScope, SharingStarted.Eagerly, 0L)
+
     private var _alertData: MutableStateFlow<SettingAlertState?> = MutableStateFlow(null)
     val alertData: StateFlow<SettingAlertState?> = _alertData
 
@@ -1211,6 +1214,7 @@ class SettingsViewModel(
                     backupNative(commonRepository, uri, backupDownloaded.value)
                 }
             }.onSuccess {
+                dataStoreManager.setManualBackupLastTime(System.currentTimeMillis())
                 withContext(Dispatchers.Main) {
                     makeToast(getString(Res.string.backup_create_success))
                 }
@@ -1337,6 +1341,17 @@ class SettingsViewModel(
         viewModelScope.launch {
             dataStoreManager.setMaxSongCacheSize(size)
             getPlayerCacheLimit()
+        }
+    }
+
+    /** True while the hint to pick a played songs limit has neither been dismissed nor acted on. */
+    val playerCacheLimitHint: StateFlow<Boolean> =
+        dataStoreManager.songCacheLimitHint
+            .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    fun dismissPlayerCacheLimitHint() {
+        viewModelScope.launch {
+            dataStoreManager.dismissSongCacheLimitHint()
         }
     }
 
@@ -1697,6 +1712,8 @@ data class SettingsStorageSectionFraction(
     val thumbCache: Float = 0f,
     val appDatabase: Float = 0f,
     val freeSpace: Float = 0f,
+    /** What Sonora keeps in its files folder besides played songs, downloads and canvas, in bytes. */
+    val otherBytes: Long = 0L,
 ) {
     fun combine(): Float = otherApp + downloadCache + playerCache + canvasCache + thumbCache + appDatabase + freeSpace
 }

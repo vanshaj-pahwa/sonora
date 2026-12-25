@@ -22,6 +22,6 @@ internal fun languageDisplayName(code: String): String {
     return name?.takeIf { it.isNotBlank() } ?: code
 }
 
-/** A value as a settings row shows it: the value itself, or "Not set" when there is none. */
+/** A value as a settings row shows it: the value itself, or "Not added" when there is none. */
 @Composable
 internal fun String?.orNotSet(): String = this?.takeIf { it.isNotEmpty() } ?: stringResource(Res.string.settings_value_not_set)

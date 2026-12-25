@@ -55,7 +55,8 @@ actual suspend fun calculateDataFraction(cacheRepository: CacheRepository): Sett
             val freeSpace =
                 mStorageStatsManager.getFreeBytes(StorageManager.UUID_DEFAULT).bytesToMB()
             val usedSpace = totalByte - freeSpace
-            val appDataSize = getSizeOfFile(application.filesDir).bytesToMB()
+            val appDataBytes = getSizeOfFile(application.filesDir)
+            val appDataSize = appDataBytes.bytesToMB()
             val thumbSize = (application.imageLoader.diskCache?.size ?: 0L).bytesToMB()
             val otherApp = appDataSize.let { usedSpace.minus(it) - thumbSize }
             val databaseSize =
@@ -83,6 +84,7 @@ actual suspend fun calculateDataFraction(cacheRepository: CacheRepository): Sett
                     thumbCache = thumbSize.toFloat().div(totalByte.toFloat()),
                     freeSpace = freeSpace.toFloat().div(totalByte.toFloat()),
                     appDatabase = databaseSize.toFloat().div(totalByte.toFloat()),
+                    otherBytes = (appDataBytes - playerCache - downloadCache - canvasCache).coerceAtLeast(0L),
                 )
             } else {
                 null

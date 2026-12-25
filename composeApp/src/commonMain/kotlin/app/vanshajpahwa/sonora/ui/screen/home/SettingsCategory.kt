@@ -24,15 +24,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.vanshajpahwa.common.SUPPORTED_LANGUAGE
 import app.vanshajpahwa.domain.utils.LocalResource
 import app.vanshajpahwa.sonora.Platform
-import app.vanshajpahwa.sonora.extension.bytesToMB
 import app.vanshajpahwa.sonora.getPlatform
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.about_us
-import app.vanshajpahwa.sonora.resources.audio
 import app.vanshajpahwa.sonora.resources.guest
 import app.vanshajpahwa.sonora.resources.lyrics
-import app.vanshajpahwa.sonora.resources.playback
 import app.vanshajpahwa.sonora.resources.settings_category_advanced
+import app.vanshajpahwa.sonora.resources.settings_category_playback_sound
+import app.vanshajpahwa.sonora.resources.settings_category_quality
 import app.vanshajpahwa.sonora.resources.settings_section_account_region
 import app.vanshajpahwa.sonora.resources.settings_section_backup
 import app.vanshajpahwa.sonora.resources.settings_section_privacy_preferences
@@ -77,8 +76,8 @@ enum class SettingsCategory(
     val showSectionHeaders: Boolean = false,
 ) {
     Appearance("appearance", Res.string.user_interface),
-    Playback("playback", Res.string.playback),
-    Sound("sound", Res.string.audio),
+    Playback("playback", Res.string.settings_category_playback_sound),
+    Sound("sound", Res.string.settings_category_quality),
     Storage("storage", Res.string.storage),
     Lyrics("lyrics", Res.string.lyrics),
     Account("account", Res.string.settings_section_account_region),
@@ -182,7 +181,7 @@ internal fun SettingsCategoryList(
                                     SettingsCategory.Playback -> stringResource(Res.string.settings_summary_playback)
                                     SettingsCategory.Sound -> stringResource(Res.string.settings_summary_sound)
                                     SettingsCategory.Storage ->
-                                        stringResource(Res.string.settings_summary_storage, cachedBytes.bytesToMB())
+                                        stringResource(Res.string.settings_summary_storage, storageSizeText(cachedBytes))
                                     SettingsCategory.Lyrics -> stringResource(Res.string.settings_summary_lyrics)
                                     SettingsCategory.Account -> accountSummary
                                     SettingsCategory.Privacy -> stringResource(Res.string.settings_summary_privacy)

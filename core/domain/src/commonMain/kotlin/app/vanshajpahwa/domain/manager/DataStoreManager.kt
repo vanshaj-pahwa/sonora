@@ -145,6 +145,18 @@ interface DataStoreManager {
 
     suspend fun setMaxSongCacheSize(size: Int)
 
+    /**
+     * Settles, once, the played songs limit of someone who never stored one: 2 GB for a new
+     * install, and nothing for anyone else, who stays on no limit. Later calls do nothing. It has
+     * to run before the player cache is built, because the cache reads the limit when it is made.
+     */
+    suspend fun settleSongCacheLimit(newInstall: Boolean)
+
+    /** True while the hint to pick a played songs limit may still be shown. */
+    val songCacheLimitHint: Flow<Boolean>
+
+    suspend fun dismissSongCacheLimitHint()
+
     val watchVideoInsteadOfPlayingAudio: Flow<String>
 
     suspend fun setWatchVideoInsteadOfPlayingAudio(watch: Boolean)
@@ -465,6 +477,11 @@ interface DataStoreManager {
     val autoBackupLastTime: Flow<Long>
 
     suspend fun setAutoBackupLastTime(time: Long)
+
+    /** When a backup started by hand last finished, in epoch milliseconds. 0 when there has been none. */
+    val manualBackupLastTime: Flow<Long>
+
+    suspend fun setManualBackupLastTime(time: Long)
 
     enum class ProxyType {
         PROXY_TYPE_HTTP,
