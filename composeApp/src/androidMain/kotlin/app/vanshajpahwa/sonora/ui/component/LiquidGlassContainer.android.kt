@@ -271,7 +271,9 @@ fun Modifier.drawInteractiveGlass(
                 },
         ).then(
             if (interaction != null) {
-                Modifier.pointerInput(interaction) { interaction.detectPress(this) }
+                // The swell above is this surface's press feedback, so what sits on it does not
+                // shrink as well.
+                Modifier.ownPressResponse().pointerInput(interaction) { interaction.detectPress(this) }
             } else {
                 Modifier
             },

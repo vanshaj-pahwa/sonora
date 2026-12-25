@@ -58,7 +58,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import app.vanshajpahwa.sonora.ui.component.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
@@ -66,6 +66,7 @@ import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -120,6 +121,7 @@ import app.vanshajpahwa.sonora.ui.component.ExplicitBadge
 import app.vanshajpahwa.sonora.ui.component.ArtworkGlow
 import app.vanshajpahwa.sonora.ui.component.HeartCheckBox
 import app.vanshajpahwa.sonora.ui.component.PlayPauseButton
+import app.vanshajpahwa.sonora.ui.component.miniPlayerArtworkSource
 import app.vanshajpahwa.sonora.ui.component.PlayerControlLayout
 import app.vanshajpahwa.sonora.ui.component.QueueBottomSheet
 import app.vanshajpahwa.sonora.ui.component.liquidGlass
@@ -390,6 +392,8 @@ fun MiniPlayer(
                             .songClickable(
                                 onClick = onClick,
                                 onLongClick = onLongClick,
+                                // The bar is a surface, so a tap on it ripples and nothing shrinks.
+                                indication = ripple(),
                             ).pointerInput(Unit) {
                                 detectVerticalDragGestures(
                                     onDragStart = {
@@ -512,6 +516,7 @@ fun MiniPlayer(
                                     Modifier
                                         .size(40.dp)
                                         .align(Alignment.CenterVertically)
+                                        .miniPlayerArtworkSource()
                                         .clip(
                                             SonoraShapes.Container,
                                         ),

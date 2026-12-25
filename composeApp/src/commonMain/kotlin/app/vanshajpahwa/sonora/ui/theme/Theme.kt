@@ -1,5 +1,6 @@
 package app.vanshajpahwa.sonora.ui.theme
 
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -9,6 +10,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import app.vanshajpahwa.sonora.ui.component.LocalTitleScrollingEnabled
+import app.vanshajpahwa.sonora.ui.component.RippleScaleIndication
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
@@ -164,6 +166,9 @@ fun AppTheme(
                 LocalForcedDarkColorScheme provides forcedDarkScheme,
                 LocalFontChoice provides fontChoice,
                 LocalTitleScrollingEnabled provides titleScrolling,
+                // Inside the Material theme, which provides its plain ripple here and would
+                // replace a value set any further out.
+                LocalIndication provides RippleScaleIndication,
                 content = content,
             )
         },
@@ -192,6 +197,7 @@ fun ForceDarkContent(content: @Composable () -> Unit) {
                 LocalIsDarkTheme provides true,
                 LocalContentColor provides darkScheme.onSurfaceVariant,
                 LocalAppColors provides DarkAppColors,
+                LocalIndication provides RippleScaleIndication,
                 content = content,
             )
         },

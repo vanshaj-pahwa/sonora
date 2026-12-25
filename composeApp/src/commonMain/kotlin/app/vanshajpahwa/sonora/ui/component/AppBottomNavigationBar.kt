@@ -179,9 +179,11 @@ fun AppBottomNavigationBar(
                     .padding(start = 16.dp, top = 24.dp, end = 16.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            val collapsedSource = remember { MutableInteractionSource() }
             Box(
                 modifier =
                     Modifier
+                        .pressScale(collapsedSource)
                         // 56dp rather than the 48dp floor: this is the only navigation control on
                         // screen while collapsed, and a dark circle on a dark page is easy to lose.
                         .size(56.dp)
@@ -204,7 +206,7 @@ fun AppBottomNavigationBar(
                                 }
                             },
                             role = Role.Tab,
-                            interactionSource = remember { MutableInteractionSource() },
+                            interactionSource = collapsedSource,
                             indication = null,
                         ),
                 contentAlignment = Alignment.Center,
@@ -341,6 +343,7 @@ private fun NavCapsuleItem(
                 // outside it so the touch area is not eaten by the rounded shape.
                 .heightIn(min = 48.dp)
                 .clip(SonoraShapes.Capsule)
+                .pressScale(interaction)
                 .selectable(
                     selected = selected,
                     onClick = onClick,

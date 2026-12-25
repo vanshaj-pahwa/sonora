@@ -20,7 +20,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -52,6 +51,8 @@ fun PlayerArtworkFrame(
     isVideo: Boolean = false,
     /** Spin the disc. Ignored for the square shape, which has no record to turn. */
     spinning: Boolean = false,
+    /** Set for the artwork that travels to and from the mini player. A video never does. */
+    flight: ArtworkFlight? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     if (isVideo) {
@@ -64,11 +65,13 @@ fun PlayerArtworkFrame(
             modifier = modifier,
             activeColor = activeColor,
             spinning = spinning,
+            flight = flight,
             content = content,
         )
     } else {
         Box(
-            modifier = modifier.aspectRatio(1f),
+            // The picture sits a shadow's width inside the square.
+            modifier = modifier.aspectRatio(1f).artworkFlight(flight, artInset = 3.dp),
             content = content,
         )
     }
@@ -106,6 +109,7 @@ fun CircularSeekArtwork(
     ringInset: Dp = ARTWORK_SQUARE_INSET,
     /** Spin the artwork like a record. Only honoured while something is actually playing. */
     spinning: Boolean = false,
+    flight: ArtworkFlight? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val shown = progress.coerceIn(0f, 1f)
@@ -172,8 +176,12 @@ fun CircularSeekArtwork(
                     // phase. Setting rotationZ from a recomposing value instead would rebuild this
                     // subtree every frame and re-request the artwork; this way one layer is
                     // transformed and nothing above it recomposes at all.
-                    .graphicsLayer { rotationZ = angle.value % 360f }
-                    .clip(CircleShape),
+                    .artworkFlight(flight)
+                    .graphicsLayer {
+                        val turned = angle.value % 360f
+                        rotationZ = flight?.rotation(turned) ?: turned
+                    }
+                    .artworkFlightClip(flight, CircleShape),
             content = content,
         )
     }

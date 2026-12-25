@@ -2,6 +2,7 @@ package app.vanshajpahwa.sonora.ui.component
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -16,7 +17,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -63,9 +66,11 @@ fun DetailActionRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         leading?.invoke()
+        val playSource = remember { MutableInteractionSource() }
         Box(
             modifier =
                 Modifier
+                    .pressScale(playSource)
                     .height(48.dp)
                     .widthIn(min = 110.dp)
                     .clip(CircleShape)
@@ -73,16 +78,18 @@ fun DetailActionRow(
                     // neutral default every player ships with; the brand colour here is what makes
                     // the detail pages read as the same product.
                     .background(MaterialTheme.colorScheme.primary)
-                    .clickable { onPlayPause() }
+                    .clickable(interactionSource = playSource, indication = ripple()) { onPlayPause() }
                     .padding(horizontal = 16.dp),
             contentAlignment = Alignment.Center,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = if (isPlaying) SonoraIcons.PauseFilled else SonoraIcons.PlayArrowFilled,
-                    contentDescription = null,
-                    tint = Color.Black,
+                PlayPauseIcon(
+                    isPlaying = isPlaying,
                     modifier = Modifier.size(22.dp),
+                    tint = Color.Black,
+                    playIcon = SonoraIcons.PlayArrowFilled,
+                    pauseIcon = SonoraIcons.PauseFilled,
+                    contentDescription = null,
                 )
                 if (playLabel != null) {
                     Spacer(modifier = Modifier.width(4.dp))
@@ -114,13 +121,16 @@ fun DetailCircleButton(
     /** Overridable so a stateful control, such as Follow, can show its state without losing the shape. */
     containerColor: Color = Color.White.copy(alpha = 0.12f),
 ) {
+    val source = remember { MutableInteractionSource() }
     Box(
         modifier =
-            modifier
+            Modifier
+                .pressScale(source)
+                .then(modifier)
                 .size(48.dp)
                 .clip(CircleShape)
                 .background(containerColor)
-                .clickable { onClick() },
+                .clickable(interactionSource = source, indication = ripple()) { onClick() },
         contentAlignment = Alignment.Center,
     ) {
         Icon(

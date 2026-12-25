@@ -105,8 +105,8 @@ import app.vanshajpahwa.sonora.resources.you
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.IconButton
+import app.vanshajpahwa.sonora.ui.component.TextButton
+import app.vanshajpahwa.sonora.ui.component.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.ui.graphics.Brush
 import app.vanshajpahwa.sonora.resources.play_all

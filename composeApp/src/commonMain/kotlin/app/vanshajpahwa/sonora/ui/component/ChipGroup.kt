@@ -1,6 +1,7 @@
 package app.vanshajpahwa.sonora.ui.component
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ElevatedFilterChip
@@ -11,6 +12,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -26,6 +28,7 @@ fun Chip(
     text: String,
     onClick: () -> Unit,
 ) {
+    val source = remember { MutableInteractionSource() }
     InfiniteBorderAnimationView(
         isAnimated = isAnimated && isSelected,
         brush = Brush.sweepGradient(listOf(Color.Gray, Color.White)),
@@ -58,6 +61,8 @@ fun Chip(
                         borderColor = MaterialTheme.colorScheme.outline,
                     ),
                 selected = isSelected,
+                modifier = Modifier.pressScale(source),
+                interactionSource = source,
                 leadingIcon = {
                     AnimatedContent(isSelected) {
                         if (it) {

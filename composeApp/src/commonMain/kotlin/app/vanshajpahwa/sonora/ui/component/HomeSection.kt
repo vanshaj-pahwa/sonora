@@ -4,6 +4,7 @@ import androidx.compose.animation.Crossfade
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.runtime.getValue
@@ -179,12 +181,15 @@ fun PlayAllCapsule(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
+    val source = remember { MutableInteractionSource() }
     Row(
         modifier =
-            modifier
+            Modifier
+                .pressScale(source)
+                .then(modifier)
                 .clip(SonoraShapes.Capsule)
                 .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f))
-                .clickable(onClick = onClick)
+                .clickable(interactionSource = source, indication = ripple(), onClick = onClick)
                 .padding(start = 10.dp, end = 14.dp, top = 7.dp, bottom = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -227,14 +232,21 @@ fun HomeTrackCard(
     onOpen: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
 ) {
+    val artSource = remember { MutableInteractionSource() }
     Column(modifier = modifier) {
         Box(
             modifier =
                 Modifier
+                    .pressScale(artSource)
                     .fillMaxWidth()
                     .aspectRatio(1f)
                     .clip(SonoraShapes.Media)
-                    .songClickable(onClick = onPlay, onLongClick = onLongClick),
+                    .songClickable(
+                        onClick = onPlay,
+                        onLongClick = onLongClick,
+                        interactionSource = artSource,
+                        indication = ripple(),
+                    ),
         ) {
             AsyncImage(
                 model = thumbnail,
@@ -520,13 +532,20 @@ fun SpeedDialTile(
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
 ) {
+    val source = remember { MutableInteractionSource() }
     Box(
         modifier =
             Modifier
+                .pressScale(source)
                 .fillMaxWidth()
                 .aspectRatio(1f)
                 .clip(SonoraShapes.Media)
-                .songClickable(onClick = onClick, onLongClick = onLongClick),
+                .songClickable(
+                    onClick = onClick,
+                    onLongClick = onLongClick,
+                    interactionSource = source,
+                    indication = ripple(),
+                ),
     ) {
         AsyncImage(
             model = thumbnail,
@@ -589,13 +608,16 @@ fun HomeCollageCard(
     wide: Boolean = false,
 ) {
     val covers = thumbnails.filterNotNull().distinct().take(4)
+    val source = remember { MutableInteractionSource() }
     Box(
         modifier =
-            modifier
+            Modifier
+                .pressScale(source)
+                .then(modifier)
                 .aspectRatio(if (wide) 2.4f else 1f)
                 .clip(SonoraShapes.Media)
                 .background(MaterialTheme.colorScheme.surfaceVariant)
-                .clickable(onClick = onClick),
+                .clickable(interactionSource = source, indication = ripple(), onClick = onClick),
     ) {
         if (covers.isNotEmpty()) {
             val cover: @Composable (String, Modifier) -> Unit = { url, m ->

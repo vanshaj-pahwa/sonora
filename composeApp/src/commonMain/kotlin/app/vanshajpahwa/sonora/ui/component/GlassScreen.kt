@@ -123,7 +123,7 @@ fun glassPageCardFill(pressed: Boolean = false): Color {
 /**
  * [glassPageCardFill] as a background that answers presses on [interactionSource] with the
  * stronger veil. Give the same source to the card's clickable, with [pageCardIndication] as its
- * indication, so the veil is the only press feedback.
+ * indication, so the veil takes the place of the ripple.
  */
 @Composable
 fun Modifier.glassPageCardBackground(
@@ -132,11 +132,12 @@ fun Modifier.glassPageCardBackground(
 ): Modifier = background(glassPageCardFill(pressed = pressShown(interactionSource)), shape)
 
 /**
- * The press indication of a card whose fill may be [glassPageCardBackground]: none with [glass],
- * where the fill itself answers the press and a ripple over it would say the same thing twice.
+ * The press indication of a card whose fill may be [glassPageCardBackground]. With [glass] the fill
+ * itself answers the press and a ripple over it would say the same thing twice, so only the shrink
+ * of [ScaleIndication] is left.
  */
 @Composable
-fun pageCardIndication(glass: Boolean): Indication? = if (glass) null else LocalIndication.current
+fun pageCardIndication(glass: Boolean): Indication? = if (glass) ScaleIndication else LocalIndication.current
 
 // A tap in a scrolling list reports its press and its release together, inside one frame. The
 // pressed state is held this long after the release so that a tap still shows.

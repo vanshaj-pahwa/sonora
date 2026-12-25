@@ -1,14 +1,22 @@
 package app.vanshajpahwa.sonora.ui.component
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.vanshajpahwa.sonora.resources.Res
@@ -32,6 +40,7 @@ import app.vanshajpahwa.sonora.resources.skip_previous
 import app.vanshajpahwa.sonora.ui.icon.Pause
 import app.vanshajpahwa.sonora.ui.icon.PlayArrow
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
+import app.vanshajpahwa.sonora.ui.theme.LocalReduceMotion
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -94,15 +103,73 @@ fun PlayPauseButton(
     iconSize: Dp = 24.dp,
     onClick: () -> Unit,
 ) {
-    RippleIconButton(
-        if (!isPlaying) {
-            SonoraIcons.PlayArrow
-        } else {
-            SonoraIcons.Pause
-        },
-        modifier = modifier,
-        tint = tint,
-        iconSize = iconSize,
+    IconButton(
         onClick = onClick,
-    )
+        modifier = modifier,
+    ) {
+        PlayPauseIcon(
+            isPlaying = isPlaying,
+            modifier = Modifier.size(iconSize),
+            tint = tint,
+        )
+    }
+}
+
+private const val PLAY_PAUSE_FADE_MILLIS = 140
+
+/**
+ * The play glyph or the pause glyph, with a short crossfade between them when [isPlaying] flips.
+ *
+ * Both glyphs stay composed and only their alpha moves, read in the layer, so the fade recomposes
+ * nothing. [modifier] sizes the pair. The label for TalkBack is on the pair and follows the state.
+ */
+@Composable
+fun PlayPauseIcon(
+    isPlaying: Boolean,
+    modifier: Modifier = Modifier,
+    tint: Color = LocalContentColor.current,
+    playIcon: ImageVector = SonoraIcons.PlayArrow,
+    pauseIcon: ImageVector = SonoraIcons.Pause,
+    contentDescription: String? = stringResource(if (isPlaying) Res.string.pause else Res.string.play),
+) {
+    val labelled =
+        if (contentDescription == null) {
+            modifier
+        } else {
+            modifier.semantics {
+                this.contentDescription = contentDescription
+                role = Role.Image
+            }
+        }
+    if (LocalReduceMotion.current) {
+        Icon(
+            imageVector = if (isPlaying) pauseIcon else playIcon,
+            contentDescription = null,
+            modifier = labelled,
+            tint = tint,
+        )
+        return
+    }
+    val pauseAlpha =
+        animateFloatAsState(
+            targetValue = if (isPlaying) 1f else 0f,
+            animationSpec = tween(PLAY_PAUSE_FADE_MILLIS),
+            label = "PlayPause",
+        )
+    // Min constraints are passed down so a sized pair fills its box, and an unsized one keeps the
+    // size an Icon takes on its own.
+    Box(modifier = labelled, propagateMinConstraints = true) {
+        Icon(
+            imageVector = playIcon,
+            contentDescription = null,
+            modifier = Modifier.graphicsLayer { alpha = 1f - pauseAlpha.value },
+            tint = tint,
+        )
+        Icon(
+            imageVector = pauseIcon,
+            contentDescription = null,
+            modifier = Modifier.graphicsLayer { alpha = pauseAlpha.value },
+            tint = tint,
+        )
+    }
 }

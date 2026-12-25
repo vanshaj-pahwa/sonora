@@ -4,6 +4,11 @@ package app.vanshajpahwa.sonora.ui.screen.player
 
 import app.vanshajpahwa.sonora.extension.toCompactCount
 import app.vanshajpahwa.sonora.ui.component.AppSnackbarHost
+import app.vanshajpahwa.sonora.ui.component.ArtworkFlight
+import app.vanshajpahwa.sonora.ui.component.artworkFlightClip
+import app.vanshajpahwa.sonora.ui.component.artworkFlightOverlay
+import app.vanshajpahwa.sonora.ui.component.artworkFlightSheet
+import app.vanshajpahwa.sonora.ui.theme.LocalReduceMotion
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.animation.Animatable
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
@@ -70,7 +75,7 @@ import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.IconButton
+import app.vanshajpahwa.sonora.ui.component.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.ModalBottomSheet
@@ -78,7 +83,7 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import app.vanshajpahwa.sonora.ui.component.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -89,6 +94,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -267,6 +273,8 @@ fun NowPlayingScreen(
     onDismiss: () -> Unit = {},
 ) {
     val coroutineScope = rememberCoroutineScope()
+    val reduceMotion = LocalReduceMotion.current
+    val artworkFlight = remember { ArtworkFlight() }.takeUnless { reduceMotion }
     val sheetState =
         rememberModalBottomSheetState(
             skipPartiallyExpanded = true,
@@ -293,16 +301,20 @@ fun NowPlayingScreen(
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         shape = RectangleShape,
     ) {
-        Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().artworkFlightSheet(artworkFlight)) {
             NowPlayingScreenContent(
                 sharedViewModel = sharedViewModel,
                 navController = navController,
                 isExpanded = sheetState.currentValue == SheetValue.Expanded,
                 dismissIcon = SonoraIcons.KeyboardArrowDown,
+                artworkFlight = artworkFlight,
                 onDismiss = {
                     hideSheet()
                 },
             )
+            if (artworkFlight != null) {
+                Spacer(Modifier.matchParentSize().artworkFlightOverlay(artworkFlight))
+            }
             AppSnackbarHost(Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
         }
     }
@@ -316,6 +328,7 @@ fun NowPlayingScreenContent(
     navController: NavController,
     isExpanded: Boolean,
     dismissIcon: ImageVector,
+    artworkFlight: ArtworkFlight? = null,
     onDismiss: () -> Unit = {},
 ) {
     val screenInfo = getScreenSizeInfo()
@@ -467,6 +480,11 @@ fun NowPlayingScreenContent(
     val isInPipMode = rememberIsInPipMode()
 
     val mainScrollState = rememberScrollState()
+    // Scrolled, the artwork is partly under the bars and has no clear spot to leave from.
+    DisposableEffect(artworkFlight, mainScrollState) {
+        artworkFlight?.canFly = { mainScrollState.value == 0 }
+        onDispose { artworkFlight?.canFly = { true } }
+    }
 
     var showHideMiddleLayout by rememberSaveable {
         mutableStateOf(true)
@@ -1002,6 +1020,11 @@ fun NowPlayingScreenContent(
                     val pageShowsVideo =
                         isCurrentArtworkPage && screenDataState.isVideo && shouldShowVideo
                     val pageShowsCanvas = pageHasCanvas && !pageShowsVideo
+                    // Only a square or round cover in plain view travels to and from the mini player.
+                    val pageFlight =
+                        artworkFlight.takeIf {
+                            isCurrentArtworkPage && !screenDataState.isVideo && !pageShowsCanvas && !showFullscreenLyrics
+                        }
 
                     // Per-page palette state for the gradient backdrop.
                     // The bitmap is fed in by Layer 2's adjacent-thumbnail AsyncImage
@@ -1198,6 +1221,7 @@ fun NowPlayingScreenContent(
                                         controllerState.isPlaying &&
                                         !motionReduced,
                                 isVideo = screenDataState.isVideo,
+                                flight = pageFlight,
                                 progress = sliderValue / 100f,
                                 activeColor = sliderTrackColor,
                                 modifier =
@@ -1253,7 +1277,8 @@ fun NowPlayingScreenContent(
                                                         // its thumbnail and its video card, so
                                                         // switching between them moves nothing.
                                                         if (screenDataState.isVideo) 16f / 9 else 1f,
-                                                    ).clip(
+                                                    ).artworkFlightClip(
+                                                        pageFlight,
                                                         SonoraShapes.Container,
                                                     ).alpha(
                                                         if (!screenDataState.isVideo || !shouldShowVideo) 1f else 0f,

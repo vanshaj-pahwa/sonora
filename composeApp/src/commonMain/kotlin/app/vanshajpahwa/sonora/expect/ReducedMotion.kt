@@ -11,3 +11,12 @@ import androidx.compose.runtime.Composable
  */
 @Composable
 expect fun isMotionReduced(): Boolean
+
+/**
+ * Whether the system has animations removed, and nothing else: battery saver is not part of it.
+ *
+ * Unlike [isMotionReduced] this follows the setting while the app runs, so the answer is right
+ * after a trip to system settings and back.
+ */
+@Composable
+expect fun systemAnimationsRemoved(): Boolean
