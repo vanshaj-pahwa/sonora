@@ -167,7 +167,6 @@
     <string name="recently">Recently</string>
     <string name="settings">Settings</string>
     <string name="now_playing_upper">NOW PLAYING</string>
-    <string name="recommended_songs">Recommended songs</string>
     <string name="language">Language</string>
     <string name="what_do_you_want_to_listen_to">What do you want to listen to?</string>
     <string name="songs_inArtist">Songs</string>
@@ -512,7 +511,6 @@
     <string name="shuffle">Shuffle</string>
     <string name="you_might_also_like">You might also like</string>
     <string name="update">Update</string>
-    <string name="song_radio_format">%1$s radio</string>
     <string name="play_all">Play all</string>
     <string name="switch_to_video">Switch to video</string>
     <string name="switch_to_audio">Switch to audio</string>

@@ -1,7 +1,9 @@
 package app.vanshajpahwa.sonora.viewModel
 
+import app.vanshajpahwa.domain.mediaservice.handler.playingVideoId
 import app.vanshajpahwa.sonora.utils.LOOK_OFFER_HIDDEN_KEY
 import app.vanshajpahwa.sonora.utils.LookOffer
+import app.vanshajpahwa.domain.mediaservice.handler.titleFor
 import app.vanshajpahwa.sonora.expect.ui.isLiquidGlassSupported
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.lifecycle.viewModelScope
@@ -117,7 +119,6 @@ import app.vanshajpahwa.sonora.resources.undo
 import app.vanshajpahwa.sonora.ui.component.AppSnackbar
 import app.vanshajpahwa.sonora.ui.component.AppSnackbarMessage
 import app.vanshajpahwa.sonora.resources.Res
-import app.vanshajpahwa.sonora.resources.recommended_songs
 import app.vanshajpahwa.sonora.resources.added_to_queue
 import app.vanshajpahwa.sonora.resources.added_to_youtube_liked
 import app.vanshajpahwa.sonora.resources.error
@@ -380,13 +381,10 @@ class SharedViewModel(
                                 lyricsData = null,
                                 songInfoData = null,
                                 playlistName =
-                                    mediaPlayerHandler.queueData.value?.data.let { data ->
-                                        if (data?.isRecommendation == true) {
-                                            getString(Res.string.recommended_songs)
-                                        } else {
-                                            data?.playlistName.orEmpty()
-                                        }
-                                    },
+                                    mediaPlayerHandler.queueData.value
+                                        ?.data
+                                        ?.titleFor(state.mediaItem.playingVideoId())
+                                        .orEmpty(),
                                 playlistType = mediaPlayerHandler.queueData.value?.data?.playlistType,
                             )
                     }
@@ -512,18 +510,13 @@ class SharedViewModel(
                 }
             val playlistNameJob =
                 launch {
-                    // Reads the queue it collected. This copied the existing name back onto itself,
-                    // so the header kept whatever it was first given and never followed the queue.
-                    mediaPlayerHandler.queueData.collectLatest { queue ->
-                        val data = queue?.data
-                        // Once the endless queue takes over, the album or shelf it started from is no
-                        // longer what is playing, so it stops being what the player claims.
-                        val name =
-                            if (data?.isRecommendation == true) {
-                                getString(Res.string.recommended_songs)
-                            } else {
-                                data?.playlistName.orEmpty()
-                            }
+                    // Follows the song as well as the queue: past the end of an album the endless queue
+                    // plays songs of its own, and what is playing is then a radio.
+                    combine(
+                        mediaPlayerHandler.queueData,
+                        mediaPlayerHandler.nowPlayingState.map { it.mediaItem.playingVideoId() }.distinctUntilChanged(),
+                    ) { queue, playingId -> queue?.data to playingId }.collectLatest { (data, playingId) ->
+                        val name = data?.titleFor(playingId).orEmpty()
                         _nowPlayingScreenData.update {
                             it.copy(playlistName = name, playlistType = data?.playlistType)
                         }
@@ -1950,12 +1943,14 @@ class SharedViewModel(
     suspend fun localPlaylists(): List<LocalPlaylistEntity> = localPlaylistRepository.getAllLocalPlaylists().first()
 
     /**
-     * A name to offer for a playlist made from the queue: the album, playlist or artist the queue
-     * was started from, else the artist most of its songs share, else the artist of the song that
-     * is playing. Empty when none of them is known.
+     * A name to offer for a playlist made from the queue: what the queue is called, else the artist
+     * most of its songs share, else the artist of the song that is playing. Empty when none of them
+     * is known.
      */
     suspend fun suggestedQueuePlaylistName(): String {
         val data = mediaPlayerHandler.queueData.value?.data
+        val playingId = mediaPlayerHandler.nowPlayingState.value.mediaItem.playingVideoId()
+        data?.titleFor(playingId)?.takeIf { it.isNotBlank() }?.let { return it }
         val playing =
             nowPlayingState.value
                 ?.songEntity
@@ -1977,7 +1972,7 @@ class SharedViewModel(
                 playing != null && counts[playing] == most -> playing
                 else -> counts.entries.first { it.value == most }.key
             }
-        val base = (data?.sourceName?.takeIf { it.isNotBlank() } ?: common ?: playing)?.trim().orEmpty()
+        val base = (common ?: playing)?.trim().orEmpty()
         if (base.isEmpty()) return ""
         // A source that is already called a mix keeps its name as it is.
         val suffix = getString(Res.string.save_queue_suggested_name, "").trim()

@@ -1,5 +1,6 @@
 package app.vanshajpahwa.data.mediaservice
 
+import app.vanshajpahwa.domain.mediaservice.handler.withPlainName
 import app.vanshajpahwa.common.ASC
 import app.vanshajpahwa.common.CUSTOM_ORDER
 import app.vanshajpahwa.common.Config.ALBUM_CLICK
@@ -1547,7 +1548,7 @@ class JvmMediaPlayerHandlerImpl(
     override fun setQueueData(queueData: QueueData.Data) {
         _queueData.update {
             it.copy(
-                data = queueData,
+                data = queueData.withPlainName(),
             )
         }
         Logger.w(TAG, "setQueueData: $queueData")

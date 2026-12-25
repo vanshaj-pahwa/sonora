@@ -34,7 +34,6 @@
     <string name="car_no_favourites_hint">Tap the heart on a song to add it here</string>
     <string name="car_no_downloads">No downloads yet</string>
     <string name="car_no_downloads_hint">Download a song on your phone to add it here</string>
-    <string name="car_radio_name">%1$s radio</string>
     <string name="car_more_like">More like %1$s</string>
     <string name="car_top_in">Top in %1$s</string>
     <string name="car_top_worldwide">Top worldwide</string>

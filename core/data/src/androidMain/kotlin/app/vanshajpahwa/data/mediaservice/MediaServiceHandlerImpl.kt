@@ -1,5 +1,6 @@
 package app.vanshajpahwa.data.mediaservice
 
+import app.vanshajpahwa.domain.mediaservice.handler.withPlainName
 import android.annotation.SuppressLint
 import android.app.ActivityManager
 import android.app.ActivityManager.RunningAppProcessInfo
@@ -1631,7 +1632,7 @@ internal class MediaServiceHandlerImpl(
     override fun setQueueData(queueData: QueueData.Data) {
         _queueData.update {
             it.copy(
-                data = queueData,
+                data = queueData.withPlainName(),
             )
         }
         Logger.w(TAG, "setQueueData: $queueData")

@@ -23,7 +23,6 @@ import androidx.glance.layout.Box
 import androidx.glance.layout.fillMaxSize
 import app.vanshajpahwa.domain.manager.DataStoreManager
 import app.vanshajpahwa.domain.mediaservice.handler.MediaPlayerHandler
-import app.vanshajpahwa.domain.mediaservice.handler.PlaylistType
 import app.vanshajpahwa.domain.utils.connectArtists
 import app.vanshajpahwa.domain.utils.toListName
 import app.vanshajpahwa.sonora.MainActivity
@@ -130,7 +129,7 @@ abstract class PlayerWidget(
                 WidgetContent(
                     title = screen.nowPlayingTitle.ifBlank { context.getString(R.string.app_name) },
                     artist = screen.artistName,
-                    source = sourceLine(context, screen.playlistName, screen.playlistType),
+                    source = sourceLine(context, screen.playlistName),
                     cover = if (kind == WidgetKind.STRIP) shown.circle else shown.tile,
                     // Tinted from the cover, with the brightness capped so white text reads on
                     // any artwork. Without a cover it is the app's own dark surface.
@@ -218,14 +217,9 @@ abstract class PlayerWidget(
     private fun sourceLine(
         context: Context,
         name: String,
-        type: PlaylistType?,
     ): String? {
         if (name.isBlank()) return null
-        // A radio is named after the song it grew from, so it is labelled as a radio, the way the
-        // player's header labels it.
-        val format =
-            if (type == PlaylistType.RADIO) R.string.widget_source_radio else R.string.widget_source
-        return context.getString(format, name)
+        return context.getString(R.string.widget_source, name)
     }
 
     private fun playQueued(item: UpNextItem) {
