@@ -1547,6 +1547,22 @@ class SettingsViewModel(
         }
     }
 
+    /** Forgets one account. When it is the one in use, the app goes on without an account. */
+    fun signOutAccount(account: GoogleAccountEntity) {
+        viewModelScope.launch {
+            accountRepository.deleteGoogleAccount(account.email)
+            if (account.isUsed) {
+                dataStoreManager.putString("AccountName", "")
+                dataStoreManager.putString("AccountThumbUrl", "")
+                dataStoreManager.setLoggedIn(false)
+                dataStoreManager.setCookie("", null)
+            }
+            delay(500)
+            getAllGoogleAccount()
+            getLoggedIn()
+        }
+    }
+
     fun logOutAllYouTube() {
         viewModelScope.launch {
             googleAccounts.value.data?.forEach { account ->

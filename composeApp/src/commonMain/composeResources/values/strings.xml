@@ -976,4 +976,11 @@ Read this to learn how to log in on desktop:
     <string name="sign_in_offer_text">Sign in to bring in your YouTube Music library</string>
     <string name="sign_in_expired">Your sign-in has expired</string>
     <string name="sign_in_again">Sign in again</string>
+    <string name="account_add">Add account</string>
+    <string name="account_none">Use without an account</string>
+    <string name="account_sign_out">Sign out</string>
+    <string name="account_sign_out_title">Sign out of %1$s?</string>
+    <string name="account_sign_out_all">Sign out of all accounts</string>
+    <string name="account_sign_out_all_title">Sign out of all accounts?</string>
+    <string name="account_sign_out_all_text">You will need to sign in again to use any of them.</string>
 </resources>

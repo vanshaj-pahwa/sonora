@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import app.vanshajpahwa.sonora.expect.ui.PlatformBackdrop
 import app.vanshajpahwa.sonora.expect.ui.isLiquidGlassSupported
 import app.vanshajpahwa.sonora.ui.theme.LocalIsDarkTheme
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import app.vanshajpahwa.sonora.ui.theme.typo
 
@@ -62,9 +63,9 @@ val SonoraButtonGap = 10.dp
 
 private const val DISABLED_ALPHA = 0.4f
 
-private val MainFill = Color(0xFFA6D0FB)
-private val MainText = Color(0xFF06263F)
-private val GlassInk = Color(0xFF0B0D10)
+private val MainFill = SonoraColors.Accent
+private val MainText = SonoraColors.OnAccent
+private val GlassInk = SonoraColors.Ink
 
 /** Fill and content colour of a Main button in the current theme. */
 @Composable
@@ -168,6 +169,7 @@ fun MainButton(
  * @param backdrop the backdrop of a sibling source, blurred behind the button on the glass theme.
  * Null on a card, a sheet or any other glass. The button must never sit inside the element that
  * carries this backdrop.
+ * @param contentColor for the red words of a button that deletes something.
  */
 @Composable
 fun QuietButton(
@@ -178,8 +180,9 @@ fun QuietButton(
     enabled: Boolean = true,
     size: SonoraButtonSize = SonoraButtonSize.Page,
     backdrop: PlatformBackdrop? = null,
+    contentColor: Color? = null,
 ) {
-    val content = quietButtonContentColor()
+    val content = contentColor ?: quietButtonContentColor()
     val source = remember { MutableInteractionSource() }
     Box(
         modifier =
