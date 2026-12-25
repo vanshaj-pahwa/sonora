@@ -53,6 +53,8 @@ import app.vanshajpahwa.domain.manager.DataStoreManager
 import app.vanshajpahwa.domain.mediaservice.handler.DownloadHandler
 import app.vanshajpahwa.domain.mediaservice.handler.MediaPlayerHandler
 import app.vanshajpahwa.domain.mediaservice.player.MediaPlayerInterface
+import app.vanshajpahwa.domain.repository.AlbumRepository
+import app.vanshajpahwa.domain.repository.ArtistRepository
 import app.vanshajpahwa.domain.repository.CacheRepository
 import app.vanshajpahwa.domain.repository.HomeRepository
 import app.vanshajpahwa.domain.repository.LocalPlaylistRepository
@@ -65,6 +67,7 @@ import app.vanshajpahwa.logger.SpeedLog
 import app.vanshajpahwa.media3.cast.CastHandoffManager
 import app.vanshajpahwa.media3.cast.CastStreamResolver
 import app.vanshajpahwa.media3.exoplayer.CrossfadeExoPlayerAdapter
+import app.vanshajpahwa.media3.exoplayer.SessionQueuePlayer
 import app.vanshajpahwa.media3.extension.isFullyCached
 import app.vanshajpahwa.media3.repository.CacheRepositoryImpl
 import app.vanshajpahwa.media3.service.SimpleMediaService
@@ -214,6 +217,11 @@ private val mediaServiceModule =
             ).also { it.start() }
         }
 
+        // The player the media session is built on: the main player, reporting the real queue.
+        single<SessionQueuePlayer> {
+            SessionQueuePlayer(get<Player>(named(MAIN_PLAYER)), get<MediaPlayerInterface>())
+        }
+
         // MediaSession Callback for main player
         single<MediaLibrarySession.Callback>(createdAtStart = true) {
             SimpleMediaSessionCallback(
@@ -226,6 +234,10 @@ private val mediaServiceModule =
                 get<PlaylistRepository>(),
                 get<HomeRepository>(),
                 get<StreamRepository>(),
+                get<AlbumRepository>(),
+                get<ArtistRepository>(),
+                get<DataStoreManager>(),
+                get<SimpleCache>(named(PLAYER_CACHE)),
             )
         }
 

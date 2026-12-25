@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A flat rounded square carrying Phosphor "trend-up", regular weight, drawn 28 units wide in the middle. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <path
+        android:fillColor="#1F5C4A"
+        android:pathData="M10,0h76a10,10 0,0 1,10 10v76a10,10 0,0 1,-10 10h-76a10,10 0,0 1,-10 -10v-76a10,10 0,0 1,10 -10z" />
+    <group
+        android:scaleX="0.109375"
+        android:scaleY="0.109375"
+        android:translateX="34"
+        android:translateY="34">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M240,56v64a8,8,0,0,1-16,0V75.31l-82.34,82.35a8,8,0,0,1-11.32,0L96,123.31,29.66,189.66a8,8,0,0,1-11.32-11.32l72-72a8,8,0,0,1,11.32,0L136,140.69,212.69,64H168a8,8,0,0,1,0-16h64A8,8,0,0,1,240,56Z" />
+    </group>
+</vector>

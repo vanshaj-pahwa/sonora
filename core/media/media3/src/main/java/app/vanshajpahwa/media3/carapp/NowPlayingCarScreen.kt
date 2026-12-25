@@ -45,27 +45,26 @@ internal class NowPlayingCarScreen(
         screenScope.launch {
             handler.queueData.collect { invalidate() }
         }
+        screenScope.launch {
+            handler.nowPlaying.collect { invalidate() }
+        }
     }
 
     override fun onGetTemplate(): Template {
-        val queueTitle =
-            handler.queueData.value
-                ?.data
-                ?.playlistName
-                ?.takeIf { it.isNotBlank() }
+        val queueTitle = carContext.carQueueTitle(handler.queueData.value?.data, handler.playingVideoId())
         return MediaPlaybackTemplate
             .Builder()
             .setHeader(
                 Header
                     .Builder()
-                    .setTitle(queueTitle ?: "Queue")
+                    .setTitle(queueTitle)
                     .addEndHeaderAction(
                         Action
                             .Builder()
                             .setIcon(
                                 CarIcon
                                     .Builder(
-                                        IconCompat.createWithResource(carContext, R.drawable.ic_car_queue_music),
+                                        IconCompat.createWithResource(carContext, R.drawable.ic_car_queue),
                                     ).build(),
                             ).setOnClickListener {
                                 screenManager.push(QueueCarScreen(carContext))

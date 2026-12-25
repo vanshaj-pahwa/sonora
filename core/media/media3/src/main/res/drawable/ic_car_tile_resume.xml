@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A flat rounded square carrying Phosphor "play", regular weight, drawn 28 units wide in the middle. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <path
+        android:fillColor="#8E3A4E"
+        android:pathData="M10,0h76a10,10 0,0 1,10 10v76a10,10 0,0 1,-10 10h-76a10,10 0,0 1,-10 -10v-76a10,10 0,0 1,10 -10z" />
+    <group
+        android:scaleX="0.109375"
+        android:scaleY="0.109375"
+        android:translateX="34"
+        android:translateY="34">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M232.4,114.49,88.32,26.35a16,16,0,0,0-16.2-.3A15.86,15.86,0,0,0,64,39.87V216.13A15.94,15.94,0,0,0,80,232a16.07,16.07,0,0,0,8.36-2.35L232.4,141.51a15.81,15.81,0,0,0,0-27ZM80,215.94V40l143.83,88Z" />
+    </group>
+</vector>
