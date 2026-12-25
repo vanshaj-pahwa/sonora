@@ -3,7 +3,18 @@
 package app.vanshajpahwa.sonora.ui.screen.player
 
 import app.vanshajpahwa.sonora.extension.toCompactCount
+import app.vanshajpahwa.sonora.ui.component.SonoraProgressBar
+import app.vanshajpahwa.sonora.ui.component.TextLink
 import app.vanshajpahwa.sonora.ui.component.AppSnackbarHost
+import app.vanshajpahwa.sonora.ui.component.ArtworkFlight
+import app.vanshajpahwa.sonora.ui.component.artworkFlightClip
+import app.vanshajpahwa.sonora.ui.component.artworkFlightOverlay
+import app.vanshajpahwa.sonora.ui.component.artworkFlightSheet
+import app.vanshajpahwa.sonora.ui.component.LocalSheetBlurHost
+import app.vanshajpahwa.sonora.ui.component.SheetBlurHost
+import app.vanshajpahwa.sonora.ui.component.blurredUnderSheets
+import androidx.compose.runtime.SideEffect
+import app.vanshajpahwa.sonora.ui.theme.LocalReduceMotion
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.animation.Animatable
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
@@ -12,11 +23,7 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -46,6 +53,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -62,25 +70,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CenterAlignedTopAppBar
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
-import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -90,6 +88,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -108,15 +107,19 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -138,6 +141,7 @@ import app.vanshajpahwa.sonora.Platform
 import app.vanshajpahwa.sonora.expect.toggleMiniPlayer
 import app.vanshajpahwa.sonora.expect.ui.MediaPlayerView
 import app.vanshajpahwa.sonora.expect.ui.MediaPlayerViewWithSubtitle
+import app.vanshajpahwa.sonora.expect.ui.isLiquidGlassSupported
 import app.vanshajpahwa.sonora.expect.ui.layerBackdrop
 import app.vanshajpahwa.sonora.expect.ui.rememberBackdrop
 import app.vanshajpahwa.sonora.expect.ui.toImageBitmap
@@ -147,7 +151,6 @@ import app.vanshajpahwa.sonora.extension.KeepScreenOn
 import app.vanshajpahwa.sonora.extension.formatDuration
 import app.vanshajpahwa.sonora.extension.getColorFromPalette
 import app.vanshajpahwa.sonora.extension.getScreenSizeInfo
-import app.vanshajpahwa.sonora.extension.hsvToColor
 import app.vanshajpahwa.sonora.extension.isElementVisible
 import app.vanshajpahwa.sonora.extension.parseTimestampToMilliseconds
 import app.vanshajpahwa.sonora.extension.rememberIsInPipMode
@@ -163,39 +166,37 @@ import app.vanshajpahwa.sonora.ui.component.DescriptionView
 import app.vanshajpahwa.sonora.ui.component.ExplicitBadge
 import app.vanshajpahwa.sonora.ui.component.FullscreenLyricsSheet
 import app.vanshajpahwa.sonora.ui.component.HeartCheckBox
-import app.vanshajpahwa.sonora.ui.component.OutputDeviceButton
-import app.vanshajpahwa.sonora.ui.component.OutputDeviceCaption
-import app.vanshajpahwa.sonora.resources.song_radio_format
+import app.vanshajpahwa.sonora.ui.component.DEVICE_ICON_LINE_DP
+import app.vanshajpahwa.sonora.ui.component.DEVICE_LINE_DP
+import app.vanshajpahwa.sonora.ui.component.OutputDeviceLine
 import app.vanshajpahwa.sonora.resources.switch_to_audio
 import app.vanshajpahwa.sonora.resources.switch_to_video
-import app.vanshajpahwa.domain.mediaservice.handler.PlaylistType
 import app.vanshajpahwa.sonora.ui.icon.Movie
 import app.vanshajpahwa.sonora.ui.icon.MusicNote
 import app.vanshajpahwa.sonora.ui.component.InfoPlayerBottomSheet
 import app.vanshajpahwa.sonora.ui.component.LiquidGlassIconButton
+import app.vanshajpahwa.sonora.ui.component.crossfadeRainbowColor
 import app.vanshajpahwa.sonora.ui.component.LyricsView
 import app.vanshajpahwa.sonora.ui.component.NowPlayingBottomSheet
 import app.vanshajpahwa.sonora.ui.component.PlayPauseButton
 import app.vanshajpahwa.sonora.ui.component.PlayerControlLayout
+import app.vanshajpahwa.sonora.ui.component.PlainIconButton
+import app.vanshajpahwa.sonora.ui.component.SonoraSlider
+import app.vanshajpahwa.sonora.ui.component.SonoraTopBar
 import app.vanshajpahwa.sonora.ui.component.QueueBottomSheet
 import app.vanshajpahwa.sonora.ui.component.VoteLyricsDialog
-import app.vanshajpahwa.sonora.ui.component.liquidGlass
 import app.vanshajpahwa.sonora.ui.component.rememberHolderPainter
-import app.vanshajpahwa.sonora.ui.icon.Forward5
 import app.vanshajpahwa.sonora.ui.icon.Fullscreen
 import app.vanshajpahwa.sonora.ui.icon.Info
 import app.vanshajpahwa.sonora.ui.icon.KeyboardArrowDown
+import app.vanshajpahwa.sonora.ui.icon.Lyrics
 import app.vanshajpahwa.sonora.ui.icon.MoreVert
 import app.vanshajpahwa.sonora.ui.icon.PlaylistAdd
 import app.vanshajpahwa.sonora.ui.icon.QueueMusic
-import app.vanshajpahwa.sonora.ui.icon.Replay5
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
-import app.vanshajpahwa.sonora.ui.icon.Subtitles
-import app.vanshajpahwa.sonora.ui.icon.SubtitlesOff
 import app.vanshajpahwa.sonora.ui.icon.ThumbsUpDown
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.ArtistDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.player.FullscreenDestination
-import app.vanshajpahwa.sonora.ui.theme.blackMoreOverlay
 import app.vanshajpahwa.sonora.ui.theme.overlay
 import app.vanshajpahwa.sonora.ui.theme.typo
 import app.vanshajpahwa.sonora.viewModel.LyricsProvider
@@ -213,27 +214,30 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import app.vanshajpahwa.sonora.resources.Res
+import app.vanshajpahwa.sonora.resources.close
+import app.vanshajpahwa.sonora.resources.more
+import app.vanshajpahwa.sonora.resources.seek_bar_style
 import app.vanshajpahwa.sonora.resources.artists
 import app.vanshajpahwa.sonora.resources.crossfading
 import app.vanshajpahwa.sonora.resources.description
 import app.vanshajpahwa.sonora.resources.like_and_dislike
 import app.vanshajpahwa.sonora.resources.line_synced
-import app.vanshajpahwa.sonora.resources.hide
 import app.vanshajpahwa.sonora.resources.lyrics
 import app.vanshajpahwa.sonora.resources.lyrics_provider_betterlyrics
 import app.vanshajpahwa.sonora.resources.lyrics_provider_lrc
 import app.vanshajpahwa.sonora.resources.lyrics_provider_sonora
 import app.vanshajpahwa.sonora.resources.lyrics_provider_youtube
-import app.vanshajpahwa.sonora.resources.now_playing_upper
+import app.vanshajpahwa.sonora.resources.lyrics_full_screen
 import app.vanshajpahwa.sonora.resources.offline_mode
 import app.vanshajpahwa.sonora.resources.published_at
 import app.vanshajpahwa.sonora.resources.rate_lyrics
 import app.vanshajpahwa.sonora.resources.rich_synced
-import app.vanshajpahwa.sonora.resources.show
+import app.vanshajpahwa.sonora.resources.player_playing_from
 import app.vanshajpahwa.sonora.resources.spotify_lyrics_provider
 import app.vanshajpahwa.sonora.resources.unsynced
 import app.vanshajpahwa.sonora.resources.view_count
 import kotlin.math.roundToLong
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 
 /** Upper bound on the computed gap between artwork and the info block. */
 // Cap on the gap either side of the artwork.
@@ -244,12 +248,43 @@ private const val MAX_ARTWORK_GAP_DP = 28
 
 // The same cap on the liquid-glass layout, which retunes the vertical rhythm: at 28 the title read
 // as stranded well below the art while the waveform and transport below it were packed together, and
-// the glass capsule sharpened that by giving the transport a visible edge. The 8dp taken back here
+// the glass discs sharpen that by giving the transport a visible edge. The 8dp taken back here
 // is handed to the spacers under the title. The default layout keeps 28 and is not touched.
-//
-// Do not drop this below the line height of typo().labelSmall (14sp) — the current lyric line is
-// centred in this gap and would be clipped.
 private const val MAX_ARTWORK_GAP_GLASS_DP = 20
+
+/** What the spaces under the title, over the buttons and around the Up next card give back when it is tight. */
+private const val INFO_SLACK_GLASS_DP = 30
+private const val INFO_SLACK_DP = 16
+
+/**
+ * The place of a wide picture: the width of the screen, and [trim] dp shorter than a square. The
+ * picture only gets narrower once the place is too low for it.
+ */
+private fun Modifier.wideCoverPlace(trim: Int): Modifier =
+    layout { measurable, constraints ->
+        val full = constraints.maxWidth - 32.dp.roundToPx()
+        val height = (full - trim.dp.roundToPx()).coerceAtLeast(0)
+        val width = minOf(full, height * 16 / 9)
+        val placeable = measurable.measure(Constraints.fixed(width, height))
+        layout(constraints.maxWidth, height) {
+            placeable.place((constraints.maxWidth - width) / 2, 0)
+        }
+    }
+
+/**
+ * The place of a round cover: like [wideCoverPlace], but what runs over the shorter place is the
+ * open part of the ring, so the cover gets smaller only once [trim] is more than that.
+ */
+private fun Modifier.ringCoverPlace(trim: Int): Modifier =
+    layout { measurable, constraints ->
+        val full = constraints.maxWidth - 32.dp.roundToPx()
+        val height = (full - trim.dp.roundToPx()).coerceAtLeast(0)
+        val side = minOf(full, height + RING_COVER_SPARE.dp.roundToPx())
+        val placeable = measurable.measure(Constraints.fixed(side, side))
+        layout(constraints.maxWidth, height) {
+            placeable.place((constraints.maxWidth - side) / 2, 0)
+        }
+    }
 
 private const val TAG = "NowPlayingScreen"
 private val RICH_SYNC_TIMESTAMP_REGEX = Regex("""<\d{2}:\d{2}\.\d{2,3}>\s*""")
@@ -266,7 +301,7 @@ private fun String.stripRichSyncTimestamps(): String =
 // next to the artwork-tinted gradient and cards, which is why Spotify sits its player on a
 // near-black surface instead. Used for the gradient's end colour, the fade-to target and the
 // area below the gradient so all three match exactly and leave no seam.
-private val PlayerBackdropColor = Color(0xFF121212)
+private val PlayerBackdropColor = SonoraColors.PlayerBackdrop
 
 @OptIn(ExperimentalFoundationApi::class)
 @ExperimentalMaterial3Api
@@ -277,6 +312,9 @@ fun NowPlayingScreen(
     onDismiss: () -> Unit = {},
 ) {
     val coroutineScope = rememberCoroutineScope()
+    val reduceMotion = LocalReduceMotion.current
+    val artworkFlight = remember { ArtworkFlight() }.takeUnless { reduceMotion }
+    val sheetBlur = remember { SheetBlurHost() }
     val sheetState =
         rememberModalBottomSheetState(
             skipPartiallyExpanded = true,
@@ -296,23 +334,33 @@ fun NowPlayingScreen(
         onDismissRequest = {
             onDismiss()
         },
-        containerColor = Color.Black,
+        containerColor = SonoraColors.Shade,
         dragHandle = {},
-        scrimColor = Color.Black.copy(alpha = .5f),
+        scrimColor = SonoraColors.Scrim,
         sheetState = sheetState,
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         shape = RectangleShape,
     ) {
-        Box(Modifier.fillMaxSize()) {
-            NowPlayingScreenContent(
-                sharedViewModel = sharedViewModel,
-                navController = navController,
-                isExpanded = sheetState.currentValue == SheetValue.Expanded,
-                dismissIcon = SonoraIcons.KeyboardArrowDown,
-                onDismiss = {
-                    hideSheet()
-                },
-            )
+        Box(Modifier.fillMaxSize().artworkFlightSheet(artworkFlight)) {
+            // Only the player is blurred under its sheets. The flying artwork and the snackbar are
+            // drawn after it and stay sharp.
+            CompositionLocalProvider(LocalSheetBlurHost provides sheetBlur) {
+                Box(Modifier.fillMaxSize().blurredUnderSheets(sheetBlur)) {
+                    NowPlayingScreenContent(
+                        sharedViewModel = sharedViewModel,
+                        navController = navController,
+                        isExpanded = sheetState.currentValue == SheetValue.Expanded,
+                        dismissIcon = SonoraIcons.KeyboardArrowDown,
+                        artworkFlight = artworkFlight,
+                        onDismiss = {
+                            hideSheet()
+                        },
+                    )
+                }
+            }
+            if (artworkFlight != null) {
+                Spacer(Modifier.matchParentSize().artworkFlightOverlay(artworkFlight))
+            }
             AppSnackbarHost(Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
         }
     }
@@ -326,12 +374,16 @@ fun NowPlayingScreenContent(
     navController: NavController,
     isExpanded: Boolean,
     dismissIcon: ImageVector,
+    artworkFlight: ArtworkFlight? = null,
     onDismiss: () -> Unit = {},
 ) {
     val screenInfo = getScreenSizeInfo()
 
     val localDensity = LocalDensity.current
     val uriHandler = LocalUriHandler.current
+    // Read as a plain value like the status bar inset below: position-aware insets change per frame
+    // while the sheet is dragged.
+    val navigationBarInsetDp = with(localDensity) { WindowInsets.navigationBars.getBottom(localDensity).toDp() }
 
     // ViewModel State
     val controllerState by sharedViewModel.controllerState.collectAsStateWithLifecycle()
@@ -352,7 +404,10 @@ fun NowPlayingScreenContent(
     // way) and the JVM `liquidGlass` is a no-op clip, so the platform check keeps Desktop off the
     // whole code path rather than relying on that fallback.
     val liquidGlassSetting by sharedViewModel.getEnableLiquidGlass().collectAsStateWithLifecycle(DataStoreManager.FALSE)
-    val useGlass = liquidGlassSetting == DataStoreManager.TRUE && getPlatform() == Platform.Android
+    val useGlass =
+        liquidGlassSetting == DataStoreManager.TRUE &&
+            getPlatform() == Platform.Android &&
+            isLiquidGlassSupported()
 
     // Backdrop the glass surfaces refract.
     //
@@ -366,6 +421,12 @@ fun NowPlayingScreenContent(
     val likeStatus by sharedViewModel.likeStatus.collectAsStateWithLifecycle()
 
     val shouldShowVideo by sharedViewModel.getVideo.collectAsStateWithLifecycle()
+    // The video and a video canvas are drawn on a surface of their own, which a blur of this
+    // screen does not reach, so sheets are told to hide it with their tint alone.
+    val sheetBlurHost = LocalSheetBlurHost.current
+    val showsVideoSurface =
+        (screenDataState.isVideo && shouldShowVideo) || screenDataState.canvasData?.isVideo == true
+    SideEffect { sheetBlurHost?.hasUnblurredSurface = showsVideoSurface }
     val translatedVoteState by sharedViewModel.translatedVoteState.collectAsStateWithLifecycle()
     val lyricsVoteState by sharedViewModel.lyricsVoteState.collectAsStateWithLifecycle()
 
@@ -471,6 +532,11 @@ fun NowPlayingScreenContent(
     val isInPipMode = rememberIsInPipMode()
 
     val mainScrollState = rememberScrollState()
+    // Scrolled, the artwork is partly under the bars and has no clear spot to leave from.
+    DisposableEffect(artworkFlight, mainScrollState) {
+        artworkFlight?.canFly = { mainScrollState.value == 0 }
+        onDispose { artworkFlight?.canFly = { true } }
+    }
 
     var showHideMiddleLayout by rememberSaveable {
         mutableStateOf(true)
@@ -513,18 +579,18 @@ fun NowPlayingScreenContent(
 
     val startColor =
         remember {
-            Animatable(Color.Black)
+            Animatable(SonoraColors.Shade)
         }
     val endColor =
         remember {
-            Animatable(Color.Black)
+            Animatable(SonoraColors.Shade)
         }
     val gradientOffset by remember {
         mutableStateOf(GradientOffset(GradientAngle.CW135))
     }
 
     var spotShadowColor by remember {
-        mutableStateOf(Color.White)
+        mutableStateOf(SonoraColors.OnArtwork)
     }
 
     LaunchedEffect(screenDataState) {
@@ -562,16 +628,12 @@ fun NowPlayingScreenContent(
     var infoLayoutHeightDp by rememberSaveable {
         mutableIntStateOf(0)
     }
-    var middleLayoutPaddingDp by rememberSaveable {
-        mutableIntStateOf(0)
-    }
-    val minimumPaddingDp by rememberSaveable {
-        mutableIntStateOf(
-            30,
-        )
-    }
-    // The compact toolbar takes over once the artwork has scrolled away. Without it the title, heart
-    // and output icon scroll up into the status bar and sit on the clock.
+    var spacing by remember { mutableStateOf(PlayerSpacing()) }
+    val middleLayoutPaddingDp = spacing.gap
+    val tight = spacing.compact
+    val squareSidePadding = 16.dp + (spacing.coverTrim / 2f).dp
+    // The compact toolbar takes over once the artwork has scrolled away. Without it the title and
+    // heart scroll up into the status bar and sit on the clock.
     LaunchedEffect(mainScrollState, middleLayoutHeightDp, middleLayoutPaddingDp) {
         snapshotFlow {
             middleLayoutHeightDp > 0 &&
@@ -581,24 +643,35 @@ fun NowPlayingScreenContent(
     LaunchedEffect(
         topAppBarHeightDp,
         screenInfo,
+        middleLayoutHeightDp,
         infoLayoutHeightDp,
-        minimumPaddingDp,
+        artworkStyle,
+        screenDataState.isVideo,
         // Keyed so the gap is recomputed when the glass setting is toggled while the player is open,
         // since the two layouts cap it differently.
         useGlass,
     ) {
         if (topAppBarHeightDp > 0 && middleLayoutHeightDp > 0 && infoLayoutHeightDp > 0 && screenInfo.hDP > 0) {
-            val result = (screenInfo.hDP - topAppBarHeightDp - middleLayoutHeightDp - infoLayoutHeightDp - minimumPaddingDp) / 2
-            middleLayoutPaddingDp =
-                if (result > minimumPaddingDp) {
-                    // Capped. This gap is whatever vertical space is left over, halved, so it grows
-                    // to absorb anything removed below it: dropping the separate slider container
-                    // and timestamp row shrank infoLayoutHeightDp and the gap swallowed the
-                    // difference, leaving the title stranded far under the artwork.
-                    result.coerceAtMost(if (useGlass) MAX_ARTWORK_GAP_GLASS_DP else MAX_ARTWORK_GAP_DP)
-                } else {
-                    minimumPaddingDp
-                }
+            spacing =
+                playerSpacing(
+                    screen = screenInfo.hDP,
+                    topBar = topAppBarHeightDp,
+                    cover = middleLayoutHeightDp,
+                    coverSpare =
+                        when {
+                            screenDataState.isVideo -> ((middleLayoutHeightDp + spacing.coverTrim) * WIDE_COVER_SPARE).toInt()
+                            artworkStyle == DataStoreManager.ARTWORK_STYLE_RING -> RING_COVER_SPARE
+                            else -> 0
+                        },
+                    info = infoLayoutHeightDp,
+                    coverFoot =
+                        if (artworkStyle == DataStoreManager.ARTWORK_STYLE_SQUARE) SQUARE_ARTWORK_BOTTOM_GAP.value.toInt() else 0,
+                    infoSlack = if (useGlass) INFO_SLACK_GLASS_DP else INFO_SLACK_DP,
+                    nameSlack = DEVICE_LINE_DP - DEVICE_ICON_LINE_DP,
+                    // Capped, so a tall screen does not strand the title far under the cover.
+                    maxGap = if (useGlass) MAX_ARTWORK_GAP_GLASS_DP else MAX_ARTWORK_GAP_DP,
+                    current = spacing,
+                )
         }
     }
 
@@ -619,21 +692,8 @@ fun NowPlayingScreenContent(
         }
     }
 
-    // Crossfade: RGB rainbow color cycling when transitioning between tracks
-    val infiniteTransition = rememberInfiniteTransition(label = "crossfadeRainbow")
-    val rainbowHue by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec =
-            infiniteRepeatable(
-                animation = tween(1000, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart,
-            ),
-        label = "rainbowHue",
-    )
-    val rainbowColor = hsvToColor(rainbowHue, 1f, 1f)
     val sliderTrackColor by animateColorAsState(
-        targetValue = if (timelineState.isCrossfading) rainbowColor else Color.White,
+        targetValue = if (timelineState.isCrossfading) crossfadeRainbowColor() else SonoraColors.OnArtwork,
         animationSpec = tween(300),
         label = "sliderCrossfadeColor",
     )
@@ -698,20 +758,8 @@ fun NowPlayingScreenContent(
             }
     }
 
-    // Fullscreen overlay
-    var showHideFullscreenOverlay by rememberSaveable {
-        mutableStateOf(false)
-    }
-
     var currentLyricLineIndex by rememberSaveable {
         mutableIntStateOf(-1)
-    }
-
-    LaunchedEffect(key1 = showHideFullscreenOverlay) {
-        if (showHideFullscreenOverlay) {
-            delay(3000)
-            showHideFullscreenOverlay = false
-        }
     }
 
     // Canvas subtitle sync
@@ -779,6 +827,10 @@ fun NowPlayingScreenContent(
         QueueBottomSheet(
             onDismiss = {
                 showQueueBottomSheet = false
+            },
+            navController = navController,
+            onNavigateToOtherScreen = {
+                onDismiss()
             },
         )
     }
@@ -956,7 +1008,7 @@ fun NowPlayingScreenContent(
                         // Transparent: the blurred art behind this Column is the backdrop now.
                         Modifier
                     } else {
-                        Modifier.background(Color.Black)
+                        Modifier.background(SonoraColors.Shade)
                     },
                 ),
         ) {
@@ -1009,10 +1061,16 @@ fun NowPlayingScreenContent(
                     val pageTrack = artworkQueue.getOrNull(page)
                     val isCurrentArtworkPage = page == currentOrderIndex
                     val pageHasCanvas = isCurrentArtworkPage && screenDataState.canvasData != null
-                    // Video mode covers the whole player, so it takes the canvas layer rather than
-                    // the square artwork slot, and everything below reads over it through the scrim.
+                    // The video covers the whole player, upright and cropped to it, with the controls
+                    // on top. The canvas stays off meanwhile: two moving pictures on one page compete.
                     val pageShowsVideo =
                         isCurrentArtworkPage && screenDataState.isVideo && shouldShowVideo
+                    val pageShowsCanvas = pageHasCanvas && !pageShowsVideo
+                    // Only a square or round cover in plain view travels to and from the mini player.
+                    val pageFlight =
+                        artworkFlight.takeIf {
+                            isCurrentArtworkPage && !screenDataState.isVideo && !pageShowsCanvas && !showFullscreenLyrics
+                        }
 
                     // Per-page palette state for the gradient backdrop.
                     // The bitmap is fed in by Layer 2's adjacent-thumbnail AsyncImage
@@ -1021,7 +1079,7 @@ fun NowPlayingScreenContent(
                     val pagePaletteState = rememberPaletteState()
                     val pageStartColor =
                         remember(pageTrack?.videoId) {
-                            Animatable(Color.Black)
+                            Animatable(SonoraColors.Shade)
                         }
                     LaunchedEffect(pagePaletteState, pageTrack?.videoId) {
                         snapshotFlow { pagePaletteState.palette }
@@ -1077,7 +1135,7 @@ fun NowPlayingScreenContent(
                                                 colors =
                                                     listOf(
                                                         pageStartColor.value,
-                                                        Color.Black,
+                                                        SonoraColors.Shade,
                                                     ),
                                                 start = gradientOffset.start,
                                                 end = gradientOffset.end,
@@ -1086,12 +1144,13 @@ fun NowPlayingScreenContent(
                             )
                         }
 
-                        // ── Layer 1: fullscreen video backdrop (current track in video mode) ──
+                        // ── Layer 1: the video, or the canvas, behind the whole player ──
                         if (pageShowsVideo) {
-                            var fullBleedSubtitle by rememberSaveable { mutableStateOf(true) }
                             MediaPlayerViewWithSubtitle(
                                 playerName = MAIN_PLAYER,
-                                shouldShowSubtitle = fullBleedSubtitle,
+                                modifier = Modifier.fillMaxSize(),
+                                // The lyric line over the title shows the words here.
+                                shouldShowSubtitle = false,
                                 shouldPip = false,
                                 shouldScaleDownSubtitle = true,
                                 timelineState = timelineState,
@@ -1101,14 +1160,11 @@ fun NowPlayingScreenContent(
                                 mainTextStyle = typo().bodyLarge,
                                 translatedTextStyle = typo().bodyMedium,
                                 cropToBounds = true,
-                                modifier = Modifier.fillMaxSize(),
                             )
                         }
-
-                        // ── Layer 1: fullscreen canvas backdrop (current track + canvas data) ──
-                        if (pageHasCanvas || pageShowsVideo) {
+                        if (pageShowsCanvas || pageShowsVideo) {
                             Crossfade(
-                                targetState = if (pageShowsVideo) null else screenDataState.canvasData?.isVideo,
+                                targetState = if (pageShowsCanvas) screenDataState.canvasData?.isVideo else null,
                             ) { isVideo ->
                                 if (isVideo == true) {
                                     screenDataState.canvasData?.url?.let { url ->
@@ -1162,7 +1218,7 @@ fun NowPlayingScreenContent(
                                                 .background(
                                                     smoothScrimBrush(
                                                         from = overlay,
-                                                        to = Color.Black,
+                                                        to = SonoraColors.Shade,
                                                         startFraction = 0.2f,
                                                     ),
                                                 ),
@@ -1186,8 +1242,8 @@ fun NowPlayingScreenContent(
                                                 .fillMaxSize()
                                                 .background(
                                                     smoothScrimBrush(
-                                                        from = Color.Black.copy(alpha = 0f),
-                                                        to = Color.Black,
+                                                        from = SonoraColors.Shade.copy(alpha = 0f),
+                                                        to = SonoraColors.Shade,
                                                         startFraction = 0.92f,
                                                         endFraction = 0.97f,
                                                     ),
@@ -1211,14 +1267,14 @@ fun NowPlayingScreenContent(
                                         .height(middleLayoutPaddingDp.dp)
                                         .fillMaxWidth(),
                             )
-                            // Artwork shape follows the user's setting: a circle inside a seek ring,
-                            // where the arc around the art is itself the progress control, or the
-                            // plain rounded square, where the bar under the title is the only way to
-                            // seek. Both occupy the same square, so nothing below shifts.
-                            //
-                            // Only the current page gets the ring. Adjacent pager pages are just
-                            // previews and a seek ring on them would be a control for a track that
-                            // is not playing.
+                            // Artwork shape follows the user's setting: a circle inside a ring that
+                            // shows progress, or the plain rounded square. Both occupy the same
+                            // square, so nothing below shifts. Seeking is the bar under the title in
+                            // either shape.
+                            val roundCover = artworkStyle == DataStoreManager.ARTWORK_STYLE_RING && !screenDataState.isVideo
+                            // Room for the shadow of a square cover. Inside the round clip it would
+                            // cut the four sides of the circle flat.
+                            val artworkEdge = if (roundCover) 0.dp else 3.dp
                             PlayerArtworkFrame(
                                 useRing = artworkStyle == DataStoreManager.ARTWORK_STYLE_RING,
                                 // Four conditions, all required: the user asked for it, the ring
@@ -1232,19 +1288,23 @@ fun NowPlayingScreenContent(
                                         controllerState.isPlaying &&
                                         !motionReduced,
                                 isVideo = screenDataState.isVideo,
+                                flight = pageFlight,
                                 progress = sliderValue / 100f,
-                                enabled = isCurrentArtworkPage,
                                 activeColor = sliderTrackColor,
-                                onSeek = { isSliding = true; sliderValue = it * 100f },
-                                onSeekFinished = {
-                                    isSliding = false
-                                    sharedViewModel.onUIEvent(UIEvent.UpdateProgress(it * 100f))
-                                },
                                 modifier =
                                     Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 16.dp)
-                                        .alpha(if (pageHasCanvas || pageShowsVideo) 0f else 1f),
+                                        .then(
+                                            if (screenDataState.isVideo && isCurrentArtworkPage) {
+                                                // A wide thumbnail sits in the middle of the place a cover has.
+                                                Modifier.wideCoverPlace(spacing.coverTrim)
+                                            } else if (artworkStyle == DataStoreManager.ARTWORK_STYLE_RING) {
+                                                Modifier.ringCoverPlace(spacing.coverTrim)
+                                            } else {
+                                                Modifier.padding(horizontal = squareSidePadding)
+                                            },
+                                        )
+                                        .alpha(if (pageShowsCanvas || pageShowsVideo) 0f else 1f),
                             ) {
                                 if (isCurrentArtworkPage) {
                                     // Live artwork (drives palette extraction via setBitmap).
@@ -1273,7 +1333,7 @@ fun NowPlayingScreenContent(
                                                     .diskCacheKey(screenDataState.thumbnailURL + "BIGGER")
                                                     .crossfade(550)
                                                     .build(),
-                                            contentDescription = "",
+                                            contentDescription = null,
                                             onSuccess = {
                                                 sharedViewModel.setBitmap(
                                                     it.result.image.toImageBitmap(),
@@ -1285,212 +1345,16 @@ fun NowPlayingScreenContent(
                                             modifier =
                                                 Modifier
                                                     .align(Alignment.Center)
-                                                    .padding(3.dp)
+                                                    .padding(artworkEdge)
                                                     .fillMaxWidth()
                                                     .background(Color.Transparent)
                                                     .aspectRatio(
-                                                        // While the video covers the page this frame
-                                                        // is invisible and exists only to be measured.
-                                                        // A shorter frame here grows the gap above the
-                                                        // title, which pushes the up next card off the
-                                                        // bottom, so it keeps the square footprint the
-                                                        // rest of the layout is balanced around.
-                                                        if (!screenDataState.isVideo || shouldShowVideo) {
-                                                            1f
-                                                        } else {
-                                                            16f / 9
-                                                        },
-                                                    ).clip(
+                                                        if (screenDataState.isVideo) 16f / 9 else 1f,
+                                                    ).artworkFlightClip(
+                                                        pageFlight,
                                                         SonoraShapes.Container,
-                                                    ).alpha(
-                                                        if (!screenDataState.isVideo || !shouldShowVideo) 1f else 0f,
                                                     ),
                                         )
-                                    }
-
-                                    // Inline video player, kept for the non-portrait layout only;
-                                    // portrait draws the video full bleed in the layer above.
-                                    androidx.compose.animation.AnimatedVisibility(
-                                        visible = false,
-                                        modifier = Modifier.align(Alignment.Center),
-                                    ) {
-                                        var internalShowSubtitle by rememberSaveable {
-                                            mutableStateOf(true)
-                                        }
-                                        Box(
-                                            modifier =
-                                                Modifier
-                                                    .fillMaxWidth()
-                                                    .aspectRatio(16f / 9)
-                                                    .clip(SonoraShapes.Container)
-                                                    .background(Color.Black),
-                                        ) {
-                                            Box(Modifier.fillMaxSize()) {
-                                                MediaPlayerViewWithSubtitle(
-                                                    playerName = MAIN_PLAYER,
-                                                    modifier = Modifier.align(Alignment.Center),
-                                                    shouldShowSubtitle = internalShowSubtitle,
-                                                    shouldPip = false,
-                                                    shouldScaleDownSubtitle = true,
-                                                    timelineState = timelineState,
-                                                    lyricsData = screenDataState.lyricsData?.lyrics,
-                                                    translatedLyricsData = screenDataState.lyricsData?.translatedLyrics?.first,
-                                                    isInPipMode = isInPipMode,
-                                                    mainTextStyle = typo().bodyLarge,
-                                                    translatedTextStyle = typo().bodyMedium,
-                                                )
-                                            }
-                                            Box(
-                                                modifier =
-                                                    Modifier
-                                                        .fillMaxSize()
-                                                        .clickable(
-                                                            onClick = { showHideFullscreenOverlay = !showHideFullscreenOverlay },
-                                                            indication = null,
-                                                            interactionSource =
-                                                                remember {
-                                                                    MutableInteractionSource()
-                                                                },
-                                                        ),
-                                            ) {
-                                                Crossfade(targetState = showHideFullscreenOverlay) {
-                                                    if (it) {
-                                                        Box(
-                                                            modifier =
-                                                                Modifier
-                                                                    .fillMaxSize()
-                                                                    .background(
-                                                                        // The old middle stop (0.15f to overlay)
-                                                                        // hand-approximated a convex falloff;
-                                                                        // smoothstep does that on its own.
-                                                                        smoothScrimBrush(
-                                                                            from = blackMoreOverlay,
-                                                                            to = overlay.copy(alpha = 0f),
-                                                                            startFraction = 0.03f,
-                                                                            endFraction = 0.8f,
-                                                                        ),
-                                                                    ),
-                                                        ) {
-                                                            IconButton(
-                                                                onClick = {
-                                                                    onDismiss()
-                                                                    navController.navigate(FullscreenDestination)
-                                                                },
-                                                                Modifier.align(Alignment.TopEnd),
-                                                            ) {
-                                                                Icon(
-                                                                    imageVector = SonoraIcons.Fullscreen,
-                                                                    contentDescription = "",
-                                                                    tint = Color.White,
-                                                                )
-                                                            }
-                                                            Row(
-                                                                Modifier
-                                                                    .align(Alignment.Center)
-                                                                    .fillMaxWidth(),
-                                                                horizontalArrangement = Arrangement.SpaceEvenly,
-                                                            ) {
-                                                                FilledTonalIconButton(
-                                                                    colors =
-                                                                        IconButtonDefaults.iconButtonColors().copy(
-                                                                            containerColor = Color.Transparent,
-                                                                        ),
-                                                                    modifier =
-                                                                        Modifier
-                                                                            .size(48.dp)
-                                                                            .aspectRatio(1f)
-                                                                            .clip(CircleShape),
-                                                                    onClick = {
-                                                                        sharedViewModel.onUIEvent(UIEvent.Backward)
-                                                                    },
-                                                                ) {
-                                                                    Icon(
-                                                                        imageVector = SonoraIcons.Replay5,
-                                                                        tint = Color.White,
-                                                                        contentDescription = "",
-                                                                        modifier =
-                                                                            Modifier
-                                                                                .size(36.dp)
-                                                                                .alpha(0.8f),
-                                                                    )
-                                                                }
-                                                                FilledTonalIconButton(
-                                                                    colors =
-                                                                        IconButtonDefaults.iconButtonColors().copy(
-                                                                            containerColor = Color.Transparent,
-                                                                        ),
-                                                                    modifier =
-                                                                        Modifier
-                                                                            .size(48.dp)
-                                                                            .aspectRatio(1f)
-                                                                            .clip(CircleShape),
-                                                                    onClick = {
-                                                                        sharedViewModel.onUIEvent(UIEvent.Forward)
-                                                                    },
-                                                                ) {
-                                                                    Icon(
-                                                                        imageVector = SonoraIcons.Forward5,
-                                                                        tint = Color.White,
-                                                                        contentDescription = "",
-                                                                        modifier =
-                                                                            Modifier
-                                                                                .size(36.dp)
-                                                                                .alpha(0.8f),
-                                                                    )
-                                                                }
-                                                            }
-                                                            if (screenDataState.lyricsData != null) {
-                                                                // Was a bare Subtitles icon, which is
-                                                                // why nobody found the lyrics: the
-                                                                // feature is fully built (synced,
-                                                                // word-level, translated) and had no
-                                                                // label anywhere on the screen.
-                                                                // Same control, same 48.dp target,
-                                                                // same toggle. Only now it says so.
-                                                                Row(
-                                                                    modifier =
-                                                                        Modifier
-                                                                            .align(Alignment.BottomEnd)
-                                                                            .padding(12.dp)
-                                                                            .clip(CircleShape)
-                                                                            .background(Color.Black.copy(alpha = 0.45f))
-                                                                            .clickable {
-                                                                                internalShowSubtitle = !internalShowSubtitle
-                                                                            }.padding(horizontal = 14.dp, vertical = 10.dp),
-                                                                    verticalAlignment = Alignment.CenterVertically,
-                                                                ) {
-                                                                    Icon(
-                                                                        imageVector =
-                                                                            if (internalShowSubtitle) {
-                                                                                SonoraIcons.SubtitlesOff
-                                                                            } else {
-                                                                                SonoraIcons.Subtitles
-                                                                            },
-                                                                        contentDescription = null,
-                                                                        tint = Color.White,
-                                                                        modifier = Modifier.size(18.dp),
-                                                                    )
-                                                                    Spacer(Modifier.width(6.dp))
-                                                                    Text(
-                                                                        text =
-                                                                            stringResource(
-                                                                                if (internalShowSubtitle) {
-                                                                                    Res.string.hide
-                                                                                } else {
-                                                                                    Res.string.lyrics
-                                                                                },
-                                                                            ),
-                                                                        style = typo().bodySmall,
-                                                                        color = Color.White,
-                                                                        maxLines = 1,
-                                                                    )
-                                                                }
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
                                     }
                                 } else if (pageTrack != null) {
                                     // Adjacent page — static thumbnail from Track.thumbnails.
@@ -1508,7 +1372,7 @@ fun NowPlayingScreenContent(
                                                 .shadow(
                                                     elevation = 3.dp,
                                                     shape = SonoraShapes.Media,
-                                                    spotColor = Color.Black.copy(alpha = 0.4f),
+                                                    spotColor = SonoraColors.Shade.copy(alpha = 0.4f),
                                                     ambientColor = Color.Transparent,
                                                 ),
                                     ) {
@@ -1538,7 +1402,7 @@ fun NowPlayingScreenContent(
                                             modifier =
                                                 Modifier
                                                     .align(Alignment.Center)
-                                                    .padding(3.dp)
+                                                    .padding(artworkEdge)
                                                     .fillMaxWidth()
                                                     .aspectRatio(1f)
                                                     .clip(SonoraShapes.Container),
@@ -1550,7 +1414,7 @@ fun NowPlayingScreenContent(
                     }
                 }
 
-                CenterAlignedTopAppBar(
+                SonoraTopBar(
                     modifier =
                         Modifier
                             .fillMaxWidth()
@@ -1566,10 +1430,8 @@ fun NowPlayingScreenContent(
                             }.padding(
                                 top = with(localDensity) { WindowInsets.statusBars.getTop(localDensity).toDp() },
                             ),
-                    colors =
-                        TopAppBarDefaults.topAppBarColors().copy(
-                            containerColor = Color.Transparent,
-                        ),
+                    centered = true,
+                    contentColor = SonoraColors.OnArtwork,
                     // Position-aware insets shrink per frame while the sheet is dragged (pinned
                     // bar + layout jitter) — status-bar space is static padding on the modifier.
                     windowInsets = WindowInsets(0, 0, 0, 0),
@@ -1580,64 +1442,49 @@ fun NowPlayingScreenContent(
                             verticalArrangement = Arrangement.Center,
                         ) {
                             Text(
-                                text = stringResource(Res.string.now_playing_upper),
+                                text = stringResource(Res.string.player_playing_from),
                                 style = typo().bodyMedium,
-                                color = Color.White,
+                                color = SonoraColors.OnArtwork,
+                                maxLines = 1,
                             )
                             Text(
-                                // Decorated here rather than at every entry point that can start a
-                                // radio, so one added later is covered too, and the stored name stays
-                                // plain for the queue sheet and the notification.
-                                text =
-                                    if (screenDataState.playlistType == PlaylistType.RADIO &&
-                                        screenDataState.playlistName.isNotBlank()
-                                    ) {
-                                        stringResource(
-                                            Res.string.song_radio_format,
-                                            screenDataState.playlistName,
-                                        )
-                                    } else {
-                                        screenDataState.playlistName
-                                    },
+                                text = screenDataState.playlistName,
                                 style = typo().labelMedium,
-                                color = Color.White,
+                                color = SonoraColors.OnArtwork,
                                 textAlign = TextAlign.Center,
-                                maxLines = 1,
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .wrapContentHeight(align = Alignment.CenterVertically)
-                                        .titleMarquee(
-                                            iterations = Int.MAX_VALUE,
-                                            animationMode = MarqueeAnimationMode.Immediately,
-                                        ).focusable(),
+                                // Wraps onto a second line at a word break. A marquee in this slot
+                                // cuts the name mid word at both edges while it scrolls.
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.fillMaxWidth(),
                             )
                         }
                     },
-                    navigationIcon = {
+                    navigation = {
                         // 40.dp rather than the 48.dp default: a glass disc is a visible object, and
                         // at 48 it sits hard against the screen edge. The IconButton it replaces drew
                         // nothing, so its size only ever read as a touch target.
                         //
                         // The 16.dp is on top of the 4.dp the top bar already puts in front of this
-                        // slot, landing the disc on the same 20.dp gutter as the title, the waveform
-                        // and the control capsule. Without it the disc sat 4.dp off the screen edge
+                        // slot, landing the disc on the same 20.dp gutter as the title and the
+                        // waveform. Without it the disc sat 4.dp off the screen edge
                         // and was the only thing on the screen that did.
                         if (useGlass) {
                             LiquidGlassIconButton(
                                 backdrop = playerBackdrop,
                                 imageVector = dismissIcon,
                                 modifier = Modifier.padding(start = 16.dp).size(40.dp),
+                                contentDescription = stringResource(Res.string.close),
                                 onClick = { onDismiss() },
                             )
                         } else {
-                            IconButton(onClick = {
+                            PlainIconButton(onClick = {
                                 onDismiss()
                             }) {
                                 Icon(
                                     imageVector = dismissIcon,
-                                    contentDescription = "",
-                                    tint = Color.White,
+                                    contentDescription = stringResource(Res.string.close),
+                                    tint = SonoraColors.OnArtwork,
                                 )
                             }
                         }
@@ -1651,13 +1498,13 @@ fun NowPlayingScreenContent(
                                 onClick = { showSheet = true },
                             )
                         } else {
-                            IconButton(onClick = {
+                            PlainIconButton(onClick = {
                                 showSheet = true
                             }) {
                                 Icon(
                                     imageVector = SonoraIcons.MoreVert,
-                                    contentDescription = "",
-                                    tint = Color.White,
+                                    contentDescription = stringResource(Res.string.more),
+                                    tint = SonoraColors.OnArtwork,
                                 )
                             }
                         }
@@ -1686,13 +1533,15 @@ fun NowPlayingScreenContent(
 
                             // Artwork is rendered by the unified ArtworkPager above (which lives in the
                             // outer Box). Reserve the same vertical space here so the Info Layout below
-                            // stays at its original Y position. Spacer has no pointer input so it does
-                            // not block the pager swipe gesture beneath it.
+                            // sits under it. Spacer has no pointer input so it does not block the pager
+                            // swipe gesture beneath it.
+                            //
+                            // Always the square, so nothing moves between songs or when a video turns on.
                             Spacer(
                                 modifier =
                                     Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 16.dp)
+                                        .padding(horizontal = squareSidePadding)
                                         .onGloballyPositioned { coords ->
                                             middleLayoutHeightDp =
                                                 with(localDensity) {
@@ -1709,70 +1558,41 @@ fun NowPlayingScreenContent(
                             // wider and leaves the lyric line, title and controls fighting for what
                             // is left. This pushes the stack down rather than shrinking the art,
                             // and the ring path adds nothing so its layout is untouched.
-                            if (artworkStyle == DataStoreManager.ARTWORK_STYLE_SQUARE) {
+                            if (artworkStyle == DataStoreManager.ARTWORK_STYLE_SQUARE && !tight) {
                                 Spacer(Modifier.height(SQUARE_ARTWORK_BOTTOM_GAP))
                             }
 
-                            // Spotify-style current lyric line — vertically centered in the gap
-                            // between the artwork and the info layout below. This Box replaces the
-                            // plain gap Spacer at the same middleLayoutPaddingDp height, so the
-                            // info layout position never moves; the line just lives inside the gap.
-                            Box(
-                                contentAlignment = Alignment.Center,
+                            // The same gap again below the artwork.
+                            Spacer(
                                 modifier =
                                     Modifier
                                         .animateContentSize()
                                         .height(
                                             middleLayoutPaddingDp.dp,
                                         ).fillMaxWidth(),
-                            ) {
-                                val inlineLyrics = screenDataState.lyricsData?.lyrics
-                                val hasSyncedLyrics =
-                                    inlineLyrics != null &&
-                                        inlineLyrics.syncType != null &&
-                                        inlineLyrics.syncType != "UNSYNCED" &&
-                                        inlineLyrics.lines != null
-                                // Canvas mode has its own subtitle overlay — never show both.
-                                val currentLyricLineText =
-                                    if (!hasSyncedLyrics ||
-                                        screenDataState.canvasData != null ||
-                                        currentLyricLineIndex < 0
-                                    ) {
-                                        ""
-                                    } else {
-                                        inlineLyrics
-                                            ?.lines
-                                            ?.getOrNull(currentLyricLineIndex)
-                                            ?.words
-                                            ?.stripRichSyncTimestamps()
-                                            .orEmpty()
-                                    }
-                                Crossfade(
-                                    targetState = currentLyricLineText,
-                                    animationSpec = tween(durationMillis = 300),
-                                    label = "inlineLyricLine",
-                                ) { lineText ->
-                                    Text(
-                                        text = lineText,
-                                        style = typo().labelSmall,
-                                        // Opacity, not italics. No bundled font ships a real italic
-                                        // or a slant axis, so FontStyle.Italic would be a synthetic
-                                        // shear, and sheared Gurmukhi looks broken. Letter spacing
-                                        // was the other option and hurts Gurmukhi legibility too.
-                                        // Dimming reads correctly on every script.
-                                        color = Color.White.copy(alpha = 0.7f),
-                                        maxLines = 1,
-                                        modifier =
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .padding(horizontal = 16.dp)
-                                                .titleMarquee(
-                                                    iterations = Int.MAX_VALUE,
-                                                    animationMode = MarqueeAnimationMode.Immediately,
-                                                ).focusable(),
-                                    )
+                            )
+
+                            val inlineLyrics = screenDataState.lyricsData?.lyrics
+                            val hasSyncedLyrics =
+                                inlineLyrics != null &&
+                                    inlineLyrics.syncType != null &&
+                                    inlineLyrics.syncType != "UNSYNCED" &&
+                                    inlineLyrics.lines != null
+                            // Canvas mode has its own subtitle overlay, so the line stays out of it.
+                            val showLyricLine =
+                                hasSyncedLyrics &&
+                                    (screenDataState.canvasData == null || (screenDataState.isVideo && shouldShowVideo))
+                            val currentLyricLineText =
+                                if (!showLyricLine || currentLyricLineIndex < 0) {
+                                    ""
+                                } else {
+                                    inlineLyrics
+                                        ?.lines
+                                        ?.getOrNull(currentLyricLineIndex)
+                                        ?.words
+                                        ?.stripRichSyncTimestamps()
+                                        .orEmpty()
                                 }
-                            }
 
                             // Info Layout
                             Box {
@@ -1803,7 +1623,7 @@ fun NowPlayingScreenContent(
                                                 modifier =
                                                     Modifier
                                                         .clip(CircleShape)
-                                                        .background(Color.Black.copy(alpha = 0.28f))
+                                                        .background(SonoraColors.Shade.copy(alpha = 0.28f))
                                                         .clickable {
                                                             sharedViewModel.toggleVideoForCurrentTrack()
                                                         }.padding(horizontal = 12.dp, vertical = 7.dp),
@@ -1817,7 +1637,7 @@ fun NowPlayingScreenContent(
                                                             SonoraIcons.Movie
                                                         },
                                                     contentDescription = null,
-                                                    tint = Color.White.copy(alpha = 0.7f),
+                                                    tint = SonoraColors.OnArtwork.copy(alpha = 0.7f),
                                                     modifier = Modifier.size(18.dp),
                                                 )
                                                 Spacer(Modifier.size(8.dp))
@@ -1829,27 +1649,24 @@ fun NowPlayingScreenContent(
                                                             stringResource(Res.string.switch_to_video)
                                                         },
                                                     style = typo().bodySmall,
-                                                    color = Color.White.copy(alpha = 0.7f),
+                                                    color = SonoraColors.OnArtwork.copy(alpha = 0.7f),
                                                 )
                                             }
-                                            // Landscape is only on offer once there is a video to turn.
                                             if (shouldShowVideo) {
                                                 Spacer(Modifier.weight(1f))
                                                 Box(
                                                     modifier =
                                                         Modifier
-                                                            .size(34.dp)
+                                                            .size(36.dp)
                                                             .clip(CircleShape)
-                                                            .background(Color.Black.copy(alpha = 0.28f))
-                                                            .clickable {
-                                                                navController.navigate(FullscreenDestination)
-                                                            },
+                                                            .background(SonoraColors.Shade.copy(alpha = 0.28f))
+                                                            .clickable { navController.navigate(FullscreenDestination) },
                                                     contentAlignment = Alignment.Center,
                                                 ) {
                                                     Icon(
                                                         imageVector = SonoraIcons.Fullscreen,
-                                                        contentDescription = "Watch in landscape",
-                                                        tint = Color.White.copy(alpha = 0.7f),
+                                                        contentDescription = stringResource(Res.string.lyrics_full_screen),
+                                                        tint = SonoraColors.OnArtwork,
                                                         modifier = Modifier.size(20.dp),
                                                     )
                                                 }
@@ -1893,7 +1710,8 @@ fun NowPlayingScreenContent(
                                                 text = screenDataState.nowPlayingTitle,
                                                 style = typo().titleMedium,
                                                 maxLines = 1,
-                                                color = Color.White,
+                                                overflow = TextOverflow.Ellipsis,
+                                                color = SonoraColors.OnArtwork,
                                                 modifier =
                                                     Modifier
                                                         .fillMaxWidth()
@@ -1924,6 +1742,7 @@ fun NowPlayingScreenContent(
                                                         text = screenDataState.artistName,
                                                         style = typo().bodyMedium,
                                                         maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
                                                         modifier =
                                                             Modifier
                                                                 .fillMaxWidth()
@@ -1954,14 +1773,66 @@ fun NowPlayingScreenContent(
                                         HeartCheckBox(checked = controllerState.isLiked, size = 32) {
                                             sharedViewModel.onUIEvent(UIEvent.ToggleLike)
                                         }
-                                        Spacer(modifier = Modifier.size(8.dp))
-                                        OutputDeviceButton(size = 24, box = 32)
                                     }
-                                    OutputDeviceCaption(Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp))
+                                    // The current lyric line, under the artist. The row keeps its height
+                                    // for as long as the track has synced lyrics, so the seek bar below
+                                    // does not move between lines or through an instrumental break.
+                                    AnimatedVisibility(visible = showLyricLine) {
+                                        Box(
+                                            modifier =
+                                                Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(start = 16.dp, end = 16.dp, top = 8.dp)
+                                                    .heightIn(min = 20.dp),
+                                            contentAlignment = Alignment.CenterStart,
+                                        ) {
+                                            Crossfade(
+                                                targetState = currentLyricLineText,
+                                                animationSpec = tween(durationMillis = 300),
+                                                label = "inlineLyricLine",
+                                            ) { lineText ->
+                                                if (lineText.isNotBlank()) {
+                                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                                        Icon(
+                                                            imageVector = SonoraIcons.Lyrics,
+                                                            contentDescription = null,
+                                                            tint = SonoraColors.OnArtwork.copy(alpha = 0.7f),
+                                                            modifier = Modifier.size(14.dp),
+                                                        )
+                                                        Spacer(Modifier.width(6.dp))
+                                                        Text(
+                                                            text = lineText,
+                                                            style = typo().labelSmall,
+                                                            // Opacity, not italics. No bundled font ships a
+                                                            // real italic or a slant axis, so
+                                                            // FontStyle.Italic would be a synthetic shear,
+                                                            // and sheared Gurmukhi looks broken. Dimming
+                                                            // reads correctly on every script.
+                                                            color = SonoraColors.OnArtwork.copy(alpha = 0.7f),
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis,
+                                                            modifier =
+                                                                Modifier
+                                                                    .weight(1f)
+                                                                    .titleMarquee(
+                                                                        iterations = Int.MAX_VALUE,
+                                                                        animationMode = MarqueeAnimationMode.Immediately,
+                                                                    ).focusable(),
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
                                     if (getPlatform() == Platform.Android) {
-                                        Spacer(modifier = Modifier.height(if (useGlass) 20.dp else 14.dp))
-                                        // Waves between the two timestamps, replacing the linear bar. The Slider is kept
-                                        // purely for its drag, keyboard and accessibility handling; only what it draws changes.
+                                        Spacer(modifier = Modifier.height(if (tight) 10.dp else if (useGlass) 20.dp else 14.dp))
+                                        // Waves or a line between the two timestamps, by the seek bar setting. The Slider
+                                        // carries the drag, keyboard and accessibility handling; only what it draws changes.
+                                        // A playing video always takes the line: bars are hard to read next to a moving
+                                        // picture.
+                                        val useLineSeekBar =
+                                            seekBarStyle == DataStoreManager.SEEK_BAR_LINE ||
+                                                (screenDataState.isVideo && shouldShowVideo)
                                         Row(
                                             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                                             verticalAlignment = Alignment.CenterVertically,
@@ -1970,8 +1841,9 @@ fun NowPlayingScreenContent(
                                                 text = formatDuration((timelineState.total * (sliderValue / 100f)).roundToLong()),
                                                 style = typo().bodySmall,
                                             )
+                                            val seekBarLabel = stringResource(Res.string.seek_bar_style)
                                             CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-                                                Slider(
+                                                SonoraSlider(
                                                     value = sliderValue / 100f,
                                                     onValueChangeFinished = {
                                                         isSliding = false
@@ -1981,9 +1853,13 @@ fun NowPlayingScreenContent(
                                                         isSliding = true
                                                         sliderValue = it * 100f
                                                     },
-                                                    modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
+                                                    modifier =
+                                                        Modifier
+                                                            .weight(1f)
+                                                            .padding(horizontal = 10.dp)
+                                                            .semantics { contentDescription = seekBarLabel },
                                                     track = { sliderState ->
-                                                        if (seekBarStyle == DataStoreManager.SEEK_BAR_LINE) {
+                                                        if (useLineSeekBar) {
                                                             SliderDefaults.Track(
                                                                 modifier = Modifier.height(5.dp),
                                                                 enabled = true,
@@ -2012,7 +1888,7 @@ fun NowPlayingScreenContent(
                                                     // thumb would be a second marker; the line style
                                                     // needs one to be grabbable.
                                                     thumb = {
-                                                        if (seekBarStyle == DataStoreManager.SEEK_BAR_LINE) {
+                                                        if (useLineSeekBar) {
                                                             SliderDefaults.Thumb(
                                                                 modifier = Modifier.height(18.dp).width(8.dp).padding(vertical = 4.dp),
                                                                 thumbSize = DpSize(8.dp, 8.dp),
@@ -2035,65 +1911,40 @@ fun NowPlayingScreenContent(
                                             )
                                         }
 
-                                        // 18 rather than 5 on the glass layout: the waveform and the
-                                        // transport row were effectively touching, which the capsule
-                                        // made obvious by giving the transport a visible edge.
+                                        // 18 rather than 5 on the glass layout: the glass discs have a
+                                        // visible edge, and at 5 they crowd the seek bar above them.
                                         Spacer(
                                             modifier =
                                                 Modifier
                                                     .fillMaxWidth()
-                                                    .height(if (useGlass) 18.dp else 5.dp),
+                                                    .height(if (!useGlass) 5.dp else if (tight) 10.dp else 18.dp),
                                         )
                                         // Control Button Layout
                                         //
-                                        // interactive = false on purpose. The press response scales
-                                        // the surface by 1.12 and blooms a glow under the finger,
-                                        // which suits a single button; on a capsule this wide it
-                                        // lurches, and it would fire on all five transport taps.
-                                        // The buttons keep their own feedback either way, since the
-                                        // glass gesture never consumes events.
-                                        if (useGlass) {
-                                            Box(
-                                                modifier =
-                                                    Modifier
-                                                        .padding(horizontal = 16.dp)
-                                                        .fillMaxWidth()
-                                                        .liquidGlass(
-                                                            backdrop = playerBackdrop,
-                                                            shape = SonoraShapes.Container,
-                                                            interactive = false,
-                                                        ),
-                                            ) {
-                                                PlayerControlLayout(
-                                                    controllerState,
-                                                ) {
-                                                    sharedViewModel.onUIEvent(it)
-                                                }
-                                            }
-                                        } else {
-                                            PlayerControlLayout(
-                                                controllerState,
-                                            ) {
-                                                sharedViewModel.onUIEvent(it)
-                                            }
+                                        // No surface around the row. With glass on, previous and next
+                                        // are glass discs and play stays the solid white button, the
+                                        // one filled control on the screen.
+                                        PlayerControlLayout(
+                                            controllerState,
+                                            backdrop = playerBackdrop.takeIf { useGlass },
+                                        ) {
+                                            sharedViewModel.onUIEvent(it)
                                         }
                                     } else {
                                         Spacer(Modifier.height(16.dp))
                                     }
-                                    // The row of secondary buttons that used to sit here is gone
-                                    // entirely. It had been reduced to the Cast button and its
-                                    // "playing on <device>" label, and that button is removed at the
-                                    // owner's request; an empty row only added a dead band above the
-                                    // up-next strip. Add to playlist lives in the overflow sheet
-                                    // behind the top-bar kebab, and UpNextPeekBar below is the queue
-                                    // entry point.
+                                    // Its own height is the space between the buttons and Up next.
+                                    OutputDeviceLine(
+                                        modifier = Modifier.padding(horizontal = 16.dp),
+                                        showName = spacing.deviceName,
+                                    )
                                     UpNextPeekBar(
                                         modifier =
                                             Modifier
                                                 .padding(horizontal = 16.dp)
-                                                // Bottom padding clears the gesture bar. Without it
+                                                // Bottom padding clears the navigation bar. Without it
                                                 // the artist line is cut by the screen edge.
-                                                .padding(top = 12.dp, bottom = 24.dp),
+                                                .padding(bottom = (if (tight) 12.dp else 24.dp) + navigationBarInsetDp),
                                         backdrop = playerBackdrop.takeIf { useGlass },
                                         onOpenQueue = { showQueueBottomSheet = true },
                                     )
@@ -2133,8 +1984,8 @@ fun NowPlayingScreenContent(
                                                     .fillMaxSize()
                                                     .background(
                                                         smoothScrimBrush(
-                                                            from = Color.Black.copy(alpha = 0f),
-                                                            to = Color.Black.copy(alpha = 0.85f),
+                                                            from = SonoraColors.Shade.copy(alpha = 0f),
+                                                            to = SonoraColors.Shade.copy(alpha = 0.85f),
                                                         ),
                                                     ),
                                         )
@@ -2174,8 +2025,9 @@ fun NowPlayingScreenContent(
                                                                     ).focusable(),
                                                             text = lineText,
                                                             style = typo().bodyMedium,
-                                                            color = Color.White,
+                                                            color = SonoraColors.OnArtwork,
                                                             maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis,
                                                         )
                                                         val translatedLineText =
                                                             screenDataState.lyricsData
@@ -2198,8 +2050,9 @@ fun NowPlayingScreenContent(
                                                                         ).focusable(),
                                                                 text = translatedLineText,
                                                                 style = typo().bodyMedium,
-                                                                color = Color.Yellow,
+                                                                color = SonoraColors.LyricActive,
                                                                 maxLines = 1,
+                                                                overflow = TextOverflow.Ellipsis,
                                                             )
                                                         }
                                                     }
@@ -2242,7 +2095,8 @@ fun NowPlayingScreenContent(
                                                         text = screenDataState.nowPlayingTitle,
                                                         style = typo().titleMedium,
                                                         maxLines = 1,
-                                                        color = Color.White,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                        color = SonoraColors.OnArtwork,
                                                         modifier =
                                                             Modifier
                                                                 .fillMaxWidth()
@@ -2273,6 +2127,7 @@ fun NowPlayingScreenContent(
                                                                 text = screenDataState.artistName,
                                                                 style = typo().bodyMedium,
                                                                 maxLines = 1,
+                                                                overflow = TextOverflow.Ellipsis,
                                                                 modifier =
                                                                     Modifier
                                                                         .fillMaxWidth()
@@ -2320,21 +2175,14 @@ fun NowPlayingScreenContent(
                             visible = screenDataState.lyricsData != null,
                             modifier = Modifier.padding(top = 10.dp),
                         ) {
-                            ElevatedCard(
-                                onClick = {},
-                                shape = SonoraShapes.Container,
-                                colors =
-                                    CardDefaults.elevatedCardColors().copy(
-                                        containerColor = startColor.value,
-                                    ),
-                            ) {
+                            PlayerInfoCard(fill = startColor.value, onClick = {}) {
                                 Column(modifier = Modifier.padding(15.dp)) {
                                     Spacer(modifier = Modifier.height(5.dp))
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(
                                             text = stringResource(Res.string.lyrics),
                                             style = typo().labelMedium,
-                                            color = Color.White,
+                                            color = SonoraColors.OnArtwork,
                                         )
                                         if (screenDataState.lyricsData?.translatedLyrics?.second == LyricsProvider.AI) {
                                             Spacer(modifier = Modifier.width(8.dp))
@@ -2355,7 +2203,7 @@ fun NowPlayingScreenContent(
                                                     ?.sonoraLyrics != null
                                         if (canVoteLyrics || canVoteTranslatedLyrics) {
                                             CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-                                                IconButton(
+                                                PlainIconButton(
                                                     onClick = {
                                                         showVoteDialog = true
                                                     },
@@ -2363,7 +2211,7 @@ fun NowPlayingScreenContent(
                                                     Icon(
                                                         imageVector = SonoraIcons.ThumbsUpDown,
                                                         contentDescription = stringResource(Res.string.rate_lyrics),
-                                                        tint = Color.White,
+                                                        tint = SonoraColors.OnArtwork,
                                                         modifier = Modifier.size(16.dp),
                                                     )
                                                 }
@@ -2371,18 +2219,18 @@ fun NowPlayingScreenContent(
                                             Spacer(modifier = Modifier.width(8.dp))
                                         }
                                         CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-                                            TextButton(
+                                            TextLink(
+                                                text = stringResource(Res.string.lyrics_full_screen),
                                                 onClick = {
                                                     showFullscreenLyrics = true
                                                 },
                                                 contentPadding = PaddingValues(0.dp),
                                                 modifier =
                                                     Modifier
-                                                        .height(20.dp)
+                                                        .heightIn(min = 20.dp)
                                                         .wrapContentWidth(),
-                                            ) {
-                                                Text(text = stringResource(Res.string.show), color = Color.White)
-                                            }
+                                                color = SonoraColors.OnArtwork,
+                                            )
                                         }
                                     }
                                     // Lyrics Layout
@@ -2480,7 +2328,8 @@ fun NowPlayingScreenContent(
                                 ?.subscribers
                                 ?.takeIf { it.isNotBlank() }
                         AnimatedVisibility(visible = authorName != null) {
-                            ElevatedCard(
+                            PlayerInfoCard(
+                                fill = SonoraColors.PlayerCard,
                                 onClick = {
                                     val song = sharedViewModel.nowPlayingState.value?.songEntity
                                     (
@@ -2495,11 +2344,6 @@ fun NowPlayingScreenContent(
                                         )
                                     }
                                 },
-                                shape = SonoraShapes.Media,
-                                colors =
-                                    CardDefaults.elevatedCardColors().copy(
-                                        containerColor = Color(0xFF212121),
-                                    ),
                             ) {
                                 Column(modifier = Modifier.fillMaxWidth()) {
                                     // Artwork occupies the top of the card; only the section
@@ -2530,8 +2374,8 @@ fun NowPlayingScreenContent(
                                             error = rememberHolderPainter(isVideo = true),
                                             contentDescription = null,
                                             contentScale = ContentScale.Crop,
-                                            // No explicit clip: the ElevatedCard already clips to
-                                            // its 8.dp shape, so only the card's top corners round
+                                            // No explicit clip: the card already clips to its
+                                            // shape, so only the card's top corners round
                                             // and the image meets the panel below flush.
                                             modifier = Modifier.fillMaxSize(),
                                         )
@@ -2543,8 +2387,8 @@ fun NowPlayingScreenContent(
                                                     .matchParentSize()
                                                     .background(
                                                         smoothScrimBrush(
-                                                            from = Color.Black.copy(alpha = 0.6f),
-                                                            to = Color.Black.copy(alpha = 0f),
+                                                            from = SonoraColors.Shade.copy(alpha = 0.6f),
+                                                            to = SonoraColors.Shade.copy(alpha = 0f),
                                                             endFraction = 0.4f,
                                                         ),
                                                     ),
@@ -2552,7 +2396,7 @@ fun NowPlayingScreenContent(
                                         Text(
                                             text = stringResource(Res.string.artists),
                                             style = typo().labelMedium,
-                                            color = Color.White,
+                                            color = SonoraColors.OnArtwork,
                                             modifier =
                                                 Modifier
                                                     .align(Alignment.TopStart)
@@ -2572,14 +2416,14 @@ fun NowPlayingScreenContent(
                                             Text(
                                                 text = stringResource(Res.string.artists),
                                                 style = typo().labelMedium,
-                                                color = Color.White,
+                                                color = SonoraColors.OnArtwork,
                                             )
                                             Spacer(modifier = Modifier.height(8.dp))
                                         }
                                         Text(
                                             text = authorName.orEmpty(),
                                             style = typo().titleMedium,
-                                            color = Color.White,
+                                            color = SonoraColors.OnArtwork,
                                         )
                                         // Omitted rather than rendered blank: an empty line under the
                                         // name is what made the card look half loaded.
@@ -2588,7 +2432,7 @@ fun NowPlayingScreenContent(
                                             Text(
                                                 text = authorSubscribers,
                                                 style = typo().bodySmall,
-                                                color = Color.White.copy(alpha = 0.7f),
+                                                color = SonoraColors.OnArtwork.copy(alpha = 0.7f),
                                             )
                                         }
                                     }
@@ -2597,14 +2441,7 @@ fun NowPlayingScreenContent(
                         }
                         Spacer(modifier = Modifier.height(10.dp))
                         AnimatedVisibility(visible = screenDataState.songInfoData != null) {
-                            ElevatedCard(
-                                onClick = {},
-                                shape = SonoraShapes.Container,
-                                colors =
-                                    CardDefaults.elevatedCardColors().copy(
-                                        containerColor = startColor.value,
-                                    ),
-                            ) {
+                            PlayerInfoCard(fill = startColor.value, onClick = {}) {
                                 Column(
                                     Modifier
                                         .padding(15.dp)
@@ -2614,7 +2451,7 @@ fun NowPlayingScreenContent(
                                     Text(
                                         text = stringResource(Res.string.published_at, screenDataState.songInfoData?.uploadDate ?: ""),
                                         style = typo().labelSmall,
-                                        color = Color.White,
+                                        color = SonoraColors.OnArtwork,
                                     )
                                     Spacer(modifier = Modifier.height(10.dp))
                                     Text(
@@ -2624,7 +2461,7 @@ fun NowPlayingScreenContent(
                                                 (screenDataState.songInfoData?.viewCount ?: 0).toCompactCount(),
                                             ),
                                         style = typo().labelMedium,
-                                        color = Color.White,
+                                        color = SonoraColors.OnArtwork,
                                     )
                                     Spacer(modifier = Modifier.height(10.dp))
                                     Text(
@@ -2640,7 +2477,7 @@ fun NowPlayingScreenContent(
                                     Text(
                                         text = stringResource(Res.string.description),
                                         style = typo().labelSmall,
-                                        color = Color.White,
+                                        color = SonoraColors.OnArtwork,
                                     )
                                     Spacer(modifier = Modifier.height(10.dp))
                                     DescriptionView(
@@ -2681,24 +2518,24 @@ fun NowPlayingScreenContent(
             enter = fadeIn() + slideInVertically(),
             exit = fadeOut() + slideOutVertically(),
         ) {
-            ElevatedCard(
-                elevation = CardDefaults.elevatedCardElevation(10.dp),
-                shape = RectangleShape,
-                colors =
-                    CardDefaults.elevatedCardColors(
-                        containerColor =
+            Box(
+                modifier =
+                    Modifier
+                        .clipToBounds()
+                        .wrapContentHeight()
+                        .fillMaxWidth()
+                        .shadow(10.dp, RectangleShape, clip = false)
+                        .background(
                             startColor.value
                                 .copy(
                                     red = startColor.value.red - 0.05f,
                                     green = startColor.value.green - 0.05f,
                                     blue = startColor.value.blue - 0.05f,
                                 ),
-                    ),
-                modifier =
-                    Modifier
-                        .clipToBounds()
-                        .wrapContentHeight()
-                        .fillMaxWidth(),
+                        )
+                        // Taps on the bar must not reach the page that scrolls under it.
+                        .pointerInput(Unit) {},
+                propagateMinConstraints = true,
             ) {
                 Box(
                     modifier =
@@ -2724,8 +2561,9 @@ fun NowPlayingScreenContent(
                                 Text(
                                     text = screenDataState.nowPlayingTitle,
                                     style = typo().bodyMedium,
-                                    color = Color.White,
+                                    color = SonoraColors.OnArtwork,
                                     maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                     modifier =
                                         Modifier
                                             .fillMaxWidth()
@@ -2755,6 +2593,7 @@ fun NowPlayingScreenContent(
                                             text = screenDataState.artistName,
                                             style = typo().bodySmall,
                                             maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
                                             modifier =
                                                 Modifier
                                                     .fillMaxWidth()
@@ -2780,7 +2619,7 @@ fun NowPlayingScreenContent(
                                     SonoraSpinner(
                                         size = 18.dp,
                                         strokeWidth = 3.dp,
-                                        color = Color.LightGray,
+                                        color = SonoraColors.OnArtworkQuiet,
                                     )
                                 }
                             } else {
@@ -2796,7 +2635,7 @@ fun NowPlayingScreenContent(
                                 .wrapContentSize(Alignment.Center)
                                 .align(Alignment.BottomCenter),
                     ) {
-                        LinearProgressIndicator(
+                        SonoraProgressBar(
                             progress = { timelineState.current.toFloat() / timelineState.total },
                             modifier =
                                 Modifier
@@ -2806,14 +2645,35 @@ fun NowPlayingScreenContent(
                                         color = Color.Transparent,
                                         shape = SonoraShapes.Container,
                                     ),
-                            color = Color.White,
-                            trackColor = Color.Gray.copy(alpha = 0.4f),
-                            strokeCap = StrokeCap.Round,
-                            drawStopIndicator = {},
+                            color = SonoraColors.OnArtwork,
+                            trackColor = SonoraColors.OnArtworkFaint.copy(alpha = 0.4f),
+                            gapSize = 4.dp,
                         )
                     }
                 }
             }
         }
+    }
+}
+
+/**
+ * A card in the part of the player that scrolls: lyrics, artist, song info. Text on it that has no
+ * colour of its own takes the surface text colour.
+ */
+@Composable
+private fun PlayerInfoCard(
+    fill: Color,
+    onClick: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    Box(
+        modifier =
+            Modifier
+                .clip(SonoraShapes.Container)
+                .background(fill)
+                .clickable(onClick = onClick),
+        propagateMinConstraints = true,
+    ) {
+        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface, content = content)
     }
 }

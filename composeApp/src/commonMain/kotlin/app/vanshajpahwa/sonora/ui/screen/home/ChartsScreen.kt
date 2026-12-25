@@ -1,0 +1,382 @@
+package app.vanshajpahwa.sonora.ui.screen.home
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavController
+import app.vanshajpahwa.common.CHART_SUPPORTED_COUNTRY
+import app.vanshajpahwa.domain.data.entities.SongEntity
+import app.vanshajpahwa.domain.data.model.home.chart.ItemArtist
+import app.vanshajpahwa.domain.utils.toSongEntity
+import app.vanshajpahwa.sonora.expect.ui.rememberBackdrop
+import app.vanshajpahwa.sonora.resources.Res
+import app.vanshajpahwa.sonora.resources.chart
+import app.vanshajpahwa.sonora.resources.charts_see_all_count
+import app.vanshajpahwa.sonora.resources.global
+import app.vanshajpahwa.sonora.resources.play_all
+import app.vanshajpahwa.sonora.resources.see_all
+import app.vanshajpahwa.sonora.resources.top_artists
+import app.vanshajpahwa.sonora.ui.component.pinnedBarBackground
+import app.vanshajpahwa.sonora.ui.component.ChartTrackRow
+import app.vanshajpahwa.sonora.ui.component.Choice
+import app.vanshajpahwa.sonora.ui.component.SwitchBar
+import app.vanshajpahwa.sonora.ui.component.EndOfPage
+import app.vanshajpahwa.sonora.ui.component.ErrorState
+import app.vanshajpahwa.sonora.ui.component.GlassPageBody
+import app.vanshajpahwa.sonora.ui.component.GlassPinnedBar
+import app.vanshajpahwa.sonora.ui.component.HomeItemContentPlaylist
+import app.vanshajpahwa.sonora.ui.component.NowPlayingBottomSheet
+import app.vanshajpahwa.sonora.ui.component.QuietButton
+import app.vanshajpahwa.sonora.ui.component.SonoraButtonSize
+import app.vanshajpahwa.sonora.ui.component.rememberHolderPainter
+import app.vanshajpahwa.sonora.ui.component.SkeletonRow
+import app.vanshajpahwa.sonora.ui.component.rememberGlassTheme
+import app.vanshajpahwa.sonora.ui.icon.PlayArrow
+import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
+import app.vanshajpahwa.sonora.ui.navigation.destination.list.ArtistDestination
+import app.vanshajpahwa.sonora.ui.navigation.destination.list.PlaylistDestination
+import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
+import app.vanshajpahwa.sonora.ui.theme.typo
+import app.vanshajpahwa.sonora.viewModel.CHART_TOP_TRACKS_SHOWN
+import app.vanshajpahwa.sonora.viewModel.ChartsViewModel
+import coil3.compose.AsyncImage
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
+import dev.chrisbanes.haze.rememberHazeState
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
+import app.vanshajpahwa.sonora.ui.component.SonoraTopBar
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalHazeMaterialsApi::class)
+@Composable
+fun ChartsScreen(
+    innerPadding: PaddingValues,
+    navController: NavController,
+    viewModel: ChartsViewModel = koinViewModel(),
+) {
+    val hazeState = rememberHazeState()
+    val glassTheme = rememberGlassTheme()
+    val pageBackdrop = rememberBackdrop(MaterialTheme.colorScheme.background)
+    val listState = rememberLazyListState()
+    val regions by viewModel.regions.collectAsStateWithLifecycle()
+    val selected by viewModel.selected.collectAsStateWithLifecycle()
+    val chart by viewModel.chart.collectAsStateWithLifecycle()
+    val loading by viewModel.loading.collectAsStateWithLifecycle()
+    val topTracks by viewModel.topTracks.collectAsStateWithLifecycle()
+    val currentVideoId by viewModel.nowPlayingVideoId.collectAsStateWithLifecycle()
+    var sheetSong by remember { mutableStateOf<SongEntity?>(null) }
+    val openArtist: (ItemArtist) -> Unit = { navController.navigate(ArtistDestination(channelId = it.browseId)) }
+
+    sheetSong?.let { song ->
+        NowPlayingBottomSheet(
+            onDismiss = { sheetSong = null },
+            navController = navController,
+            song = song,
+        )
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        GlassPageBody(glassTheme, pageBackdrop, Modifier.fillMaxSize()) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize().hazeSource(hazeState),
+                contentPadding = PaddingValues(top = innerPadding.calculateTopPadding() + 64.dp),
+            ) {
+                // The gap under the switch belongs to the switch, so loading, the error and the first
+                // section all start the same distance below it. Without a switch the gap stands alone.
+                if (regions.size > 1) {
+                    item(key = "tabs") {
+                        // No backdrop: this list is what the page backdrop records, so a bar in it
+                        // that blurred the backdrop would be sampling itself.
+                        SwitchBar(
+                            choices = regions.map { Choice<String?>(it, regionName(it)) },
+                            selected = selected,
+                            onSelect = { code -> code?.let { viewModel.select(it) } },
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = SectionGap),
+                        )
+                    }
+                } else {
+                    item(key = "top_gap") { Spacer(Modifier.height(SectionGap)) }
+                }
+                val data = chart
+                when {
+                    loading -> item(key = "loading") { Column { repeat(8) { SkeletonRow() } } }
+                    data == null ->
+                        item(key = "error") {
+                            ErrorState(onRetry = { selected?.let { viewModel.select(it) } })
+                        }
+                    else -> {
+                        val top = topTracks
+                        if (top != null) {
+                            item(key = "top_tracks_title") {
+                                SectionTitle(top.title) {
+                                    QuietButton(
+                                        text = stringResource(Res.string.play_all),
+                                        onClick = { viewModel.playTopTrack(0) },
+                                        icon = SonoraIcons.PlayArrow,
+                                        size = SonoraButtonSize.Card,
+                                    )
+                                }
+                            }
+                            itemsIndexed(
+                                top.tracks.take(CHART_TOP_TRACKS_SHOWN),
+                                key = { index, track -> "top_${index}_${track.videoId}" },
+                            ) { index, track ->
+                                ChartTrackRow(
+                                    rank = index + 1,
+                                    track = track,
+                                    isPlaying = track.videoId == currentVideoId,
+                                    onClick = { viewModel.playTopTrack(index) },
+                                    onMore = { sheetSong = track.toSongEntity() },
+                                )
+                            }
+                            item(key = "top_tracks_see_all") {
+                                val count = top.tracks.size
+                                Text(
+                                    text =
+                                        if (count > CHART_TOP_TRACKS_SHOWN) {
+                                            stringResource(Res.string.charts_see_all_count, count)
+                                        } else {
+                                            stringResource(Res.string.see_all)
+                                        },
+                                    style = typo().bodySmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    maxLines = 1,
+                                    modifier =
+                                        Modifier
+                                            .padding(horizontal = 10.dp)
+                                            .clip(SonoraShapes.Container)
+                                            .clickable {
+                                                navController.navigate(
+                                                    PlaylistDestination(playlistId = top.playlistId, isYourYouTubePlaylist = false),
+                                                )
+                                            }.padding(horizontal = 6.dp, vertical = 8.dp),
+                                )
+                            }
+                        }
+                        data.listChartItem.filter { it.playlists.isNotEmpty() }.forEachIndexed { index, section ->
+                            item(key = "pl_${section.title}") {
+                                Column(Modifier.padding(top = if (index == 0 && top == null) 0.dp else SectionGap)) {
+                                    SectionTitle(section.title)
+                                    LazyRow(
+                                        contentPadding = PaddingValues(horizontal = 8.dp),
+                                    ) {
+                                        items(section.playlists, key = { it.id + it.title }) { playlist ->
+                                            HomeItemContentPlaylist(
+                                                onClick = {
+                                                    navController.navigate(
+                                                        PlaylistDestination(playlistId = playlist.id, isYourYouTubePlaylist = false),
+                                                    )
+                                                },
+                                                data = playlist,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        val artists = data.artists.itemArtists
+                        artists.firstOrNull()?.let { leader ->
+                            item(key = "artists_title") {
+                                Column(Modifier.padding(top = 24.dp)) {
+                                    SectionTitle(stringResource(Res.string.top_artists))
+                                    LeaderRow(leader) { openArtist(leader) }
+                                }
+                            }
+                            items(artists.drop(1).take(19), key = { "artist_" + it.browseId }) { artist ->
+                                ArtistRankRow(artist) { openArtist(artist) }
+                            }
+                        }
+                    }
+                }
+                item(key = "end") { EndOfPage() }
+            }
+        }
+
+        GlassPinnedBar(
+            backdrop = pageBackdrop.takeIf { glassTheme },
+            visible = { listState.canScrollBackward },
+            modifier =
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .height(innerPadding.calculateTopPadding() + 64.dp),
+        )
+        SonoraTopBar(
+            title = stringResource(Res.string.chart),
+            onBack = { navController.navigateUp() },
+            modifier =
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .then(
+                        if (glassTheme) {
+                            Modifier
+                        } else {
+                            Modifier.pinnedBarBackground(null, hazeState)
+                        },
+                    ),
+        )
+    }
+}
+
+/** The space between one block of the page and the next. */
+private val SectionGap = 20.dp
+
+@Composable
+private fun regionName(code: String): String {
+    if (code == ChartsViewModel.GLOBAL) return stringResource(Res.string.global)
+    val index = CHART_SUPPORTED_COUNTRY.items.indexOf(code)
+    return CHART_SUPPORTED_COUNTRY.itemsData.getOrNull(index) ?: code
+}
+
+@Composable
+private fun SectionTitle(
+    text: String,
+    trailing: @Composable (() -> Unit)? = null,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = text,
+            style = typo().titleMedium.copy(fontWeight = FontWeight.Bold),
+            color = MaterialTheme.colorScheme.onBackground,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        if (trailing != null) {
+            Spacer(Modifier.width(12.dp))
+            trailing()
+        }
+    }
+}
+
+/** The No. 1 artist, set apart from the list below it with a larger portrait and rank. */
+@Composable
+private fun LeaderRow(
+    artist: ItemArtist,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        Portrait(artist, 120)
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = "1",
+                style = typo().displayLarge.copy(fontWeight = FontWeight.ExtraBold, letterSpacing = (-2).sp),
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Text(
+                text = artist.title,
+                style = typo().titleLarge.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (artist.subscribers.isNotBlank()) {
+                Text(
+                    text = artist.subscribers,
+                    style = typo().bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ArtistRankRow(
+    artist: ItemArtist,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = artist.rank,
+            style = typo().titleMedium.copy(fontWeight = FontWeight.Bold),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            // A floor, so a two digit rank stays on one line at a large system font size.
+            modifier = Modifier.widthIn(min = 32.dp),
+        )
+        Portrait(artist, 48)
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = artist.title,
+                style = typo().titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (artist.subscribers.isNotBlank()) {
+                Text(
+                    text = artist.subscribers,
+                    style = typo().bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun Portrait(
+    artist: ItemArtist,
+    sizeDp: Int,
+) {
+    AsyncImage(
+        model = artist.thumbnails.lastOrNull()?.url,
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        error = rememberHolderPainter(),
+        modifier =
+            Modifier
+                .size(sizeDp.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+    )
+}

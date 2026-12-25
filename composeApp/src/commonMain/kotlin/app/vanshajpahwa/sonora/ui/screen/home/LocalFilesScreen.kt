@@ -19,7 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
+import app.vanshajpahwa.sonora.ui.component.MainButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -36,8 +36,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import coil3.compose.AsyncImage
 import app.vanshajpahwa.sonora.expect.ui.rememberLocalAudioPermissionRequest
+import app.vanshajpahwa.sonora.ui.component.ArtworkGlow
+import app.vanshajpahwa.sonora.ui.component.ArtworkGlowBackground
 import app.vanshajpahwa.sonora.ui.component.CenterLoadingBox
 import app.vanshajpahwa.sonora.ui.component.EndOfPage
+import app.vanshajpahwa.sonora.ui.component.rememberGlassTheme
 import app.vanshajpahwa.sonora.ui.component.rememberHolderPainter
 import app.vanshajpahwa.sonora.ui.icon.Folder
 import app.vanshajpahwa.sonora.ui.icon.ArrowBackIosNew
@@ -47,6 +50,7 @@ import app.vanshajpahwa.sonora.viewModel.LocalFilesViewModel
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import app.vanshajpahwa.sonora.resources.Res
+import app.vanshajpahwa.sonora.resources.navigate_back
 import app.vanshajpahwa.sonora.resources.allow_access
 import app.vanshajpahwa.sonora.resources.local_files
 import app.vanshajpahwa.sonora.resources.local_files_empty
@@ -77,114 +81,118 @@ fun LocalFilesScreen(
             viewModel.refresh()
         }
 
-    Column(
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
-                .padding(innerPadding),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                modifier =
-                    Modifier
-                        .size(44.dp)
-                        .clip(CircleShape)
-                        .clickable { navController.navigateUp() },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = SonoraIcons.ArrowBackIosNew,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onBackground,
-                )
-            }
-            Spacer(Modifier.width(4.dp))
-            Text(
-                text = stringResource(Res.string.local_files),
-                style = typo().titleMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
+    val glassTheme = rememberGlassTheme()
+    Box(Modifier.fillMaxSize()) {
+        if (glassTheme) {
+            ArtworkGlowBackground(ArtworkGlow.color, Modifier.matchParentSize())
         }
-
-        when {
-            !hasPermission ->
-                Column(
-                    modifier = Modifier.fillMaxSize().padding(horizontal = 32.dp),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally,
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .then(if (glassTheme) Modifier else Modifier.background(MaterialTheme.colorScheme.background))
+                    .padding(innerPadding),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier =
+                        Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .clickable { navController.navigateUp() },
+                    contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = SonoraIcons.Folder,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(48.dp),
+                        imageVector = SonoraIcons.ArrowBackIosNew,
+                        contentDescription = stringResource(Res.string.navigate_back),
+                        tint = MaterialTheme.colorScheme.onBackground,
                     )
-                    Spacer(Modifier.height(16.dp))
-                    Text(
-                        text = stringResource(Res.string.local_files_permission_rationale),
-                        style = typo().bodyMedium,
-                        textAlign = TextAlign.Center,
-                    )
-                    Spacer(Modifier.height(20.dp))
-                    Button(onClick = requestPermission) {
-                        Text(text = stringResource(Res.string.allow_access), style = typo().bodySmall)
+                }
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = stringResource(Res.string.local_files),
+                    style = typo().titleMedium,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+            }
+
+            when {
+                !hasPermission ->
+                    Column(
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 32.dp),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Icon(
+                            imageVector = SonoraIcons.Folder,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(48.dp),
+                        )
+                        Spacer(Modifier.height(16.dp))
+                        Text(
+                            text = stringResource(Res.string.local_files_permission_rationale),
+                            style = typo().bodyMedium,
+                            textAlign = TextAlign.Center,
+                        )
+                        Spacer(Modifier.height(20.dp))
+                        MainButton(text = stringResource(Res.string.allow_access), onClick = requestPermission)
                     }
-                }
 
-            isLoading -> CenterLoadingBox(modifier = Modifier.fillMaxSize())
+                isLoading -> CenterLoadingBox(modifier = Modifier.fillMaxSize())
 
-            files.isEmpty() ->
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(
-                        text = stringResource(Res.string.local_files_empty),
-                        style = typo().bodyMedium,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 32.dp),
-                    )
-                }
+                files.isEmpty() ->
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text(
+                            text = stringResource(Res.string.local_files_empty),
+                            style = typo().bodyMedium,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(horizontal = 32.dp),
+                        )
+                    }
 
-            else ->
-                LazyColumn(modifier = Modifier.fillMaxSize()) {
-                    items(files, key = { it.uri }) { file ->
-                        Row(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .clickable { viewModel.play(file.uri) }
-                                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            AsyncImage(
-                                model = file.albumArtUri,
-                                contentDescription = null,
-                                contentScale = ContentScale.Crop,
-                                placeholder = rememberHolderPainter(),
-                                error = rememberHolderPainter(),
-                                modifier = Modifier.size(48.dp).clip(SonoraShapes.Media),
-                            )
-                            Spacer(Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = file.title,
-                                    style = typo().titleSmall,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
+                else ->
+                    LazyColumn(modifier = Modifier.fillMaxSize()) {
+                        items(files, key = { it.uri }) { file ->
+                            Row(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clickable { viewModel.play(file.uri) }
+                                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                AsyncImage(
+                                    model = file.albumArtUri,
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    placeholder = rememberHolderPainter(),
+                                    error = rememberHolderPainter(),
+                                    modifier = Modifier.size(48.dp).clip(SonoraShapes.Media),
                                 )
-                                Text(
-                                    text = file.artist,
-                                    style = typo().bodySmall,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
+                                Spacer(Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = file.title,
+                                        style = typo().titleSmall,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = file.artist,
+                                        style = typo().bodySmall,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
                             }
                         }
+                        item { EndOfPage() }
                     }
-                    item { EndOfPage() }
-                }
+            }
         }
     }
 }

@@ -21,22 +21,36 @@ data class OutputDevice(
 /**
  * The kinds worth telling apart on screen.
  *
- * Deliberately coarse. Android reports a Bluetooth route as A2DP whether it is a pair of earbuds, a
- * kitchen speaker or a car stereo, so splitting [Bluetooth] further would mean guessing, and a
- * confident wrong icon is worse than an honest general one. The device name carries that detail
- * accurately because it is whatever the device calls itself.
- *
- * [Car] is the exception and is not inferred from the audio route at all: projection to Android Auto
- * is reported directly, so it can be stated rather than assumed.
+ * [Bluetooth] is earbuds or a headset. Android reports most Bluetooth devices the same way and says
+ * what they are only to an app holding the nearby devices permission, so a [BluetoothSpeaker] and a
+ * car stereo are told apart by [bluetoothKind]. Android Auto is reported directly.
  */
 enum class OutputKind {
     Phone,
     Wired,
     Bluetooth,
+    BluetoothSpeaker,
     Speaker,
     Cast,
     Car,
 }
+
+private val HEADPHONE_NAME = Regex("buds|pods|headphone|headset|earphone|earbud", RegexOption.IGNORE_CASE)
+private val CAR_NAME = Regex("\\b(car|carkit|carplay|android auto|media nav|uconnect|mylink)\\b", RegexOption.IGNORE_CASE)
+private val SPEAKER_NAME =
+    Regex(
+        "speaker|sound ?bar|soundlink|boombox|party ?box|homepod|\\b(echo|google home|nest|boom|stone|jbl (go|clip|flip|charge|xtreme|pulse))\\b",
+        RegexOption.IGNORE_CASE,
+    )
+
+/** What a Bluetooth device most likely is, from its [name]. Earbuds when the name gives no hint. */
+internal fun bluetoothKind(name: String): OutputKind =
+    when {
+        HEADPHONE_NAME.containsMatchIn(name) -> OutputKind.Bluetooth
+        CAR_NAME.containsMatchIn(name) -> OutputKind.Car
+        SPEAKER_NAME.containsMatchIn(name) -> OutputKind.BluetoothSpeaker
+        else -> OutputKind.Bluetooth
+    }
 
 /**
  * The current output, recomposing when it changes.

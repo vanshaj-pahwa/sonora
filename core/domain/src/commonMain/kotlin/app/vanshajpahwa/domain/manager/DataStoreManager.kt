@@ -145,6 +145,18 @@ interface DataStoreManager {
 
     suspend fun setMaxSongCacheSize(size: Int)
 
+    /**
+     * Settles, once, the played songs limit of someone who never stored one: 2 GB for a new
+     * install, and nothing for anyone else, who stays on no limit. Later calls do nothing. It has
+     * to run before the player cache is built, because the cache reads the limit when it is made.
+     */
+    suspend fun settleSongCacheLimit(newInstall: Boolean)
+
+    /** True while the hint to pick a played songs limit may still be shown. */
+    val songCacheLimitHint: Flow<Boolean>
+
+    suspend fun dismissSongCacheLimitHint()
+
     val watchVideoInsteadOfPlayingAudio: Flow<String>
 
     suspend fun setWatchVideoInsteadOfPlayingAudio(watch: Boolean)
@@ -352,6 +364,11 @@ interface DataStoreManager {
 
     suspend fun setEnableLiquidGlass(enable: Boolean)
 
+    /** One of [GLASS_STRENGTH_CLEAR], [GLASS_STRENGTH_BALANCED], [GLASS_STRENGTH_TINTED]. */
+    val glassStrength: Flow<String>
+
+    suspend fun setGlassStrength(strength: String)
+
     /** One of [THEME_MODE_SYSTEM], [THEME_MODE_DARK], [THEME_MODE_LIGHT]. */
     val themeMode: Flow<String>
 
@@ -407,6 +424,43 @@ interface DataStoreManager {
 
     suspend fun setBlogNotificationEnabled(enabled: Boolean)
 
+    /**
+     * TRUE when the followed-artist check may post a system notification for what it finds. Off
+     * until the user turns it on; the check itself runs either way and fills the What's new page.
+     */
+    val releaseAlertsEnabled: Flow<String>
+
+    suspend fun setReleaseAlertsEnabled(enabled: Boolean)
+
+    /**
+     * When the followed-artist check last got an answer from at least one artist, in epoch
+     * milliseconds. 0 until that has happened once.
+     */
+    val releaseCheckLastTime: Flow<Long>
+
+    suspend fun setReleaseCheckLastTime(time: Long)
+
+    /** True once the first run artist picker has been finished or skipped. It is not shown again. */
+    val firstRunDone: Flow<Boolean>
+
+    suspend fun setFirstRunDone(done: Boolean)
+
+    /**
+     * The artists picked on first run, in the order they were picked: one per line, as the channel
+     * id, the name and the image address separated by tabs. Empty when nobody was picked.
+     */
+    val firstRunPicks: Flow<String>
+
+    suspend fun setFirstRunPicks(picks: String)
+
+    val songStatsLookupEnabled: Flow<String>
+
+    suspend fun setSongStatsLookupEnabled(enabled: Boolean)
+
+    val artistLogoLookupEnabled: Flow<String>
+
+    suspend fun setArtistLogoLookupEnabled(enabled: Boolean)
+
     // Auto Backup
     val autoBackupEnabled: Flow<String>
 
@@ -423,6 +477,11 @@ interface DataStoreManager {
     val autoBackupLastTime: Flow<Long>
 
     suspend fun setAutoBackupLastTime(time: Long)
+
+    /** When a backup started by hand last finished, in epoch milliseconds. 0 when there has been none. */
+    val manualBackupLastTime: Flow<Long>
+
+    suspend fun setManualBackupLastTime(time: Long)
 
     enum class ProxyType {
         PROXY_TYPE_HTTP,
@@ -477,6 +536,11 @@ interface DataStoreManager {
         // way to seek.
         const val ARTWORK_STYLE_RING = "RING"
         const val ARTWORK_STYLE_SQUARE = "SQUARE"
+
+        // How dark and opaque liquid glass surfaces are, lightest first.
+        const val GLASS_STRENGTH_CLEAR = "CLEAR"
+        const val GLASS_STRENGTH_BALANCED = "BALANCED"
+        const val GLASS_STRENGTH_TINTED = "TINTED"
 
         const val FONT_POPPINS = "POPPINS"
         const val FONT_SYSTEM = "SYSTEM"

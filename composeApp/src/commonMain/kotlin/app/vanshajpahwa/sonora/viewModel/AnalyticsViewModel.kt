@@ -50,7 +50,7 @@ class AnalyticsViewModel(
     val analyticsUIState: StateFlow<AnalyticsUiState> get() = _analyticsUIState.asStateFlow()
 
     init {
-        getScrobblesCount()
+        getSongCount()
         getArtistCount()
         getTotalListenTime()
         getRecentlyRecord()
@@ -66,6 +66,10 @@ class AnalyticsViewModel(
 
     companion object {
         private const val ANALYTICS_DAY_RANGE_KEY = "analytics_day_range"
+
+        // Repeat plays collapse into one row, so more events are read than rows are shown.
+        private const val RECENT_EVENT_WINDOW = 50
+        private const val RECENT_ROW_LIMIT = 5
     }
 
     private fun getDataForDayRange(dayRange: AnalyticsUiState.DayRange) {
@@ -75,17 +79,17 @@ class AnalyticsViewModel(
         getScrobblesLineChart(dayRange)
     }
 
-    private fun getScrobblesCount() {
+    private fun getSongCount() {
         viewModelScope.launch {
             _analyticsUIState.update {
                 it.copy(
-                    scrobblesCount = LocalResource.Loading(),
+                    songCount = LocalResource.Loading(),
                 )
             }
-            analyticsRepository.getTotalPlaybackEventCount().collect { count ->
+            analyticsRepository.getDistinctPlayedSongCount().collect { count ->
                 _analyticsUIState.update {
                     it.copy(
-                        scrobblesCount = LocalResource.Success(count),
+                        songCount = LocalResource.Success(count),
                     )
                 }
             }
@@ -99,7 +103,7 @@ class AnalyticsViewModel(
                     artistCount = LocalResource.Loading(),
                 )
             }
-            analyticsRepository.getTotalEventArtistCount().collect { count ->
+            analyticsRepository.getDistinctPlayedArtistCount().collect { count ->
                 _analyticsUIState.update {
                     it.copy(
                         artistCount = LocalResource.Success(count),
@@ -308,21 +312,31 @@ class AnalyticsViewModel(
             analyticsRepository
                 .getPlaybackEventsByOffset(
                     offset = 0,
-                    limit = 5,
+                    limit = RECENT_EVENT_WINDOW,
                 ).collect { events ->
-                    events
-                        .mapNotNull { event ->
-                            val song = songRepository.getSongById(event.videoId).lastOrNull() ?: return@mapNotNull null
-                            event to song
-                        }.let {
-                            if (it.isNotEmpty()) {
-                                _analyticsUIState.update { state ->
-                                    state.copy(
-                                        recentlyRecord = LocalResource.Success(it),
-                                    )
-                                }
-                            }
+                    // Events arrive newest first, so each run keeps the time of its latest play.
+                    val runs = mutableListOf<Pair<PlaybackEventEntity, Int>>()
+                    events.forEach { event ->
+                        val last = runs.lastOrNull()
+                        if (last != null && last.first.videoId == event.videoId) {
+                            runs[runs.lastIndex] = last.first to last.second + 1
+                        } else {
+                            runs.add(event to 1)
                         }
+                    }
+                    val rows = mutableListOf<AnalyticsUiState.RecentPlay>()
+                    for ((event, playCount) in runs) {
+                        if (rows.size == RECENT_ROW_LIMIT) break
+                        val song = songRepository.getSongById(event.videoId).lastOrNull() ?: continue
+                        rows.add(AnalyticsUiState.RecentPlay(event = event, song = song, playCount = playCount))
+                    }
+                    if (rows.isNotEmpty()) {
+                        _analyticsUIState.update { state ->
+                            state.copy(
+                                recentlyRecord = LocalResource.Success(rows.toList()),
+                            )
+                        }
+                    }
                 }
         }
     }
@@ -445,16 +459,23 @@ class AnalyticsViewModel(
 }
 
 data class AnalyticsUiState(
-    val scrobblesCount: LocalResource<Long> = LocalResource.Loading(),
+    val songCount: LocalResource<Long> = LocalResource.Loading(),
     val artistCount: LocalResource<Long> = LocalResource.Loading(),
     val totalListenTimeInSeconds: LocalResource<Long> = LocalResource.Loading(),
     val dayRange: DayRange = DayRange.LAST_7_DAYS,
-    val recentlyRecord: LocalResource<List<Pair<PlaybackEventEntity, SongEntity>>> = LocalResource.Loading(),
+    val recentlyRecord: LocalResource<List<RecentPlay>> = LocalResource.Loading(),
     val topTracks: LocalResource<List<Pair<TopPlayedTracks, SongEntity>>> = LocalResource.Loading(),
     val topArtists: LocalResource<List<Pair<TopPlayedArtist, ArtistEntity>>> = LocalResource.Loading(),
     val topAlbums: LocalResource<List<Pair<TopPlayedAlbum, AlbumEntity>>> = LocalResource.Loading(),
     val scrobblesLineChart: LocalResource<List<Pair<ChartType, Long>>> = LocalResource.Loading(),
 ) {
+    /** A run of back to back plays of one song, dated by the latest of them. */
+    data class RecentPlay(
+        val event: PlaybackEventEntity,
+        val song: SongEntity,
+        val playCount: Int,
+    )
+
     enum class DayRange {
         LAST_7_DAYS,
         LAST_30_DAYS,

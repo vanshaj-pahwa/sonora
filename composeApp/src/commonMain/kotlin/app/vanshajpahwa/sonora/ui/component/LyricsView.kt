@@ -21,10 +21,10 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.MarqueeAnimationMode
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
@@ -48,11 +49,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -70,21 +68,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.vanshajpahwa.domain.manager.DataStoreManager
 import androidx.navigation.NavController
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
@@ -96,14 +96,15 @@ import app.vanshajpahwa.sonora.extension.KeepScreenOn
 import app.vanshajpahwa.sonora.extension.ParsedRichSyncLine
 import app.vanshajpahwa.sonora.extension.animateScrollAndCentralizeItem
 import app.vanshajpahwa.sonora.extension.formatDuration
-import app.vanshajpahwa.sonora.extension.hsvToColor
 import app.vanshajpahwa.sonora.extension.parseRichSyncWords
 import app.vanshajpahwa.sonora.ui.icon.Info
+import app.vanshajpahwa.sonora.ui.icon.KeyboardArrowDown
 import app.vanshajpahwa.sonora.ui.icon.MoreVert
 import app.vanshajpahwa.sonora.ui.icon.QueueMusic
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.ArtistDestination
 import app.vanshajpahwa.sonora.ui.theme.typo
+import app.vanshajpahwa.sonora.viewModel.LyricsProvider
 import app.vanshajpahwa.sonora.viewModel.NowPlayingScreenData
 import app.vanshajpahwa.sonora.viewModel.SharedViewModel
 import app.vanshajpahwa.sonora.viewModel.UIEvent
@@ -113,12 +114,23 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import app.vanshajpahwa.sonora.resources.Res
+import app.vanshajpahwa.sonora.resources.close
+import app.vanshajpahwa.sonora.resources.lyrics_song_info
+import app.vanshajpahwa.sonora.resources.more
+import app.vanshajpahwa.sonora.resources.queue
 import app.vanshajpahwa.sonora.resources.crossfading
+import app.vanshajpahwa.sonora.resources.lyrics_provider_betterlyrics
+import app.vanshajpahwa.sonora.resources.lyrics_provider_lrc
+import app.vanshajpahwa.sonora.resources.lyrics_provider_sonora
+import app.vanshajpahwa.sonora.resources.lyrics_provider_youtube
+import app.vanshajpahwa.sonora.resources.offline_mode
+import app.vanshajpahwa.sonora.resources.spotify_lyrics_provider
 import app.vanshajpahwa.sonora.resources.unavailable
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 
 private const val TAG = "LyricsView"
 
@@ -128,9 +140,9 @@ private const val MIN_WIPE_MS = 150
 
 // Repeated lyrics palette tokens hoisted to file scope: avoids re-allocating
 // the same Color() objects on every recomposition of every line item.
-private val DimOriginalColor = Color.LightGray.copy(alpha = 0.35f)
-private val DimTranslatedColor = Color(0xFF97971A).copy(alpha = 0.3f)
-private val DimRichPendingColor = Color.LightGray.copy(alpha = 0.6f)
+private val DimOriginalColor = SonoraColors.OnArtworkQuiet.copy(alpha = 0.35f)
+private val DimTranslatedColor = SonoraColors.LyricTranslationDim
+private val DimRichPendingColor = SonoraColors.OnArtworkQuiet.copy(alpha = 0.6f)
 
 private data class TimedLineIndex(
     val index: Int,
@@ -244,7 +256,7 @@ fun LyricsView(
     onLineClick: (Float) -> Unit,
     modifier: Modifier = Modifier,
     showScrollShadows: Boolean = false,
-    backgroundColor: Color = Color(0xFF242424),
+    backgroundColor: Color = SonoraColors.DarkSheet,
 ) {
     val listState = rememberLazyListState()
     val current by timeLine.collectAsStateWithLifecycle()
@@ -388,12 +400,12 @@ fun LyricsLineItem(
         label = "lyricsLineScale",
     )
     val originalColor by animateColorAsState(
-        targetValue = if (isCurrent) Color.White else DimOriginalColor,
+        targetValue = if (isCurrent) SonoraColors.OnArtwork else DimOriginalColor,
         animationSpec = tween(durationMillis = 300),
         label = "lyricsLineColor",
     )
     val translatedColor by animateColorAsState(
-        targetValue = if (isCurrent) Color.Yellow else DimTranslatedColor,
+        targetValue = if (isCurrent) SonoraColors.LyricActive else DimTranslatedColor,
         animationSpec = tween(durationMillis = 300),
         label = "lyricsTranslatedColor",
     )
@@ -428,6 +440,10 @@ fun LyricsLineItem(
 
 /** Roughly the headlineMedium to headlineLarge ratio the two styles used to differ by. */
 private const val INACTIVE_LINE_SCALE = 0.85f
+
+// The one horizontal inset of the fullscreen lyrics sheet. The header, the lyrics, the seek bar,
+// the timestamps and the bottom buttons all start on it.
+private val FULLSCREEN_LYRICS_EDGE = 24.dp
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -493,7 +509,7 @@ fun RichSyncLyricsLineItem(
             Text(
                 text = translatedWords,
                 style = typo().bodyMedium,
-                color = if (isCurrent) Color.Yellow else DimTranslatedColor,
+                color = if (isCurrent) SonoraColors.LyricActive else DimTranslatedColor,
             )
         }
 
@@ -568,7 +584,7 @@ private fun AnimatedWord(
         Text(
             text = word,
             style = style,
-            color = Color.White,
+            color = SonoraColors.OnArtwork,
             modifier =
                 Modifier.drawWithContent {
                     clipRect(right = size.width * progress) {
@@ -585,12 +601,16 @@ private fun AnimatedWord(
 fun FullscreenLyricsSheet(
     sharedViewModel: SharedViewModel,
     navController: NavController,
-    color: Color = Color(0xFF242424),
+    color: Color = SonoraColors.DarkSheet,
     onDismiss: () -> Unit,
 ) {
     val screenDataState by sharedViewModel.nowPlayingScreenData.collectAsStateWithLifecycle()
     val timelineState by sharedViewModel.timeline.collectAsStateWithLifecycle()
     val controllerState by sharedViewModel.controllerState.collectAsStateWithLifecycle()
+    val seekBarStyle by sharedViewModel.getSeekBarStyle().collectAsStateWithLifecycle(DataStoreManager.SEEK_BAR_WAVES)
+    val useLineSeekBar = seekBarStyle == DataStoreManager.SEEK_BAR_LINE
+    // This sheet covers the player, so the sheets opened from here blur this one and not the player.
+    val sheetBlur = remember { SheetBlurHost() }
 
     val sheetState =
         rememberModalBottomSheetState(
@@ -617,13 +637,13 @@ fun FullscreenLyricsSheet(
     val startColor = remember { Animatable(color) }
     val midColor1 = remember { Animatable(color.copy(alpha = 0.95f)) }
     val midColor2 = remember { Animatable(color.copy(alpha = 0.85f)) }
-    val endColor = remember { Animatable(Color.Black) }
+    val endColor = remember { Animatable(SonoraColors.Shade) }
 
     // Dynamic gradient animation - MULTIPLE DIRECTIONS
     // Replaces the previous `while(true) { delay(16) }` loop with a Compose
     // infinite transition.
     val gradientTransition = rememberInfiniteTransition(label = "lyricsGradient")
-    val animatedAngle by gradientTransition.animateFloat(
+    val gradientAngle by gradientTransition.animateFloat(
         initialValue = -45f,
         targetValue = 45f,
         animationSpec =
@@ -633,7 +653,7 @@ fun FullscreenLyricsSheet(
             ),
         label = "lyricsGradientAngle",
     )
-    val animatedOffsetX by gradientTransition.animateFloat(
+    val gradientOffsetX by gradientTransition.animateFloat(
         initialValue = -1500f,
         targetValue = 1500f,
         animationSpec =
@@ -643,7 +663,7 @@ fun FullscreenLyricsSheet(
             ),
         label = "lyricsGradientOffsetX",
     )
-    val animatedOffsetY by gradientTransition.animateFloat(
+    val gradientOffsetY by gradientTransition.animateFloat(
         initialValue = -1000f,
         targetValue = 1000f,
         animationSpec =
@@ -653,9 +673,6 @@ fun FullscreenLyricsSheet(
             ),
         label = "lyricsGradientOffsetY",
     )
-    val gradientAngle = animatedAngle
-    val gradientOffsetX = animatedOffsetX
-    val gradientOffsetY = animatedOffsetY
 
     // Smooth color animation based on lyrics color
     LaunchedEffect(color) {
@@ -679,7 +696,7 @@ fun FullscreenLyricsSheet(
         }
         launch {
             endColor.animateTo(
-                targetValue = Color.Black,
+                targetValue = SonoraColors.Shade,
                 animationSpec = tween(durationMillis = 1200, easing = FastOutSlowInEasing),
             )
         }
@@ -718,10 +735,10 @@ fun FullscreenLyricsSheet(
         onDismissRequest = {
             onDismiss()
         },
-        containerColor = Color.Black,
+        containerColor = SonoraColors.Shade,
         contentColor = Color.Transparent,
         dragHandle = {},
-        scrimColor = Color.Black.copy(alpha = .5f),
+        scrimColor = SonoraColors.Scrim,
         sheetState = sheetState,
         modifier =
             Modifier
@@ -736,52 +753,42 @@ fun FullscreenLyricsSheet(
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         shape = RectangleShape,
     ) {
-        // Crossfade: RGB rainbow color cycling when transitioning between tracks
-        val infiniteTransition = rememberInfiniteTransition(label = "crossfadeRainbow")
-        val rainbowHue by infiniteTransition.animateFloat(
-            initialValue = 0f,
-            targetValue = 360f,
-            animationSpec =
-                infiniteRepeatable(
-                    animation = tween(1000, easing = LinearEasing),
-                    repeatMode = RepeatMode.Restart,
-                ),
-            label = "rainbowHue",
-        )
-        val rainbowColor = hsvToColor(rainbowHue, 1f, 1f)
         val sliderTrackColor by animateColorAsState(
-            targetValue = if (timelineState.isCrossfading) rainbowColor else Color.White,
+            targetValue = if (timelineState.isCrossfading) crossfadeRainbowColor() else SonoraColors.OnArtwork,
             animationSpec = tween(300),
             label = "sliderCrossfadeColor",
         )
-        Box(modifier = Modifier.fillMaxSize()) {
+        Box(modifier = Modifier.fillMaxSize().blurredUnderSheets(sheetBlur)) {
             // Animated gradient background
             Box(
                 modifier =
                     Modifier
                         .fillMaxSize()
-                        .background(
-                            Brush.linearGradient(
-                                colors =
-                                    listOf(
-                                        startColor.value,
-                                        midColor1.value,
-                                        midColor2.value,
-                                        endColor.value.copy(alpha = 0.9f),
-                                        endColor.value,
-                                    ),
-                                start =
-                                    Offset(
-                                        x = gradientOffsetX + (cos(gradientAngle * PI.toFloat() / 180f) * 800f),
-                                        y = gradientOffsetY + (sin(gradientAngle * PI.toFloat() / 180f) * 800f),
-                                    ),
-                                end =
-                                    Offset(
-                                        x = gradientOffsetX + 2500f + (cos((gradientAngle + 180f) * PI.toFloat() / 180f) * 800f),
-                                        y = gradientOffsetY + 2500f + (sin((gradientAngle + 180f) * PI.toFloat() / 180f) * 800f),
-                                    ),
-                            ),
-                        ),
+                        // Read while drawing, so the slow drift does not build the page again each frame.
+                        .drawBehind {
+                            drawRect(
+                                Brush.linearGradient(
+                                    colors =
+                                        listOf(
+                                            startColor.value,
+                                            midColor1.value,
+                                            midColor2.value,
+                                            endColor.value.copy(alpha = 0.9f),
+                                            endColor.value,
+                                        ),
+                                    start =
+                                        Offset(
+                                            x = gradientOffsetX + (cos(gradientAngle * PI.toFloat() / 180f) * 800f),
+                                            y = gradientOffsetY + (sin(gradientAngle * PI.toFloat() / 180f) * 800f),
+                                        ),
+                                    end =
+                                        Offset(
+                                            x = gradientOffsetX + 2500f + (cos((gradientAngle + 180f) * PI.toFloat() / 180f) * 800f),
+                                            y = gradientOffsetY + 2500f + (sin((gradientAngle + 180f) * PI.toFloat() / 180f) * 800f),
+                                        ),
+                                ),
+                            )
+                        },
             )
 
             // ── Foreground content column ─────────────────────────────────────
@@ -805,9 +812,27 @@ fun FullscreenLyricsSheet(
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 36.dp, vertical = 12.dp),
+                            .padding(horizontal = FULLSCREEN_LYRICS_EDGE, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    // Shifted left by the button's own inset, so the arrow itself rather than the
+                    // edge of its touch target sits on the shared left edge.
+                    PlainIconButton(
+                        modifier = Modifier.offset(x = (-12).dp),
+                        onClick = {
+                            coroutineScope.launch {
+                                sheetState.hide()
+                                onDismiss()
+                            }
+                        },
+                    ) {
+                        Icon(
+                            imageVector = SonoraIcons.KeyboardArrowDown,
+                            contentDescription = stringResource(Res.string.close),
+                            tint = SonoraColors.OnArtwork,
+                        )
+                    }
+
                     // Song Poster (Small, Top Left)
                     AsyncImage(
                         model =
@@ -818,6 +843,8 @@ fun FullscreenLyricsSheet(
                                 .diskCachePolicy(CachePolicy.ENABLED)
                                 .diskCacheKey(screenDataState.thumbnailURL)
                                 .build(),
+                        placeholder = rememberHolderPainter(),
+                        error = rememberHolderPainter(),
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         modifier =
@@ -836,8 +863,9 @@ fun FullscreenLyricsSheet(
                         Text(
                             text = screenDataState.nowPlayingTitle,
                             style = typo().labelSmall,
-                            color = Color.White,
+                            color = SonoraColors.OnArtwork,
                             maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             modifier =
                                 Modifier
                                     .titleMarquee(
@@ -881,8 +909,9 @@ fun FullscreenLyricsSheet(
                             Text(
                                 text = screenDataState.artistName,
                                 style = typo().bodySmall,
-                                color = Color.White.copy(alpha = 0.7f),
+                                color = SonoraColors.OnArtwork.copy(alpha = 0.7f),
                                 maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                                 modifier =
                                     Modifier
                                         .titleMarquee(
@@ -906,13 +935,13 @@ fun FullscreenLyricsSheet(
                     Spacer(modifier = Modifier.width(8.dp))
 
                     // Three Dot Menu
-                    IconButton(
+                    PlainIconButton(
                         onClick = { showNowPlayingSheet = true },
                     ) {
                         Icon(
                             imageVector = SonoraIcons.MoreVert,
-                            contentDescription = "",
-                            tint = Color.White,
+                            contentDescription = stringResource(Res.string.more),
+                            tint = SonoraColors.OnArtwork,
                         )
                     }
                 }
@@ -923,7 +952,7 @@ fun FullscreenLyricsSheet(
                         Modifier
                             .weight(1f)
                             .fillMaxWidth()
-                            .padding(horizontal = 50.dp),
+                            .padding(horizontal = FULLSCREEN_LYRICS_EDGE),
                 ) {
                     Crossfade(
                         targetState = screenDataState.lyricsData != null,
@@ -950,7 +979,7 @@ fun FullscreenLyricsSheet(
                                 Text(
                                     text = stringResource(Res.string.unavailable),
                                     style = typo().bodyMedium,
-                                    color = Color.White,
+                                    color = SonoraColors.OnArtwork,
                                     textAlign = TextAlign.Center,
                                 )
                             }
@@ -965,57 +994,60 @@ fun FullscreenLyricsSheet(
                         Modifier
                             .padding(
                                 top = 15.dp,
-                            ).padding(horizontal = 40.dp),
+                            ).padding(horizontal = FULLSCREEN_LYRICS_EDGE),
                     ) {
-                        Box(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .height(24.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Crossfade(timelineState.loading) {
-                                if (it) {
-                                    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-                                        LinearProgressIndicator(
-                                            modifier =
-                                                Modifier
-                                                    .fillMaxWidth()
-                                                    .height(4.dp)
-                                                    .padding(
-                                                        horizontal = 3.dp,
-                                                    ).clip(
-                                                        SonoraShapes.Container,
-                                                    ),
-                                            color = Color.Gray,
-                                            trackColor = Color.DarkGray,
-                                            strokeCap = StrokeCap.Round,
-                                        )
-                                    }
-                                } else {
-                                    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-                                        LinearProgressIndicator(
-                                            progress = { timelineState.bufferedPercent.toFloat() / 100 },
-                                            modifier =
-                                                Modifier
-                                                    .fillMaxWidth()
-                                                    .height(4.dp)
-                                                    .padding(
-                                                        horizontal = 3.dp,
-                                                    ).clip(
-                                                        SonoraShapes.Container,
-                                                    ),
-                                            color = Color.Gray,
-                                            trackColor = Color.DarkGray,
-                                            strokeCap = StrokeCap.Round,
-                                            drawStopIndicator = {},
-                                        )
+                        // The buffered line belongs to the line style, which draws over it. Under the
+                        // waves it would show as a rule through the bars.
+                        if (useLineSeekBar) {
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .height(24.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Crossfade(timelineState.loading) {
+                                    if (it) {
+                                        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+                                            SonoraProgressBar(
+                                                progress = null,
+                                                modifier =
+                                                    Modifier
+                                                        .fillMaxWidth()
+                                                        .height(4.dp)
+                                                        .padding(
+                                                            horizontal = 3.dp,
+                                                        ).clip(
+                                                            SonoraShapes.Container,
+                                                        ),
+                                                color = SonoraColors.OnArtworkFaint,
+                                                trackColor = SonoraColors.ArtworkTrack,
+                                            )
+                                        }
+                                    } else {
+                                        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+                                            SonoraProgressBar(
+                                                progress = { timelineState.bufferedPercent.toFloat() / 100 },
+                                                modifier =
+                                                    Modifier
+                                                        .fillMaxWidth()
+                                                        .height(4.dp)
+                                                        .padding(
+                                                            horizontal = 3.dp,
+                                                        ).clip(
+                                                            SonoraShapes.Container,
+                                                        ),
+                                                color = SonoraColors.OnArtworkFaint,
+                                                trackColor = SonoraColors.ArtworkTrack,
+                                                gapSize = 4.dp,
+                                            )
+                                        }
                                     }
                                 }
                             }
                         }
                         CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-                            Slider(
+                            SonoraSlider(
                                 // Fraction, not 0..100 — see the note in NowPlayingScreen:
                                 // material3 alpha25 drops valueRange on its binary-compatibility
                                 // overload.
@@ -1032,46 +1064,60 @@ fun FullscreenLyricsSheet(
                                         .align(
                                             Alignment.TopCenter,
                                         ),
+                                // Waves or a line, by the seek bar setting, as on the player.
                                 track = { sliderState ->
-                                    SliderDefaults.Track(
-                                        modifier =
-                                            Modifier
-                                                .height(5.dp),
-                                        enabled = true,
-                                        sliderState = sliderState,
-                                        colors =
-                                            SliderDefaults.colors().copy(
-                                                thumbColor = sliderTrackColor,
-                                                activeTrackColor = sliderTrackColor,
-                                                inactiveTrackColor = Color.Transparent,
-                                            ),
-                                        thumbTrackGapSize = 0.dp,
-                                        drawTick = { _, _ -> },
-                                        drawStopIndicator = null,
-                                    )
-                                },
-                                thumb = {
-                                    SliderDefaults.Thumb(
-                                        modifier =
-                                            Modifier
-                                                .height(18.dp)
-                                                .width(8.dp)
-                                                .padding(
-                                                    vertical = 4.dp,
+                                    if (useLineSeekBar) {
+                                        SliderDefaults.Track(
+                                            modifier =
+                                                Modifier
+                                                    .height(5.dp),
+                                            enabled = true,
+                                            sliderState = sliderState,
+                                            colors =
+                                                SliderDefaults.colors().copy(
+                                                    thumbColor = sliderTrackColor,
+                                                    activeTrackColor = sliderTrackColor,
+                                                    inactiveTrackColor = Color.Transparent,
                                                 ),
-                                        thumbSize = DpSize(8.dp, 8.dp),
-                                        interactionSource =
-                                            remember {
-                                                MutableInteractionSource()
-                                            },
-                                        colors =
-                                            SliderDefaults.colors().copy(
-                                                thumbColor = Color.White,
-                                                activeTrackColor = Color.White,
-                                                inactiveTrackColor = Color.Transparent,
-                                            ),
-                                        enabled = true,
-                                    )
+                                            thumbTrackGapSize = 0.dp,
+                                            drawTick = { _, _ -> },
+                                            drawStopIndicator = null,
+                                        )
+                                    } else {
+                                        WaveformTrack(
+                                            progress = sliderValue / 100f,
+                                            seed = timelineState.total,
+                                            modifier = Modifier.fillMaxWidth().height(28.dp),
+                                            playedColor = sliderTrackColor,
+                                            unplayedColor = sliderTrackColor.copy(alpha = 0.26f),
+                                        )
+                                    }
+                                },
+                                // The waves mark the position themselves, so only the line gets a thumb.
+                                thumb = {
+                                    if (useLineSeekBar) {
+                                        SliderDefaults.Thumb(
+                                            modifier =
+                                                Modifier
+                                                    .height(18.dp)
+                                                    .width(8.dp)
+                                                    .padding(
+                                                        vertical = 4.dp,
+                                                    ),
+                                            thumbSize = DpSize(8.dp, 8.dp),
+                                            interactionSource =
+                                                remember {
+                                                    MutableInteractionSource()
+                                                },
+                                            colors =
+                                                SliderDefaults.colors().copy(
+                                                    thumbColor = SonoraColors.OnArtwork,
+                                                    activeTrackColor = SonoraColors.OnArtwork,
+                                                    inactiveTrackColor = Color.Transparent,
+                                                ),
+                                            enabled = true,
+                                        )
+                                    }
                                 },
                             )
                         }
@@ -1082,7 +1128,7 @@ fun FullscreenLyricsSheet(
                             Row(
                                 Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 40.dp),
+                                    .padding(horizontal = FULLSCREEN_LYRICS_EDGE),
                             ) {
                                 Text(
                                     text = formatDuration(timelineState.current),
@@ -1131,8 +1177,11 @@ fun FullscreenLyricsSheet(
                                         tween(300),
                                     ),
                             ) {
-                                PlayerControlLayout(controllerState) {
-                                    sharedViewModel.onUIEvent(it)
+                                Column {
+                                    PlayerControlLayout(controllerState) {
+                                        sharedViewModel.onUIEvent(it)
+                                    }
+                                    OutputDeviceLine(modifier = Modifier.padding(horizontal = FULLSCREEN_LYRICS_EDGE))
                                 }
                             }
                             AnimatedVisibility(
@@ -1152,9 +1201,9 @@ fun FullscreenLyricsSheet(
                                         Modifier
                                             .height(32.dp)
                                             .fillMaxWidth()
-                                            .padding(horizontal = 40.dp),
+                                            .padding(horizontal = FULLSCREEN_LYRICS_EDGE),
                                 ) {
-                                    IconButton(
+                                    PlainIconButton(
                                         modifier =
                                             Modifier
                                                 .size(24.dp)
@@ -1168,13 +1217,38 @@ fun FullscreenLyricsSheet(
                                             showControlButtons = true
                                         },
                                     ) {
-                                        Icon(imageVector = SonoraIcons.Info, tint = Color.White, contentDescription = "")
+                                        Icon(imageVector = SonoraIcons.Info, tint = SonoraColors.OnArtwork, contentDescription = stringResource(Res.string.lyrics_song_info))
+                                    }
+                                    val lyricsSource =
+                                        when (screenDataState.lyricsData?.lyricsProvider) {
+                                            LyricsProvider.SONORA -> stringResource(Res.string.lyrics_provider_sonora)
+                                            LyricsProvider.LRCLIB -> stringResource(Res.string.lyrics_provider_lrc)
+                                            LyricsProvider.YOUTUBE -> stringResource(Res.string.lyrics_provider_youtube)
+                                            LyricsProvider.SPOTIFY -> stringResource(Res.string.spotify_lyrics_provider)
+                                            LyricsProvider.OFFLINE -> stringResource(Res.string.offline_mode)
+                                            LyricsProvider.BETTER_LYRICS -> stringResource(Res.string.lyrics_provider_betterlyrics)
+                                            else -> ""
+                                        }
+                                    if (lyricsSource.isNotEmpty()) {
+                                        // Padded clear of the button at each end, so a long name
+                                        // ends in an ellipsis between them.
+                                        Text(
+                                            text = lyricsSource,
+                                            style = typo().bodySmall,
+                                            color = SonoraColors.OnArtwork.copy(alpha = 0.7f),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier =
+                                                Modifier
+                                                    .align(Alignment.CenterStart)
+                                                    .padding(start = 32.dp, end = 40.dp),
+                                        )
                                     }
                                     Row(
                                         Modifier.align(Alignment.CenterEnd),
                                     ) {
                                         Spacer(modifier = Modifier.size(8.dp))
-                                        IconButton(
+                                        PlainIconButton(
                                             modifier =
                                                 Modifier
                                                     .size(24.dp)
@@ -1189,8 +1263,8 @@ fun FullscreenLyricsSheet(
                                         ) {
                                             Icon(
                                                 imageVector = SonoraIcons.QueueMusic,
-                                                tint = Color.White,
-                                                contentDescription = "",
+                                                tint = SonoraColors.OnArtwork,
+                                                contentDescription = stringResource(Res.string.queue),
                                             )
                                         }
                                     }
@@ -1206,34 +1280,41 @@ fun FullscreenLyricsSheet(
                     Spacer(modifier = Modifier.height(20.dp))
                 }
             }
+            AppSnackbarHost(Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
         }
     }
-    if (showQueueBottomSheet) {
-        QueueBottomSheet(
-            onDismiss = {
-                showQueueBottomSheet = false
-            },
-        )
-    }
-    if (showInfoBottomSheet) {
-        InfoPlayerBottomSheet(
-            onDismiss = {
-                showInfoBottomSheet = false
-            },
-        )
-    }
-    if (showNowPlayingSheet) {
-        NowPlayingBottomSheet(
-            onDismiss = {
-                showNowPlayingSheet = false
-            },
-            navController = navController,
-            onNavigateToOtherScreen = {
-                onDismiss()
-            },
-            song = null,
-            setSleepTimerEnable = true,
-            changeMainLyricsProviderEnable = true,
-        )
+    CompositionLocalProvider(LocalSheetBlurHost provides sheetBlur) {
+        if (showQueueBottomSheet) {
+            QueueBottomSheet(
+                onDismiss = {
+                    showQueueBottomSheet = false
+                },
+                navController = navController,
+                onNavigateToOtherScreen = {
+                    onDismiss()
+                },
+            )
+        }
+        if (showInfoBottomSheet) {
+            InfoPlayerBottomSheet(
+                onDismiss = {
+                    showInfoBottomSheet = false
+                },
+            )
+        }
+        if (showNowPlayingSheet) {
+            NowPlayingBottomSheet(
+                onDismiss = {
+                    showNowPlayingSheet = false
+                },
+                navController = navController,
+                onNavigateToOtherScreen = {
+                    onDismiss()
+                },
+                song = null,
+                setSleepTimerEnable = true,
+                changeMainLyricsProviderEnable = true,
+            )
+        }
     }
 }

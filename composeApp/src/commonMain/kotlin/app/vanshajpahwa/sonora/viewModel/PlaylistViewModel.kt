@@ -50,6 +50,7 @@ import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.auto_created_by_youtube_music
 import app.vanshajpahwa.sonora.resources.downloading
 import app.vanshajpahwa.sonora.resources.error
+import app.vanshajpahwa.sonora.resources.state_error_title
 import app.vanshajpahwa.sonora.resources.playlist
 import app.vanshajpahwa.sonora.resources.playlist_is_empty
 import app.vanshajpahwa.sonora.resources.radio
@@ -250,6 +251,7 @@ class PlaylistViewModel(
                             }
 
                             else -> {
+                                log("Radio $id failed to load: ${res.message}")
                                 _uiState.value = Error(res.message ?: "Empty response")
                             }
                         }
@@ -436,6 +438,7 @@ class PlaylistViewModel(
                             }
                     }
                 } else {
+                    log("Playlist $id failed to load and is not saved on this device")
                     _uiState.value = Error("Empty response")
                 }
             }
@@ -530,6 +533,7 @@ class PlaylistViewModel(
                                 Res.string.playlist,
                             )
                         } \"${data.title}\"",
+                        sourceName = data.title,
                         playlistType = PlaylistType.PLAYLIST,
                         continuation = continuation.value,
                     ),
@@ -560,6 +564,7 @@ class PlaylistViewModel(
                                 Res.string.playlist,
                             )
                         } \"${data.title}\"",
+                        sourceName = data.title,
                         playlistType = PlaylistType.PLAYLIST,
                         continuation = continuation.value,
                     ),
@@ -591,6 +596,7 @@ class PlaylistViewModel(
                                             firstPlayedTrack = result.first.firstOrNull() ?: return@collectLatest,
                                             playlistId = shuffleEndpoint.playlistId,
                                             playlistName = "\"${data.title}\" ${getString(Res.string.shuffle)}",
+                                            sourceName = data.title,
                                             playlistType = PlaylistType.RADIO,
                                             continuation = result.second,
                                         ),
@@ -603,9 +609,8 @@ class PlaylistViewModel(
                                 }
 
                                 else -> {
-                                    makeToast(
-                                        res.message ?: getString(Res.string.error),
-                                    )
+                                    log("Playlist radio or shuffle failed: ${res.message}")
+                                    makeToast(getString(Res.string.state_error_title))
                                 }
                             }
                         }
@@ -633,6 +638,7 @@ class PlaylistViewModel(
                                             firstPlayedTrack = result.first.firstOrNull() ?: return@collectLatest,
                                             playlistId = radioEndpoint.playlistId,
                                             playlistName = "\"${data.title}\" ${getString(Res.string.radio)}",
+                                            sourceName = data.title,
                                             playlistType = PlaylistType.RADIO,
                                             continuation = result.second,
                                         ),
@@ -645,9 +651,8 @@ class PlaylistViewModel(
                                 }
 
                                 else -> {
-                                    makeToast(
-                                        res.message ?: getString(Res.string.error),
-                                    )
+                                    log("Playlist radio or shuffle failed: ${res.message}")
+                                    makeToast(getString(Res.string.state_error_title))
                                 }
                             }
                         }
@@ -713,7 +718,8 @@ class PlaylistViewModel(
                         makeToast(getString(Res.string.syncing))
                     },
                     onError = {
-                        makeToast(it)
+                        log("Saving the playlist to this device failed: $it")
+                        makeToast(getString(Res.string.error))
                     },
                 )
         }
@@ -751,7 +757,8 @@ class PlaylistViewModel(
                         }
 
                         is Resource.Error -> {
-                            makeToast(it.message ?: getString(Res.string.error))
+                            log("Renaming the playlist failed: ${it.message}")
+                            makeToast(getString(Res.string.error))
                         }
                     }
                 }

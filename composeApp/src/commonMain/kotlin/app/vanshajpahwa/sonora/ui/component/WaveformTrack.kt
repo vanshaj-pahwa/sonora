@@ -11,6 +11,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.max
 import kotlin.math.roundToInt
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 
 /**
  * Seek track drawn as a row of bars instead of a line.
@@ -31,8 +32,8 @@ fun WaveformTrack(
     progress: Float,
     seed: Long,
     modifier: Modifier = Modifier,
-    playedColor: Color = Color.White,
-    unplayedColor: Color = Color.White.copy(alpha = 0.26f),
+    playedColor: Color = SonoraColors.OnArtwork,
+    unplayedColor: Color = SonoraColors.OnArtwork.copy(alpha = 0.26f),
     barCount: Int = 38,
     barWidth: Dp = 2.5.dp,
     minBarFraction: Float = 0.18f,

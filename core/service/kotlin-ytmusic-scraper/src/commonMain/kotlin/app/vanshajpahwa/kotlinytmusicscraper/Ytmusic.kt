@@ -172,7 +172,10 @@ class Ytmusic {
                 allowHttpsDowngrade = true
             }
             install(Logging) {
-                logger = io.ktor.client.plugins.logging.Logger.DEFAULT
+                logger =
+                    object : io.ktor.client.plugins.logging.Logger {
+                        override fun log(message: String) = Logger.d(TAG, message)
+                    }
                 level = LogLevel.ALL
             }
             install(ContentNegotiation) {
@@ -457,7 +460,7 @@ class Ytmusic {
     }
 
     suspend fun getSuggestQuery(query: String) =
-        httpClient.get("http://suggestqueries.google.com/complete/search") {
+        httpClient.get("https://suggestqueries.google.com/complete/search") {
             contentType(ContentType.Application.Json)
             parameter("client", "firefox")
             parameter("ds", "yt")

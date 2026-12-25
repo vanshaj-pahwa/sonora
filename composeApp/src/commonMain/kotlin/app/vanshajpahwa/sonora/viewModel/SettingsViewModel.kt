@@ -29,13 +29,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.lastOrNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.singleOrNull
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -163,6 +166,11 @@ class SettingsViewModel(
     private var _enableLiquidGlass: MutableStateFlow<Boolean> = MutableStateFlow(false)
     val enableLiquidGlass: StateFlow<Boolean> = _enableLiquidGlass
 
+    /** One of the `GLASS_STRENGTH_` values in [DataStoreManager]. */
+    val glassStrength: StateFlow<String> =
+        dataStoreManager.glassStrength
+            .stateIn(viewModelScope, SharingStarted.Eagerly, DataStoreManager.GLASS_STRENGTH_BALANCED)
+
     private val _explicitContentEnabled = MutableStateFlow(false)
     val explicitContentEnabled: StateFlow<Boolean> = _explicitContentEnabled
 
@@ -196,8 +204,19 @@ class SettingsViewModel(
     private val _localTrackingEnabled = MutableStateFlow<Boolean>(false)
     val localTrackingEnabled: StateFlow<Boolean> = _localTrackingEnabled
 
-    private val _blogNotificationEnabled = MutableStateFlow(true)
+    private val _blogNotificationEnabled = MutableStateFlow(false)
     val blogNotificationEnabled: StateFlow<Boolean> = _blogNotificationEnabled
+
+    val releaseAlertsEnabled: StateFlow<Boolean> =
+        dataStoreManager.releaseAlertsEnabled
+            .map { it == DataStoreManager.TRUE }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    private val _songStatsLookupEnabled = MutableStateFlow(true)
+    val songStatsLookupEnabled: StateFlow<Boolean> = _songStatsLookupEnabled
+
+    private val _artistLogoLookupEnabled = MutableStateFlow(true)
+    val artistLogoLookupEnabled: StateFlow<Boolean> = _artistLogoLookupEnabled
 
     // Auto Backup
     private val _autoBackupEnabled = MutableStateFlow<Boolean>(false)
@@ -211,6 +230,9 @@ class SettingsViewModel(
 
     private val _autoBackupLastTime = MutableStateFlow<Long>(0L)
     val autoBackupLastTime: StateFlow<Long> = _autoBackupLastTime
+
+    val manualBackupLastTime: StateFlow<Long> =
+        dataStoreManager.manualBackupLastTime.stateIn(viewModelScope, SharingStarted.Eagerly, 0L)
 
     private var _alertData: MutableStateFlow<SettingAlertState?> = MutableStateFlow(null)
     val alertData: StateFlow<SettingAlertState?> = _alertData
@@ -298,6 +320,7 @@ class SettingsViewModel(
         getVideoDownloadQuality()
         getLocalTrackingEnabled()
         getBlogNotificationEnabled()
+        getNetworkLookupSwitches()
         getAutoBackupEnabled()
         getAutoBackupFrequency()
         getAutoBackupMaxFiles()
@@ -334,11 +357,32 @@ class SettingsViewModel(
         }
     }
 
+    private fun getNetworkLookupSwitches() {
+        viewModelScope.launch {
+            dataStoreManager.songStatsLookupEnabled.collect { _songStatsLookupEnabled.value = it == DataStoreManager.TRUE }
+        }
+        viewModelScope.launch {
+            dataStoreManager.artistLogoLookupEnabled.collect { _artistLogoLookupEnabled.value = it == DataStoreManager.TRUE }
+        }
+    }
+
+    fun setSongStatsLookupEnabled(enabled: Boolean) {
+        viewModelScope.launch { dataStoreManager.setSongStatsLookupEnabled(enabled) }
+    }
+
+    fun setArtistLogoLookupEnabled(enabled: Boolean) {
+        viewModelScope.launch { dataStoreManager.setArtistLogoLookupEnabled(enabled) }
+    }
+
     fun setBlogNotificationEnabled(enabled: Boolean) {
         viewModelScope.launch {
             dataStoreManager.setBlogNotificationEnabled(enabled)
             getBlogNotificationEnabled()
         }
+    }
+
+    fun setReleaseAlertsEnabled(enabled: Boolean) {
+        viewModelScope.launch { dataStoreManager.setReleaseAlertsEnabled(enabled) }
     }
 
     private fun getDownloadQuality() {
@@ -536,6 +580,10 @@ class SettingsViewModel(
             dataStoreManager.setEnableLiquidGlass(enableLiquidGlass)
             getEnableLiquidGlass()
         }
+    }
+
+    fun setGlassStrength(strength: String) {
+        viewModelScope.launch { dataStoreManager.setGlassStrength(strength) }
     }
 
     private fun getUpdateChannel() {
@@ -1166,6 +1214,7 @@ class SettingsViewModel(
                     backupNative(commonRepository, uri, backupDownloaded.value)
                 }
             }.onSuccess {
+                dataStoreManager.setManualBackupLastTime(System.currentTimeMillis())
                 withContext(Dispatchers.Main) {
                     makeToast(getString(Res.string.backup_create_success))
                 }
@@ -1295,6 +1344,17 @@ class SettingsViewModel(
         }
     }
 
+    /** True while the hint to pick a played songs limit has neither been dismissed nor acted on. */
+    val playerCacheLimitHint: StateFlow<Boolean> =
+        dataStoreManager.songCacheLimitHint
+            .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    fun dismissPlayerCacheLimitHint() {
+        viewModelScope.launch {
+            dataStoreManager.dismissSongCacheLimitHint()
+        }
+    }
+
     private var _googleAccounts: MutableStateFlow<LocalResource<List<GoogleAccountEntity>>> =
         MutableStateFlow(LocalResource.Loading())
     val googleAccounts: StateFlow<LocalResource<List<GoogleAccountEntity>>> = _googleAccounts
@@ -1304,7 +1364,6 @@ class SettingsViewModel(
         viewModelScope.launch {
             _googleAccounts.emit(LocalResource.Loading())
             accountRepository.getGoogleAccounts().collectLatest { accounts ->
-                Logger.w("getAllGoogleAccount", "getAllGoogleAccount: $accounts")
                 if (!accounts.isNullOrEmpty()) {
                     _googleAccounts.emit(LocalResource.Success(accounts))
                 } else {
@@ -1313,7 +1372,6 @@ class SettingsViewModel(
                             .getAccountInfo(
                                 dataStoreManager.cookie.first(),
                             ).collect {
-                                Logger.w("getAllGoogleAccount", "getAllGoogleAccount: $it")
                                 if (it.isNotEmpty()) {
                                     dataStoreManager.putString("AccountName", it.first().name)
                                     dataStoreManager.putString(
@@ -1340,9 +1398,6 @@ class SettingsViewModel(
                                                 isUsed = true,
                                             ),
                                         ).singleOrNull()
-                                        ?.let { account ->
-                                            Logger.w("getAllGoogleAccount", "inserted: $account")
-                                        }
                                     getAllGoogleAccount()
                                 } else {
                                     _googleAccounts.emit(LocalResource.Success(emptyList()))
@@ -1375,15 +1430,10 @@ class SettingsViewModel(
                 ?.takeIf {
                     it.isNotEmpty()
                 }?.let { accountInfoList ->
-                    Logger.d("getAllGoogleAccount", "addAccount: $accountInfoList")
                     accountRepository.getGoogleAccounts().lastOrNull()?.forEach {
-                        Logger.d("getAllGoogleAccount", "set used: $it start")
                         accountRepository
                             .updateGoogleAccountUsed(it.email, false)
                             .singleOrNull()
-                            ?.let {
-                                Logger.w("getAllGoogleAccount", "set used: $it")
-                            }
                     }
                     dataStoreManager.putString("AccountName", accountInfoList.first().name)
                     dataStoreManager.putString(
@@ -1418,9 +1468,6 @@ class SettingsViewModel(
                                     pageId = account.pageId,
                                 ),
                             ).firstOrNull()
-                            ?.let {
-                                log("addAccount: $it", LogLevel.WARN)
-                            }
                     }
                     dataStoreManager.setLoggedIn(true)
                     dataStoreManager.setCookie(cookie, accountInfoList.first().pageId)
@@ -1445,6 +1492,13 @@ class SettingsViewModel(
             return false
         }
     }
+
+    /**
+     * The name to greet the signed-in account by, or null when Google gave none. Never the email
+     * address.
+     */
+    suspend fun activeAccountName(): String? =
+        dataStoreManager.getString("AccountName").first()?.trim()?.takeIf { it.isNotEmpty() }
 
     fun setUsedAccount(acc: GoogleAccountEntity?) {
         viewModelScope.launch {
@@ -1490,6 +1544,22 @@ class SettingsViewModel(
                 getAllGoogleAccount()
                 getLoggedIn()
             }
+        }
+    }
+
+    /** Forgets one account. When it is the one in use, the app goes on without an account. */
+    fun signOutAccount(account: GoogleAccountEntity) {
+        viewModelScope.launch {
+            accountRepository.deleteGoogleAccount(account.email)
+            if (account.isUsed) {
+                dataStoreManager.putString("AccountName", "")
+                dataStoreManager.putString("AccountThumbUrl", "")
+                dataStoreManager.setLoggedIn(false)
+                dataStoreManager.setCookie("", null)
+            }
+            delay(500)
+            getAllGoogleAccount()
+            getLoggedIn()
         }
     }
 
@@ -1652,6 +1722,8 @@ data class SettingsStorageSectionFraction(
     val thumbCache: Float = 0f,
     val appDatabase: Float = 0f,
     val freeSpace: Float = 0f,
+    /** What Sonora keeps in its files folder besides played songs, downloads and canvas, in bytes. */
+    val otherBytes: Long = 0L,
 ) {
     fun combine(): Float = otherApp + downloadCache + playerCache + canvasCache + thumbCache + appDatabase + freeSpace
 }
@@ -1663,7 +1735,6 @@ data class SettingAlertState(
     val selectOne: SelectData? = null,
     val multipleSelect: SelectData? = null,
     val confirm: Pair<String, (SettingAlertState) -> Unit>,
-    val dismiss: String,
 ) {
     data class TextFieldData(
         val label: String,
@@ -1687,6 +1758,8 @@ data class SettingBasicAlertState(
     val message: String? = null,
     val confirm: Pair<String, () -> Unit>,
     val dismiss: String,
+    /** Whether confirming deletes something. */
+    val danger: Boolean = false,
 )
 
 expect suspend fun calculateDataFraction(cacheRepository: CacheRepository): SettingsStorageSectionFraction?

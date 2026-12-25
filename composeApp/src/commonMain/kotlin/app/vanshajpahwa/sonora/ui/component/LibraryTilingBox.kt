@@ -7,9 +7,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,6 +37,10 @@ import app.vanshajpahwa.sonora.resources.downloaded
 import app.vanshajpahwa.sonora.resources.favorite
 import app.vanshajpahwa.sonora.resources.followed
 import app.vanshajpahwa.sonora.resources.most_played
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
+import app.vanshajpahwa.sonora.ui.theme.TileColors
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 
 @Composable
 fun LibraryTilingBox(navController: NavController) {
@@ -123,37 +124,30 @@ fun LibraryTilingItem(
     onClick: () -> Unit = {},
 ) {
     val title = stringResource(state.title)
-    ElevatedCard(
-        modifier =
-            Modifier.fillMaxWidth().clickable {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(SonoraShapes.Container)
+            .background(state.containerColor)
+            .clickable {
                 onClick.invoke()
             },
-        shape = SonoraShapes.Container,
-        elevation = CardDefaults.elevatedCardElevation(),
-        colors =
-            CardDefaults.elevatedCardColors().copy(
-                containerColor = state.containerColor,
-            ),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                state.icon,
-                contentDescription = title,
-                modifier =
-                    Modifier
-                        .size(50.dp)
-                        .padding(10.dp),
-                tint = state.iconColor,
-            )
-            Text(
-                title,
-                style = typo().titleSmall,
-                color = Color.Black,
-            )
-        }
+        Icon(
+            state.icon,
+            contentDescription = title,
+            modifier =
+                Modifier
+                    .size(50.dp)
+                    .padding(10.dp),
+            tint = state.iconColor,
+        )
+        Text(
+            title,
+            style = typo().titleSmall,
+            color = SonoraColors.Ink,
+        )
     }
 }
 
@@ -167,30 +161,30 @@ data class LibraryTilingState(
         val Favorite =
             LibraryTilingState(
                 title = Res.string.favorite,
-                containerColor = Color(0xffff99ae),
+                containerColor = TileColors.Favourites,
                 icon = SonoraIcons.Favorite,
-                iconColor = Color(0xffD10000),
+                iconColor = SonoraColors.Liked,
             )
         val Followed =
             LibraryTilingState(
                 title = Res.string.followed,
-                containerColor = Color(0xffFFEB3B),
+                containerColor = TileColors.Followed,
                 icon = SonoraIcons.Insights,
-                iconColor = Color.Black,
+                iconColor = SonoraColors.Ink,
             )
         val MostPlayed =
             LibraryTilingState(
                 title = Res.string.most_played,
-                containerColor = Color(0xff00BCD4),
+                containerColor = TileColors.Cyan,
                 icon = SonoraIcons.TrendingUp,
-                iconColor = Color.Black,
+                iconColor = SonoraColors.Ink,
             )
         val Downloaded =
             LibraryTilingState(
                 title = Res.string.downloaded,
-                containerColor = Color(0xff4CAF50),
+                containerColor = TileColors.Green,
                 icon = SonoraIcons.Downloading,
-                iconColor = Color.Black,
+                iconColor = SonoraColors.Ink,
             )
 
         // Catalog tiles rather than library ones: the four above open lists built from what the user
@@ -200,16 +194,16 @@ data class LibraryTilingState(
         val Albums =
             LibraryTilingState(
                 title = Res.string.albums,
-                containerColor = Color(0xffFF9800),
+                containerColor = TileColors.Orange,
                 icon = SonoraIcons.Album,
-                iconColor = Color.Black,
+                iconColor = SonoraColors.Ink,
             )
         val Podcasts =
             LibraryTilingState(
                 title = Res.string.podcasts,
-                containerColor = Color(0xff9C27B0),
+                containerColor = TileColors.Purple,
                 icon = SonoraIcons.Podcasts,
-                iconColor = Color.Black,
+                iconColor = SonoraColors.Ink,
             )
     }
 }

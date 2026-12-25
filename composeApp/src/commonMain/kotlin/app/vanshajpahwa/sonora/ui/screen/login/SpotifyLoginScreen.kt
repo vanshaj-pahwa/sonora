@@ -8,12 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -23,7 +18,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
@@ -35,12 +29,9 @@ import app.vanshajpahwa.sonora.extension.getStringBlocking
 import app.vanshajpahwa.sonora.ui.component.DevCookieLogInBottomSheet
 import app.vanshajpahwa.sonora.ui.component.DevLogInBottomSheet
 import app.vanshajpahwa.sonora.ui.component.DevLogInType
-import app.vanshajpahwa.sonora.ui.component.RippleIconButton
-import app.vanshajpahwa.sonora.ui.icon.ArrowBackIosNew
 import app.vanshajpahwa.sonora.ui.icon.Cookie
 import app.vanshajpahwa.sonora.ui.icon.LogoDev
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
-import app.vanshajpahwa.sonora.ui.theme.typo
 import app.vanshajpahwa.sonora.viewModel.LogInViewModel
 import app.vanshajpahwa.sonora.viewModel.SettingsViewModel
 import dev.chrisbanes.haze.hazeEffect
@@ -54,6 +45,9 @@ import org.koin.compose.viewmodel.koinViewModel
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.log_in_to_spotify
 import app.vanshajpahwa.sonora.resources.login_success
+import app.vanshajpahwa.sonora.ui.component.SonoraTopBar
+import app.vanshajpahwa.sonora.ui.component.PlainIconButton
+import app.vanshajpahwa.sonora.ui.component.MainIconButton
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalHazeMaterialsApi::class)
 @Composable
@@ -115,11 +109,12 @@ fun SpotifyLoginScreen(
                 state,
                 Config.SPOTIFY_LOG_IN_URL,
                 aboveContent = {
-                    FloatingActionButton(
+                    MainIconButton(
+                        icon = SonoraIcons.Cookie,
+                        contentDescription = "Cookies",
                         onClick = {
                             showCookiesBottomSheet = true
                         },
-                        containerColor = Color(0xFF40D96A),
                         modifier =
                             Modifier
                                 .align(
@@ -128,12 +123,8 @@ fun SpotifyLoginScreen(
                                 .padding(
                                     25.dp,
                                 ),
-                    ) {
-                        Icon(
-                            SonoraIcons.Cookie,
-                            "Cookies",
-                        )
-                    }
+                        diameter = 48.dp,
+                    )
                     if (devLoginSheet) {
                         DevLogInBottomSheet(
                             onDismiss = {
@@ -190,32 +181,17 @@ fun SpotifyLoginScreen(
         }
 
         // Top App Bar with haze effect
-        TopAppBar(
+        SonoraTopBar(
+            title = stringResource(Res.string.log_in_to_spotify),
+            onBack = { navController.navigateUp() },
             modifier =
                 Modifier
                     .align(Alignment.TopCenter)
                     .hazeEffect(state = hazeState, style = HazeMaterials.ultraThin()) {
                         blurEnabled = true
                     },
-            title = {
-                Text(
-                    text = stringResource(Res.string.log_in_to_spotify),
-                    style = typo().titleMedium,
-                )
-            },
-            navigationIcon = {
-                Box(Modifier.padding(horizontal = 5.dp)) {
-                    RippleIconButton(
-                        SonoraIcons.ArrowBackIosNew,
-                        Modifier.size(32.dp),
-                        true,
-                    ) {
-                        navController.navigateUp()
-                    }
-                }
-            },
             actions = {
-                IconButton(
+                PlainIconButton(
                     onClick = {
                         devLoginSheet = true
                     },
@@ -226,10 +202,6 @@ fun SpotifyLoginScreen(
                     )
                 }
             },
-            colors =
-                TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent,
-                ),
         )
     }
 }

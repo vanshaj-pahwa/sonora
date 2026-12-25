@@ -37,7 +37,7 @@ class CoilBitmapLoader(
                     context.imageLoader.execute(
                         ImageRequest
                             .Builder(context)
-                            .data(uri)
+                            .data(if (uri.isCarArtwork()) uri.buildUpon().fragment(null).build() else uri)
                             .allowHardware(false)
                             .build(),
                     )
@@ -46,9 +46,15 @@ class CoilBitmapLoader(
                 throw ExecutionException(result.throwable)
             }
             try {
-                result.image?.toBitmap() ?: throw ExecutionException(NullPointerException())
+                val bitmap = result.image?.toBitmap() ?: throw ExecutionException(NullPointerException())
+                if (uri.isCarArtwork()) bitmap.fittedSquare(CAR_ARTWORK_PX) else bitmap
             } catch (e: Exception) {
                 throw ExecutionException(e)
             }
         }
+
+    private companion object {
+        /** Large enough for the player of a car screen. */
+        const val CAR_ARTWORK_PX = 720
+    }
 }

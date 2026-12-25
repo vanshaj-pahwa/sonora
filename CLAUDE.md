@@ -128,9 +128,10 @@ that place, and it names the upstream author, links the project and states the l
   dissolved it into ordinary directories so its 430 files are committable.
 - **Deep link scheme is `sonora://`** (watch, playlist, channel, notification). The Last.fm
   integration and its `wordbyword://` auth callback were removed.
-- **Update checking is disabled** in `UpdateRepositoryImpl`. Both checks were broken beyond
-  branding: the GitHub one offered a build with a different applicationId (installs alongside
-  rather than updating), and the F-Droid one asked for an unpublished package.
+- **Update checking reads this repository's GitHub releases** in `UpdateRepositoryImpl`: it
+  returns the newest tag and its APK, and the caller compares it with the running version. Home
+  shows an "Update available" banner when it is newer. The F-Droid check stays off because the
+  package is not published there.
 
 ## Layout
 
@@ -171,6 +172,12 @@ liked albums and started a second `collect` on liked playlists inside it. Room f
 complete, so the outer collector parked on its first emission forever and favouriting an album was
 written but never read again. Use `combine`.
 
+**`isScrollingUp()` must not be read inside `snapshotFlow`.** The derived state in `ScrollExt.kt`
+writes its previous position while it is being read. Composition tolerates that; `snapshotFlow`
+runs its block in a read-only snapshot and throws "Cannot modify a state object in a read-only
+snapshot", which takes the app down the moment the list scrolls past its second item. For scroll
+direction in a flow use `barExpandedFlow()`, which works from plain values.
+
 **Compose Resources package is pinned.** `compose.resources { packageOfResClass = ... }` in
 `composeApp/build.gradle.kts` sets it to `app.vanshajpahwa.sonora.resources`. Without it the
 package derives from `rootProject.name`. This is why renaming the root project is now safe.
@@ -202,12 +209,12 @@ breakpoints; the compact 4x1 strip drops shuffle and repeat.
 the background colour from album art. Only the button set is controllable, via `setSlots`.
 
 **Crossfade skips video tracks**, and beat-matching only runs in DJ mode. The TIDAL lookup that
-feeds it (BPM, key) is gated on `crossfadeDjMode`, so with DJ mode off there is no remote config
-fetch and no per-track lookup.
+feeds it (BPM, key) needs crossfade and `crossfadeDjMode` both on, so until then there is no remote
+config fetch and no per-track lookup.
 
 ## Adding an icon
 
-Icons are Material Symbols `ImageVector`s under
+Icons are Phosphor `ImageVector`s (regular weight) under
 `composeApp/src/commonMain/kotlin/app/vanshajpahwa/sonora/ui/icon/`, addressed as
 `SonoraIcons.<Name>`. There is no `material-icons-extended` dependency and no XML icon drawable; do
 not add either back. See `.claude/skills/sonora-icons/SKILL.md` for the generator recipe and the

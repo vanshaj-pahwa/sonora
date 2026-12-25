@@ -9,31 +9,44 @@ import app.vanshajpahwa.domain.data.entities.SongEntity
 import app.vanshajpahwa.domain.utils.FilterState
 import app.vanshajpahwa.logger.Logger
 
+/** Rows in one page of getPlaylistPairSongByOffset. */
+private const val PAGE_ROWS = 50
+
+/** Ids per song lookup, below the bound variable limit of older SQLite versions. */
+private const val SONG_QUERY_LIMIT = 500
+
 internal class LocalPlaylistPagingSource(
     private val playlistId: Long,
     private val filter: FilterState,
     private val localDataSource: LocalDataSource,
 ) : PagingSource<Int, Pair<SongEntity, PairSongLocalPlaylist>>() {
-    override fun getRefreshKey(state: PagingState<Int, Pair<SongEntity, PairSongLocalPlaylist>>): Int? = state.anchorPosition
+    // Keys are page numbers and the anchor is a row number.
+    override fun getRefreshKey(state: PagingState<Int, Pair<SongEntity, PairSongLocalPlaylist>>): Int? =
+        state.anchorPosition?.let { it / PAGE_ROWS }
 
     override suspend fun load(params: LoadParams<Int>): LoadResult<Int, Pair<SongEntity, PairSongLocalPlaylist>> {
         return try {
             val currentPage = params.key ?: 0
+            // A refresh loads everything down to the page on screen, so the list keeps its place.
+            val firstPage = if (params is LoadParams.Refresh) 0 else currentPage
             val pairs =
-                localDataSource.getPlaylistPairSongByOffset(
-                    playlistId = playlistId,
-                    filterState = filter,
-                    offset = currentPage,
-                )
+                (firstPage..currentPage).flatMap { page ->
+                    localDataSource
+                        .getPlaylistPairSongByOffset(
+                            playlistId = playlistId,
+                            filterState = filter,
+                            offset = page,
+                        ).orEmpty()
+                }
             Logger.d("LocalPlaylistPagingSource", "load: $pairs")
             val songs =
-                localDataSource
-                    .getSongByListVideoIdFull(
-                        pairs?.map { it.songId } ?: emptyList(),
-                    )
+                pairs
+                    .map { it.songId }
+                    .chunked(SONG_QUERY_LIMIT)
+                    .flatMap { localDataSource.getSongByListVideoIdFull(it) }
             val idValue = songs.associateBy { it.videoId }
             val sorted =
-                (pairs ?: mutableListOf<PairSongLocalPlaylist>()).mapNotNull {
+                pairs.mapNotNull {
                     idValue[it.songId]?.let { songEntity ->
                         Pair(songEntity, it)
                     }
@@ -41,7 +54,7 @@ internal class LocalPlaylistPagingSource(
             Logger.d("LocalPlaylistPagingSource", "load: $songs")
             return LoadResult.Page(
                 data = sorted,
-                prevKey = if (currentPage == 0) null else currentPage - 1,
+                prevKey = if (firstPage == 0) null else firstPage - 1,
                 nextKey = if (songs.isEmpty()) null else currentPage + 1,
             )
         } catch (e: Exception) {

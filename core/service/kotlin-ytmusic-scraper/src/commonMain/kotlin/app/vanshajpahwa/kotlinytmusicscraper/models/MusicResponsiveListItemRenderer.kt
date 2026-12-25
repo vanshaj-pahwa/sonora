@@ -28,13 +28,14 @@ data class MusicResponsiveListItemRenderer(
 ) {
     val isSong: Boolean
         get() = navigationEndpoint == null || navigationEndpoint.watchEndpoint != null || navigationEndpoint.watchPlaylistEndpoint != null
+    // Songs carry a musicVideoType too (ATV, the audio track), so only the video types count.
     val isVideo: Boolean
         get() =
             navigationEndpoint
                 ?.watchEndpoint
                 ?.watchEndpointMusicSupportedConfigs
                 ?.watchEndpointMusicConfig
-                ?.musicVideoType != null
+                ?.musicVideoType in VIDEO_TYPES
     val isPlaylist: Boolean
         get() =
             navigationEndpoint
@@ -186,3 +187,8 @@ data class MusicResponsiveListItemRenderer(
         }
     }
 }
+private val VIDEO_TYPES =
+    setOf(
+        WatchEndpoint.WatchEndpointMusicSupportedConfigs.WatchEndpointMusicConfig.MUSIC_VIDEO_TYPE_OMV,
+        WatchEndpoint.WatchEndpointMusicSupportedConfigs.WatchEndpointMusicConfig.MUSIC_VIDEO_TYPE_UGC,
+    )

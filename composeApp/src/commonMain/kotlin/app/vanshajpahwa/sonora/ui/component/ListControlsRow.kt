@@ -1,24 +1,12 @@
 package app.vanshajpahwa.sonora.ui.component
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.ui.graphics.Color
-import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,13 +14,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import app.vanshajpahwa.sonora.resources.Res
+import app.vanshajpahwa.sonora.resources.sort
 import app.vanshajpahwa.sonora.ui.icon.GridView
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
 import app.vanshajpahwa.sonora.ui.icon.SwapVert
 import app.vanshajpahwa.sonora.ui.icon.ViewList
-import app.vanshajpahwa.sonora.ui.theme.typo
+import org.jetbrains.compose.resources.stringResource
 
 /** How a library list is ordered. [Default] is whatever order the page itself means. */
 enum class ListSort {
@@ -82,7 +73,6 @@ fun ListControlsRow(
                     ListSort.Artist to artistLabel,
                 ),
             onSelect = onSortChange,
-            contentColor = contentColor,
         )
 
         RippleIconButton(
@@ -95,7 +85,7 @@ fun ListControlsRow(
 }
 
 /**
- * A capsule naming the current sort, opening a menu of the others. Shared by the library lists
+ * A capsule naming the current sort, opening a sheet with all of them. Shared by the library lists
  * and the playlist pages so every sort control looks and behaves the same.
  *
  * The touch target is at least 48dp tall even when the visible capsule is shorter.
@@ -106,65 +96,29 @@ fun <T> SortCapsule(
     options: List<Pair<T, String>>,
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
-    contentColor: Color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.8f),
-    containerColor: Color = Color.Transparent,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
+    // The button shows only the current choice, so the action is named for a screen reader.
+    val sortLabel = stringResource(Res.string.sort)
     Box(
-        modifier =
-            modifier
-                .heightIn(min = 48.dp)
-                .clip(SonoraShapes.Capsule)
-                .clickable { menuOpen = true },
+        modifier = modifier.heightIn(min = 48.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Row(
-            modifier =
-                Modifier
-                    .clip(SonoraShapes.Capsule)
-                    .background(containerColor)
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = SonoraIcons.SwapVert,
-                contentDescription = null,
-                tint = contentColor,
-                modifier = Modifier.size(20.dp),
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = options.firstOrNull { it.first == selected }?.second.orEmpty(),
-                style = typo().bodySmall,
-                color = contentColor,
-            )
-        }
-        DropdownMenu(
-            expanded = menuOpen,
-            onDismissRequest = { menuOpen = false },
-        ) {
-            options.forEach { (option, label) ->
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            text = label,
-                            style = typo().bodyMedium,
-                            // The active option takes the accent rather than a tick, which
-                            // keeps the row heights uniform and matches the now-playing cue.
-                            color =
-                                if (option == selected) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface
-                                },
-                        )
-                    },
-                    onClick = {
-                        onSelect(option)
-                        menuOpen = false
-                    },
-                )
-            }
-        }
+        QuietButton(
+            text = options.firstOrNull { it.first == selected }?.second.orEmpty(),
+            icon = SonoraIcons.SwapVert,
+            size = SonoraButtonSize.Card,
+            onClick = { menuOpen = true },
+            modifier = Modifier.semantics { onClick(label = sortLabel, action = null) },
+        )
+    }
+    if (menuOpen) {
+        PickerSheet(
+            title = sortLabel,
+            options = options.map { (option, label) -> PickerOption(option, label) },
+            selected = selected,
+            onSelect = onSelect,
+            onDismiss = { menuOpen = false },
+        )
     }
 }

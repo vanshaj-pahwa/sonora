@@ -3,7 +3,7 @@
     <shortcut
         android:shortcutId="home"
         android:enabled="true"
-        android:icon="@drawable/round_home_24"
+        android:icon="@mipmap/ic_shortcut_home"
         android:shortcutShortLabel="@string/home">
         <intent
             android:targetClass="app.vanshajpahwa.sonora.MainActivity"
@@ -13,7 +13,7 @@
     <shortcut
         android:shortcutId="search"
         android:enabled="true"
-        android:icon="@drawable/round_search_24"
+        android:icon="@mipmap/ic_shortcut_search"
         android:shortcutShortLabel="@string/search">
         <intent
             android:targetClass="app.vanshajpahwa.sonora.MainActivity"
@@ -23,7 +23,7 @@
     <shortcut
         android:shortcutId="library"
         android:enabled="true"
-        android:icon="@drawable/round_library_music_24"
+        android:icon="@mipmap/ic_shortcut_library"
         android:shortcutShortLabel="@string/library">
         <intent
             android:targetClass="app.vanshajpahwa.sonora.MainActivity"

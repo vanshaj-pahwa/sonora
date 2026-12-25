@@ -2,6 +2,7 @@ package app.vanshajpahwa.sonora.ui.screen
 
 import app.vanshajpahwa.common.MERGING_DATA_TYPE
 import app.vanshajpahwa.domain.utils.toSongEntity
+import androidx.navigation.NavController
 import androidx.compose.animation.Animatable
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import androidx.compose.animation.AnimatedContent
@@ -13,7 +14,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -52,19 +52,14 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProgressIndicatorDefaults
-import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -75,7 +70,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.Modifier
@@ -83,11 +77,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -111,13 +105,18 @@ import app.vanshajpahwa.sonora.expect.ui.toImageBitmap
 import app.vanshajpahwa.sonora.extension.formatDuration
 import app.vanshajpahwa.sonora.extension.getColorFromPalette
 import app.vanshajpahwa.sonora.extension.hsvToColor
-import app.vanshajpahwa.sonora.extension.toResizedBitmap
 import app.vanshajpahwa.sonora.getPlatform
 import app.vanshajpahwa.sonora.ui.component.SonoraSpinner
 import app.vanshajpahwa.sonora.ui.component.songClickable
 import app.vanshajpahwa.sonora.ui.component.ExplicitBadge
+import app.vanshajpahwa.sonora.ui.component.ArtworkGlow
+import app.vanshajpahwa.sonora.ui.component.ArtworkColors
 import app.vanshajpahwa.sonora.ui.component.HeartCheckBox
 import app.vanshajpahwa.sonora.ui.component.PlayPauseButton
+import app.vanshajpahwa.sonora.ui.component.PlainIconButton
+import app.vanshajpahwa.sonora.ui.component.SonoraProgressBar
+import app.vanshajpahwa.sonora.ui.component.SonoraSlider
+import app.vanshajpahwa.sonora.ui.component.miniPlayerArtworkSource
 import app.vanshajpahwa.sonora.ui.component.PlayerControlLayout
 import app.vanshajpahwa.sonora.ui.component.QueueBottomSheet
 import app.vanshajpahwa.sonora.ui.component.liquidGlass
@@ -133,23 +132,21 @@ import app.vanshajpahwa.sonora.ui.theme.LocalIsDarkTheme
 import app.vanshajpahwa.sonora.ui.theme.typo
 import app.vanshajpahwa.sonora.viewModel.SharedViewModel
 import app.vanshajpahwa.sonora.viewModel.UIEvent
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.skip_next
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
-import kotlin.time.Duration.Companion.seconds
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 
-private const val TAG = "MiniPlayer"
+/** How many places the played line has: under a pixel each on a phone, and at most a few a second. */
+private const val PROGRESS_STEPS = 1000f
+private const val PROGRESS_JUMP = 0.02f
 
 /**
  * One width for every control in the mini player row, and one gap between them.
@@ -158,7 +155,11 @@ private const val TAG = "MiniPlayer"
  * from one centre to the next. That is box plus gap, which only stays even if the box does.
  */
 private val MINI_CONTROL_BOX = 40.dp
+private val MINI_CONTROL_ICON = 20.dp
 private val MINI_CONTROL_GAP = 8.dp
+
+// The bar has a fixed height. Above this text size the artist line would be cut in half.
+private const val MINI_TWO_LINE_FONT_SCALE = 1.5f
 
 /**
  * How much of the artwork colour reaches the bar.
@@ -177,6 +178,7 @@ fun MiniPlayer(
     onClose: () -> Unit,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
+    navController: NavController? = null,
 ) {
     val isLiquidGlassEnabled by sharedViewModel.getEnableLiquidGlass().collectAsStateWithLifecycle(DataStoreManager.FALSE)
     val isTranslucentMiniPlayer by sharedViewModel
@@ -186,55 +188,15 @@ fun MiniPlayer(
     val timelineState by sharedViewModel.timeline.collectAsStateWithLifecycle()
 
     val layer = rememberGraphicsLayer()
-    val luminanceAnimation = remember { Animatable(0f) }
 
     val isDarkTheme = LocalIsDarkTheme.current
     val textColor by animateColorAsState(
-        // With liquid glass the surface follows the theme (light = frosted white → black text);
-        // without it, the surface is the artwork colour, so follow the backdrop luminance.
-        targetValue =
-            if (isLiquidGlassEnabled == DataStoreManager.TRUE) {
-                if (isDarkTheme) Color.White else Color.Black
-            } else if (luminanceAnimation.value > 0.6f) {
-                Color.Black
-            } else {
-                Color.White
-            },
+        // The bar is mostly the theme's own surface, with glass and without, so its text follows
+        // the theme and not the artwork.
+        targetValue = if (isDarkTheme) SonoraColors.OnArtwork else SonoraColors.Shade,
         label = "MiniPlayerTextColor",
         animationSpec = tween(500),
     )
-
-    LaunchedEffect(luminanceAnimation.value) {
-        Logger.w("GlassDbg", "luminanceAnimation: ${luminanceAnimation.value}")
-    }
-
-    LaunchedEffect(layer, isLiquidGlassEnabled) {
-        val buffer = IntArray(25)
-        while (isActive && isLiquidGlassEnabled == DataStoreManager.TRUE) {
-            try {
-                withContext(Dispatchers.Main) {
-                    val imageBitmap = layer.toImageBitmap()
-                    val thumbnail = imageBitmap.toResizedBitmap(5, 5)
-                    thumbnail.readPixels(buffer)
-                }
-            } catch (e: Exception) {
-                Logger.e(TAG, "Error getting pixels from layer: ${e.message}")
-            }
-            val averageLuminance =
-                (0 until 25).sumOf { index ->
-                    val color = buffer.get(index)
-                    val r = (color shr 16 and 0xFF) / 255f
-                    val g = (color shr 8 and 0xFF) / 255f
-                    val b = (color and 0xFF) / 255f
-                    0.2126 * r + 0.7152 * g + 0.0722 * b
-                } / 25
-            luminanceAnimation.animateTo(
-                averageLuminance.coerceIn(0.3, 0.8).toFloat(),
-                tween(500),
-            )
-            delay(1.seconds)
-        }
-    }
 
     val (songEntity, setSongEntity) =
         remember {
@@ -259,17 +221,23 @@ fun MiniPlayer(
 
     val coroutineScope = rememberCoroutineScope()
 
-    val animatedProgress by animateFloatAsState(
-        targetValue = progress,
-        animationSpec = ProgressIndicatorDefaults.ProgressAnimationSpec,
-        label = "",
-    )
+    // Only a jump is animated. The position arrives ten times a second, and an animation started for
+    // each one never ends, which redraws the glass under the bar on every frame.
+    val shownProgress = remember { Animatable(0f) }
+    val animatedProgress by shownProgress.asState()
+    LaunchedEffect(progress) {
+        if (abs(progress - shownProgress.value) > PROGRESS_JUMP) {
+            shownProgress.animateTo(progress, ProgressIndicatorDefaults.ProgressAnimationSpec)
+        } else {
+            shownProgress.snapTo(progress)
+        }
+    }
 
     // Palette state
     val paletteState = rememberPaletteState()
     val background =
         remember {
-            Animatable(Color.DarkGray)
+            Animatable(SonoraColors.ArtworkTrack)
         }
 
     val offsetX = remember { Animatable(initialValue = 0f) }
@@ -279,23 +247,20 @@ fun MiniPlayer(
         mutableStateOf(true)
     }
 
-    var bitmap by remember {
-        mutableStateOf<ImageBitmap?>(null)
+    // The cover on show and the url it came from.
+    var cover by remember {
+        mutableStateOf<Pair<String, ImageBitmap>?>(null)
     }
 
-    LaunchedEffect(bitmap) {
-        val bm = bitmap
-        if (bm != null) {
-            paletteState.generate(bm)
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        snapshotFlow { paletteState.palette }
-            .distinctUntilChanged()
-            .collectLatest {
-                background.animateTo(it.getColorFromPalette())
+    LaunchedEffect(cover) {
+        val (url, image) = cover ?: return@LaunchedEffect
+        val color =
+            ArtworkColors[url] ?: run {
+                paletteState.generate(image)
+                paletteState.palette.getColorFromPalette().also { ArtworkColors[url] = it }
             }
+        ArtworkGlow.update(color)
+        background.animateTo(color)
     }
 
     LaunchedEffect(key1 = true) {
@@ -332,7 +297,7 @@ fun MiniPlayer(
                         } else {
                             0f
                         }
-                    setProgress(prog)
+                    setProgress((prog * PROGRESS_STEPS).toInt() / PROGRESS_STEPS)
                 }
             }
         job1.join()
@@ -360,18 +325,15 @@ fun MiniPlayer(
         }
 
     if (getPlatform() == Platform.Android) {
-        Card(
-            shape = if (isLiquidGlassEnabled == DataStoreManager.TRUE) CircleShape else SonoraShapes.Container,
-            colors =
-                CardDefaults.cardColors(
-                    containerColor = containerColor,
-                    disabledContainerColor = containerColor,
-                ),
+        val shape = if (isLiquidGlassEnabled == DataStoreManager.TRUE) CircleShape else SonoraShapes.Container
+        Box(
             modifier =
                 modifier
                     .then(
                         if (isLiquidGlassEnabled == DataStoreManager.TRUE) {
-                            Modifier.liquidGlass(backdrop, layer, luminanceAnimation.value, SonoraShapes.Container)
+                            // The capsule of the glass nav bar it floats above, and the shape the
+                            // bar already clips its content to in this mode.
+                            Modifier.liquidGlass(backdrop, layer, 0f, SonoraShapes.Capsule)
                         } else {
                             Modifier
                         },
@@ -382,6 +344,8 @@ fun MiniPlayer(
                             .songClickable(
                                 onClick = onClick,
                                 onLongClick = onLongClick,
+                                // The bar is a surface, so a tap on it ripples and nothing shrinks.
+                                indication = ripple(),
                             ).pointerInput(Unit) {
                                 detectVerticalDragGestures(
                                     onDragStart = {
@@ -411,7 +375,9 @@ fun MiniPlayer(
                                     },
                                 )
                             },
-                    ),
+                    ).background(containerColor, shape)
+                    .clip(shape),
+            propagateMinConstraints = true,
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
                 // Progress is the container itself: the played portion of the mini player is tinted
@@ -419,9 +385,8 @@ fun MiniPlayer(
                 // for space at the bottom edge stops being necessary once the surface can carry the
                 // information, and this survives being glanced at, which a 2dp line does not.
                 //
-                // A white wash rather than a fixed colour, because the base is palette derived from
-                // the artwork and changes with every track. A wash lightens whatever is underneath
-                // and stays legible on all of them; a fixed accent would clash with half.
+                // A wash of the text colour rather than an accent, because the base takes a tint from
+                // the artwork and changes with every track, and an accent would clash with half.
                 //
                 // Skipped under liquid glass, where the container is deliberately transparent and
                 // there is no surface to fill.
@@ -431,7 +396,7 @@ fun MiniPlayer(
                             Modifier
                                 .fillMaxWidth(animatedProgress.coerceIn(0f, 1f))
                                 .fillMaxHeight()
-                                .background(Color.White.copy(alpha = 0.12f)),
+                                .background(textColor.copy(alpha = 0.12f)),
                     )
                 }
                 Row(
@@ -497,13 +462,13 @@ fun MiniPlayer(
                                 contentDescription = null,
                                 contentScale = ContentScale.FillWidth,
                                 onSuccess = {
-                                    bitmap =
-                                        it.result.image.toImageBitmap()
+                                    songEntity?.thumbnails?.let { url -> cover = url to it.result.image.toImageBitmap() }
                                 },
                                 modifier =
                                     Modifier
                                         .size(40.dp)
                                         .align(Alignment.CenterVertically)
+                                        .miniPlayerArtworkSource()
                                         .clip(
                                             SonoraShapes.Container,
                                         ),
@@ -546,29 +511,32 @@ fun MiniPlayer(
                                                         align = Alignment.CenterVertically,
                                                     ),
                                         )
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            androidx.compose.animation.AnimatedVisibility(visible = songEntity?.isExplicit == true) {
-                                                ExplicitBadge(
+                                        if (LocalDensity.current.fontScale <= MINI_TWO_LINE_FONT_SCALE) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                androidx.compose.animation.AnimatedVisibility(visible = songEntity?.isExplicit == true) {
+                                                    ExplicitBadge(
+                                                        modifier =
+                                                            Modifier
+                                                                .size(20.dp)
+                                                                .padding(end = 4.dp)
+                                                                .weight(1f),
+                                                        tint = textColor,
+                                                    )
+                                                }
+                                                Text(
+                                                    text = (songEntity?.artistName?.connectArtists() ?: ""),
+                                                    style = typo().bodySmall,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    color = textColor,
                                                     modifier =
                                                         Modifier
-                                                            .size(20.dp)
-                                                            .padding(end = 4.dp)
-                                                            .weight(1f),
+                                                            .weight(1f)
+                                                            .wrapContentHeight(
+                                                                align = Alignment.CenterVertically,
+                                                            ),
                                                 )
                                             }
-                                            Text(
-                                                text = (songEntity?.artistName?.connectArtists() ?: ""),
-                                                style = typo().bodySmall,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                                color = textColor,
-                                                modifier =
-                                                    Modifier
-                                                        .weight(1f)
-                                                        .wrapContentHeight(
-                                                            align = Alignment.CenterVertically,
-                                                        ),
-                                            )
                                         }
                                     }
                                 }
@@ -587,13 +555,15 @@ fun MiniPlayer(
                     // Equal spacers are not equal gaps: these were 30, 30, 48 and 40dp wide, so the
                     // same 2dp between each produced centre to centre steps that grew along the row
                     // and read as drifting apart. Boxing them all to one width is what actually
-                    // evens it out; the icons inside stay their own sizes, so play still leads.
+                    // evens it out. The three glyphs share MINI_CONTROL_ICON, so none looks heavier
+                    // than the others.
                     Spacer(modifier = Modifier.width(MINI_CONTROL_GAP))
                     Box(
                         modifier = Modifier.size(MINI_CONTROL_BOX),
                         contentAlignment = Alignment.Center,
                     ) {
-                        HeartCheckBox(checked = liked, size = 28, tint = textColor) {
+                        // HeartCheckBox pads its glyph by 4dp a side, so the box is 8dp larger.
+                        HeartCheckBox(checked = liked, size = MINI_CONTROL_ICON.value.toInt() + 8, tint = textColor) {
                             sharedViewModel.onUIEvent(UIEvent.ToggleLike)
                         }
                     }
@@ -612,6 +582,7 @@ fun MiniPlayer(
                                 isPlaying = isPlaying,
                                 modifier = Modifier.size(MINI_CONTROL_BOX),
                                 tint = textColor,
+                                iconSize = MINI_CONTROL_ICON,
                             ) {
                                 sharedViewModel.onUIEvent(UIEvent.PlayPause)
                             }
@@ -635,7 +606,7 @@ fun MiniPlayer(
                             imageVector = SonoraIcons.SkipNext,
                             tint = if (controllerState.isNextAvailable) textColor else textColor.copy(alpha = 0.4f),
                             contentDescription = stringResource(Res.string.skip_next),
-                            modifier = Modifier.size(28.dp),
+                            modifier = Modifier.size(MINI_CONTROL_ICON),
                         )
                     }
 
@@ -654,7 +625,7 @@ fun MiniPlayer(
                                 .padding(horizontal = 10.dp)
                                 .align(Alignment.BottomCenter),
                     ) {
-                        LinearProgressIndicator(
+                        SonoraProgressBar(
                             progress = { animatedProgress },
                             modifier =
                                 Modifier
@@ -662,8 +633,7 @@ fun MiniPlayer(
                                     .height(2.dp),
                             color = textColor,
                             trackColor = textColor.copy(alpha = 0.2f),
-                            strokeCap = StrokeCap.Round,
-                            drawStopIndicator = {},
+                            gapSize = 4.dp,
                         )
                     }
                 }
@@ -722,6 +692,7 @@ fun MiniPlayer(
                 onDismiss = {
                     showQueueBottomSheet = false
                 },
+                navController = navController,
             )
         }
         Box(
@@ -755,8 +726,7 @@ fun MiniPlayer(
                             contentDescription = null,
                             contentScale = ContentScale.FillWidth,
                             onSuccess = {
-                                bitmap =
-                                    it.result.image.toImageBitmap()
+                                songEntity?.thumbnails?.let { url -> cover = url to it.result.image.toImageBitmap() }
                             },
                             modifier =
                                 Modifier
@@ -858,7 +828,8 @@ fun MiniPlayer(
                                     Crossfade(timelineState.loading) {
                                         if (it) {
                                             CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-                                                LinearProgressIndicator(
+                                                SonoraProgressBar(
+                                                    progress = null,
                                                     modifier =
                                                         Modifier
                                                             .fillMaxWidth()
@@ -870,12 +841,11 @@ fun MiniPlayer(
                                                             ),
                                                     color = textColor,
                                                     trackColor = textColor.copy(alpha = 0.3f),
-                                                    strokeCap = StrokeCap.Round,
                                                 )
                                             }
                                         } else {
                                             CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-                                                LinearProgressIndicator(
+                                                SonoraProgressBar(
                                                     progress = { timelineState.bufferedPercent.toFloat() / 100 },
                                                     modifier =
                                                         Modifier
@@ -897,15 +867,14 @@ fun MiniPlayer(
                                                         textColor.copy(
                                                             alpha = 0.15f,
                                                         ),
-                                                    strokeCap = StrokeCap.Round,
-                                                    drawStopIndicator = {},
+                                                    gapSize = 4.dp,
                                                 )
                                             }
                                         }
                                     }
                                 }
                                 CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-                                    Slider(
+                                    SonoraSlider(
                                         // Fraction, not 0..100 — see the note in NowPlayingScreen:
                                         // material3 alpha25 drops valueRange on its
                                         // binary-compatibility overload.
@@ -989,7 +958,7 @@ fun MiniPlayer(
                         }
                         Spacer(Modifier.width(4.dp))
                         // Queue Button
-                        IconButton(
+                        PlainIconButton(
                             onClick = {
                                 showQueueBottomSheet = true
                             },
@@ -1003,7 +972,7 @@ fun MiniPlayer(
                         Spacer(Modifier.width(2.dp))
                         // Desktop mini player button (JVM only)
                         if (getPlatform() == Platform.Desktop) {
-                            IconButton(onClick = { toggleMiniPlayer() }) {
+                            PlainIconButton(onClick = { toggleMiniPlayer() }) {
                                 Icon(
                                     imageVector = SonoraIcons.OpenInNew,
                                     contentDescription = "Mini Player",
@@ -1042,7 +1011,7 @@ fun MiniPlayer(
                             modifier = Modifier.hoverable(volumeInteractionSource),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            IconButton(
+                            PlainIconButton(
                                 onClick = {
                                     // Toggle mute/unmute
                                     if (controllerState.volume > 0f) {
@@ -1072,7 +1041,7 @@ fun MiniPlayer(
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Spacer(Modifier.width(2.dp))
                                     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-                                        Slider(
+                                        SonoraSlider(
                                             value = volumeValue,
                                             onValueChangeFinished = {
                                                 isVolumeSliding = false
@@ -1136,7 +1105,7 @@ fun MiniPlayer(
                             }
                         }
                         Spacer(Modifier.width(4.dp))
-                        IconButton(onClick = { onClose() }) {
+                        PlainIconButton(onClick = { onClose() }) {
                             Icon(SonoraIcons.Close, "")
                         }
                     }

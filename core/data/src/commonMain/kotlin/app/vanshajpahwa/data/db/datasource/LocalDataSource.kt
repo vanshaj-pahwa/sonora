@@ -41,6 +41,16 @@ internal class LocalDataSource(
 
     suspend fun getAllRecentData() = databaseDao.getAllRecentData()
 
+    fun observeLatestRecentDate() = databaseDao.observeLatestRecentDate()
+
+    fun observePlaylistChanges() = databaseDao.observePlaylistChanges()
+
+    fun observeDownloadedSongCount() = databaseDao.observeDownloadedSongCount()
+
+    fun observeLikedSongCount() = databaseDao.observeLikedSongCount()
+
+    fun observeFollowedArtistCount() = databaseDao.observeFollowedArtistCount()
+
     suspend fun getAllDownloadedPlaylist() = databaseDao.getAllDownloadedPlaylist()
 
     suspend fun getAllDownloadingPlaylist() = databaseDao.getAllDownloadingPlaylist()
@@ -433,6 +443,11 @@ internal class LocalDataSource(
         offset,
     )
 
+    suspend fun getPlaylistCoverThumbnails(
+        playlistId: Long,
+        limit: Int,
+    ) = databaseDao.getPlaylistCoverThumbnails(playlistId, limit)
+
     suspend fun getPlaylistPairSongByListPosition(
         playlistId: Long,
         listPosition: List<Int>,
@@ -485,6 +500,12 @@ internal class LocalDataSource(
         videoId,
         newPosition,
     )
+
+    suspend fun movePlaylistPair(
+        playlistId: Long,
+        movedId: Int,
+        targetId: Int,
+    ) = databaseDao.movePlaylistPair(playlistId, movedId, targetId)
 
     suspend fun getAllPlaylistPairSongByPosition(playlistId: Long) =
         databaseDao.getAllPlaylistPairSongByPosition(playlistId)
@@ -542,6 +563,8 @@ internal class LocalDataSource(
     suspend fun insertNotification(notificationEntity: NotificationEntity) = databaseDao.insertNotification(notificationEntity)
 
     suspend fun getAllNotification() = databaseDao.getAllNotification()
+
+    fun observeAllNotification() = databaseDao.observeAllNotification()
 
     suspend fun countNotificationByLink(link: String) = databaseDao.countNotificationByLink(link)
 

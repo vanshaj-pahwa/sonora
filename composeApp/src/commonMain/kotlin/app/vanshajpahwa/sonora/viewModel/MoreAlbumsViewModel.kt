@@ -7,8 +7,6 @@ import app.vanshajpahwa.sonora.viewModel.base.BaseViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-import app.vanshajpahwa.sonora.resources.Res
-import app.vanshajpahwa.sonora.resources.error
 
 class MoreAlbumsViewModel(
     private val albumRepository: AlbumRepository,
@@ -27,10 +25,7 @@ class MoreAlbumsViewModel(
                             albumItems = data.second,
                         )
                 } else {
-                    _uiState.value =
-                        MoreAlbumsUIState.Error(
-                            message = getString(Res.string.error),
-                        )
+                    _uiState.value = MoreAlbumsUIState.Error
                 }
             }
         }
@@ -47,10 +42,7 @@ class MoreAlbumsViewModel(
                             albumItems = data.second,
                         )
                 } else {
-                    _uiState.value =
-                        MoreAlbumsUIState.Error(
-                            message = getString(Res.string.error),
-                        )
+                    _uiState.value = MoreAlbumsUIState.Error
                 }
             }
         }
@@ -68,9 +60,7 @@ sealed class MoreAlbumsUIState {
         val albumItems: List<AlbumsResult>,
     ) : MoreAlbumsUIState()
 
-    data class Error(
-        val message: String,
-    ) : MoreAlbumsUIState()
+    object Error : MoreAlbumsUIState()
 
     object Loading : MoreAlbumsUIState()
 }

@@ -3,344 +3,235 @@ package app.vanshajpahwa.sonora.ui.widget
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
+import android.os.SystemClock
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
-import androidx.glance.GlanceTheme
-import androidx.glance.Image
-import androidx.glance.LocalSize
-import androidx.glance.ImageProvider
 import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
-import androidx.glance.appwidget.GlanceAppWidgetManager
-import androidx.glance.appwidget.components.CircleIconButton
-import androidx.glance.appwidget.cornerRadius
-import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.SizeMode
-import androidx.compose.ui.unit.DpSize
-import androidx.glance.background
+import androidx.glance.appwidget.provideContent
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
-import androidx.glance.layout.Column
-import androidx.glance.layout.ContentScale
-import androidx.glance.layout.Row
-import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
-import androidx.glance.layout.fillMaxWidth
-import androidx.glance.layout.height
-import androidx.glance.layout.padding
-import androidx.glance.layout.size
-import androidx.glance.layout.width
-import androidx.glance.layout.wrapContentHeight
-import androidx.glance.layout.wrapContentSize
-import androidx.glance.text.FontWeight
-import androidx.glance.text.Text
-import androidx.glance.text.TextAlign
-import androidx.glance.text.TextStyle
-import androidx.glance.unit.ColorProvider
-import coil3.ImageLoader
-import coil3.request.CachePolicy
-import coil3.request.ImageRequest
-import coil3.request.SuccessResult
-import coil3.request.allowHardware
-import coil3.request.crossfade
-import coil3.request.error
-import coil3.request.placeholder
-import coil3.toBitmap
-import app.vanshajpahwa.common.Config
 import app.vanshajpahwa.domain.manager.DataStoreManager
-import app.vanshajpahwa.domain.mediaservice.handler.RepeatState
-import app.vanshajpahwa.logger.Logger
+import app.vanshajpahwa.domain.mediaservice.handler.MediaPlayerHandler
+import app.vanshajpahwa.domain.utils.connectArtists
+import app.vanshajpahwa.domain.utils.toListName
 import app.vanshajpahwa.sonora.MainActivity
 import app.vanshajpahwa.sonora.R
-import app.vanshajpahwa.sonora.ui.theme.seed
 import app.vanshajpahwa.sonora.viewModel.SharedViewModel
 import app.vanshajpahwa.sonora.viewModel.UIEvent
-import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
-import org.koin.core.qualifier.named
 
-class MainAppWidget :
-    GlanceAppWidget(),
+private const val COVER_WAIT_MS = 2_000L
+
+/** The three home screen widgets. Each one is its own entry in the launcher's picker. */
+enum class WidgetKind {
+    STRIP,
+    CARD,
+    PANEL,
+}
+
+/** 4x1. Widgets already on a home screen reach this class through AppWidgetReceiver. */
+class MainAppWidget : PlayerWidget(WidgetKind.STRIP)
+
+/** 4x2. */
+class CardAppWidget : PlayerWidget(WidgetKind.CARD)
+
+/** 4x4. */
+class PanelAppWidget : PlayerWidget(WidgetKind.PANEL)
+
+/**
+ * What the three widgets share: the player state they observe, the cover, and the composition
+ * that hands both to the layout for [kind].
+ */
+abstract class PlayerWidget(
+    private val kind: WidgetKind,
+) : GlanceAppWidget(),
     KoinComponent {
-    /**
-     * Two layouts, not one stretched.
-     *
-     * The widget declares 4x1 by default but is resizable both ways, and it used to render a single
-     * layout at every size: five controls, a 96dp cover and the logo all competing for a strip about
-     * 60dp tall. Responsive lets the short default drop to the three controls that matter and lets
-     * the taller size keep the full set.
-     */
-    override val sizeMode = SizeMode.Responsive(setOf(COMPACT_SIZE, WIDE_SIZE))
+    // The size the launcher actually gave the widget, which the layouts fit themselves to.
+    override val sizeMode: SizeMode = SizeMode.Exact
 
-    val sharedViewModel by inject<SharedViewModel>()
+    private val sharedViewModel by inject<SharedViewModel>()
+    private val mediaPlayerHandler by inject<MediaPlayerHandler>()
     private val dataStoreManager by inject<DataStoreManager>()
-    val serviceScope by inject<CoroutineScope>(named(Config.SERVICE_SCOPE))
 
     @SuppressLint("RestrictedApi")
     override suspend fun provideGlance(
         context: Context,
         id: GlanceId,
     ) {
-        // No manual collect-and-update loop here, deliberately.
-        //
-        // There used to be two collectors on controllerState and nowPlayingScreenData, each calling
-        // update() on every emission. update() re-invokes provideGlance, which launched two more
-        // collectors, which called update again: a self feeding rebuild loop. A track change emits
-        // on both flows at once, so a single skip kicked off several overlapping rebuilds, and every
-        // rebuild throws the RemoteViews away and constructs them again. That is what made the
-        // widget disappear on skip and reappear a few seconds later once the storm settled.
-        //
-        // provideContent below already collects both flows with collectAsState, which is how Glance
-        // is meant to observe state: it recomposes in place instead of recreating the widget.
+        WidgetUpdater.start(context)
 
-        // A widget cannot collect DataStore during composition, so the toggle is read once here and
-        // applies from the next refresh. Both values are complete surfaces on their own, so the
-        // widget never renders broken while it waits for that refresh.
-        val glassEnabled =
+        // Nothing in here calls update(). update() runs provideGlance again, so a collector that
+        // called it would start another collector on every emission, and each rebuild replaces
+        // the RemoteViews: the widget blanks on a skip and comes back seconds later.
+        // collectAsState below recomposes in place instead.
+
+        val glassAtStart =
             runCatching { dataStoreManager.enableLiquidGlass.first() == DataStoreManager.TRUE }
                 .getOrDefault(false)
+        val placeholder = WidgetArtwork.placeholder(context)
+        // Loaded before the first frame so a fresh composition opens on the cover. Bounded,
+        // because the first frame must not wait on a slow network.
+        withTimeoutOrNull(COVER_WAIT_MS) {
+            WidgetArtwork.cover(context, sharedViewModel.nowPlayingScreenData.value.thumbnailURL)
+        }
 
         provideContent {
-            GlanceTheme {
-                val scope = rememberCoroutineScope()
+            val control by sharedViewModel.controllerState.collectAsState()
+            val screen by sharedViewModel.nowPlayingScreenData.collectAsState()
+            val glassFlow =
+                remember { dataStoreManager.enableLiquidGlass.map { it == DataStoreManager.TRUE } }
+            val glass by glassFlow.collectAsState(initial = glassAtStart)
 
-                val controllerState by sharedViewModel.controllerState.collectAsState()
-                val screenDataState by sharedViewModel.nowPlayingScreenData.collectAsState()
+            val thumbUrl = screen.thumbnailURL
+            // Not reset when the url changes: the previous cover and its tint stay until the next
+            // cover has loaded, so a skip does not flash the placeholder in between.
+            var art by remember { mutableStateOf(WidgetArtwork.cachedCover(thumbUrl)) }
+            LaunchedEffect(thumbUrl) {
+                art = WidgetArtwork.cover(context, thumbUrl)
+            }
+            val shown = art ?: placeholder
 
-                val thumbUrl by remember {
-                    derivedStateOf {
-                        screenDataState.thumbnailURL
-                    }
+            // The timeline moves ten times a second, and collecting it would push new RemoteViews
+            // at that rate. The playhead is read when the track, the play state or the reported
+            // duration changes, and whenever a fresh composition starts, so the progress line
+            // stands still in between.
+            val totalFlow =
+                remember { sharedViewModel.timeline.map { it.total }.distinctUntilChanged() }
+            val reportedTotal by totalFlow.collectAsState(initial = sharedViewModel.timeline.value.total)
+            val trackKey = "${screen.nowPlayingTitle}\n${screen.artistName}"
+            val playhead = remember(trackKey, control.isPlaying, reportedTotal) { readPlayhead() }
+            val progressLine = remember(playhead) { progressLineBitmap(playhead.fraction) }
+
+            val upNext =
+                if (kind == WidgetKind.PANEL) {
+                    rememberUpNext(context, control.isShuffle, placeholder.tile)
+                } else {
+                    emptyList()
                 }
 
-                val title by remember {
-                    derivedStateOf {
-                        screenDataState.nowPlayingTitle
-                    }
-                }
+            val content =
+                WidgetContent(
+                    title = screen.nowPlayingTitle.ifBlank { context.getString(R.string.app_name) },
+                    artist = screen.artistName,
+                    source = sourceLine(context, screen.playlistName),
+                    cover = if (kind == WidgetKind.STRIP) shown.circle else shown.tile,
+                    // Tinted from the cover, with the brightness capped so white text reads on
+                    // any artwork. Without a cover it is the app's own dark surface.
+                    surface = shown.tint,
+                    glass = glass,
+                    playhead = playhead,
+                    progressLine = progressLine,
+                    control = control,
+                    upNext = upNext,
+                )
+            val onEvent: (UIEvent) -> Unit = { sharedViewModel.onUIEvent(it) }
 
-                val artist by remember {
-                    derivedStateOf {
-                        screenDataState.artistName
-                    }
-                }
-
-                var randomImage by remember(thumbUrl) { mutableStateOf<Bitmap?>(null) }
-
-                LaunchedEffect(thumbUrl) {
-                    val request =
-                        ImageRequest
-                            .Builder(context)
-                            .data(thumbUrl)
-                            .diskCachePolicy(CachePolicy.ENABLED)
-                            .diskCacheKey(thumbUrl + "BIGGER")
-                            .crossfade(true)
-                            .placeholder(R.drawable.holder)
-                            .error(R.drawable.holder)
-                            .allowHardware(false)
-                            .build()
-                    val result = ImageLoader(context).execute(request)
-                    randomImage =
-                        when (result) {
-                            is SuccessResult -> result.image.toBitmap()
-
-                            else -> {
-                                null
-                            }
-                        }
-                }
-
-                // Flat controlled surface. The palette colour pulled from the cover used to fill
-                // the whole widget, which is where the loud orange came from: readable over some
-                // covers, a wash over others, and never the app's own language. The cover now
-                // appears only as the thumbnail, so title and artist always sit on a known dark
-                // ground and need no scrim at all.
-                val surface = if (glassEnabled) Color(0xCC0F1216) else Color(0xFF0F1216)
-                val compact = LocalSize.current.height < WIDE_SIZE.height
-
-                Box(
-                    GlanceModifier
-                        .fillMaxSize()
-                        .background(ColorProvider(surface))
-                        .cornerRadius(20.dp)
-                        .clickable(actionStartActivity<MainActivity>()),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = GlanceModifier.fillMaxWidth().padding(horizontal = 12.dp),
-                    ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = GlanceModifier.size(if (compact) 46.dp else 64.dp),
-                        ) {
-                            randomImage?.let {
-                                Image(
-                                    provider = ImageProvider(it),
-                                    contentDescription = "",
-                                    contentScale = ContentScale.FillBounds,
-                                    modifier = GlanceModifier.fillMaxSize().cornerRadius(10.dp),
-                                )
-                            } ?: Image(
-                                // Nothing loaded yet, or nothing has played: a still placeholder, never a spinner
-                                // that runs forever.
-                                provider = ImageProvider(R.drawable.holder),
-                                contentDescription = "",
-                                contentScale = ContentScale.FillBounds,
-                                modifier = GlanceModifier.fillMaxSize().cornerRadius(10.dp),
-                            )
-                        }
-                        Column(
-                            GlanceModifier.defaultWeight().padding(horizontal = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = title.ifBlank { "Sonora" },
-                                style =
-                                    TextStyle(
-                                        color = ColorProvider(Color.White),
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        textAlign = TextAlign.Start,
-                                    ),
-                                maxLines = 1,
-                                modifier = GlanceModifier.fillMaxWidth(),
-                            )
-                            Text(
-                                text = artist,
-                                style =
-                                    TextStyle(
-                                        color = ColorProvider(Color(0xFF9AA4B0)),
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Normal,
-                                        textAlign = TextAlign.Start,
-                                    ),
-                                maxLines = 1,
-                                modifier = GlanceModifier.fillMaxWidth(),
-                            )
-                        }
-                        // The Sonora mark, using ic_launcher_foreground so it is literally the same
-                        // artwork the launcher shows rather than a second copy that could drift.
-                        // The old widget used mono.xml, which is white; this is the Sky Blue version,
-                        // which is what reads as ours on the dark surface.
-                        Image(
-                            provider = ImageProvider(R.drawable.ic_launcher_foreground),
-                            contentDescription = "Sonora",
-                            contentScale = ContentScale.Fit,
-                            modifier = GlanceModifier.size(if (compact) 22.dp else 28.dp),
-                        )
-                        Spacer(GlanceModifier.size(6.dp))
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = GlanceModifier.wrapContentSize(),
-                        ) {
-                            // Shuffle and repeat exist only on the taller layout. On the 4x1 strip
-                            // they were the difference between three comfortable targets and five
-                            // cramped ones.
-                            if (!compact) {
-                                CircleIconButton(
-                                    modifier = GlanceModifier.size(28.dp),
-                                    imageProvider = ImageProvider(R.drawable.baseline_shuffle_24),
-                                    contentDescription = "Shuffle",
-                                    contentColor =
-                                        if (controllerState.isShuffle) {
-                                            ColorProvider(seed)
-                                        } else {
-                                            ColorProvider(Color(0xFF6B7580))
-                                        },
-                                    backgroundColor = ColorProvider(Color.Transparent),
-                                    onClick = { sharedViewModel.onUIEvent(UIEvent.Shuffle) },
-                                )
-                                Spacer(GlanceModifier.size(4.dp))
-                            }
-                            CircleIconButton(
-                                modifier = GlanceModifier.size(32.dp),
-                                imageProvider = ImageProvider(R.drawable.baseline_skip_previous_24),
-                                contentDescription = "Previous",
-                                contentColor =
-                                    ColorProvider(
-                                        if (controllerState.isPreviousAvailable) Color.White else Color(0xFF5A636D),
-                                    ),
-                                backgroundColor = ColorProvider(Color.Transparent),
-                                enabled = controllerState.isPreviousAvailable,
-                                onClick = { sharedViewModel.onUIEvent(UIEvent.Previous) },
-                            )
-                            Spacer(GlanceModifier.size(2.dp))
-                            // The one control worth finding without looking, so it takes the accent.
-                            CircleIconButton(
-                                modifier = GlanceModifier.size(if (compact) 42.dp else 48.dp),
-                                imageProvider =
-                                    if (controllerState.isPlaying) {
-                                        ImageProvider(R.drawable.baseline_pause_circle_24)
-                                    } else {
-                                        ImageProvider(R.drawable.baseline_play_circle_24)
-                                    },
-                                contentDescription = if (controllerState.isPlaying) "Pause" else "Play",
-                                contentColor = ColorProvider(seed),
-                                backgroundColor = ColorProvider(Color.Transparent),
-                                onClick = { sharedViewModel.onUIEvent(UIEvent.PlayPause) },
-                            )
-                            Spacer(GlanceModifier.size(2.dp))
-                            CircleIconButton(
-                                modifier = GlanceModifier.size(32.dp),
-                                imageProvider = ImageProvider(R.drawable.baseline_skip_next_24),
-                                contentDescription = "Next",
-                                contentColor =
-                                    ColorProvider(
-                                        if (controllerState.isNextAvailable) Color.White else Color(0xFF5A636D),
-                                    ),
-                                backgroundColor = ColorProvider(Color.Transparent),
-                                enabled = controllerState.isNextAvailable,
-                                onClick = { sharedViewModel.onUIEvent(UIEvent.Next) },
-                            )
-                            if (!compact) {
-                                Spacer(GlanceModifier.size(4.dp))
-                                CircleIconButton(
-                                    modifier = GlanceModifier.size(28.dp),
-                                    imageProvider =
-                                        when (controllerState.repeatState) {
-                                            RepeatState.None -> ImageProvider(R.drawable.baseline_repeat_24)
-                                            RepeatState.All -> ImageProvider(R.drawable.baseline_repeat_24_enable)
-                                            RepeatState.One -> ImageProvider(R.drawable.baseline_repeat_one_24)
-                                        },
-                                    contentDescription = "Repeat",
-                                    contentColor =
-                                        if (controllerState.repeatState is RepeatState.None) {
-                                            ColorProvider(Color(0xFF6B7580))
-                                        } else {
-                                            ColorProvider(seed)
-                                        },
-                                    backgroundColor = ColorProvider(Color.Transparent),
-                                    onClick = { sharedViewModel.onUIEvent(UIEvent.Repeat) },
-                                )
-                            }
-                        }
-                    }
+            Box(
+                modifier = GlanceModifier.fillMaxSize().clickable(actionStartActivity<MainActivity>()),
+                contentAlignment = Alignment.Center,
+            ) {
+                when (kind) {
+                    WidgetKind.STRIP -> StripLayout(content, onEvent)
+                    WidgetKind.CARD -> CardLayout(content, onEvent)
+                    WidgetKind.PANEL -> PanelLayout(content, onEvent) { playQueued(it) }
                 }
             }
         }
     }
 
-    private companion object {
-        // Height decides the layout. The default 4x1 strip is short, and that is exactly the
-        // constraint the old single layout ignored.
-        private val COMPACT_SIZE = DpSize(250.dp, 60.dp)
-        private val WIDE_SIZE = DpSize(300.dp, 110.dp)
+    /** The two songs after the current one, in the order they will play. */
+    @Composable
+    private fun rememberUpNext(
+        context: Context,
+        isShuffle: Boolean,
+        fallbackThumb: Bitmap,
+    ): List<UpNextItem> {
+        val queue by mediaPlayerHandler.queueData.collectAsState()
+        val nowPlaying by mediaPlayerHandler.nowPlaying.collectAsState()
+        val tracks = queue?.data?.listTracks.orEmpty()
+        val next =
+            remember(tracks, nowPlaying?.mediaId, isShuffle) {
+                // currentOrderIndex already accounts for shuffle, where a song's place in the
+                // list is not its place in the play order.
+                val order =
+                    runCatching { mediaPlayerHandler.currentOrderIndex() }
+                        .getOrDefault(-1)
+                        .coerceAtLeast(0)
+                (order + 1..order + 2).mapNotNull { index ->
+                    tracks.getOrNull(index)?.let { index to it }
+                }
+            }
+        val urls = next.map { (_, track) -> track.thumbnails?.lastOrNull()?.url }
+        var thumbs by remember { mutableStateOf(emptyMap<String, Bitmap>()) }
+        LaunchedEffect(urls) {
+            thumbs =
+                urls
+                    .filterNotNull()
+                    .mapNotNull { url -> WidgetArtwork.thumb(context, url)?.let { url to it } }
+                    .toMap()
+        }
+        return next.mapIndexed { slot, (index, track) ->
+            val url = urls[slot]
+            UpNextItem(
+                index = index,
+                videoId = track.videoId,
+                title = track.title,
+                artist = track.artists.toListName().connectArtists(),
+                thumb = url?.let { thumbs[it] ?: WidgetArtwork.cachedThumb(it) } ?: fallbackThumb,
+            )
+        }
     }
 
+    // Read from the player itself. The view model's timeline keeps the previous track's position
+    // for a moment after a skip, and that moment is exactly when this is called.
+    private fun readPlayhead(): Playhead {
+        val position = runCatching { mediaPlayerHandler.getProgress() }.getOrDefault(0L)
+        val reported = runCatching { mediaPlayerHandler.getPlayerDuration() }.getOrDefault(0L)
+        val total =
+            if (reported > 0L) {
+                reported
+            } else {
+                // The player has no duration until the stream is prepared.
+                val state = mediaPlayerHandler.nowPlayingState.value
+                (state.songEntity?.durationSeconds ?: state.track?.durationSeconds ?: 0) * 1000L
+            }
+        return Playhead(position.coerceAtLeast(0L), total, SystemClock.elapsedRealtime())
+    }
+
+    private fun sourceLine(
+        context: Context,
+        name: String,
+    ): String? {
+        if (name.isBlank()) return null
+        return context.getString(R.string.widget_source, name)
+    }
+
+    private fun playQueued(item: UpNextItem) {
+        val tracks = mediaPlayerHandler.queueData.value?.data?.listTracks.orEmpty()
+        // The queue can change between drawing a row and the tap on it, so the place is checked
+        // against the song before it is used.
+        val index =
+            if (tracks.getOrNull(item.index)?.videoId == item.videoId) {
+                item.index
+            } else {
+                tracks.indexOfFirst { it.videoId == item.videoId }
+            }
+        if (index >= 0) mediaPlayerHandler.playMediaItemInMediaSource(index)
+    }
 }

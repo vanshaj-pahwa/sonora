@@ -10,7 +10,6 @@ import app.vanshajpahwa.domain.data.player.GenericMediaItem
 import app.vanshajpahwa.domain.data.model.browse.album.Track
 import app.vanshajpahwa.domain.extension.now
 import app.vanshajpahwa.domain.data.model.home.HomeItem
-import app.vanshajpahwa.domain.data.model.home.chart.Chart
 import app.vanshajpahwa.domain.data.model.mood.Mood
 import app.vanshajpahwa.domain.manager.DataStoreManager
 import app.vanshajpahwa.domain.manager.DataStoreManager.Values.TRUE
@@ -19,6 +18,7 @@ import app.vanshajpahwa.domain.mediaservice.handler.PlaylistType
 import app.vanshajpahwa.domain.mediaservice.handler.QueueData
 import app.vanshajpahwa.domain.repository.ArtistRepository
 import app.vanshajpahwa.domain.repository.HomeRepository
+import app.vanshajpahwa.domain.repository.PlaylistRepository
 import app.vanshajpahwa.domain.repository.SongRepository
 import app.vanshajpahwa.domain.utils.toArrayListTrack
 import app.vanshajpahwa.domain.utils.toTrack
@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
@@ -51,11 +52,15 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.music_video
 import app.vanshajpahwa.sonora.resources.new_release
 import app.vanshajpahwa.sonora.resources.song
 import app.vanshajpahwa.sonora.resources.view_count
+import org.koin.core.component.inject
 
 private const val TAG = "HomeViewModel"
 
@@ -76,6 +81,20 @@ private const val TOP_ARTIST_LIMIT = 10
 
 // Share of a play credited to a featured (not first listed) artist.
 private const val FEATURED_ARTIST_WEIGHT = 0.25
+
+/** With fewer Speed dial songs than this, Home shows its starter layout under Speed dial. */
+const val SPEED_DIAL_MIN_SONGS = 3
+
+/** A 2x2 collage. */
+private const val DOWNLOADED_COVER_COUNT = 4
+
+private const val HISTORY_MOST_PLAYED = 1
+private const val HISTORY_LIKED = 2
+private const val HISTORY_RECENT = 4
+private const val HISTORY_ALL = HISTORY_MOST_PLAYED or HISTORY_LIKED or HISTORY_RECENT
+
+/** How old the feed on Home may get before coming back to it reads a newer one. */
+private val FEED_MAX_AGE = 30.minutes
 
 class HomeViewModel(
     private val dataStoreManager: DataStoreManager,
@@ -138,6 +157,22 @@ class HomeViewModel(
     val downloaded: StateFlow<List<SongEntity>> = _downloaded
 
     /**
+     * Covers of the newest downloads, newest first, for the Downloaded tile's collage.
+     *
+     * Each cover once: an album downloaded whole puts the same cover on every one of its songs, and
+     * four copies of it would make a collage of one picture.
+     */
+    val downloadedCovers: StateFlow<List<String>> =
+        _downloaded
+            .map { songs ->
+                songs
+                    .sortedByDescending { it.downloadedAt ?: Config.REMOVED_SONG_DATE_TIME }
+                    .mapNotNull { song -> song.thumbnails?.takeIf { it.isNotBlank() } }
+                    .distinct()
+                    .take(DOWNLOADED_COVER_COUNT)
+            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /**
      * Recently added songs, newest first (the DAO orders getAllSongs by inLibrary DESC).
      *
      * Capped at 50 because this only feeds a count on a shortcut tile and the head of the list for
@@ -145,6 +180,70 @@ class HomeViewModel(
      */
     private val _recent: MutableStateFlow<List<SongEntity>> = MutableStateFlow(emptyList())
     val recent: StateFlow<List<SongEntity>> = _recent
+
+    // One bit per history query, set when it first answers, so an empty library can be told from
+    // one that has not been read yet.
+    private val historyAnswered = MutableStateFlow(0)
+
+    /**
+     * True once the library has been read and holds fewer than [SPEED_DIAL_MIN_SONGS] songs for
+     * Speed dial.
+     *
+     * Home then shows its starter layout: shortcut tiles in place of the Recently played row and
+     * the Downloaded card, and the top of the region's chart so there is music to tap while the
+     * history is this short.
+     */
+    private val _lowHistory = MutableStateFlow(false)
+    val lowHistory: StateFlow<Boolean> = _lowHistory
+
+    /** The sections for the artists picked on first run, offered while [lowHistory] holds. */
+    val picks =
+        HomePicksController(
+            host = this,
+            dataStoreManager = dataStoreManager,
+            artistRepository = artistRepository,
+            songRepository = songRepository,
+            retries = remoteFeedHealth.retries,
+            lowHistory = lowHistory,
+        )
+
+    private val playlistRepository: PlaylistRepository by inject()
+
+    // The region's main chart for the starter layout. Null until it has loaded, and after a
+    // request that failed or came back empty.
+    private val _topChart: MutableStateFlow<ChartTopTracks?> = MutableStateFlow(null)
+    val topChart: StateFlow<ChartTopTracks?> = _topChart
+    private var topChartJob: Job? = null
+
+    private fun loadTopChart(region: String) {
+        if (_topChart.value?.region == region) return
+        topChartJob?.cancel()
+        topChartJob =
+            viewModelScope.launch {
+                _topChart.value =
+                    loadChartTopTracks(
+                        homeRepository = homeRepository,
+                        playlistRepository = playlistRepository,
+                        region = region,
+                        viewString = getString(Res.string.view_count),
+                    )
+            }
+    }
+
+    /** Plays the starter layout's chart from [index], with the rest of the chart queued behind it. */
+    fun playTopChart(index: Int) {
+        val chart = _topChart.value ?: return
+        playChartTracks(chart, index)
+    }
+
+    private fun observeTopChart() {
+        viewModelScope.launch {
+            combine(_lowHistory, dataStoreManager.location) { low, location ->
+                if (low) supportedChartRegion(location) else null
+            }.distinctUntilChanged()
+                .collect { region -> if (region != null) loadTopChart(region) }
+        }
+    }
 
     /**
      * The track the resume card offers.
@@ -405,40 +504,20 @@ class HomeViewModel(
         }
     }
 
-    /**
-     * Signs out of YouTube.
-     *
-     * Mirrors SettingsViewModel.logOutAllYouTube for the account menu in the Home header, so the two
-     * routes leave the app in the same state rather than one clearing less than the other.
-     */
-    fun logOutYouTube() {
-        viewModelScope.launch {
-            dataStoreManager.putString("AccountName", "")
-            dataStoreManager.putString("AccountThumbUrl", "")
-            dataStoreManager.setLoggedIn(false)
-            dataStoreManager.setCookie("", null)
-            // Refetch, or Home is left showing "Can't connect" over a working connection.
-            //
-            // The feed in memory was fetched with the old cookie. Clearing it does not invalidate
-            // that list or trigger a reload, so the next request fails against the now stale
-            // credentials and homeData ends up empty, which is the same state the offline block keys
-            // on. The short delay lets the DataStore write land before the request reads it.
-            delay(500)
-            getHomeItemList(_params.value)
-        }
-    }
-
     private fun observeLocalLibrary() {
         rotateShelves()
         observePlaybackStart()
+        observeTopChart()
         viewModelScope.launch {
             songRepository.getMostPlayedSongs().collectLatest { songs ->
                 _mostPlayed.value = songs.sortedByDescending { it.totalPlayTime }
+                historyAnswered.update { it or HISTORY_MOST_PLAYED }
             }
         }
         viewModelScope.launch {
             songRepository.getLikedSongs().collectLatest { songs ->
                 _liked.value = songs
+                historyAnswered.update { it or HISTORY_LIKED }
             }
         }
         viewModelScope.launch {
@@ -451,16 +530,20 @@ class HomeViewModel(
             // so counting rows here reported an album browsed once as songs recently listened to.
             songRepository.getRecentSongsAsFlow(50).collectLatest { songs ->
                 _recent.value = songs
+                historyAnswered.update { it or HISTORY_RECENT }
             }
         }
         viewModelScope.launch {
             // Waits for real content before asking YouTube for anything: on a fresh install both
             // lists are empty and there is nothing to be "more like".
-            combine(_mostPlayed, _recent, _liked) { played, recent, liked ->
+            combine(_mostPlayed, _recent, _liked, historyAnswered) { played, recent, liked, answered ->
                 // Alternating keeps both the long term favourites and what was on yesterday near the
                 // top. Liked songs top it up on a fresh install where little has been played yet.
-                interleave(played, recent) + liked
-            }.collect { pool -> refreshSpeedDial(pool) }
+                (interleave(played, recent) + liked) to (answered == HISTORY_ALL)
+            }.collect { (pool, answered) ->
+                refreshSpeedDial(pool)
+                _lowHistory.value = answered && _speedDial.value.size < SPEED_DIAL_MIN_SONGS
+            }
         }
         viewModelScope.launch {
             combine(_mostPlayed, _liked, _topArtists) { played, liked, artists ->
@@ -495,12 +578,9 @@ class HomeViewModel(
     }
 
     /**
-     * Artists ranked by what was actually played, up to [TOP_ARTIST_LIMIT].
-     *
-     * Each play credits the song's main (first listed) artist in full and featured artists at a
-     * quarter, so a guest verse or a composer credit cannot outrank the artist the song belongs to.
-     * YouTube publishes an artist channel and an auto generated "Topic" channel for the same person,
-     * so credits are merged by name. Followed artists only fill the row when plays name too few.
+     * Artists ranked by what was actually played, up to [TOP_ARTIST_LIMIT]: the [tallyTopArtists]
+     * ranking with each artist resolved to a stored row. Followed artists only fill the row when
+     * plays name too few.
      *
      * Returns each artist with the number of plays of songs they lead.
      */
@@ -508,36 +588,8 @@ class HomeViewModel(
         played: List<SongEntity>,
         followed: List<ArtistEntity>,
     ): List<Pair<ArtistEntity, Int>> {
-        class Tally(
-            val name: String,
-            val ids: MutableList<String>,
-            var score: Double,
-            var leadPlays: Int,
-        )
-        val tallies = LinkedHashMap<String, Tally>()
-        played.filter { it.totalPlayTime > 0 }.forEach { song ->
-            val names = song.artistName.orEmpty()
-            val ids = song.artistId.orEmpty()
-            names.forEachIndexed { index, rawName ->
-                val name = rawName.trim()
-                val id = ids.getOrNull(index)?.takeIf { it.isNotBlank() } ?: return@forEachIndexed
-                if (name.isEmpty()) return@forEachIndexed
-                val tally = tallies.getOrPut(name.lowercase()) { Tally(name, mutableListOf(), 0.0, 0) }
-                if (id !in tally.ids) tally.ids += id
-                val plays = song.totalPlayTime.toInt()
-                if (index == 0) {
-                    tally.score += plays
-                    tally.leadPlays += plays
-                } else {
-                    tally.score += plays * FEATURED_ARTIST_WEIGHT
-                }
-            }
-        }
         val ranked =
-            tallies.values
-                .filter { it.leadPlays > 0 }
-                .sortedByDescending { it.score }
-                .take(TOP_ARTIST_LIMIT)
+            tallyTopArtists(played)
                 .map { tally -> resolveArtist(tally.name, tally.ids) to tally.leadPlays }
         if (ranked.size >= TOP_ARTIST_LIMIT) return ranked
         val names = ranked.map { it.first.name.trim().lowercase() }.toMutableSet()
@@ -594,6 +646,7 @@ class HomeViewModel(
                 HomeLocalSection.SpeedDial -> speedDial.value
                 HomeLocalSection.Liked -> liked.value
                 HomeLocalSection.Downloaded -> downloaded.value
+                HomeLocalSection.Recent -> recent.value
                 // The song to resume, then everything else recently played behind it. A queue of
                 // one ends the moment that song does, so resuming used to buy a single track and
                 // silence. The endless queue would rescue it, but only after a round trip, and
@@ -651,19 +704,13 @@ class HomeViewModel(
     val accountInfo: StateFlow<Pair<String?, String?>?> = _accountInfo
 
     private var homeJob: Job? = null
-    private var chartJob: Job? = null
-    @Volatile private var chartOk = false
 
     val showSnackBarErrorState = MutableSharedFlow<String>()
 
-    private val _chart: MutableStateFlow<Chart?> = MutableStateFlow(null)
-    val chart: StateFlow<Chart?> = _chart
     private val _newRelease: MutableStateFlow<List<HomeItem>> = MutableStateFlow(arrayListOf())
     val newRelease: StateFlow<List<HomeItem>> = _newRelease
-    var regionCodeChart: MutableStateFlow<String?> = MutableStateFlow(null)
 
     val loading = MutableStateFlow<Boolean>(true)
-    val loadingChart = MutableStateFlow<Boolean>(true)
     private var regionCode: String = ""
     private var language: String = ""
 
@@ -685,6 +732,21 @@ class HomeViewModel(
     private val _mainHomeThumbnail: MutableStateFlow<String?> = MutableStateFlow(null)
     val mainHomeThumbnail: StateFlow<String?> = _mainHomeThumbnail
 
+    /** A feed read in the background, held until it can be shown without moving the page. */
+    private class WaitingFeed(
+        val home: Pair<String?, List<HomeItem>>,
+        val moods: Mood?,
+        val newRelease: List<HomeItem>?,
+    )
+
+    private var waitingFeed: WaitingFeed? = null
+    private val _feedWaiting = MutableStateFlow(false)
+    val feedWaiting: StateFlow<Boolean> = _feedWaiting.asStateFlow()
+    private var feedReadAt: Instant? = null
+    private var staleRefreshJob: Job? = null
+
+    // Keep this below every property: the first load can run before the constructor returns, and a
+    // property declared further down is still null then.
     init {
         if (runBlocking { dataStoreManager.cookie.first() }.isEmpty() &&
             runBlocking {
@@ -693,6 +755,11 @@ class HomeViewModel(
         ) {
             _showLogInAlert.update { true }
         }
+        // The card has nothing left to offer once an account is signed in, wherever that happens.
+        viewModelScope.launch {
+            dataStoreManager.loggedIn.first { it == TRUE }
+            _showLogInAlert.update { false }
+        }
         homeJob = Job()
         observeLocalLibrary()
         // Retry from the app wide offline bar, which sits outside this screen's composition.
@@ -700,8 +767,6 @@ class HomeViewModel(
             remoteFeedHealth.retries.collect { getHomeItemList(params.value) }
         }
         viewModelScope.launch {
-            regionCodeChart.value = dataStoreManager.chartKey.first()
-            exploreChart(regionCodeChart.value ?: "ZZ")
             language = dataStoreManager.getString(SELECTED_LANGUAGE).first()
                 ?: SUPPORTED_LANGUAGE.codes.first()
             //  refresh when region change
@@ -783,31 +848,59 @@ class HomeViewModel(
         }
     }
 
+    /** Reads the feed again in the background when the one on the page is old. */
+    fun refreshIfStale() {
+        val readAt = feedReadAt ?: return
+        if (loading.value || _feedWaiting.value || staleRefreshJob?.isActive == true) return
+        if (Clock.System.now() - readAt < FEED_MAX_AGE) return
+        val mood = params.value
+        staleRefreshJob =
+            viewModelScope.launch {
+                combine(
+                    homeRepository.getHomeData(mood, getString(Res.string.view_count), getString(Res.string.song)),
+                    homeRepository.getMoodAndMomentsData(),
+                    homeRepository.getNewRelease(getString(Res.string.new_release), getString(Res.string.music_video)),
+                ) { home, moods, newRelease -> Triple(home, moods, newRelease) }
+                    .collect { (home, moods, newRelease) ->
+                        val items = (home as? Resource.Success)?.data?.second.orEmpty()
+                        // A failed read leaves the page, and its age, as they are.
+                        if (items.isEmpty()) return@collect
+                        waitingFeed =
+                            WaitingFeed(
+                                home = home.data?.first to items,
+                                moods = (moods as? Resource.Success)?.data,
+                                newRelease = (newRelease as? Resource.Success)?.data,
+                            )
+                        _feedWaiting.value = true
+                    }
+            }
+    }
+
+    fun showWaitingFeed() {
+        val feed = waitingFeed ?: return
+        waitingFeed = null
+        _feedWaiting.value = false
+        feedReadAt = Clock.System.now()
+        _continuation.value = feed.home.first
+        _homeItemList.value = feed.home.second
+        _homeListState.value = if (feed.home.first.isNullOrEmpty()) ListState.PAGINATION_EXHAUST else ListState.IDLE
+        feed.moods?.let { _exploreMoodItem.value = it }
+        feed.newRelease?.let { _newRelease.value = it }
+    }
+
     fun getHomeItemList(params: String? = null) {
         loading.value = true
         _homeListState.value = ListState.LOADING
-        language =
-            runBlocking {
-                dataStoreManager.getString(SELECTED_LANGUAGE).first()
-                    ?: SUPPORTED_LANGUAGE.codes.first()
-            }
-        regionCode = runBlocking { dataStoreManager.location.first() }
-        // The chart loads on its own: inside the combine below it waited for the whole feed.
-        chartJob?.cancel()
-        chartOk = false
-        chartJob =
-            viewModelScope.launch {
-                homeRepository.getChartData(dataStoreManager.chartKey.first()).collect { chart ->
-                    if (chart is Resource.Success) {
-                        chartOk = true
-                        _chart.value = chart.data
-                    }
-                    loadingChart.value = false
-                }
-            }
+        staleRefreshJob?.cancel()
+        waitingFeed = null
+        _feedWaiting.value = false
         homeJob?.cancel()
         homeJob =
             viewModelScope.launch {
+                language = dataStoreManager.getString(SELECTED_LANGUAGE).first() ?: SUPPORTED_LANGUAGE.codes.first()
+                regionCode = dataStoreManager.location.first()
+                // A refresh is also the retry for a chart row that failed to load.
+                if (_lowHistory.value) loadTopChart(supportedChartRegion(regionCode))
                 combine(
                     homeRepository.getHomeData(
                         params,
@@ -830,6 +923,7 @@ class HomeViewModel(
                         is Resource.Success -> {
                             _continuation.value = home.data?.first
                             _homeItemList.value = home.data?.second ?: listOf()
+                            feedReadAt = Clock.System.now()
                         }
 
                         // A failed refresh must not erase a good feed.
@@ -874,14 +968,12 @@ class HomeViewModel(
                     // Mood is deliberately excluded. getMoodAndMomentsData emits its DataStore cache
                     // before it touches the network, so it reports Success with no connection at
                     // all. Including it made a total failure impossible once that cache existed,
-                    // and the bar never appeared. The other three have no cache and only succeed
+                    // and the bar never appeared. The other two have no cache and only succeed
                     // when a request actually returned.
                     remoteFeedHealth.report(
                         home !is Resource.Success &&
-                            !chartOk &&
                             newRelease !is Resource.Success,
                     )
-                    regionCodeChart.value = dataStoreManager.chartKey.first()
                     Logger.d("HomeViewModel", "getHomeItemList: $result")
                     dataStoreManager.cookie.first().let {
                         if (it != "") {
@@ -945,29 +1037,6 @@ class HomeViewModel(
         }
     }
 
-    fun exploreChart(region: String) {
-        viewModelScope.launch {
-            loadingChart.value = true
-            homeRepository
-                .getChartData(
-                    region,
-                ).collect { values ->
-                    regionCodeChart.value = region
-                    dataStoreManager.setChartKey(region)
-                    when (values) {
-                        is Resource.Success -> {
-                            _chart.value = values.data
-                        }
-
-                        else -> {
-                            _chart.value = null
-                        }
-                    }
-                    loadingChart.value = false
-                }
-        }
-    }
-
     fun setParams(params: String?) {
         _params.value = params
     }
@@ -1000,6 +1069,56 @@ enum class HomeLocalSection(
     SpeedDial("Speed dial"),
     Liked("Liked"),
     Downloaded("Offline"),
+    Recent("Recently played"),
+}
+
+/** One artist in the listening history: every channel id seen under [name], and the plays of songs they lead. */
+data class TopArtistTally(
+    val name: String,
+    val ids: List<String>,
+    val leadPlays: Int,
+)
+
+/**
+ * The most played artists in [played], best first, up to [TOP_ARTIST_LIMIT]. Works from the songs
+ * alone, so it costs no request.
+ *
+ * Each play credits the song's main (first listed) artist in full and featured artists at a
+ * quarter, so a guest verse or a composer credit cannot outrank the artist the song belongs to.
+ * YouTube publishes an artist channel and an auto generated "Topic" channel for the same person,
+ * so credits are merged by name.
+ */
+fun tallyTopArtists(played: List<SongEntity>): List<TopArtistTally> {
+    class Tally(
+        val name: String,
+        val ids: MutableList<String>,
+        var score: Double,
+        var leadPlays: Int,
+    )
+    val tallies = LinkedHashMap<String, Tally>()
+    played.filter { it.totalPlayTime > 0 }.forEach { song ->
+        val names = song.artistName.orEmpty()
+        val ids = song.artistId.orEmpty()
+        names.forEachIndexed { index, rawName ->
+            val name = rawName.trim()
+            val id = ids.getOrNull(index)?.takeIf { it.isNotBlank() } ?: return@forEachIndexed
+            if (name.isEmpty()) return@forEachIndexed
+            val tally = tallies.getOrPut(name.lowercase()) { Tally(name, mutableListOf(), 0.0, 0) }
+            if (id !in tally.ids) tally.ids += id
+            val plays = song.totalPlayTime.toInt()
+            if (index == 0) {
+                tally.score += plays
+                tally.leadPlays += plays
+            } else {
+                tally.score += plays * FEATURED_ARTIST_WEIGHT
+            }
+        }
+    }
+    return tallies.values
+        .filter { it.leadPlays > 0 }
+        .sortedByDescending { it.score }
+        .take(TOP_ARTIST_LIMIT)
+        .map { TopArtistTally(name = it.name, ids = it.ids, leadPlays = it.leadPlays) }
 }
 
 private fun <T> interleave(

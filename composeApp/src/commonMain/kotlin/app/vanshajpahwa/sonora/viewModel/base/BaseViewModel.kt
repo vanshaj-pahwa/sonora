@@ -9,17 +9,16 @@ import app.vanshajpahwa.logger.Logger
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import multiplatform.network.cmptoast.ToastDuration
-import multiplatform.network.cmptoast.ToastGravity
-import multiplatform.network.cmptoast.showToast
 import org.jetbrains.compose.resources.StringResource
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import app.vanshajpahwa.sonora.resources.Res
+import app.vanshajpahwa.sonora.resources.error
 import app.vanshajpahwa.sonora.resources.loading
+import app.vanshajpahwa.sonora.ui.component.AppSnackbar
+import app.vanshajpahwa.sonora.ui.component.AppSnackbarMessage
 
 abstract class BaseViewModel :
     ViewModel(),
@@ -28,8 +27,7 @@ abstract class BaseViewModel :
     private val _nowPlayingVideoId: MutableStateFlow<String> = MutableStateFlow("")
 
     /**
-     * Get now playing video id
-     * If empty, no video is playing
+     * The id of the song that is loaded in the player, paused or not. Empty when there is none.
      */
     val nowPlayingVideoId: StateFlow<String> get() = _nowPlayingVideoId
 
@@ -67,11 +65,7 @@ abstract class BaseViewModel :
     }
 
     fun makeToast(message: String?) {
-        showToast(
-            message = message ?: "NO MESSAGE",
-            duration = ToastDuration.Short,
-            gravity = ToastGravity.Bottom,
-        )
+        AppSnackbar.show(AppSnackbarMessage(message ?: getString(Res.string.error)))
     }
 
     protected fun getString(resId: StringResource): String =
@@ -94,15 +88,7 @@ abstract class BaseViewModel :
 
     private fun getNowPlayingVideoId() {
         viewModelScope.launch {
-            combine(mediaPlayerHandler.nowPlayingState, mediaPlayerHandler.controlState) { nowPlayingState, controlState ->
-                Pair(nowPlayingState, controlState)
-            }.collect { (nowPlayingState, controlState) ->
-                if (controlState.isPlaying) {
-                    _nowPlayingVideoId.value = nowPlayingState.songEntity?.videoId ?: ""
-                } else {
-                    _nowPlayingVideoId.value = ""
-                }
-            }
+            mediaPlayerHandler.nowPlayingState.collect { _nowPlayingVideoId.value = it.songEntity?.videoId ?: "" }
         }
     }
 

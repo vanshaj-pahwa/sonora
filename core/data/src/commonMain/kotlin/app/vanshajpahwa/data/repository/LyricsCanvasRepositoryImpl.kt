@@ -396,7 +396,9 @@ internal class LyricsCanvasRepositoryImpl(
             sonoraLyrics
                 .searchLrclibLyrics(qtrack, qartist, duration)
                 .onSuccess {
-                    it?.let { emit(Resource.Success<Lyrics>(it.toLyrics())) }
+                    // A search with no match still has to answer: the caller reads the saved copy
+                    // only when an error arrives, and an empty flow skips that.
+                    if (it != null) emit(Resource.Success<Lyrics>(it.toLyrics())) else emit(Resource.Error<Lyrics>("Not found"))
                 }.onFailure {
                     it.printStackTrace()
                     emit(Resource.Error<Lyrics>("Not found"))

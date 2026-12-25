@@ -4,21 +4,18 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
 import app.vanshajpahwa.sonora.ui.icon.ThumbDown
 import app.vanshajpahwa.sonora.ui.icon.ThumbUp
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 import app.vanshajpahwa.sonora.ui.theme.typo
 import app.vanshajpahwa.sonora.viewModel.VoteData
 import app.vanshajpahwa.sonora.viewModel.VoteState
@@ -41,52 +38,34 @@ fun VoteLyricsDialog(
     onVoteTranslatedLyrics: (upvote: Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
-        containerColor = rememberSurfaceDarkColors().container,
-        titleContentColor = rememberSurfaceDarkColors().content,
-        textContentColor = rememberSurfaceDarkColors().content,
-        onDismissRequest = onDismiss,
-        confirmButton = {},
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(
-                    stringResource(Res.string.cancel),
-                    style = typo().bodySmall,
+    SonoraSheet(
+        onDismiss = onDismiss,
+        title = stringResource(Res.string.vote_for_lyrics),
+        quietButton = SheetButton(stringResource(Res.string.cancel)) {},
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = SheetPadding),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            if (canVoteLyrics && lyricsVoteState != null) {
+                VoteRow(
+                    label = stringResource(Res.string.rate_lyrics),
+                    voteState = lyricsVoteState,
+                    onUpvote = { onVoteLyrics(true) },
+                    onDownvote = { onVoteLyrics(false) },
                 )
             }
-        },
-        title = {
-            Text(
-                stringResource(Res.string.vote_for_lyrics),
-                style = typo().labelSmall,
-            )
-        },
-        text = {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                // Vote for original lyrics
-                if (canVoteLyrics && lyricsVoteState != null) {
-                    VoteRow(
-                        label = stringResource(Res.string.rate_lyrics),
-                        voteState = lyricsVoteState,
-                        onUpvote = { onVoteLyrics(true) },
-                        onDownvote = { onVoteLyrics(false) },
-                    )
-                }
 
-                // Vote for translated lyrics
-                if (canVoteTranslatedLyrics && translatedLyricsVoteState != null) {
-                    VoteRow(
-                        label = stringResource(Res.string.rate_translated_lyrics),
-                        voteState = translatedLyricsVoteState,
-                        onUpvote = { onVoteTranslatedLyrics(true) },
-                        onDownvote = { onVoteTranslatedLyrics(false) },
-                    )
-                }
+            if (canVoteTranslatedLyrics && translatedLyricsVoteState != null) {
+                VoteRow(
+                    label = stringResource(Res.string.rate_translated_lyrics),
+                    voteState = translatedLyricsVoteState,
+                    onUpvote = { onVoteTranslatedLyrics(true) },
+                    onDownvote = { onVoteTranslatedLyrics(false) },
+                )
             }
-        },
-    )
+        }
+    }
 }
 
 @Composable
@@ -96,17 +75,20 @@ private fun VoteRow(
     onUpvote: () -> Unit,
     onDownvote: () -> Unit,
 ) {
+    val colors = rememberSurfaceDarkColors()
     Row(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column {
             Text(
                 text = label,
-                style = typo().bodySmall,
+                style = typo().labelMedium,
+                color = colors.content,
             )
             Text(
                 text = "ID: ${voteState.id}",
-                style = typo().bodySmall,
+                style = typo().bodyMedium,
+                color = colors.subtitle,
             )
         }
         Column(
@@ -116,7 +98,8 @@ private fun VoteRow(
         ) {
             Text(
                 text = "Vote: ${voteState.vote}",
-                style = typo().bodySmall,
+                style = typo().bodyMedium,
+                color = colors.subtitle,
             )
             when (voteState.state) {
                 is VoteState.Loading -> {
@@ -130,7 +113,7 @@ private fun VoteRow(
                     Icon(
                         imageVector = if (voteState.state.upvote) SonoraIcons.ThumbUp else SonoraIcons.ThumbDown,
                         contentDescription = null,
-                        tint = Color.Cyan,
+                        tint = SonoraColors.VoteUp,
                         modifier = Modifier.size(24.dp),
                     )
                 }
@@ -138,8 +121,8 @@ private fun VoteRow(
                 is VoteState.Error -> {
                     Text(
                         text = voteState.state.message,
-                        style = typo().bodySmall,
-                        color = Color.Red,
+                        style = typo().bodyMedium,
+                        color = dangerColor(),
                     )
                 }
 
@@ -147,23 +130,25 @@ private fun VoteRow(
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        IconButton(
+                        PlainIconButton(
                             onClick = onUpvote,
-                            modifier = Modifier.size(36.dp),
+                            contentDescription = stringResource(Res.string.upvote),
                         ) {
                             Icon(
                                 imageVector = SonoraIcons.ThumbUp,
-                                contentDescription = stringResource(Res.string.upvote),
+                                contentDescription = null,
+                                tint = colors.content,
                                 modifier = Modifier.size(20.dp),
                             )
                         }
-                        IconButton(
+                        PlainIconButton(
                             onClick = onDownvote,
-                            modifier = Modifier.size(36.dp),
+                            contentDescription = stringResource(Res.string.downvote),
                         ) {
                             Icon(
                                 imageVector = SonoraIcons.ThumbDown,
-                                contentDescription = stringResource(Res.string.downvote),
+                                contentDescription = null,
+                                tint = colors.content,
                                 modifier = Modifier.size(20.dp),
                             )
                         }

@@ -5,8 +5,11 @@ import androidx.compose.runtime.Composable
 import androidx.navigation.NavController
 import app.vanshajpahwa.sonora.expect.ui.PlatformBackdrop
 import app.vanshajpahwa.sonora.ui.icon.Home
+import app.vanshajpahwa.sonora.ui.icon.HomeFilled
 import app.vanshajpahwa.sonora.ui.icon.PlaylistPlay
+import app.vanshajpahwa.sonora.ui.icon.PlaylistPlayFilled
 import app.vanshajpahwa.sonora.ui.icon.Search
+import app.vanshajpahwa.sonora.ui.icon.SearchFilled
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
 import app.vanshajpahwa.sonora.ui.navigation.destination.home.HomeDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.library.LibraryDestination
@@ -34,15 +37,15 @@ sealed class BottomNavScreen(
     val ordinal: Int,
     val destination: Any,
     val title: StringResource,
-    val icon: @Composable () -> Unit,
+    val icon: @Composable (selected: Boolean) -> Unit,
 ) {
     data object Home : BottomNavScreen(
         ordinal = 0,
         destination = HomeDestination,
         title = Res.string.home,
-        icon = {
+        icon = { selected ->
             Icon(
-                SonoraIcons.Home,
+                if (selected) SonoraIcons.HomeFilled else SonoraIcons.Home,
                 contentDescription = null,
             )
         },
@@ -52,9 +55,9 @@ sealed class BottomNavScreen(
         ordinal = 1,
         destination = SearchDestination,
         title = Res.string.search,
-        icon = {
+        icon = { selected ->
             Icon(
-                SonoraIcons.Search,
+                if (selected) SonoraIcons.SearchFilled else SonoraIcons.Search,
                 contentDescription = null,
             )
         },
@@ -64,9 +67,9 @@ sealed class BottomNavScreen(
         ordinal = 2,
         destination = LibraryDestination,
         title = Res.string.library,
-        icon = {
+        icon = { selected ->
             Icon(
-                imageVector = SonoraIcons.PlaylistPlay,
+                imageVector = if (selected) SonoraIcons.PlaylistPlayFilled else SonoraIcons.PlaylistPlay,
                 contentDescription = null,
             )
         },

@@ -1,77 +1,25 @@
 package app.vanshajpahwa.sonora.ui.icon
 
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
 
-@Suppress("CheckReturnValue")
 val SonoraIcons.PushPin: ImageVector
-  get() {
-    if (_PushPin != null) {
-      return _PushPin!!
+    get() {
+        _PushPin?.let { return it }
+        return ImageVector
+            .Builder(
+                    name = "PushPin",
+                    defaultWidth = 24.dp,
+                    defaultHeight = 24.dp,
+                    viewportWidth = 256f,
+                    viewportHeight = 256f,
+                )
+                .addPath(pathData = addPathNodes("M235.32,81.37,174.63,20.69a16,16,0,0,0-22.63,0L98.37,74.49c-10.66-3.34-35-7.37-60.4,13.14a16,16,0,0,0-1.29,23.78L85,159.71,42.34,202.34a8,8,0,0,0,11.32,11.32L96.29,171l48.29,48.29A16,16,0,0,0,155.9,224c.38,0,.75,0,1.13,0a15.93,15.93,0,0,0,11.64-6.33c19.64-26.1,17.75-47.32,13.19-60L235.33,104A16,16,0,0,0,235.32,81.37ZM224,92.69h0l-57.27,57.46a8,8,0,0,0-1.49,9.22c9.46,18.93-1.8,38.59-9.34,48.62L48,100.08c12.08-9.74,23.64-12.31,32.48-12.31A40.13,40.13,0,0,1,96.81,91a8,8,0,0,0,9.25-1.51L163.32,32,224,92.68Z"), fill = SolidColor(Color.Black))
+                .build()
+                .also { _PushPin = it }
     }
-    _PushPin =
-      ImageVector.Builder(
-          name = "PushPin",
-          defaultWidth = 24.dp,
-          defaultHeight = 24.dp,
-          viewportWidth = 24f,
-          viewportHeight = 24f,
-        )
-        .apply {
-          path(
-            fill = SolidColor(Color.Black),
-            fillAlpha = 1f,
-            stroke = null,
-            strokeAlpha = 1f,
-            strokeLineWidth = 1f,
-            strokeLineCap = StrokeCap.Butt,
-            strokeLineJoin = StrokeJoin.Bevel,
-            strokeLineMiter = 1f,
-            pathFillType = PathFillType.Companion.NonZero,
-          ) {
-            moveTo(16f, 5f)
-            verticalLineToRelative(7f)
-            lineToRelative(1.7f, 1.7f)
-            quadToRelative(0.15f, 0.15f, 0.23f, 0.34f)
-            reflectiveQuadTo(18f, 14.43f)
-            verticalLineTo(15f)
-            quadToRelative(0f, 0.42f, -0.29f, 0.71f)
-            reflectiveQuadTo(17f, 16f)
-            horizontalLineTo(13f)
-            verticalLineToRelative(5.85f)
-            quadToRelative(0f, 0.42f, -0.29f, 0.71f)
-            reflectiveQuadTo(12f, 22.85f)
-            reflectiveQuadTo(11.29f, 22.56f)
-            reflectiveQuadTo(11f, 21.85f)
-            verticalLineTo(16f)
-            horizontalLineTo(7f)
-            quadTo(6.58f, 16f, 6.29f, 15.71f)
-            reflectiveQuadTo(6f, 15f)
-            verticalLineTo(14.43f)
-            quadToRelative(0f, -0.2f, 0.08f, -0.39f)
-            reflectiveQuadTo(6.3f, 13.7f)
-            lineTo(8f, 12f)
-            verticalLineTo(5f)
-            quadTo(7.58f, 5f, 7.29f, 4.71f)
-            reflectiveQuadTo(7f, 4f)
-            quadTo(7f, 3.57f, 7.29f, 3.29f)
-            reflectiveQuadTo(8f, 3f)
-            horizontalLineToRelative(8f)
-            quadToRelative(0.43f, 0f, 0.71f, 0.29f)
-            reflectiveQuadTo(17f, 4f)
-            quadToRelative(0f, 0.42f, -0.29f, 0.71f)
-            reflectiveQuadTo(16f, 5f)
-            close()
-          }
-        }
-        .build()
-    return _PushPin!!
-  }
 
 private var _PushPin: ImageVector? = null

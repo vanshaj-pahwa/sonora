@@ -116,14 +116,14 @@ internal class AnalyticsRepositoryImpl(
             )
         }.flowOn(Dispatchers.IO)
 
-    override suspend fun getTotalPlaybackEventCount(): Flow<Long> =
+    override suspend fun getDistinctPlayedSongCount(): Flow<Long> =
         flow {
-            emit(analyticsDatasource.getTotalPlaybackEventCount())
+            emit(analyticsDatasource.getDistinctPlayedSongCount())
         }.flowOn(Dispatchers.IO)
 
-    override suspend fun getTotalEventArtistCount(): Flow<Long> =
+    override suspend fun getDistinctPlayedArtistCount(): Flow<Long> =
         flow {
-            emit(analyticsDatasource.getTotalEventArtistCount())
+            emit(analyticsDatasource.getDistinctPlayedArtistCount())
         }.flowOn(Dispatchers.IO)
 
     override suspend fun getTotalListeningTimeInSeconds(): Flow<Long> =

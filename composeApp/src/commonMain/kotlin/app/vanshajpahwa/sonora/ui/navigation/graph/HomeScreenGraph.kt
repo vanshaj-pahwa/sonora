@@ -6,17 +6,23 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import app.vanshajpahwa.sonora.ui.navigation.destination.home.AnalyticsDestination
+import app.vanshajpahwa.sonora.ui.navigation.destination.home.ChartsDestination
+import app.vanshajpahwa.sonora.ui.navigation.destination.home.MoodsGenresDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.home.CreditDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.home.LocalFilesDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.home.MoodDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.home.NotificationDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.home.RecentlySongsDestination
+import app.vanshajpahwa.sonora.ui.navigation.destination.home.SettingsCategoryDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.home.SettingsDestination
+import app.vanshajpahwa.sonora.ui.screen.home.ChartsScreen
 import app.vanshajpahwa.sonora.ui.screen.home.LocalFilesScreen
+import app.vanshajpahwa.sonora.ui.screen.home.MoodsGenresScreen
 import app.vanshajpahwa.sonora.ui.screen.home.MoodScreen
 import app.vanshajpahwa.sonora.ui.screen.home.NotificationScreen
 import app.vanshajpahwa.sonora.ui.screen.home.RecentlySongsScreen
 import app.vanshajpahwa.sonora.ui.screen.home.SettingScreen
+import app.vanshajpahwa.sonora.ui.screen.home.SettingsCategory
 import app.vanshajpahwa.sonora.ui.screen.home.analytics.AnalyticsScreen
 import app.vanshajpahwa.sonora.ui.screen.other.CreditScreen
 
@@ -36,6 +42,12 @@ fun NavGraphBuilder.homeScreenGraph(
             navController = navController,
             params = params,
         )
+    }
+    composable<ChartsDestination> {
+        ChartsScreen(innerPadding = innerPadding, navController = navController)
+    }
+    composable<MoodsGenresDestination> {
+        MoodsGenresScreen(innerPadding = innerPadding, navController = navController)
     }
     composable<NotificationDestination> {
         NotificationScreen(
@@ -58,6 +70,13 @@ fun NavGraphBuilder.homeScreenGraph(
         SettingScreen(
             navController = navController,
             innerPadding = innerPadding,
+        )
+    }
+    composable<SettingsCategoryDestination> { entry ->
+        SettingScreen(
+            navController = navController,
+            innerPadding = innerPadding,
+            category = SettingsCategory.fromId(entry.toRoute<SettingsCategoryDestination>().category),
         )
     }
     composable<AnalyticsDestination> {

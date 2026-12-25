@@ -45,6 +45,8 @@ actual fun PlatformWebView(
     state: MutableState<WebViewState>,
     initUrl: String,
     aboveContent: @Composable (BoxScope.() -> Unit),
+    onUrlChange: (String) -> Unit,
+    onLoadError: (WebViewLoadError) -> Unit,
     onPageFinished: (String) -> Unit,
 ) {
     Box(

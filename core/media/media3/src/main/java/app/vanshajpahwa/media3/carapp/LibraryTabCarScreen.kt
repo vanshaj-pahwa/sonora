@@ -7,8 +7,8 @@ import androidx.car.app.model.CarColor
 import androidx.car.app.model.CarIcon
 import androidx.car.app.model.GridItem
 import androidx.car.app.model.GridSection
-import androidx.car.app.model.ItemList
-import androidx.car.app.model.ListTemplate
+import androidx.car.app.model.Row
+import androidx.car.app.model.RowSection
 import androidx.car.app.model.SectionedItemTemplate
 import androidx.car.app.model.Tab
 import androidx.car.app.model.TabContents
@@ -24,7 +24,9 @@ import com.google.common.util.concurrent.ListenableFuture
 import app.vanshajpahwa.domain.mediaservice.handler.MediaPlayerHandler
 import app.vanshajpahwa.logger.Logger
 import app.vanshajpahwa.media3.R
-import app.vanshajpahwa.media3.service.callback.SimpleMediaSessionCallback
+import app.vanshajpahwa.media3.service.callback.CarBrowseChanges
+import app.vanshajpahwa.media3.service.callback.CarMediaIds
+import app.vanshajpahwa.media3.service.callback.CarMediaItems
 import app.vanshajpahwa.media3.utils.CoilBitmapLoader
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -38,14 +40,14 @@ import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
 /**
- * Library root tab bar: Home / Downloaded / Favorites / Most played.
+ * Library root tab bar: Home, Favourites, Playlists, Downloaded.
  *
- * TabTemplate caps at four tabs, so Playlists gave way to Most played. Driving is the case where
- * you want what you already listen to, not a browse of folders you would have to read to choose
- * between. Playlists is still reachable from the classic browse tree, which is unaffected. The Home tab renders each classic shelf as a titled
- * [GridSection] inside a [SectionedItemTemplate]; the other tabs stay as flat
- * lists. All content comes from the same classic browse tree served through
- * [SimpleMediaSessionCallback]; browsable items push [MediaListCarScreen].
+ * Every tab draws the list the browse tree serves for its id, read through the session's browser,
+ * so this surface and the classic one show the same content. Home lays its list out in titled
+ * sections, a grid for tiles and rows for songs, taking the title and the style from each item.
+ * The other tabs are one untitled section of the same template, with the credit row in a section of
+ * its own under it. A browsable item pushes [MediaListCarScreen]; a playable one
+ * plays and lands on the playback screen.
  */
 @UnstableApi
 internal class LibraryTabCarScreen(
@@ -57,14 +59,10 @@ internal class LibraryTabCarScreen(
     private val screenScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val bitmapLoader = CoilBitmapLoader(carContext, screenScope)
 
-    private var activeTabId: String = SimpleMediaSessionCallback.HOME
+    private var activeTabId: String = CarMediaIds.HOME
 
-    // List tabs — key absent = not requested yet; null value = loading; list = loaded
+    // Key absent = not requested yet; null value = loading; list = loaded
     private val tabChildren = mutableMapOf<String, List<MediaItem>?>()
-
-    // Home tab — shelf node paired with its children; null = not loaded yet
-    private var homeShelves: List<Pair<MediaItem, List<MediaItem>>>? = null
-    private var homeLoading = false
 
     // This screen lives for the whole car session — a transient failure must
     // not leave a tab empty forever, so re-selecting a failed tab retries
@@ -80,14 +78,21 @@ internal class LibraryTabCarScreen(
                 }
             },
         )
-        loadHomeShelves()
+        loadTab(CarMediaIds.HOME)
         screenScope.launch {
             handler.nowPlaying.collect { invalidate() }
+        }
+        // A list that has changed behind a tab is read again; what is on screen stays until the
+        // new list is in, so a refresh never shows a spinner.
+        screenScope.launch {
+            CarBrowseChanges.parents.collect { parentId ->
+                if (tabChildren.containsKey(parentId)) loadTab(parentId, reload = true)
+            }
         }
     }
 
     /**
-     * The Home grid can carry ~100 artworks; refreshing per image would flood
+     * Home can carry dozens of artworks; refreshing per image would flood
      * the host with full-template payloads, so arrivals coalesce into one
      * invalidate per batch window.
      */
@@ -101,52 +106,12 @@ internal class LibraryTabCarScreen(
         }
     }
 
-    private fun loadHomeShelves() {
-        if (homeShelves != null || homeLoading) return
-        homeLoading = true
-        screenScope.launch {
-            val shelves =
-                try {
-                    val browser = browserProvider().await()
-                    browser
-                        .getChildren(SimpleMediaSessionCallback.HOME, 0, Int.MAX_VALUE, null)
-                        .await()
-                        .value
-                        ?.toList()
-                        .orEmpty()
-                        .filter { it.mediaMetadata.isBrowsable == true }
-                        .map { shelf ->
-                            // Second level reads the callback's in-memory home cache — no extra network
-                            val children =
-                                browser
-                                    .getChildren(shelf.mediaId, 0, Int.MAX_VALUE, null)
-                                    .await()
-                                    .value
-                                    ?.toList()
-                                    .orEmpty()
-                            shelf to children.take(MAX_GRID_ITEMS_PER_SECTION)
-                        }.filter { it.second.isNotEmpty() }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    Logger.e(TAG, "loadHomeShelves failed: ${e.message}")
-                    failedTabs.add(SimpleMediaSessionCallback.HOME)
-                    emptyList()
-                }
-            homeShelves = shelves
-            homeLoading = false
-            invalidate()
-            shelves.forEach { (_, items) ->
-                loadArtworkInto(screenScope, bitmapLoader, items, MAX_GRID_ITEMS_PER_SECTION, artwork, TAG) {
-                    requestInvalidate()
-                }
-            }
-        }
-    }
-
-    private fun loadTab(tabId: String) {
-        if (tabChildren.containsKey(tabId)) return
-        tabChildren[tabId] = null
+    private fun loadTab(
+        tabId: String,
+        reload: Boolean = false,
+    ) {
+        if (!reload && tabChildren.containsKey(tabId)) return
+        if (!tabChildren.containsKey(tabId)) tabChildren[tabId] = null
         screenScope.launch {
             val items =
                 try {
@@ -163,12 +128,21 @@ internal class LibraryTabCarScreen(
                     throw e
                 } catch (e: Exception) {
                     Logger.e(TAG, "getChildren($tabId) failed: ${e.message}")
+                    // A refresh that fails keeps the list already on screen.
+                    if (tabChildren[tabId] != null) return@launch
                     failedTabs.add(tabId)
                     emptyList()
                 }
             tabChildren[tabId] = items
             invalidate()
-            loadArtworkInto(screenScope, bitmapLoader, items, carContext.listContentLimit(), artwork, TAG) {
+            loadArtworkInto(
+                scope = screenScope,
+                bitmapLoader = bitmapLoader,
+                items = items,
+                limit = carContext.listContentLimit(),
+                artwork = artwork,
+                maxSize = if (tabId == CarMediaIds.HOME) TILE_ARTWORK_PX else ROW_ARTWORK_PX,
+            ) {
                 requestInvalidate()
             }
         }
@@ -182,16 +156,9 @@ internal class LibraryTabCarScreen(
                         override fun onTabSelected(tabContentId: String) {
                             if (failedTabs.remove(tabContentId)) {
                                 tabChildren.remove(tabContentId)
-                                if (tabContentId == SimpleMediaSessionCallback.HOME) {
-                                    homeShelves = null
-                                }
                             }
                             activeTabId = tabContentId
-                            if (tabContentId == SimpleMediaSessionCallback.HOME) {
-                                loadHomeShelves()
-                            } else {
-                                loadTab(tabContentId)
-                            }
+                            loadTab(tabContentId)
                             invalidate()
                         }
                     },
@@ -210,10 +177,10 @@ internal class LibraryTabCarScreen(
             )
         }
         val content =
-            if (activeTabId == SimpleMediaSessionCallback.HOME) {
+            if (activeTabId == CarMediaIds.HOME) {
                 buildHomeSections()
             } else {
-                buildActiveTabList()
+                buildActiveTabRows()
             }
         return templateBuilder
             .setTabContents(TabContents.Builder(content).build())
@@ -221,10 +188,14 @@ internal class LibraryTabCarScreen(
             .build()
     }
 
-    /** Home: each classic shelf becomes a titled grid section. */
+    /**
+     * Home: a run of items that share a title and a style becomes one section. The title is shown
+     * on the first section of a group only, so tiles followed by rows under one title read as one
+     * block.
+     */
     private fun buildHomeSections(): Template {
-        val shelves = homeShelves
-        if (shelves == null) {
+        val items = tabChildren[CarMediaIds.HOME]
+        if (items == null) {
             return SectionedItemTemplate
                 .Builder()
                 .addAction(searchFab())
@@ -232,42 +203,52 @@ internal class LibraryTabCarScreen(
                 .setLoading(true)
                 .build()
         }
-        if (shelves.isEmpty()) {
-            // SectionedItemTemplate has no empty-state; fall back to a plain list message
-            return ListTemplate
-                .Builder()
-                .addAction(searchFab())
-                .addAction(nowPlayingFab())
-                .setSingleList(ItemList.Builder().setNoItemsMessage("Nothing to show").build())
-                .build()
-        }
+        if (items.isEmpty()) return buildActiveTabRows()
         val builder =
             SectionedItemTemplate
                 .Builder()
                 .addAction(searchFab())
                 .addAction(nowPlayingFab())
-        shelves.forEach { (shelf, items) ->
-            val section =
-                GridSection
-                    .Builder()
-                    // Spotify-sized tiles; anything smaller renders as a dense mosaic
-                    .setItemSize(GridSection.ITEM_SIZE_EXTRA_LARGE)
-                    .setTitle(shelf.mediaMetadata.title?.toString().orEmpty().ifBlank { " " })
-            items.forEach { item -> section.addItem(buildGridItem(item)) }
-            builder.addSection(section.build())
+        val nowPlayingId = handler.nowPlaying.value?.mediaId
+        var titled: String? = null
+        var index = 0
+        val shown = items.take(contentLimit())
+        while (index < shown.size) {
+            val group = CarMediaItems.groupOf(shown[index])
+            val grid = CarMediaItems.isGrid(shown[index])
+            var end = index
+            while (end < shown.size && CarMediaItems.groupOf(shown[end]) == group && CarMediaItems.isGrid(shown[end]) == grid) {
+                end++
+            }
+            val run = shown.subList(index, end)
+            val title = group?.takeIf { it.isNotBlank() && it != titled }
+            titled = group
+            if (grid) {
+                val section = GridSection.Builder().setItemSize(HOME_TILE_SIZE)
+                title?.let { section.setTitle(it) }
+                run.take(MAX_GRID_ITEMS_PER_SECTION).forEach { section.addItem(buildGridItem(it)) }
+                builder.addSection(section.build())
+            } else {
+                val section = RowSection.Builder()
+                title?.let { section.setTitle(it) }
+                run.forEach { section.addItem(buildRow(it, nowPlayingId)) }
+                builder.addSection(section.build())
+            }
+            index = end
         }
-        return builder.build()
+        return builder.addSection(creditSection()).build()
     }
 
     private fun buildGridItem(item: MediaItem): GridItem {
         val metadata = item.mediaMetadata
-        val browsable = metadata.isBrowsable == true
         val title = metadata.title?.toString().orEmpty().ifBlank { item.mediaId }
         // GridItem requires an image at build time — placeholder until artwork lands
         val image =
             artwork[item.mediaId]
+                ?: carContext.resourceArtwork(item, tinted = false)
                 ?: CarIcon
-                    .Builder(IconCompat.createWithResource(carContext, R.drawable.baseline_album_24))
+                    .Builder(IconCompat.createWithResource(carContext, R.drawable.ic_car_album))
+                    .setTint(CarColor.DEFAULT)
                     .build()
         return GridItem
             .Builder()
@@ -278,47 +259,78 @@ internal class LibraryTabCarScreen(
                     ?.takeIf { it.isNotBlank() }
                     ?.let { setText(it) }
             }.setImage(image, GridItem.IMAGE_TYPE_LARGE)
-            .setOnClickListener {
-                if (browsable) {
-                    screenManager.push(MediaListCarScreen(carContext, browserProvider, item.mediaId, title))
-                } else {
-                    playViaBrowser(carContext, browserProvider(), item, TAG)
-                    // This screen is the stack root, so the playback screen goes on top
-                    screenManager.push(NowPlayingCarScreen(carContext))
-                }
-            }.build()
+            .setOnClickListener { open(item) }
+            .build()
     }
 
-    private fun buildActiveTabList(): ListTemplate {
-        val listBuilder =
-            ListTemplate
+    private fun buildRow(
+        item: MediaItem,
+        nowPlayingId: String?,
+    ) = carContext.mediaRow(item, artwork[item.mediaId], isPlaying(item, nowPlayingId)) { open(item) }
+
+    // Browse media ids are paths ("favorite/{videoId}"); nowPlaying uses the bare videoId
+    private fun isPlaying(
+        item: MediaItem,
+        nowPlayingId: String?,
+    ) = item.mediaMetadata.isBrowsable != true &&
+        !CarMediaIds.isAction(item.mediaId) &&
+        CarMediaIds.videoOf(item.mediaId) == nowPlayingId
+
+    private fun open(item: MediaItem) {
+        if (item.mediaMetadata.isBrowsable == true) {
+            val title = item.mediaMetadata.title?.toString().orEmpty().ifBlank { item.mediaId }
+            screenManager.push(MediaListCarScreen(carContext, browserProvider, item.mediaId, title))
+        } else {
+            playViaBrowser(carContext, browserProvider(), item, TAG)
+            // This screen is the stack root, so the playback screen goes on top
+            screenManager.push(NowPlayingCarScreen(carContext))
+        }
+    }
+
+    private fun buildActiveTabRows(): SectionedItemTemplate {
+        val builder =
+            SectionedItemTemplate
                 .Builder()
                 .addAction(searchFab())
                 .addAction(nowPlayingFab())
-        val children = tabChildren[activeTabId] ?: return listBuilder.setLoading(true).build()
+        val children = tabChildren[activeTabId] ?: return builder.setLoading(true).build()
         val nowPlayingId = handler.nowPlaying.value?.mediaId
-        val itemListBuilder = ItemList.Builder().setNoItemsMessage("Nothing to show")
-        // One slot is reserved for the credit row so it adds to the list instead of evicting content.
-        children.take((carContext.listContentLimit() - 1).coerceAtLeast(1)).forEach { item ->
-            val browsable = item.mediaMetadata.isBrowsable == true
-            // Browse media ids are paths ("song/{videoId}"); nowPlaying uses the bare videoId
-            val isPlaying = !browsable && item.mediaId.substringAfterLast('/') == nowPlayingId
-            itemListBuilder.addItem(
-                carContext.mediaRow(item, artwork[item.mediaId], isPlaying) {
-                    if (browsable) {
-                        val title = item.mediaMetadata.title?.toString().orEmpty().ifBlank { item.mediaId }
-                        screenManager.push(MediaListCarScreen(carContext, browserProvider, item.mediaId, title))
-                    } else {
-                        playViaBrowser(carContext, browserProvider(), item, TAG)
-                        // This screen is the stack root, so the playback screen goes on top
-                        screenManager.push(NowPlayingCarScreen(carContext))
-                    }
-                },
-            )
+        val section = RowSection.Builder()
+        if (children.isEmpty()) {
+            section.addItem(emptyTabRow())
         }
-        itemListBuilder.addItem(carContext.creditRow())
-        return listBuilder.setSingleList(itemListBuilder.build()).build()
+        children.take(contentLimit()).forEach { item ->
+            section.addItem(buildRow(item, nowPlayingId))
+        }
+        return builder
+            .addSection(section.build())
+            .addSection(creditSection())
+            .build()
     }
+
+    /** One slot is kept for the credit row, so it adds to the list instead of pushing a song out. */
+    private fun contentLimit() = (carContext.listContentLimit() - 1).coerceAtLeast(1)
+
+    private fun creditSection() =
+        RowSection
+            .Builder()
+            .addItem(carContext.creditRow(variant = TABS.indexOfFirst { it.contentId == activeTabId }))
+            .build()
+
+    private fun emptyTabRow(): Row =
+        when {
+            activeTabId == CarMediaIds.FAVORITE && activeTabId !in failedTabs -> {
+                carContext.emptyRow(R.drawable.ic_car_favourites, R.string.car_no_favourites, R.string.car_no_favourites_hint)
+            }
+
+            activeTabId == CarMediaIds.DOWNLOADED && activeTabId !in failedTabs -> {
+                carContext.emptyRow(R.drawable.ic_car_downloaded, R.string.car_no_downloads, R.string.car_no_downloads_hint)
+            }
+
+            else -> {
+                Row.Builder().setTitle(carContext.getString(R.string.car_nothing_to_show)).build()
+            }
+        }
 
     // List templates allow up to 2 floating actions: search on top of the
     // equalizer panel (MFT-1)
@@ -353,14 +365,17 @@ internal class LibraryTabCarScreen(
 
     private companion object {
         private const val TAG = "LibraryTabCarScreen"
-        private const val MAX_GRID_ITEMS_PER_SECTION = 10
+        private const val MAX_GRID_ITEMS_PER_SECTION = 12
         private const val ARTWORK_INVALIDATE_BATCH_MS = 300L
+
+        /** Four tiles across on a wide screen. */
+        private const val HOME_TILE_SIZE = GridSection.ITEM_SIZE_LARGE
         private val TABS =
             listOf(
-                LibraryTab(SimpleMediaSessionCallback.HOME, R.string.home, R.drawable.home_android_auto),
-                LibraryTab(SimpleMediaSessionCallback.DOWNLOADED, R.string.downloaded, R.drawable.baseline_downloaded),
-                LibraryTab(SimpleMediaSessionCallback.FAVORITE, R.string.favorites, R.drawable.baseline_favorite_24),
-                LibraryTab(SimpleMediaSessionCallback.MOST_PLAYED, R.string.most_played, R.drawable.baseline_trending_up_24),
+                LibraryTab(CarMediaIds.HOME, R.string.home, R.drawable.ic_car_home),
+                LibraryTab(CarMediaIds.FAVORITE, R.string.favorites, R.drawable.ic_car_favourites),
+                LibraryTab(CarMediaIds.PLAYLIST, R.string.playlists, R.drawable.ic_car_playlists),
+                LibraryTab(CarMediaIds.DOWNLOADED, R.string.downloaded, R.drawable.ic_car_downloaded),
             )
     }
 }

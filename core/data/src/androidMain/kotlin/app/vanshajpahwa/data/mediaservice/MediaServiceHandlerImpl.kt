@@ -1,5 +1,6 @@
 package app.vanshajpahwa.data.mediaservice
 
+import app.vanshajpahwa.domain.mediaservice.handler.withPlainName
 import android.annotation.SuppressLint
 import android.app.ActivityManager
 import android.app.ActivityManager.RunningAppProcessInfo
@@ -62,11 +63,14 @@ import app.vanshajpahwa.domain.repository.StreamRepository
 import app.vanshajpahwa.domain.utils.FilterState
 import app.vanshajpahwa.domain.utils.Resource
 import app.vanshajpahwa.domain.utils.connectArtists
+import app.vanshajpahwa.domain.utils.identity
 import app.vanshajpahwa.domain.utils.toArrayListTrack
 import app.vanshajpahwa.domain.utils.toListName
 import app.vanshajpahwa.domain.utils.toSongEntity
 import app.vanshajpahwa.domain.utils.toTrack
+import app.vanshajpahwa.domain.utils.withoutRepeatsOf
 import app.vanshajpahwa.logger.Logger
+import app.vanshajpahwa.logger.SpeedLog
 import com.my.kizzy.DiscordRPC
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -133,6 +137,9 @@ private const val PREFETCH_DELAY_MS = 5_000L
 
 /** How long to wait for an extended queue before accepting that there is nothing more to play. */
 private const val ENDLESS_CONTINUE_TIMEOUT_MS = 15_000L
+
+/** How many pages in a row may hold nothing but songs already queued before the radio stops asking. */
+private const val MAX_PAGES_OF_REPEATS = 3
 
 internal class MediaServiceHandlerImpl(
     private val dataStoreManager: DataStoreManager,
@@ -225,6 +232,9 @@ internal class MediaServiceHandlerImpl(
     private val _castState = MutableStateFlow(GenericCastState.NOT_CASTING)
     override val castState: StateFlow<GenericCastState> = _castState.asStateFlow()
 
+    private val _userQueuedAheadCount = MutableStateFlow(0)
+    override val userQueuedAheadCount: StateFlow<Int> = _userQueuedAheadCount.asStateFlow()
+
     // List of Specific variables
 
     private var loudnessEnhancer: LoudnessEnhancer? = null
@@ -248,6 +258,8 @@ internal class MediaServiceHandlerImpl(
     private var volumeNormalizationJob: Job? = null
 
     private var sleepTimerJob: Job? = null
+
+    private var sleepAtSongEnd = false
 
     private var getSkipSegmentsJob: Job? = null
 
@@ -761,10 +773,19 @@ internal class MediaServiceHandlerImpl(
     }
 
     private fun updateNextPreviousTrackAvailability() {
+        val onFirstTrack = currentOrderIndex() == 0
+        // A radio or mix keeps loading more, so under Repeat All its queue has no end to wrap to.
+        val wrapsIntoRadio =
+            onFirstTrack &&
+                player.repeatMode == PlayerConstants.REPEAT_MODE_ALL &&
+                queueData.value.data.playlistId
+                    ?.removePrefix("VL")
+                    ?.let { it.startsWith("RD") && !it.startsWith("RDCLAK") } == true
         _controlState.value =
             _controlState.value.copy(
                 isNextAvailable = player.hasNextMediaItem(),
-                isPreviousAvailable = player.hasPreviousMediaItem(),
+                // On the first track Previous restarts it, so the button stays usable there.
+                isPreviousAvailable = (player.hasPreviousMediaItem() || onFirstTrack) && !wrapsIntoRadio,
             )
     }
 
@@ -877,6 +898,10 @@ internal class MediaServiceHandlerImpl(
     }
 
     override fun startBufferedUpdate() {
+        // Same reason as startProgressUpdate above: this is reached once per track load and once
+        // per stall, and stopBufferedUpdate only cancels the newest job — so every earlier loop
+        // survives and keeps pushing Loading every 500 ms for the rest of the session.
+        bufferedJob?.cancel()
         bufferedJob =
             coroutineScope.launch {
                 while (true) {
@@ -905,8 +930,8 @@ internal class MediaServiceHandlerImpl(
 
     override fun stopBufferedUpdate() {
         bufferedJob?.cancel()
-        _simpleMediaState.value =
-            SimpleMediaState.Loading(player.bufferedPercentage, player.duration)
+        // Deliberately emits nothing: this runs when buffering *ends*, so publishing Loading here
+        // said the opposite of what happened.
     }
 
     override suspend fun onPlayerEvent(playerEvent: PlayerEvent) {
@@ -1082,32 +1107,25 @@ internal class MediaServiceHandlerImpl(
         sleepTimerJob =
             coroutineScope.launch(Dispatchers.Main) {
                 if (minutes == Int.MAX_VALUE) {
-                    // "End of current song" mode: use sentinel -1 to indicate this special state
+                    // "End of current song" mode: use sentinel -1 to indicate this special state.
+                    // It completes in onMediaItemTransition or at the end of the queue, not on a
+                    // clock: a stop time worked out now would be wrong after any skip or seek.
                     _sleepTimerState.update {
                         it.copy(isDone = false, timeRemaining = -1)
                     }
-                    // Poll until player duration is available (may be -1 initially)
-                    var duration = player.duration
-                    while (duration <= 0L) {
-                        delay(500)
-                        duration = player.duration
-                    }
-                    val remaining = (duration - player.currentPosition).coerceAtLeast(0L)
-                    delay(remaining)
-                    player.pause()
-                    _sleepTimerState.update {
-                        it.copy(isDone = true, timeRemaining = 0)
-                    }
+                    sleepAtSongEnd = true
                 } else {
                     _sleepTimerState.update {
                         it.copy(isDone = false, timeRemaining = minutes)
                     }
-                    var count = minutes
-                    while (count > 0) {
-                        delay(60 * 1000L)
-                        count--
+                    // Counts listening time, so a pause holds the timer instead of running it out.
+                    var secondsLeft = minutes * 60
+                    while (secondsLeft > 0) {
+                        delay(1000L)
+                        if (!player.playWhenReady) continue
+                        secondsLeft--
                         _sleepTimerState.update {
-                            it.copy(isDone = false, timeRemaining = count)
+                            it.copy(isDone = false, timeRemaining = (secondsLeft + 59) / 60)
                         }
                     }
                     player.pause()
@@ -1120,7 +1138,17 @@ internal class MediaServiceHandlerImpl(
 
     override fun sleepStop() {
         sleepTimerJob?.cancel()
+        sleepAtSongEnd = false
         _sleepTimerState.value = SleepTimerState(false, 0)
+    }
+
+    /** Pauses for an "end of song" sleep timer once a song has played to its end. */
+    private fun finishSleepAtSongEnd(): Boolean {
+        if (!sleepAtSongEnd) return false
+        sleepAtSongEnd = false
+        player.pause()
+        _sleepTimerState.update { it.copy(isDone = true, timeRemaining = 0) }
+        return true
     }
 
     override fun removeMediaItem(position: Int) {
@@ -1145,6 +1173,7 @@ internal class MediaServiceHandlerImpl(
         mediaItem: GenericMediaItem,
         playWhenReady: Boolean,
     ) {
+        SpeedLog.mark("handoff", mediaItem.mediaId)
         player.clearMediaItems()
         clearUserQueue()
         player.setMediaItem(mediaItem)
@@ -1165,6 +1194,7 @@ internal class MediaServiceHandlerImpl(
 
     override fun playMediaItemInMediaSource(index: Int) {
         val i = if (player.shuffleModeEnabled) player.getUnshuffledIndex(index) else index
+        if (SpeedLog.enabled) player.getMediaItemAt(i)?.mediaId?.let { SpeedLog.tap(it, "QUEUE_ITEM") }
         player.seekTo(i, 0)
         player.prepare()
         player.playWhenReady = true
@@ -1445,7 +1475,7 @@ internal class MediaServiceHandlerImpl(
                             val list = response?.first
                             if (list != null) {
                                 Logger.w(TAG, "Check loadMore response $response")
-                                loadMoreCatalog(list)
+                                val added = addToQueueWithoutRepeats(list)
                                 _queueData.update {
                                     it.copy(
                                         data =
@@ -1454,6 +1484,7 @@ internal class MediaServiceHandlerImpl(
                                             ),
                                     )
                                 }
+                                loadPastRepeats(added)
                             } else {
                                 _queueData.update {
                                     it.copy(
@@ -1526,13 +1557,49 @@ internal class MediaServiceHandlerImpl(
         getRelated(lastTrack.videoId)
     }
 
+    /**
+     * Appends [tracks] to the queue and returns how many went in. In a queue that fills itself a
+     * song it already holds is left out, whichever upload of it comes back. A list the listener
+     * chose is appended as it is, repeats included.
+     */
+    private suspend fun addToQueueWithoutRepeats(tracks: List<Track>): Int {
+        val data = queueData.value.data
+        val fresh =
+            if (data.fillsItself()) {
+                val queued = player.getCurrentMediaTimeLine().map { it.identity() } + data.listTracks.map { it.identity() }
+                tracks.withoutRepeatsOf(queued)
+            } else {
+                tracks
+            }
+        if (data.isRecommendation) {
+            _queueData.update {
+                it.copy(data = it.data.copy(autoAddedIds = it.data.autoAddedIds + fresh.map { track -> track.videoId }))
+            }
+        }
+        loadMoreCatalog(ArrayList(fresh))
+        return fresh.size
+    }
+
+    private var pagesOfRepeats = 0
+
+    /** Asks for the next page when the last one held nothing new, a few times at most. */
+    private fun loadPastRepeats(added: Int) {
+        if (added > 0) {
+            pagesOfRepeats = 0
+            return
+        }
+        if (queueData.value.data.continuation == null || pagesOfRepeats >= MAX_PAGES_OF_REPEATS) return
+        pagesOfRepeats++
+        loadMore()
+    }
+
     override fun getRelated(videoId: String) {
         if (queueData.value.queueState == QueueData.StateSource.STATE_INITIALIZING) return
         coroutineScope.launch {
             songRepository.getRelatedData(videoId).collect { response ->
                 when (response) {
                     is Resource.Success -> {
-                        loadMoreCatalog(response.data?.first?.toCollection(arrayListOf()) ?: arrayListOf())
+                        val added = addToQueueWithoutRepeats(response.data?.first.orEmpty())
                         _queueData.update {
                             it.copy(
                                 data =
@@ -1541,6 +1608,7 @@ internal class MediaServiceHandlerImpl(
                                     ),
                             )
                         }
+                        loadPastRepeats(added)
                     }
 
                     is Resource.Error -> {
@@ -1564,7 +1632,7 @@ internal class MediaServiceHandlerImpl(
     override fun setQueueData(queueData: QueueData.Data) {
         _queueData.update {
             it.copy(
-                data = queueData,
+                data = queueData.withPlainName(),
             )
         }
         Logger.w(TAG, "setQueueData: $queueData")
@@ -1620,7 +1688,9 @@ internal class MediaServiceHandlerImpl(
         downloaded: Int,
         index: Int?,
     ) {
+        if (SpeedLog.enabled) SpeedLog.mark("queue_start", player.currentMediaItem?.mediaId)
         updateCatalog(downloaded, index).let {
+            if (SpeedLog.enabled) SpeedLog.mark("queue_end", player.currentMediaItem?.mediaId) { "n=${player.mediaItemCount}" }
             if (index != 0 && index != null) {
                 moveMediaItem(0, index)
             }
@@ -1744,7 +1814,10 @@ internal class MediaServiceHandlerImpl(
             )
             Logger.d("MusicSource", "updateCatalog: ${track.title}")
         }
-        if (!player.isPlaying && isAddToQueue) {
+        // Intent, not observed: isPlaying is also false while paused OR while the next track
+        // is still preparing, so reading it here let a background queue append strip a live
+        // play-intent mid-load and the incoming track came up silent.
+        if (!player.playWhenReady && isAddToQueue) {
             player.playWhenReady = false
         }
         _queueData.update {
@@ -1768,7 +1841,15 @@ internal class MediaServiceHandlerImpl(
             )
         }
         val tempQueue: ArrayList<Track> = arrayListOf()
-        tempQueue.addAll(queueData.value.data.listTracks)
+        val source = queueData.value.data
+        // The song being played is the first of a radio, so leaving repeats out moves no index.
+        tempQueue.addAll(
+            if (source.playlistType == PlaylistType.RADIO && (index ?: 0) == 0) {
+                source.listTracks.withoutRepeatsOf(emptyList())
+            } else {
+                source.listTracks
+            },
+        )
         val chunkedList = tempQueue.chunked(100)
         // Reset queue
         _queueData.update {
@@ -2009,6 +2090,10 @@ internal class MediaServiceHandlerImpl(
     // there the old placement stands.
     private var playNextAhead = 0
     private var queuedAhead = 0
+        set(value) {
+            field = value
+            _userQueuedAheadCount.value = value
+        }
     private var userQueueAnchor = -1
 
     private fun syncUserQueue() {
@@ -2249,6 +2334,7 @@ internal class MediaServiceHandlerImpl(
                 is SongEntity -> anyTrack.toTrack()
                 else -> return
             }
+        SpeedLog.tap(track.videoId, type)
         if (track.isExplicit && dataStoreManager.explicitContentEnabled.first() == FALSE) {
             showToast(ToastType.ExplicitContent)
             return
@@ -2276,6 +2362,12 @@ internal class MediaServiceHandlerImpl(
 
     override fun getProgress(): Long = player.currentPosition
 
+    /** Tells one queue from another, and changes when songs are added to it. */
+    private fun queueKey(): List<Any?> =
+        queueData.value.data.let { listOf(it.playlistId, it.playlistName, it.firstPlayedTrack?.videoId, it.listTracks.size) }
+
+    private var savedQueueKey: List<Any?>? = null
+
     override fun mayBeSaveRecentSong(runBlocking: Boolean) {
         val unit =
             suspend {
@@ -2290,6 +2382,7 @@ internal class MediaServiceHandlerImpl(
                             videoId,
                             player.contentPosition,
                         )
+                        savedQueueKey = queueKey()
                         dataStoreManager.setPlaylistFromSaved(queueData.value.data.playlistName ?: "")
                         Logger.d(
                             "Check saved",
@@ -2320,6 +2413,12 @@ internal class MediaServiceHandlerImpl(
      * media id + position are what [mayBeRestoreQueue] reads to resume after a process kill.
      */
     private fun mayBeSaveRecentPosition() {
+        // The first song of a new queue plays before the rest is loaded, too early for the save on a
+        // song change. Without this one, closing the app during that song brings the old queue back.
+        if (savedQueueKey != queueKey() && queueData.value.queueState == QueueData.StateSource.STATE_INITIALIZED) {
+            mayBeSaveRecentSong()
+            return
+        }
         coroutineScope.launch {
             if (dataStoreManager.saveRecentSongAndQueue.first() == TRUE) {
                 val videoId = nowPlayingState.value.songEntity?.videoId ?: return@launch
@@ -2515,6 +2614,7 @@ internal class MediaServiceHandlerImpl(
             bufferedJob = null
             sleepTimerJob?.cancel()
             sleepTimerJob = null
+            sleepAtSongEnd = false
             volumeNormalizationJob?.cancel()
             volumeNormalizationJob = null
             toggleLikeJob?.cancel()
@@ -2573,7 +2673,7 @@ internal class MediaServiceHandlerImpl(
                 _simpleMediaState.value = SimpleMediaState.Ended
                 // The last track of a queue ends without a transition, so it would never count.
                 nowPlayingState.value.songEntity?.let { mayBeRecordPlay(it, current) }
-                mayBeContinueEndlessQueue()
+                if (!finishSleepAtSongEnd()) mayBeContinueEndlessQueue()
                 Logger.d(TAG, "onPlaybackStateChanged: Ended")
             }
 
@@ -2594,6 +2694,7 @@ internal class MediaServiceHandlerImpl(
     override fun onIsPlayingChanged(isPlaying: Boolean) {
         _controlState.value = _controlState.value.copy(isPlaying = isPlaying)
         if (isPlaying) {
+            if (SpeedLog.enabled) SpeedLog.mark("ui_playing", player.currentMediaItem?.mediaId)
             startProgressUpdate()
             nowPlayingState.value.songEntity?.let { updateDiscordRpc(it) }
         } else {
@@ -2623,6 +2724,7 @@ internal class MediaServiceHandlerImpl(
         mediaItem: GenericMediaItem?,
         reason: Int,
     ) {
+        val speedStart = SpeedLog.now()
         Logger.w(TAG, "Checking current state before transition ${simpleMediaState.value}")
         val lastPlayed = nowPlayingState.value.songEntity
         val currentState = simpleMediaState.value
@@ -2635,6 +2737,13 @@ internal class MediaServiceHandlerImpl(
         Logger.w(TAG, "Smooth Switching Transition Current Position: ${player.currentPosition}")
         mayBeNormalizeVolume()
         Logger.w(TAG, "REASON onMediaItemTransition: $reason")
+        // A skip (SEEK) leaves an "end of song" timer on the new song; only a song that played out
+        // stops playback.
+        if (reason == PlayerConstants.MEDIA_ITEM_TRANSITION_REASON_AUTO ||
+            reason == PlayerConstants.MEDIA_ITEM_TRANSITION_REASON_REPEAT
+        ) {
+            finishSleepAtSongEnd()
+        }
         syncUserQueue()
         Logger.d(TAG, "Media Item Transition Media Item: ${mediaItem?.metadata?.title}")
         if (mediaItem?.mediaId != _nowPlaying.value?.mediaId) {
@@ -2657,9 +2766,12 @@ internal class MediaServiceHandlerImpl(
             nowPlayingState.value.songEntity?.let { updateDiscordRpc(it) }
         }
         queueData.value.data.listTracks.let { list ->
+            // The place in the order of play: a shuffled song's place in the list says nothing about
+            // how many are left.
+            val position = if (player.shuffleModeEnabled) currentOrderIndex() else player.currentMediaItemIndex
             if ((list.size > 3 || endlessQueueEnabled) &&
-                list.size - player.currentMediaItemIndex < 3 &&
-                list.size - player.currentMediaItemIndex >= 0 &&
+                list.size - position < 3 &&
+                list.size - position >= 0 &&
                 queueData.value.queueState == QueueData.StateSource.STATE_INITIALIZED
             ) {
                 Logger.d("Check loadMore", "loadMore")
@@ -2683,6 +2795,7 @@ internal class MediaServiceHandlerImpl(
             resetCrossfade()
         }
         mayBeSaveRecentSong()
+        SpeedLog.mark("transition", mediaItem?.mediaId) { "ms=${SpeedLog.now() - speedStart}" }
     }
 
     /**
@@ -2919,13 +3032,28 @@ internal class MediaServiceHandlerImpl(
         }
     }
 
+    /**
+     * Publishes exactly one state, and it matches the argument.
+     *
+     * It used to write Loading unconditionally and then call stopBufferedUpdate, which wrote
+     * Loading again. `_simpleMediaState` is a StateFlow collected from another thread, so those
+     * writes conflate and the UI settled on Loading even when buffering had just *finished* —
+     * leaving a spinner over playback that was already running.
+     */
     override fun onIsLoadingChanged(isLoading: Boolean) {
-        _simpleMediaState.value =
-            SimpleMediaState.Loading(player.bufferedPercentage, player.duration)
         if (isLoading) {
             startBufferedUpdate()
+            // Already holding more than the playhead needs: the stall is nominal, so do not put a
+            // spinner over playback that is about to continue.
+            if (player.bufferedPosition > player.currentPosition) {
+                _simpleMediaState.value = SimpleMediaState.Ready(player.duration)
+            } else {
+                _simpleMediaState.value =
+                    SimpleMediaState.Loading(player.bufferedPercentage, player.duration)
+            }
         } else {
             stopBufferedUpdate()
+            _simpleMediaState.value = SimpleMediaState.Ready(player.duration)
         }
     }
 

@@ -3,144 +3,72 @@ package app.vanshajpahwa.sonora.service.test.notification
 import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
-import app.vanshajpahwa.domain.data.entities.ArtistEntity
-import app.vanshajpahwa.domain.data.entities.FollowedArtistSingleAndAlbum
-import app.vanshajpahwa.domain.data.entities.NotificationEntity
-import app.vanshajpahwa.domain.data.model.searchResult.albums.AlbumsResult
-import app.vanshajpahwa.domain.extension.now
-import app.vanshajpahwa.domain.repository.AlbumRepository
-import app.vanshajpahwa.domain.repository.ArtistRepository
-import app.vanshajpahwa.domain.repository.CommonRepository
-import app.vanshajpahwa.logger.Logger
-import app.vanshajpahwa.sonora.extension.symmetricDifference
-import app.vanshajpahwa.sonora.viewModel.MoreAlbumsViewModel
+import app.vanshajpahwa.domain.manager.DataStoreManager
+import app.vanshajpahwa.sonora.utils.ArtistNewReleases
+import app.vanshajpahwa.sonora.utils.ReleaseAlertItem
+import app.vanshajpahwa.sonora.utils.ReleaseCheck
+import app.vanshajpahwa.sonora.utils.buildReleaseAlertText
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.lastOrNull
 import kotlinx.coroutines.withContext
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
+import java.time.LocalDate
 
+/**
+ * Runs the followed-artist release check in the background, once a day.
+ *
+ * The check itself is [ReleaseCheck], which writes what it finds to the notification table. This
+ * worker adds the system notification, posted only when release alerts are turned on, and at most
+ * once a day.
+ */
 class NotifyWork(
     context: Context,
     params: WorkerParameters,
 ) : CoroutineWorker(context, params),
     KoinComponent {
-    private val albumRepository: AlbumRepository by inject()
-    private val artistRepository: ArtistRepository by inject()
-
-    private val commonRepository: CommonRepository by inject()
-
-    private val mapOfNotification = arrayListOf<NotificationModel>()
+    private val dataStoreManager: DataStoreManager by inject()
 
     override suspend fun doWork(): Result =
         withContext(Dispatchers.IO) {
-            Logger.w("NotifyWork", "doWork: ")
-            val artistList: List<ArtistEntity> = artistRepository.getFollowedArtists().lastOrNull() ?: listOf()
-            val listFollowedArtistSingleAndAlbum =
-                albumRepository.getAllFollowedArtistSingleAndAlbums().lastOrNull() ?: listOf()
-            Logger.w("NotifyWork", "doWork: $artistList")
-            Logger.w("NotifyWork", "doWork: $listFollowedArtistSingleAndAlbum")
-            artistList.forEach { art ->
-                combine(
-                    albumRepository.getAlbumMore("MPAD${art.channelId}", MoreAlbumsViewModel.ALBUM_PARAM),
-                    albumRepository.getAlbumMore("MPAD${art.channelId}", MoreAlbumsViewModel.SINGLE_PARAM),
-                ) { album, single ->
-                    Pair(album, single)
-                }.first().let { pair ->
-                    val albumItem =
-                        pair.first
-                            ?.second
-                    val singleItem =
-                        pair.second
-                            ?.second
-                    val savedAlbum = listFollowedArtistSingleAndAlbum.find { it.channelId == art.channelId }?.album
-                    if (!savedAlbum.isNullOrEmpty() && !albumItem.isNullOrEmpty()) {
-                        val differentAlbum =
-                            albumItem
-                                .filter { ytItem ->
-                                    (
-                                        albumItem.map { item ->
-                                            item.browseId
-                                        } symmetricDifference (savedAlbum.map { it["browseId"] })
-                                    ).contains(ytItem.browseId)
-                                }
-                        mapOfNotification.add(
-                            NotificationModel(
-                                name = art.name,
-                                channelId = art.channelId,
-                                single = listOf(),
-                                album = differentAlbum,
-                            ),
-                        )
-                    }
-                    val savedSingle = listFollowedArtistSingleAndAlbum.find { it.channelId == art.channelId }?.single
-                    if (!savedSingle.isNullOrEmpty() && !singleItem.isNullOrEmpty()) {
-                        val differentSingle =
-                            singleItem
-                                .filter { ytItem ->
-                                    (
-                                        singleItem.map { item ->
-                                            item.browseId
-                                        } symmetricDifference (savedSingle.map { it["browseId"] })
-                                    ).contains(ytItem.browseId)
-                                }
-                        mapOfNotification.add(
-                            NotificationModel(
-                                name = art.name,
-                                channelId = art.channelId,
-                                single = differentSingle,
-                                album = listOf(),
-                            ),
-                        )
-                    }
-                    albumRepository.insertFollowedArtistSingleAndAlbum(
-                        FollowedArtistSingleAndAlbum(
-                            channelId = art.channelId,
-                            name = art.name,
-                            single = singleItem.toMap(),
-                            album = albumItem.toMap(),
-                        ),
-                    )
-                }
-            }
-            Logger.w("NotifyWork", "doWork: $mapOfNotification")
-            NotificationHandler.createNotificationChannel(applicationContext)
-            mapOfNotification.forEach { noti ->
-                if (noti.album.isNotEmpty() || noti.single.isNotEmpty()) {
-                    NotificationHandler.createReminderNotification(
-                        applicationContext,
-                        noti,
-                    )
-                    commonRepository.insertNotification(
-                        NotificationEntity(
-                            channelId = noti.channelId,
-                            thumbnail = artistList.find { it.channelId == noti.channelId }?.thumbnails,
-                            name = noti.name,
-                            single = noti.single.toMap(),
-                            album = noti.album.toMap(),
-                            time = now(),
-                        ),
-                    )
-                }
-            }
+            val found = ReleaseCheck.checkNow()
+            if (found.isNotEmpty()) postAlertIfWanted(found)
             Result.success()
         }
+
+    /** Posts one notification for everything this check found, if alerts are on and none went out today. */
+    private suspend fun postAlertIfWanted(found: List<ArtistNewReleases>) {
+        if (dataStoreManager.releaseAlertsEnabled.first() != DataStoreManager.TRUE) return
+        val today = LocalDate.now().toString()
+        if (dataStoreManager.getString(LAST_ALERT_DAY_KEY).first() == today) return
+
+        val releases = found.flatMap { model -> (model.single + model.album).map { model.name to it } }
+        val words =
+            buildReleaseAlertText(
+                releases.map { (artist, release) -> ReleaseAlertItem(artist = artist, title = release.title) },
+            ) ?: return
+        NotificationHandler.createNotificationChannel(applicationContext)
+        val posted =
+            NotificationHandler.createReleaseSummaryNotification(
+                context = applicationContext,
+                title = words.title,
+                text = words.text,
+                lines = words.lines,
+                artworkUrl =
+                    releases
+                        .firstOrNull()
+                        ?.second
+                        ?.thumbnails
+                        ?.lastOrNull()
+                        ?.url,
+            )
+        if (posted) dataStoreManager.putString(LAST_ALERT_DAY_KEY, today)
+    }
+
+    private companion object {
+        const val LAST_ALERT_DAY_KEY = "release_alert_last_day"
+    }
 }
 
-private fun List<AlbumsResult>?.toMap(): List<Map<String, String>> =
-    this?.map { single ->
-        mapOf(
-            "browseId" to single.browseId,
-            "title" to single.title,
-            "thumbnails" to (single.thumbnails.lastOrNull()?.url ?: ""),
-        )
-    } ?: emptyList()
-
-data class NotificationModel(
-    val name: String,
-    val channelId: String,
-    val single: List<AlbumsResult>,
-    val album: List<AlbumsResult>,
-)
+/** One artist's new releases, as [NotificationHandler.createReminderNotification] names them. */
+typealias NotificationModel = ArtistNewReleases

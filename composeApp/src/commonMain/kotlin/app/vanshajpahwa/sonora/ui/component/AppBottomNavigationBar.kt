@@ -2,9 +2,10 @@ package app.vanshajpahwa.sonora.ui.component
 
 import androidx.compose.animation.animateColorAsState
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
-import androidx.compose.animation.core.Spring
+import app.vanshajpahwa.sonora.ui.navigation.openTab
+import app.vanshajpahwa.sonora.ui.navigation.returnToTab
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -41,6 +42,8 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -49,6 +52,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import app.vanshajpahwa.sonora.ui.navigation.destination.home.HomeDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.library.LibraryDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.search.SearchDestination
+import app.vanshajpahwa.sonora.ui.theme.LocalReduceMotion
 import app.vanshajpahwa.sonora.ui.theme.typo
 import org.jetbrains.compose.resources.stringResource
 import kotlin.reflect.KClass
@@ -59,6 +63,7 @@ import androidx.compose.material3.*
 import app.vanshajpahwa.sonora.extension.greyScale
 import org.jetbrains.compose.resources.painterResource
 import app.vanshajpahwa.sonora.resources.*
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 
 /**
  * Opacity of the capsule when the translucent setting is on, which it is by default.
@@ -179,9 +184,13 @@ fun AppBottomNavigationBar(
                     .padding(start = 16.dp, top = 24.dp, end = 16.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            val collapsedSource = remember { MutableInteractionSource() }
+            // The button is an icon alone, so the tab's name is given to a screen reader here.
+            val collapsedLabel = stringResource(collapsedScreen.title)
             Box(
                 modifier =
                     Modifier
+                        .pressScale(collapsedSource)
                         // 56dp rather than the 48dp floor: this is the only navigation control on
                         // screen while collapsed, and a dark circle on a dark page is easy to lose.
                         .size(56.dp)
@@ -197,22 +206,18 @@ fun AppBottomNavigationBar(
                             selected = false,
                             onClick = {
                                 selectedIndex = collapsedScreen.ordinal
-                                navController.navigate(collapsedScreen.destination) {
-                                    popUpTo(navController.graph.startDestinationId) { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
+                                navController.openTab(collapsedScreen.destination)
                             },
                             role = Role.Tab,
-                            interactionSource = remember { MutableInteractionSource() },
+                            interactionSource = collapsedSource,
                             indication = null,
-                        ),
+                        ).semantics { contentDescription = collapsedLabel },
                 contentAlignment = Alignment.Center,
             ) {
                 CompositionLocalProvider(
                     LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant,
                 ) {
-                    collapsedScreen.icon()
+                    collapsedScreen.icon(false)
                 }
             }
             if (miniPlayer != null) {
@@ -260,10 +265,7 @@ fun AppBottomNavigationBar(
             val itemWidth = maxWidth / bottomNavScreens.size
             val pillOffset by animateDpAsState(
                 targetValue = itemWidth * selectedIndex,
-                // Slightly underdamped so it settles rather than stopping dead. A visible bounce on
-                // a control this small would read as sloppy, so the overshoot stays under one pixel
-                // at these distances and only shows up as easing.
-                animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow),
+                animationSpec = if (LocalReduceMotion.current) snap() else tween(PILL_SLIDE_MILLIS),
                 label = "navPillOffset",
             )
             // matchParentSize keeps the pill out of the parent's own size calculation, so the row of
@@ -297,17 +299,11 @@ fun AppBottomNavigationBar(
                                 ) {
                                     reloadDestinationIfNeeded(screen.destination::class)
                                 } else {
-                                    navController.navigate(screen.destination)
+                                    navController.returnToTab(screen.destination)
                                 }
                             } else {
                                 selectedIndex = screen.ordinal
-                                navController.navigate(screen.destination) {
-                                    popUpTo(navController.graph.startDestinationId) {
-                                        saveState = true
-                                    }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
+                                navController.openTab(screen.destination)
                             }
                         },
                     )
@@ -317,6 +313,8 @@ fun AppBottomNavigationBar(
     }
 }
 
+private const val PILL_SLIDE_MILLIS = 200
+
 @Composable
 private fun NavCapsuleItem(
     screen: BottomNavScreen,
@@ -324,11 +322,18 @@ private fun NavCapsuleItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // Black on the brand blue in both themes: onPrimary would flip light in dark mode and lose
-    // contrast against the accent.
+    // The accent is light in the dark theme and dark in the light one, and the user can pick it, so
+    // the text on it is whichever of black and white reads better.
+    val accent = MaterialTheme.colorScheme.primary
+    val onAccent =
+        if (contrastRatio(SonoraColors.Shade, accent) >= contrastRatio(SonoraColors.OnArtwork, accent)) {
+            SonoraColors.Shade
+        } else {
+            SonoraColors.OnArtwork
+        }
     val content by animateColorAsState(
         targetValue =
-            if (selected) Color.Black else MaterialTheme.colorScheme.onSurfaceVariant,
+            if (selected) onAccent else MaterialTheme.colorScheme.onSurfaceVariant,
         animationSpec = tween(220),
         label = "navContent",
     )
@@ -341,6 +346,7 @@ private fun NavCapsuleItem(
                 // outside it so the touch area is not eaten by the rounded shape.
                 .heightIn(min = 48.dp)
                 .clip(SonoraShapes.Capsule)
+                .pressScale(interaction)
                 .selectable(
                     selected = selected,
                     onClick = onClick,
@@ -353,7 +359,7 @@ private fun NavCapsuleItem(
         // BottomNavScreen.icon is a pre-baked composable with no tint parameter, so the colour has
         // to arrive through LocalContentColor, which is what Icon falls back to.
         CompositionLocalProvider(LocalContentColor provides content) {
-            screen.icon()
+            screen.icon(selected)
         }
         Spacer(Modifier.height(2.dp))
         Text(
@@ -410,7 +416,7 @@ fun AppNavigationRail(
         Spacer(Modifier.weight(1f))
         bottomNavScreens.forEachIndexed { index, screen ->
             NavigationRailItem(
-                icon = screen.icon,
+                icon = { screen.icon(selectedIndex == screen.ordinal) },
                 label = {
                     Text(
                         stringResource(screen.title),
@@ -433,17 +439,11 @@ fun AppNavigationRail(
                                 screen.destination::class,
                             )
                         } else {
-                            navController.navigate(screen.destination)
+                            navController.returnToTab(screen.destination)
                         }
                     } else {
                         selectedIndex = screen.ordinal
-                        navController.navigate(screen.destination) {
-                            popUpTo(navController.graph.startDestinationId) {
-                                saveState = true
-                            }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
+                        navController.openTab(screen.destination)
                     }
                 },
             )

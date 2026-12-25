@@ -98,20 +98,21 @@ import org.koin.compose.viewmodel.koinViewModel
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.album
 import app.vanshajpahwa.sonora.resources.app_name
-import app.vanshajpahwa.sonora.resources.description
+import app.vanshajpahwa.sonora.resources.more
 import app.vanshajpahwa.sonora.resources.playlist
 import app.vanshajpahwa.sonora.resources.subscribers
 import app.vanshajpahwa.sonora.resources.you
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.IconButton
+import app.vanshajpahwa.sonora.ui.component.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.ui.graphics.Brush
 import app.vanshajpahwa.sonora.resources.play_all
 import app.vanshajpahwa.sonora.ui.icon.MoreVert
+import app.vanshajpahwa.sonora.ui.icon.PlayArrow
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 
 @Composable
 fun HomeItem(
@@ -201,7 +202,7 @@ fun HomeItem(
                             .diskCacheKey(data.thumbnail?.lastOrNull()?.url)
                             .crossfade(550)
                             .build(),
-                    contentDescription = "",
+                    contentDescription = null,
                     placeholder = rememberHolderPainter(),
                     error = rememberHolderPainter(),
                     modifier =
@@ -228,17 +229,17 @@ fun HomeItem(
                     style = typo().headlineMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
             if (allSongs) {
-                TextButton(onClick = playAll) {
-                    Text(
-                        text = stringResource(Res.string.play_all),
-                        style = typo().bodySmall,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
+                QuietButton(
+                    text = stringResource(Res.string.play_all),
+                    onClick = playAll,
+                    icon = SonoraIcons.PlayArrow,
+                    size = SonoraButtonSize.Card,
+                )
             }
         }
         // The header and the row it belongs to had nothing between them. The gap used to arrive by
@@ -428,8 +429,13 @@ fun HomeItemContentPlaylist(
     data: HomeContentType,
     thumbSize: Dp = 160.dp,
     forceDark: Boolean = LocalForceDarkText.current,
+    // Set by the Library playlist grid only. Four or more song covers draw as a 2x2 collage, and
+    // with plainEmptyCover a playlist that has no cover to show gets a flat tile, not its name.
+    collageCovers: List<String>? = null,
+    subtitleOverride: String? = null,
+    plainEmptyCover: Boolean = false,
 ) {
-    val titleColor = if (forceDark) Color.White else MaterialTheme.colorScheme.onSurface
+    val titleColor = if (forceDark) SonoraColors.OnArtwork else MaterialTheme.colorScheme.onSurface
     Box(
         Modifier
             .wrapContentSize()
@@ -466,23 +472,48 @@ fun HomeItemContentPlaylist(
                     is AlbumsResult -> data.thumbnails.lastOrNull()?.url
                     else -> null
                 }
+            val songCovers = collageCovers.orEmpty()
+            // A cover picked from the device is a content uri; one copied from a song is a web url.
+            // Only the picked one outranks the collage.
+            val pickedCover = thumb?.takeIf { it.isNotBlank() && !it.startsWith("http") }
+            val artworkModifier =
+                Modifier
+                    .size(thumbSize)
+                    .aspectRatio(1f)
+                    .clip(
+                        SonoraShapes.Container,
+                    )
+            if (pickedCover == null && songCovers.size >= 4) {
+                PlaylistCollageArtwork(
+                    customCover = null,
+                    covers = songCovers,
+                    modifier = artworkModifier,
+                )
+            } else if (plainEmptyCover && pickedCover == null && songCovers.isEmpty()) {
+                PlaylistPlainCover(modifier = artworkModifier)
+            } else {
+            val cover = pickedCover ?: songCovers.firstOrNull() ?: thumb
             AsyncImage(
                 model =
                     ImageRequest
                         .Builder(LocalPlatformContext.current)
-                        .data(thumb)
+                        .data(cover)
                         .diskCachePolicy(CachePolicy.ENABLED)
-                        .diskCacheKey(thumb)
+                        .diskCacheKey(cover)
                         .crossfade(550)
                         .build(),
                 placeholder =
                     when (data) {
                         is LocalPlaylistEntity -> {
-                            painterPlaylistThumbnail(
-                                data.title,
-                                style = typo().bodySmall,
-                                thumbSize * 0.9f to thumbSize * 0.9f,
-                            )
+                            if (plainEmptyCover) {
+                                rememberHolderPainter()
+                            } else {
+                                painterPlaylistThumbnail(
+                                    data.title,
+                                    style = typo().bodySmall,
+                                    thumbSize * 0.9f to thumbSize * 0.9f,
+                                )
+                            }
                         }
 
                         is ChartItem -> {
@@ -500,11 +531,15 @@ fun HomeItemContentPlaylist(
                 error =
                     when (data) {
                         is LocalPlaylistEntity -> {
-                            painterPlaylistThumbnail(
-                                data.title,
-                                style = typo().bodySmall,
-                                thumbSize * 0.9f to thumbSize * 0.9f,
-                            )
+                            if (plainEmptyCover) {
+                                rememberHolderPainter()
+                            } else {
+                                painterPlaylistThumbnail(
+                                    data.title,
+                                    style = typo().bodySmall,
+                                    thumbSize * 0.9f to thumbSize * 0.9f,
+                                )
+                            }
                         }
 
                         is ChartItem -> {
@@ -521,14 +556,9 @@ fun HomeItemContentPlaylist(
                     },
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier =
-                    Modifier
-                        .size(thumbSize)
-                        .aspectRatio(1f)
-                        .clip(
-                            SonoraShapes.Container,
-                        ),
+                modifier = artworkModifier,
             )
+            }
             Text(
                 text =
                     when (data) {
@@ -559,7 +589,7 @@ fun HomeItemContentPlaylist(
             )
             Text(
                 text =
-                    when (data) {
+                    subtitleOverride ?: when (data) {
                         is Content -> {
                             data.description
                                 ?: if (data.playlistId == null) {
@@ -675,7 +705,8 @@ fun QuickPicksItem(
                         .diskCachePolicy(CachePolicy.ENABLED)
                         .build(),
                 placeholder = rememberHolderPainter(),
-                contentDescription = stringResource(Res.string.description),
+                error = rememberHolderPainter(),
+                contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier =
                     Modifier
@@ -842,7 +873,7 @@ fun HomeItemVideo(
     data: Content,
     forceDark: Boolean = LocalForceDarkText.current,
 ) {
-    val titleColor = if (forceDark) Color.White else MaterialTheme.colorScheme.onSurface
+    val titleColor = if (forceDark) SonoraColors.OnArtwork else MaterialTheme.colorScheme.onSurface
     Box(
         Modifier
             .fillMaxSize()
@@ -919,7 +950,7 @@ fun HomeItemArtist(
     data: Content,
     forceDark: Boolean = LocalForceDarkText.current,
 ) {
-    val titleColor = if (forceDark) Color.White else MaterialTheme.colorScheme.onSurface
+    val titleColor = if (forceDark) SonoraColors.OnArtwork else MaterialTheme.colorScheme.onSurface
     Box(
         Modifier
             .fillMaxSize()
@@ -1447,9 +1478,9 @@ private fun DailyDiscoverPager(
                         .background(
                             Brush.verticalGradient(
                                 listOf(
-                                    Color.Black.copy(alpha = 0.55f),
+                                    SonoraColors.Shade.copy(alpha = 0.55f),
                                     Color.Transparent,
-                                    Color.Black.copy(alpha = 0.65f),
+                                    SonoraColors.Shade.copy(alpha = 0.65f),
                                 ),
                             ),
                         ),
@@ -1459,7 +1490,7 @@ private fun DailyDiscoverPager(
                     Text(
                         text = item.title,
                         style = typo().titleMedium,
-                        color = Color.White,
+                        color = SonoraColors.OnArtwork,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
@@ -1469,7 +1500,7 @@ private fun DailyDiscoverPager(
                         Icon(
                             SonoraIcons.ArrowForwardIos,
                             contentDescription = null,
-                            tint = Color.White,
+                            tint = SonoraColors.OnArtwork,
                             modifier = Modifier.size(14.dp),
                         )
                     }
@@ -1477,16 +1508,18 @@ private fun DailyDiscoverPager(
                 Text(
                     text = item.artists?.joinToString(", ") { it.name }.orEmpty(),
                     style = typo().bodyMedium,
-                    color = Color.White.copy(alpha = 0.75f),
+                    color = SonoraColors.OnArtwork.copy(alpha = 0.75f),
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             item.description?.takeIf { it.isNotBlank() }?.let { context ->
                 Text(
                     text = context,
                     style = typo().bodySmall,
-                    color = Color.White.copy(alpha = 0.85f),
+                    color = SonoraColors.OnArtwork.copy(alpha = 0.85f),
                     maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                     modifier =
                         Modifier
                             .align(Alignment.BottomStart)
@@ -1550,6 +1583,7 @@ private fun TrendingSongColumns(
                                 style = typo().titleSmall,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                             Text(
                                 text =
@@ -1557,9 +1591,13 @@ private fun TrendingSongColumns(
                                         ?: item.artists?.joinToString(", ") { it.name }.orEmpty(),
                                 style = typo().bodySmall,
                                 maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
-                        IconButton(onClick = { onMore(item) }) {
+                        PlainIconButton(
+                            onClick = { onMore(item) },
+                            contentDescription = stringResource(Res.string.more),
+                        ) {
                             Icon(
                                 imageVector = SonoraIcons.MoreVert,
                                 contentDescription = null,

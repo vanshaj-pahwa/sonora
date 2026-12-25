@@ -2,13 +2,16 @@ package app.vanshajpahwa.data.dataStore
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import app.vanshajpahwa.common.FIRST_TIME_MIGRATION
 import app.vanshajpahwa.common.SELECTED_LANGUAGE
 import app.vanshajpahwa.common.SUPPORTED_LANGUAGE
+import app.vanshajpahwa.common.SUPPORTED_LOCATION
 import app.vanshajpahwa.common.SponsorBlockType
 import app.vanshajpahwa.domain.data.model.network.ProxyConfiguration
 import app.vanshajpahwa.domain.manager.DataStoreManager
@@ -23,6 +26,7 @@ import app.vanshajpahwa.domain.manager.DataStoreManager.Values.REPEAT_MODE_OFF
 import app.vanshajpahwa.domain.manager.DataStoreManager.Values.REPEAT_ONE
 import app.vanshajpahwa.domain.manager.DataStoreManager.Values.SONORA
 import app.vanshajpahwa.domain.manager.DataStoreManager.Values.TRUE
+import app.vanshajpahwa.domain.manager.YouTubeSession
 import app.vanshajpahwa.logger.Logger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -85,7 +89,12 @@ internal class DataStoreManagerImpl(
             // That default is inherited from upstream and feeds YouTubeLocale.gl, so every browse
             // and chart request asked YouTube for Vietnamese content until the user found the
             // Content country setting. It is not a bad default, it is somebody else's default.
-            preferences[LOCATION] ?: defaultRegionCode()
+            //
+            // A region YouTube Music has no catalogue for becomes "US", the same answer first
+            // start gives when it stores a country.
+            preferences[LOCATION]
+                ?: defaultRegionCode().takeIf { SUPPORTED_LOCATION.items.contains(it) }
+                ?: "US"
         }
 
     override suspend fun setLocation(location: String) {
@@ -224,6 +233,7 @@ internal class DataStoreManagerImpl(
                 settings[PAGE_ID] = pageId ?: ""
             }
         }
+        YouTubeSession.reset()
     }
 
     override suspend fun setLoggedIn(logged: Boolean) {
@@ -513,6 +523,41 @@ internal class DataStoreManagerImpl(
         withContext(Dispatchers.IO) {
             settingsDataStore.edit { settings ->
                 settings[MAX_SONG_CACHE_SIZE] = size
+                settings[SONG_CACHE_LIMIT_HINT] = false
+            }
+        }
+    }
+
+    override suspend fun settleSongCacheLimit(newInstall: Boolean) {
+        withContext(Dispatchers.IO) {
+            if (settingsDataStore.data.first()[SONG_CACHE_LIMIT_SETTLED] == true) return@withContext
+            settingsDataStore.edit { settings ->
+                if (settings[SONG_CACHE_LIMIT_SETTLED] == true) return@edit
+                // The launch marker is stored the first time the app is opened, so finding it
+                // means this is not a first start, whatever the caller concluded.
+                val neverOpened =
+                    settings[MAX_SONG_CACHE_SIZE] == null &&
+                        settings[stringPreferencesKey(FIRST_TIME_MIGRATION)] == null
+                if (newInstall && neverOpened) {
+                    settings[MAX_SONG_CACHE_SIZE] = SONG_CACHE_LIMIT_NEW_INSTALL
+                    settings[SONG_CACHE_LIMIT_HINT] = false
+                } else {
+                    settings[SONG_CACHE_LIMIT_HINT] = true
+                }
+                settings[SONG_CACHE_LIMIT_SETTLED] = true
+            }
+        }
+    }
+
+    override val songCacheLimitHint: Flow<Boolean> =
+        settingsDataStore.data.map { preferences ->
+            preferences[SONG_CACHE_LIMIT_HINT] ?: false
+        }
+
+    override suspend fun dismissSongCacheLimitHint() {
+        withContext(Dispatchers.IO) {
+            settingsDataStore.edit { settings ->
+                settings[SONG_CACHE_LIMIT_HINT] = false
             }
         }
     }
@@ -1420,7 +1465,7 @@ internal class DataStoreManagerImpl(
     override val enableLiquidGlass: Flow<String>
         get() =
             settingsDataStore.data.map { preferences ->
-                preferences[LIQUID_GLASS] ?: FALSE
+                preferences[LIQUID_GLASS] ?: if (liquidGlassByDefault()) TRUE else FALSE
             }
 
     override suspend fun setEnableLiquidGlass(enable: Boolean) {
@@ -1433,6 +1478,19 @@ internal class DataStoreManagerImpl(
                 settingsDataStore.edit { settings ->
                     settings[LIQUID_GLASS] = FALSE
                 }
+            }
+        }
+    }
+
+    override val glassStrength: Flow<String> =
+        settingsDataStore.data.map { preferences ->
+            preferences[GLASS_STRENGTH] ?: DataStoreManager.GLASS_STRENGTH_BALANCED
+        }
+
+    override suspend fun setGlassStrength(strength: String) {
+        withContext(Dispatchers.IO) {
+            settingsDataStore.edit { settings ->
+                settings[GLASS_STRENGTH] = strength
             }
         }
     }
@@ -1501,13 +1559,91 @@ internal class DataStoreManagerImpl(
 
     override val blogNotificationEnabled: Flow<String> =
         settingsDataStore.data.map { preferences ->
-            preferences[BLOG_NOTIFICATION_ENABLED] ?: TRUE
+            preferences[BLOG_NOTIFICATION_ENABLED] ?: FALSE
         }
 
     override suspend fun setBlogNotificationEnabled(enabled: Boolean) {
         withContext(Dispatchers.IO) {
             settingsDataStore.edit { settings ->
                 settings[BLOG_NOTIFICATION_ENABLED] = if (enabled) TRUE else FALSE
+            }
+        }
+    }
+
+    override val releaseAlertsEnabled: Flow<String> =
+        settingsDataStore.data.map { preferences ->
+            preferences[RELEASE_ALERTS_ENABLED] ?: FALSE
+        }
+
+    override suspend fun setReleaseAlertsEnabled(enabled: Boolean) {
+        withContext(Dispatchers.IO) {
+            settingsDataStore.edit { settings ->
+                settings[RELEASE_ALERTS_ENABLED] = if (enabled) TRUE else FALSE
+            }
+        }
+    }
+
+    override val releaseCheckLastTime: Flow<Long> =
+        settingsDataStore.data.map { preferences ->
+            preferences[RELEASE_CHECK_LAST_TIME] ?: 0L
+        }
+
+    override suspend fun setReleaseCheckLastTime(time: Long) {
+        withContext(Dispatchers.IO) {
+            settingsDataStore.edit { settings ->
+                settings[RELEASE_CHECK_LAST_TIME] = time
+            }
+        }
+    }
+
+    override val firstRunDone: Flow<Boolean> =
+        settingsDataStore.data.map { preferences ->
+            preferences[FIRST_RUN_DONE] ?: false
+        }
+
+    override suspend fun setFirstRunDone(done: Boolean) {
+        withContext(Dispatchers.IO) {
+            settingsDataStore.edit { settings ->
+                settings[FIRST_RUN_DONE] = done
+            }
+        }
+    }
+
+    override val firstRunPicks: Flow<String> =
+        settingsDataStore.data.map { preferences ->
+            preferences[FIRST_RUN_PICKS] ?: ""
+        }
+
+    override suspend fun setFirstRunPicks(picks: String) {
+        withContext(Dispatchers.IO) {
+            settingsDataStore.edit { settings ->
+                settings[FIRST_RUN_PICKS] = picks
+            }
+        }
+    }
+
+    override val songStatsLookupEnabled: Flow<String> =
+        settingsDataStore.data.map { preferences ->
+            preferences[SONG_STATS_LOOKUP_ENABLED] ?: TRUE
+        }
+
+    override suspend fun setSongStatsLookupEnabled(enabled: Boolean) {
+        withContext(Dispatchers.IO) {
+            settingsDataStore.edit { settings ->
+                settings[SONG_STATS_LOOKUP_ENABLED] = if (enabled) TRUE else FALSE
+            }
+        }
+    }
+
+    override val artistLogoLookupEnabled: Flow<String> =
+        settingsDataStore.data.map { preferences ->
+            preferences[ARTIST_LOGO_LOOKUP_ENABLED] ?: TRUE
+        }
+
+    override suspend fun setArtistLogoLookupEnabled(enabled: Boolean) {
+        withContext(Dispatchers.IO) {
+            settingsDataStore.edit { settings ->
+                settings[ARTIST_LOGO_LOOKUP_ENABLED] = if (enabled) TRUE else FALSE
             }
         }
     }
@@ -1565,6 +1701,19 @@ internal class DataStoreManagerImpl(
         }
     }
 
+    override val manualBackupLastTime: Flow<Long> =
+        settingsDataStore.data.map { preferences ->
+            preferences[MANUAL_BACKUP_LAST_TIME] ?: 0L
+        }
+
+    override suspend fun setManualBackupLastTime(time: Long) {
+        withContext(Dispatchers.IO) {
+            settingsDataStore.edit { settings ->
+                settings[MANUAL_BACKUP_LAST_TIME] = time
+            }
+        }
+    }
+
     companion object Settings {
         val APP_VERSION = stringPreferencesKey("app_version")
         val COOKIE = stringPreferencesKey("cookie")
@@ -1600,6 +1749,11 @@ internal class DataStoreManagerImpl(
 
         val SPONSOR_BLOCK_ENABLED = stringPreferencesKey("sponsor_block_enabled")
         val MAX_SONG_CACHE_SIZE = intPreferencesKey("maxSongCacheSize")
+        val SONG_CACHE_LIMIT_SETTLED = booleanPreferencesKey("song_cache_limit_settled")
+        val SONG_CACHE_LIMIT_HINT = booleanPreferencesKey("song_cache_limit_hint")
+
+        /** The played songs limit a new install starts with, in MB. */
+        const val SONG_CACHE_LIMIT_NEW_INSTALL = 2000
         val WATCH_VIDEO_INSTEAD_OF_PLAYING_AUDIO =
             stringPreferencesKey("watch_video_instead_of_playing_audio")
         val VIDEO_QUALITY = stringPreferencesKey("video_quality")
@@ -1661,6 +1815,7 @@ internal class DataStoreManagerImpl(
         val BACKUP_DOWNLOADED = stringPreferencesKey("backup_downloaded")
 
         val LIQUID_GLASS = stringPreferencesKey("liquid_glass")
+        val GLASS_STRENGTH = stringPreferencesKey("glass_strength")
 
         val EXPLICIT_CONTENT_ENABLED = stringPreferencesKey("explicit_content_enabled")
 
@@ -1670,12 +1825,19 @@ internal class DataStoreManagerImpl(
         val LOCAL_TRACKING_ENABLED = stringPreferencesKey("local_tracking_enabled")
 
         val BLOG_NOTIFICATION_ENABLED = stringPreferencesKey("blog_notification_enabled")
+        val RELEASE_ALERTS_ENABLED = stringPreferencesKey("release_alerts_enabled")
+        val RELEASE_CHECK_LAST_TIME = longPreferencesKey("release_check_last_time")
+        val FIRST_RUN_DONE = booleanPreferencesKey("first_run_done")
+        val FIRST_RUN_PICKS = stringPreferencesKey("first_run_picks")
+        val SONG_STATS_LOOKUP_ENABLED = stringPreferencesKey("song_stats_lookup_enabled")
+        val ARTIST_LOGO_LOOKUP_ENABLED = stringPreferencesKey("artist_logo_lookup_enabled")
 
         // Auto Backup
         val AUTO_BACKUP_ENABLED = stringPreferencesKey("auto_backup_enabled")
         val AUTO_BACKUP_FREQUENCY = stringPreferencesKey("auto_backup_frequency")
         val AUTO_BACKUP_MAX_FILES = intPreferencesKey("auto_backup_max_files")
         val AUTO_BACKUP_LAST_TIME = longPreferencesKey("auto_backup_last_time")
+        val MANUAL_BACKUP_LAST_TIME = longPreferencesKey("manual_backup_last_time")
     }
 }
 
@@ -1686,5 +1848,8 @@ internal class DataStoreManagerImpl(
  * than any single hardcoded market.
  */
 expect fun defaultRegionCode(): String
+
+/** Whether liquid glass is on until the user picks a look: yes wherever the device can draw it. */
+expect fun liquidGlassByDefault(): Boolean
 
 expect fun createDataStoreInstance(): DataStore<Preferences>

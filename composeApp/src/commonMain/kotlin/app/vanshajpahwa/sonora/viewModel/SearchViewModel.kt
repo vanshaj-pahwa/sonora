@@ -17,6 +17,9 @@ import app.vanshajpahwa.sonora.resources.radio
 import org.jetbrains.compose.resources.getString
 import androidx.lifecycle.viewModelScope
 import app.vanshajpahwa.common.SELECTED_LANGUAGE
+import app.vanshajpahwa.common.CHART_SUPPORTED_COUNTRY
+import app.vanshajpahwa.sonora.resources.song
+import app.vanshajpahwa.sonora.resources.view_count
 import app.vanshajpahwa.domain.data.entities.SearchHistory
 import app.vanshajpahwa.domain.data.model.searchResult.albums.AlbumsResult
 import app.vanshajpahwa.domain.data.model.searchResult.artists.ArtistsResult
@@ -41,9 +44,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.albums
@@ -61,6 +64,27 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
+import app.vanshajpahwa.domain.repository.PlaylistRepository
+import org.koin.core.component.inject
+import app.vanshajpahwa.domain.data.entities.AlbumEntity
+import app.vanshajpahwa.domain.data.entities.ArtistEntity
+import app.vanshajpahwa.domain.data.entities.PlaylistEntity
+import app.vanshajpahwa.domain.data.model.browse.album.AlbumBrowse
+import app.vanshajpahwa.domain.data.model.browse.artist.ArtistBrowse
+import app.vanshajpahwa.domain.data.model.browse.playlist.PlaylistBrowse
+import app.vanshajpahwa.domain.repository.AlbumRepository
+import app.vanshajpahwa.domain.utils.toAlbumEntity
+import app.vanshajpahwa.domain.utils.toPlaylistEntity
+import app.vanshajpahwa.domain.utils.toSongEntity
+import app.vanshajpahwa.sonora.resources.album
+import app.vanshajpahwa.sonora.resources.error
+import app.vanshajpahwa.sonora.resources.state_error_title
+import app.vanshajpahwa.sonora.resources.playing_next
+import app.vanshajpahwa.sonora.resources.playlist
+import app.vanshajpahwa.sonora.resources.playlist_is_empty
+import app.vanshajpahwa.sonora.ui.component.AppSnackbar
+import app.vanshajpahwa.sonora.ui.component.AppSnackbarMessage
+import kotlinx.coroutines.flow.firstOrNull
 
 // State cho tìm kiếm
 data class SearchScreenState(
@@ -168,12 +192,17 @@ class SearchViewModel(
     private val _recentlyOpened: MutableStateFlow<List<RecentlyType>> = MutableStateFlow(emptyList())
     val recentlyOpened: StateFlow<List<RecentlyType>> get() = _recentlyOpened.asStateFlow()
 
-    private fun getRecentlyOpened() {
-        viewModelScope.launch {
-            commonRepository.getAllRecentData().collectLatest { data ->
-                _recentlyOpened.value = data.take(8)
+    private var recentlyOpenedJob: Job? = null
+
+    /** The source is a one-off read, so the landing page asks again each time it is shown. */
+    fun refreshRecentlyOpened() {
+        recentlyOpenedJob?.cancel()
+        recentlyOpenedJob =
+            viewModelScope.launch {
+                commonRepository.getAllRecentData().collectLatest { data ->
+                    _recentlyOpened.value = data.take(8)
+                }
             }
-        }
     }
     private val _searchScreenUIState = MutableStateFlow<SearchScreenUIState>(SearchScreenUIState.Empty)
     val searchScreenUIState: StateFlow<SearchScreenUIState> get() = _searchScreenUIState.asStateFlow()
@@ -192,15 +221,50 @@ class SearchViewModel(
     // Backed by the shared store, so a cover fetched on Home is already here and vice versa.
     val moodArtwork: StateFlow<Map<String, String>> get() = moodArtworkStore.artwork
 
+    private val playlistRepository: PlaylistRepository by inject()
+
+    /** The main chart for the user's region, shown as "Trending" on the landing page; null hides the section. */
+    private val _trending = MutableStateFlow<ChartTopTracks?>(null)
+    val trending: StateFlow<ChartTopTracks?> get() = _trending.asStateFlow()
+
+    private var trendingJob: Job? = null
+
+    /**
+     * Called when the landing page is shown. Nothing is fetched once the region's chart is held, and
+     * a failed load is tried again on the next visit.
+     */
+    fun loadTrending() {
+        if (trendingJob?.isActive == true) return
+        trendingJob =
+            viewModelScope.launch {
+                val region = supportedChartRegion(dataStoreManager.location.first())
+                if (_trending.value?.region == region) return@launch
+                _trending.value =
+                    loadChartTopTracks(
+                        homeRepository = homeRepository,
+                        playlistRepository = playlistRepository,
+                        region = region,
+                        viewString = getString(Res.string.view_count),
+                    )
+            }
+    }
+
+    /** Plays the trending chart from [index], with the rest of it queued behind. */
+    fun playTrending(index: Int) {
+        val chart = _trending.value ?: return
+        playChartTracks(chart, index)
+    }
 
     var regionCode: String? = null
     var language: String? = null
 
     init {
-        regionCode = runBlocking { dataStoreManager.location.first() }
-        language = runBlocking { dataStoreManager.getString(SELECTED_LANGUAGE).first() }
+        viewModelScope.launch {
+            regionCode = dataStoreManager.location.first()
+            language = dataStoreManager.getString(SELECTED_LANGUAGE).first()
+        }
         getSearchHistory()
-        getRecentlyOpened()
+        refreshRecentlyOpened()
         getMoodAndGenres()
     }
 
@@ -449,7 +513,7 @@ class SearchViewModel(
                         _searchScreenState.update { state ->
                             state.copy(
                                 suggestQueries = suggestData?.queries.orEmpty(),
-                                suggestYTItems = suggestData?.recommendedItems.orEmpty(),
+                                suggestYTItems = preferSongs(suggestData?.recommendedItems.orEmpty()),
                             )
                         }
                     }
@@ -616,8 +680,8 @@ class SearchViewModel(
     }
 
     /**
-     * What the artist top result shows beyond the search row: an audience line and the artist's
-     * popular songs.
+     * What the artist top result shows beyond the search row: an audience line, the newest release
+     * and the artist's popular songs.
      *
      * Search returns an artist as a name, a picture and endpoint ids, nothing more, so this is one
      * artist fetch, made only when an artist wins the top result. The card draws from the search row
@@ -627,10 +691,24 @@ class SearchViewModel(
     val artistSpotlight: StateFlow<ArtistSpotlight?> = _artistSpotlight
     private var spotlightJob: Job? = null
 
-    fun loadArtistSpotlight(channelId: String) {
-        if (_artistSpotlight.value?.channelId == channelId) return
+    /** What this device knows about the artist top result: plays in local history and the follow. */
+    private val _artistLocal = MutableStateFlow<ArtistLocalInfo?>(null)
+    val artistLocal: StateFlow<ArtistLocalInfo?> = _artistLocal
+    private var artistLocalJob: Job? = null
+
+    fun loadArtistSpotlight(artist: ArtistsResult) {
+        val channelId = artist.browseId
+        refreshLikedSongIds()
+        val held = _artistSpotlight.value?.takeIf { it.channelId == channelId }
+        if (held != null) {
+            // The fetch is kept, but plays and the follow may have changed since it was made.
+            refreshArtistLocal(artist, held.followId)
+            return
+        }
         spotlightJob?.cancel()
         _artistSpotlight.value = null
+        _artistLocal.value = null
+        refreshArtistLocal(artist, null)
         spotlightJob =
             viewModelScope.launch {
                 artistRepository.getArtistData(channelId).collect { browse ->
@@ -641,42 +719,172 @@ class SearchViewModel(
                                 channelId = channelId,
                                 name = data.name,
                                 subscribers = data.subscribers,
-                                audience = data.views,
                                 topSongs = data.songs?.results.orEmpty().take(5).map { it.toTrack() },
                                 shuffle = data.shuffleId,
+                                radio = data.radioId,
+                                songsBrowseId = data.songs?.browseId,
+                                followId = data.channelId?.takeIf { it.isNotBlank() } ?: channelId,
+                                latestRelease = data.latestRelease(),
                             )
                         } else {
-                            // Settles the card's loading state; without it the skeleton would stay.
-                            ArtistSpotlight(channelId, "", null, null, emptyList(), null)
+                            // Settles the loading state; without it the skeleton rows would stay.
+                            ArtistSpotlight(channelId = channelId, name = "")
                         }
+                    if (browse is Resource.Success) {
+                        val pageId = data?.channelId
+                        if (!pageId.isNullOrBlank() && pageId != channelId) refreshArtistLocal(artist, pageId)
+                        fillSpotlightDurations(channelId, data?.songs?.browseId)
+                    }
                 }
             }
     }
 
+    /**
+     * Counts the played songs credited to [artist] and reads whether the artist is followed.
+     *
+     * YouTube issues more than one channel id for the same artist, so a song counts when its
+     * credits carry the id from search, the id the artist page reports ([pageChannelId]), or the
+     * artist's exact name.
+     */
+    private fun refreshArtistLocal(
+        artist: ArtistsResult,
+        pageChannelId: String?,
+    ) {
+        artistLocalJob?.cancel()
+        artistLocalJob =
+            viewModelScope.launch {
+                val ids = setOfNotNull(artist.browseId, pageChannelId?.takeIf { it.isNotBlank() })
+                val name = artist.artist.trim()
+                val played =
+                    songRepository.getRecentSong(PLAYED_SONGS_SCAN_LIMIT, 0).count { song ->
+                        song.artistId.orEmpty().any { it in ids } ||
+                            (name.isNotEmpty() && song.artistName.orEmpty().any { it.trim().equals(name, ignoreCase = true) })
+                    }
+                var followed = false
+                for (id in ids) {
+                    if (artistRepository.getArtistById(id).firstOrNull()?.followed == true) followed = true
+                }
+                _artistLocal.value = ArtistLocalInfo(channelId = artist.browseId, playedSongs = played, followed = followed)
+            }
+    }
+
+    /**
+     * Follow on the artist top result: the same stored flag the artist page sets, on the id that
+     * page uses. Following updates a stored row, and an artist only ever seen in search has none.
+     */
+    fun toggleArtistFollow(artist: ArtistsResult) {
+        val spotlight = _artistSpotlight.value?.takeIf { it.channelId == artist.browseId }
+        val followId = spotlight?.followId ?: artist.browseId
+        val current = _artistLocal.value?.takeIf { it.channelId == artist.browseId }
+        val follow = current?.followed != true
+        _artistLocal.value =
+            (current ?: ArtistLocalInfo(channelId = artist.browseId, playedSongs = 0, followed = false)).copy(followed = follow)
+        viewModelScope.launch {
+            if (follow) {
+                artistRepository.insertArtist(
+                    ArtistEntity(
+                        channelId = followId,
+                        name = spotlight?.name?.takeIf { it.isNotBlank() } ?: artist.artist,
+                        thumbnails = artist.thumbnails.lastOrNull()?.url,
+                    ),
+                )
+                artistRepository.updateFollowedStatus(followId, 1)
+            } else {
+                // Either id may be the one that was followed.
+                setOf(followId, artist.browseId).forEach { artistRepository.updateFollowedStatus(it, 0) }
+            }
+        }
+    }
+
+    /**
+     * Running times for the artist's top songs.
+     *
+     * The artist page lists its songs without one. The song search for the same query usually holds
+     * most of them, and the artist's own songs playlist, one more request, holds the rest.
+     */
+    private suspend fun fillSpotlightDurations(
+        channelId: String,
+        songsPlaylistId: String?,
+    ) {
+        val missing = { _artistSpotlight.value?.takeIf { it.channelId == channelId }?.topSongs.orEmpty().any { !it.hasDuration() } }
+        if (!missing()) return
+        val fromSearch = _searchScreenState.value.searchSongsResult.associate { it.videoId to (it.duration to it.durationSeconds) }
+        applySpotlightDurations(channelId, fromSearch)
+        if (!missing() || songsPlaylistId.isNullOrEmpty()) return
+        var tracks: List<Track>? = null
+        playlistRepository.getPlaylistData(songsPlaylistId, getString(Res.string.view_count)).collect { res ->
+            if (tracks == null && res is Resource.Success) tracks = res.data?.let { it.first.tracks }
+        }
+        applySpotlightDurations(channelId, tracks.orEmpty().associate { it.videoId to (it.duration to it.durationSeconds) })
+    }
+
+    private fun applySpotlightDurations(
+        channelId: String,
+        durations: Map<String, Pair<String?, Int?>>,
+    ) {
+        _artistSpotlight.update { current ->
+            if (current == null || current.channelId != channelId) {
+                current
+            } else {
+                current.copy(
+                    topSongs =
+                        current.topSongs.map { song ->
+                            val found = durations[song.videoId]
+                            if (song.hasDuration() || found == null) {
+                                song
+                            } else {
+                                song.copy(duration = found.first, durationSeconds = found.second)
+                            }
+                        },
+                )
+            }
+        }
+    }
+
     /** Start radio on the artist top result: the same radio the artist page starts. */
     fun startArtistRadio(artist: ArtistsResult) {
-        if (artist.radioId.isBlank()) return
-        playEndpoint(YouTubeWatchEndpoint(playlistId = artist.radioId), "\"${artist.artist}\" ${getStringBlocking(Res.string.radio)}")
+        val endpoint =
+            _artistSpotlight.value?.takeIf { it.channelId == artist.browseId }?.radio
+                ?: artist.radioId.takeIf { it.isNotBlank() }?.let { YouTubeWatchEndpoint(playlistId = it) }
+                ?: return
+        playEndpoint(endpoint, "\"${artist.artist}\" ${getStringBlocking(Res.string.radio)}")
     }
 
-    fun shuffleArtist(spotlight: ArtistSpotlight) {
-        val endpoint = spotlight.shuffle ?: return
-        playEndpoint(endpoint, "\"${spotlight.name}\" ${getStringBlocking(Res.string.shuffle)}")
+    /** The artist's own shuffle where YouTube offers one, otherwise the top songs in a random order. */
+    fun shuffleArtist(artist: ArtistsResult) {
+        val spotlight = _artistSpotlight.value?.takeIf { it.channelId == artist.browseId }
+        val endpoint =
+            spotlight?.shuffle
+                ?: artist.shuffleId.takeIf { it.isNotBlank() }?.let { YouTubeWatchEndpoint(playlistId = it) }
+        val label = "\"${artist.artist}\" ${getStringBlocking(Res.string.shuffle)}"
+        if (endpoint != null) {
+            playEndpoint(endpoint, label)
+        } else if (spotlight != null) {
+            playTracks(spotlight.topSongs.shuffled(), 0, label)
+        }
     }
 
-    /** One of the top songs inside the card, with the rest of them queued behind it. */
+    /** One of the artist's top songs, with the rest of them queued behind it. */
     fun playSpotlightSong(
         spotlight: ArtistSpotlight,
         index: Int,
     ) {
-        val track = spotlight.topSongs.getOrNull(index) ?: return
+        playTracks(spotlight.topSongs, index, "\"${spotlight.name}\" ${getStringBlocking(Res.string.popular)}")
+    }
+
+    private fun playTracks(
+        tracks: List<Track>,
+        index: Int,
+        label: String,
+    ) {
+        val track = tracks.getOrNull(index) ?: return
         viewModelScope.launch {
             setQueueData(
                 QueueData.Data(
-                    listTracks = ArrayList(spotlight.topSongs),
+                    listTracks = ArrayList(tracks),
                     firstPlayedTrack = track,
                     playlistId = null,
-                    playlistName = "\"${spotlight.name}\" ${getString(Res.string.popular)}",
+                    playlistName = label,
                     playlistType = PlaylistType.RADIO,
                     continuation = null,
                 ),
@@ -707,9 +915,242 @@ class SearchViewModel(
                         loadMediaItem(data.first.first(), Config.PLAYLIST_CLICK, 0)
                     }
 
-                    else -> makeToast(res.message)
+                    else -> {
+                        Logger.w(tag, "Radio from endpoint failed: ${res.message}")
+                        makeToast(getString(Res.string.state_error_title))
+                    }
                 }
             }
+        }
+    }
+
+    /**
+     * Ids of the songs in Favourites, for the heart on a result row. Read in one query rather than
+     * one per row, and read again whenever a like may have changed, as the source emits once.
+     */
+    private val _likedSongIds = MutableStateFlow<Set<String>>(emptySet())
+    val likedSongIds: StateFlow<Set<String>> = _likedSongIds
+    private var likedSongsJob: Job? = null
+
+    fun refreshLikedSongIds() {
+        likedSongsJob?.cancel()
+        likedSongsJob =
+            viewModelScope.launch {
+                _likedSongIds.value =
+                    songRepository
+                        .getLikedSongs()
+                        .firstOrNull()
+                        .orEmpty()
+                        .map { it.videoId }
+                        .toSet()
+            }
+    }
+
+    /** The stored row of the song top result, if it has one: its play count and whether it is liked. */
+    private val topSongId = MutableStateFlow<String?>(null)
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val topSongLocal: StateFlow<SongEntity?> =
+        topSongId
+            .flatMapLatest { id ->
+                if (id.isNullOrEmpty()) flowOf<SongEntity?>(null) else songRepository.getSongAsFlow(id)
+            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun watchTopSong(videoId: String?) {
+        topSongId.value = videoId
+    }
+
+    /** Like on the song top result. The like is an update, so a song never stored gets its row first. */
+    fun toggleSongLike(track: Track) {
+        viewModelScope.launch {
+            val stored = songRepository.getSongById(track.videoId).firstOrNull()
+            if (stored == null) insertTracks(listOf(track))
+            songRepository.updateLikeStatus(track.videoId, if (stored?.liked == true) 0 else 1)
+            refreshLikedSongIds()
+        }
+    }
+
+    fun playNext(track: Track) {
+        viewModelScope.launch {
+            mediaPlayerHandler.playNext(track)
+            AppSnackbar.show(AppSnackbarMessage(getString(Res.string.playing_next)))
+        }
+    }
+
+    private val albumRepository: AlbumRepository by inject()
+
+    // The last album and playlist fetched for a card, so Play, Shuffle and Save share one request.
+    private var heldAlbum: Pair<String, AlbumBrowse>? = null
+    private var heldPlaylist: Pair<String, Pair<PlaylistBrowse, String?>>? = null
+
+    private suspend fun albumData(browseId: String): AlbumBrowse? {
+        heldAlbum?.takeIf { it.first == browseId }?.let { return it.second }
+        var found: AlbumBrowse? = null
+        albumRepository.getAlbumData(browseId).collect { res ->
+            if (found == null && res is Resource.Success) found = res.data
+        }
+        return found?.also { heldAlbum = browseId to it }
+    }
+
+    private suspend fun playlistData(browseId: String): Pair<PlaylistBrowse, String?>? {
+        heldPlaylist?.takeIf { it.first == browseId }?.let { return it.second }
+        var found: Pair<PlaylistBrowse, String?>? = null
+        playlistRepository.getPlaylistData(browseId, getString(Res.string.view_count)).collect { res ->
+            if (found == null && res is Resource.Success) found = res.data
+        }
+        return found?.also { heldPlaylist = browseId to it }
+    }
+
+    /** Plays an album from its first track, as the album page does, or in a random order. */
+    fun playAlbum(
+        browseId: String,
+        shuffled: Boolean = false,
+    ) {
+        viewModelScope.launch {
+            val album = albumData(browseId)
+            if (album == null) {
+                makeToast(getString(Res.string.error))
+                return@launch
+            }
+            val tracks = if (shuffled) album.tracks.shuffled() else album.tracks
+            val first = tracks.firstOrNull()
+            if (first == null) {
+                makeToast(getString(Res.string.playlist_is_empty))
+                return@launch
+            }
+            setQueueData(
+                QueueData.Data(
+                    listTracks = ArrayList(tracks),
+                    firstPlayedTrack = first,
+                    playlistId = browseId.replaceFirst("VL", ""),
+                    playlistName = "${getString(Res.string.album)} \"${album.title}\"",
+                    sourceName = album.title,
+                    playlistType = PlaylistType.PLAYLIST,
+                    continuation = null,
+                ),
+            )
+            loadMediaItem(first, Config.ALBUM_CLICK, 0)
+        }
+    }
+
+    /** Plays a playlist from its first track, or shuffled through YouTube's own shuffle when it has one. */
+    fun playPlaylist(
+        browseId: String,
+        shuffled: Boolean = false,
+    ) {
+        viewModelScope.launch {
+            val data = playlistData(browseId)
+            if (data == null) {
+                makeToast(getString(Res.string.error))
+                return@launch
+            }
+            val playlist = data.first
+            val shuffleEndpoint = playlist.shuffleEndpoint
+            if (shuffled && shuffleEndpoint != null) {
+                playEndpoint(shuffleEndpoint, "\"${playlist.title}\" ${getString(Res.string.shuffle)}")
+                return@launch
+            }
+            val tracks = if (shuffled) playlist.tracks.shuffled() else playlist.tracks
+            val first = tracks.firstOrNull()
+            if (first == null) {
+                makeToast(getString(Res.string.playlist_is_empty))
+                return@launch
+            }
+            setQueueData(
+                QueueData.Data(
+                    listTracks = ArrayList(tracks),
+                    firstPlayedTrack = first,
+                    playlistId = playlist.id,
+                    playlistName = "${getString(Res.string.playlist)} \"${playlist.title}\"",
+                    sourceName = playlist.title,
+                    playlistType = PlaylistType.PLAYLIST,
+                    continuation = if (shuffled) null else data.second,
+                ),
+            )
+            loadMediaItem(first, Config.PLAYLIST_CLICK, 0)
+        }
+    }
+
+    /** Browse id of the album or playlist top result when it is saved on this device, else null. */
+    private val _savedCollectionId = MutableStateFlow<String?>(null)
+    val savedCollectionId: StateFlow<String?> = _savedCollectionId
+    private var savedCollectionJob: Job? = null
+
+    fun loadCollectionSaved(result: SearchResultType) {
+        savedCollectionJob?.cancel()
+        savedCollectionJob =
+            viewModelScope.launch {
+                _savedCollectionId.value =
+                    when (result) {
+                        is AlbumsResult -> result.browseId.takeIf { storedAlbum(result.browseId)?.liked == true }
+                        is PlaylistsResult -> result.browseId.takeIf { storedPlaylist(result.browseId)?.liked == true }
+                        else -> null
+                    }
+            }
+    }
+
+    private suspend fun storedAlbum(browseId: String): AlbumEntity? = albumRepository.getAlbum(browseId).firstOrNull()
+
+    // A playlist is stored under the id its page reports, which may drop the browse prefix.
+    private suspend fun storedPlaylist(browseId: String): PlaylistEntity? =
+        playlistRepository.getPlaylist(browseId).firstOrNull()
+            ?: playlistRepository.getPlaylist(browseId.removePrefix("VL")).firstOrNull()
+
+    /**
+     * Save on an album or playlist top result: the favourite its own page sets, kept in the local
+     * database only. One never opened has no row to mark, so it is fetched and stored first.
+     */
+    fun toggleCollectionSaved(result: SearchResultType) {
+        viewModelScope.launch {
+            when (result) {
+                is AlbumsResult -> {
+                    val id = result.browseId
+                    val stored = storedAlbum(id)
+                    if (stored == null) {
+                        val album = albumData(id)
+                        if (album == null) {
+                            makeToast(getString(Res.string.error))
+                            return@launch
+                        }
+                        albumRepository.insertAlbum(album.toAlbumEntity(id)).firstOrNull()
+                        insertTracks(album.tracks)
+                    }
+                    val save = stored?.liked != true
+                    albumRepository.updateAlbumLiked(id, if (save) 1 else 0)
+                    _savedCollectionId.value = if (save) id else null
+                }
+
+                is PlaylistsResult -> {
+                    val id = result.browseId
+                    val stored = storedPlaylist(id)
+                    val rowId =
+                        if (stored != null) {
+                            stored.id
+                        } else {
+                            val playlist = playlistData(id)?.first
+                            if (playlist == null) {
+                                makeToast(getString(Res.string.error))
+                                return@launch
+                            }
+                            playlistRepository.insertAndReplacePlaylist(playlist.toPlaylistEntity())
+                            insertTracks(playlist.tracks)
+                            playlist.id
+                        }
+                    val save = stored?.liked != true
+                    playlistRepository.updatePlaylistLiked(rowId, if (save) 1 else 0)
+                    _savedCollectionId.value = if (save) id else null
+                }
+
+                else -> Unit
+            }
+        }
+    }
+
+    // A saved album or playlist lists its tracks from the song table, and a like is an update,
+    // so either needs the rows to exist. An existing row is left as it is.
+    private suspend fun insertTracks(tracks: List<Track>) {
+        tracks.forEach { track ->
+            songRepository.insertSong(track.toSongEntity().copy(inLibrary = Config.REMOVED_SONG_DATE_TIME)).firstOrNull()
         }
     }
 
@@ -741,8 +1182,108 @@ private const val LOCAL_SEARCH_LIMIT = 10
 data class ArtistSpotlight(
     val channelId: String,
     val name: String,
-    val subscribers: String?,
-    val audience: String?,
-    val topSongs: List<Track>,
-    val shuffle: YouTubeWatchEndpoint?,
+    val subscribers: String? = null,
+    val topSongs: List<Track> = emptyList(),
+    val shuffle: YouTubeWatchEndpoint? = null,
+    val radio: YouTubeWatchEndpoint? = null,
+    // The playlist behind the artist page's own "See all" for songs.
+    val songsBrowseId: String? = null,
+    // The id the artist page stores and follows the artist under.
+    val followId: String = channelId,
+    val latestRelease: ArtistRelease? = null,
 )
+
+/** The newest single or album on an artist's page. Either one opens and plays as an album. */
+data class ArtistRelease(
+    val browseId: String,
+    val title: String,
+    val thumbnail: String?,
+)
+
+data class ArtistLocalInfo(
+    val channelId: String,
+    val playedSongs: Int,
+    val followed: Boolean,
+)
+
+/** Enough rows to cover a long listening history in one read. */
+private const val PLAYED_SONGS_SCAN_LIMIT = 10_000
+
+private val RELEASE_YEAR = Regex("""\d{4}""")
+
+private fun releaseYear(text: String): Int = RELEASE_YEAR.find(text)?.value?.toIntOrNull() ?: 0
+
+/**
+ * The page lists singles and albums newest first, each in its own shelf, so the newest release is
+ * the head of one of them. A single wins a tie on the year, being the more frequent kind.
+ */
+private fun ArtistBrowse.latestRelease(): ArtistRelease? {
+    val single = singles?.results?.firstOrNull()
+    val album = albums?.results?.firstOrNull()
+    return when {
+        single != null && (album == null || releaseYear(single.year) >= releaseYear(album.year)) ->
+            ArtistRelease(single.browseId, single.title, single.thumbnails.lastOrNull()?.url)
+
+        album != null -> ArtistRelease(album.browseId, album.title, album.thumbnails.lastOrNull()?.url)
+
+        else -> null
+    }
+}
+
+private const val NEW_RELEASES_BROWSE_ID = "FEmusic_new_releases"
+
+/** YouTube publishes charts for a fixed list of countries; anywhere else falls back to Global. */
+fun supportedChartRegion(location: String): String = if (location in CHART_SUPPORTED_COUNTRY.items) location else "ZZ"
+
+private fun Track.hasDuration(): Boolean = (durationSeconds ?: 0) > 0 || duration?.contains(':') == true
+
+/**
+ * Suggestions with a video left out when the same track is also there as a song.
+ *
+ * YouTube suggests a song and its music video as separate rows. They read as a duplicate, and the
+ * song is the one to keep: it is the audio master, and the video often opens with a skit.
+ */
+internal fun preferSongs(items: List<SearchResultType>): List<SearchResultType> {
+    val songs = items.filterIsInstance<SongsResult>()
+    if (songs.isEmpty()) return items
+    return items.filterNot { item ->
+        item is VideosResult &&
+            songs.any { song ->
+                val songTitle = matchKey(song.title.orEmpty())
+                songTitle.isNotEmpty() &&
+                    songTitle == matchKey(item.title) &&
+                    song.artists.orEmpty().any { a -> item.artists.orEmpty().any { b -> sameArtistName(a.name, b.name) } }
+            }
+    }
+}
+
+private val BRACKETED_ASIDE = Regex("""\(.*?\)|\[.*?]""")
+private val NOT_LETTER_OR_DIGIT = Regex("""[^\p{L}\p{N}]+""")
+
+/** Lower case letters and digits only, without asides such as "(Official Video)". */
+private fun matchKey(text: String): String = text.lowercase().replace(BRACKETED_ASIDE, "").replace(NOT_LETTER_OR_DIGIT, "")
+
+/**
+ * Whether two credits name the same artist. YouTube spells one artist differently on a song and on
+ * its video often enough (a doubled or dropped letter) that an exact match misses real pairs, so a
+ * name of five letters or more may differ by one character.
+ */
+private fun sameArtistName(
+    first: String,
+    second: String,
+): Boolean {
+    val a = matchKey(first)
+    val b = matchKey(second)
+    if (a.isEmpty() || b.isEmpty()) return false
+    if (a == b) return true
+    val short = if (a.length <= b.length) a else b
+    val long = if (a.length <= b.length) b else a
+    if (short.length < 5 || long.length - short.length > 1) return false
+    var i = 0
+    while (i < short.length && short[i] == long[i]) i++
+    return if (short.length == long.length) {
+        short.substring(i + 1) == long.substring(i + 1)
+    } else {
+        short.substring(i) == long.substring(i + 1)
+    }
+}

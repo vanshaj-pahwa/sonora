@@ -153,9 +153,11 @@ class PodcastViewModel(
                                             podcastBrowse,
                                         )
                                 } ?: run {
+                                    log("Podcast failed to load: ${resource.message}")
                                     _uiState.value = PodcastUIState.Error(resource.message ?: "Unknown error")
                                 }
                             } else {
+                                log("Podcast failed to load: ${resource.message}")
                                 _uiState.value = PodcastUIState.Error(resource.message ?: "Unknown error")
                             }
                         }

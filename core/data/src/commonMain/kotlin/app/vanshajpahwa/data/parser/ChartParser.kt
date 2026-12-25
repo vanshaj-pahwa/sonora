@@ -26,6 +26,20 @@ internal fun parseChart(data: SectionListRenderer?): Chart? {
         ) {
             parseArtistChart(contents)?.let { listArtistItem.addAll(it) }
         } else {
+            // Only shelves of playlist tiles belong here. A shelf of list rows, such as the weekly
+            // podcast chart, has no tile to read, and is skipped so the rest of the chart still loads.
+            val playlists =
+                contents.mapNotNull { contentItem ->
+                    val item = contentItem.musicTwoRowItemRenderer ?: return@mapNotNull null
+                    val id = item.navigationEndpoint.browseEndpoint?.browseId ?: return@mapNotNull null
+                    ResultPlaylist(
+                        id = id,
+                        thumbnails = item.thumbnailRenderer.musicThumbnailRenderer?.thumbnail?.thumbnails?.toListThumbnail() ?: emptyList(),
+                        title = item.title.runs?.firstOrNull()?.text ?: "",
+                        author = item.subtitle?.runs?.joinToString(separator = " ") { run -> run.text } ?: "",
+                    )
+                }
+            if (playlists.isEmpty()) return@forEach
             listItemPlaylist.add(
                 ChartItemPlaylist(
                     title =
@@ -36,33 +50,7 @@ internal fun parseChart(data: SectionListRenderer?): Chart? {
                             ?.runs
                             ?.firstOrNull()
                             ?.text ?: "",
-                    playlists =
-                        contents.map { contentItem ->
-                            ResultPlaylist(
-                                id =
-                                    contentItem.musicTwoRowItemRenderer
-                                        ?.navigationEndpoint
-                                        ?.browseEndpoint
-                                        ?.browseId ?: return null,
-                                thumbnails =
-                                    contentItem.musicTwoRowItemRenderer
-                                        ?.thumbnailRenderer
-                                        ?.musicThumbnailRenderer
-                                        ?.thumbnail
-                                        ?.thumbnails
-                                        ?.toListThumbnail() ?: emptyList(),
-                                title =
-                                    contentItem.musicTwoRowItemRenderer
-                                        ?.title
-                                        ?.runs
-                                        ?.firstOrNull()
-                                        ?.text ?: "",
-                                author =
-                                    contentItem.musicTwoRowItemRenderer?.subtitle?.runs?.joinToString(
-                                        separator = " ",
-                                    ) { it.text } ?: "",
-                            )
-                        },
+                    playlists = playlists,
                 ),
             )
         }

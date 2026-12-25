@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A flat rounded square carrying Phosphor "music-notes", regular weight, drawn 28 units wide in the middle. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <path
+        android:fillColor="#7A4A1F"
+        android:pathData="M10,0h76a10,10 0,0 1,10 10v76a10,10 0,0 1,-10 10h-76a10,10 0,0 1,-10 -10v-76a10,10 0,0 1,10 -10z" />
+    <group
+        android:scaleX="0.109375"
+        android:scaleY="0.109375"
+        android:translateX="34"
+        android:translateY="34">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M212.92,17.69a8,8,0,0,0-6.86-1.45l-128,32A8,8,0,0,0,72,56V166.08A36,36,0,1,0,88,196V110.25l112-28v51.83A36,36,0,1,0,216,164V24A8,8,0,0,0,212.92,17.69ZM52,216a20,20,0,1,1,20-20A20,20,0,0,1,52,216ZM88,93.75V62.25l112-28v31.5ZM180,184a20,20,0,1,1,20-20A20,20,0,0,1,180,184Z" />
+    </group>
+</vector>

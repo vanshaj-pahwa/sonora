@@ -22,6 +22,7 @@ import app.vanshajpahwa.domain.data.type.ChartItem
 import app.vanshajpahwa.domain.data.type.PlaylistType
 import app.vanshajpahwa.domain.extension.now
 import app.vanshajpahwa.domain.manager.DataStoreManager
+import app.vanshajpahwa.domain.manager.YouTubeSession
 import app.vanshajpahwa.domain.repository.PlaylistRepository
 import app.vanshajpahwa.domain.utils.Resource
 import app.vanshajpahwa.domain.utils.isRadioMix
@@ -31,6 +32,7 @@ import app.vanshajpahwa.kotlinytmusicscraper.models.MusicShelfRenderer
 import app.vanshajpahwa.kotlinytmusicscraper.models.SongItem
 import app.vanshajpahwa.kotlinytmusicscraper.models.WatchEndpoint
 import app.vanshajpahwa.kotlinytmusicscraper.pages.NextPage
+import app.vanshajpahwa.kotlinytmusicscraper.signedInAnswer
 import app.vanshajpahwa.kotlinytmusicscraper.parser.getPlaylistContinuation
 import app.vanshajpahwa.kotlinytmusicscraper.parser.getPlaylistRadioEndpoint
 import app.vanshajpahwa.kotlinytmusicscraper.parser.getPlaylistShuffleEndpoint
@@ -591,8 +593,12 @@ internal class PlaylistRepositoryImpl(
 
     override fun getLibraryPlaylist(): Flow<List<PlaylistsResult>?> =
         flow {
-            youTube
-                .getLibraryPlaylists()
+            val answer = youTube.getLibraryPlaylists()
+            val signedIn = answer.signedInAnswer()
+            YouTubeSession.report(signedIn)
+            // A signed-in account can have no playlists. That is an answer, not a failure.
+            val noPlaylists = if (signedIn == true) emptyList<PlaylistsResult>() else null
+            answer
                 .onSuccess { data ->
                     val input =
                         data.contents
@@ -611,7 +617,7 @@ internal class PlaylistRepositoryImpl(
                     val listItem = mutableListOf<PlaylistsResult>()
                     if (input.isNullOrEmpty()) {
                         Logger.w("Library", "No playlists found")
-                        emit(null)
+                        emit(noPlaylists)
                         return@onSuccess
                     }
                     listItem.addAll(
@@ -663,7 +669,7 @@ internal class PlaylistRepositoryImpl(
                             )
                         }
                     } else {
-                        emit(null)
+                        emit(noPlaylists)
                     }
                 }.onFailure { e ->
                     Logger.e("Library", "Error: ${e.message}")
@@ -712,6 +718,7 @@ internal class PlaylistRepositoryImpl(
         flow {
             youTube
                 .getMixedForYou()
+                .also { YouTubeSession.report(it.signedInAnswer()) }
                 .onSuccess { data ->
                     val input =
                         data.contents

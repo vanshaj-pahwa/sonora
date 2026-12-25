@@ -16,12 +16,16 @@ import androidx.media3.session.MediaBrowser
 import com.google.common.util.concurrent.ListenableFuture
 import app.vanshajpahwa.domain.mediaservice.handler.MediaPlayerHandler
 import app.vanshajpahwa.logger.Logger
+import app.vanshajpahwa.media3.R
+import app.vanshajpahwa.media3.service.callback.CarBrowseChanges
+import app.vanshajpahwa.media3.service.callback.CarMediaIds
 import app.vanshajpahwa.media3.utils.CoilBitmapLoader
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.launch
 import org.koin.core.component.KoinComponent
@@ -51,6 +55,7 @@ internal class MediaListCarScreen(
     // null = still loading (template shows spinner); empty = loaded, nothing to show
     private var children: List<MediaItem>? = null
     private val artwork = mutableMapOf<String, CarIcon>()
+    private var invalidatePending = false
 
     init {
         lifecycle.addObserver(
@@ -60,6 +65,18 @@ internal class MediaListCarScreen(
                 }
             },
         )
+        load()
+        screenScope.launch {
+            handler.nowPlaying.collect { invalidate() }
+        }
+        // A list that was still being fetched when this screen asked for it is read again once
+        // it has arrived.
+        screenScope.launch {
+            CarBrowseChanges.parents.collect { if (it == parentId) load() }
+        }
+    }
+
+    private fun load() {
         screenScope.launch {
             val items =
                 try {
@@ -80,12 +97,20 @@ internal class MediaListCarScreen(
                 }
             children = items
             invalidate()
-            loadArtworkInto(screenScope, bitmapLoader, items, carContext.listContentLimit(), artwork, TAG) {
-                invalidate()
+            loadArtworkInto(screenScope, bitmapLoader, items, carContext.listContentLimit(), artwork) {
+                requestInvalidate()
             }
         }
+    }
+
+    /** Covers arrive one by one; each batch goes to the host as a single refresh. */
+    private fun requestInvalidate() {
+        if (invalidatePending) return
+        invalidatePending = true
         screenScope.launch {
-            handler.nowPlaying.collect { invalidate() }
+            delay(ARTWORK_INVALIDATE_BATCH_MS)
+            invalidatePending = false
+            invalidate()
         }
     }
 
@@ -117,11 +142,12 @@ internal class MediaListCarScreen(
         val itemListBuilder =
             ItemList
                 .Builder()
-                .setNoItemsMessage("Nothing to show")
+                .setNoItemsMessage(carContext.getString(R.string.car_nothing_to_show))
         loaded.take(carContext.listContentLimit()).forEach { item ->
             val browsable = item.mediaMetadata.isBrowsable == true
-            // Browse media ids are paths ("song/{videoId}"); nowPlaying uses the bare videoId
-            val isPlaying = !browsable && item.mediaId.substringAfterLast('/') == nowPlayingId
+            // Browse media ids are paths ("favorite/{videoId}"); nowPlaying uses the bare videoId
+            val isPlaying =
+                !browsable && !CarMediaIds.isAction(item.mediaId) && CarMediaIds.videoOf(item.mediaId) == nowPlayingId
             itemListBuilder.addItem(
                 carContext.mediaRow(item, artwork[item.mediaId], isPlaying) {
                     if (browsable) {
@@ -141,5 +167,6 @@ internal class MediaListCarScreen(
 
     private companion object {
         private const val TAG = "MediaListCarScreen"
+        private const val ARTWORK_INVALIDATE_BATCH_MS = 300L
     }
 }

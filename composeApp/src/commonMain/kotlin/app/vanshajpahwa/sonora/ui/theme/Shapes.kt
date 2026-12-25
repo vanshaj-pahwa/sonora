@@ -41,4 +41,13 @@ object SonoraShapes {
      * a copy of the number so that changing the container radius moves the sheets with it.
      */
     val SheetTop = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
+
+    /** The centred card that asks a yes or no question. */
+    val Dialog = RoundedCornerShape(24.dp)
+
+    /** Small tiles that hold a picture beside text. */
+    val Tile = RoundedCornerShape(12.dp)
+
+    /** A picture too small for [Media], such as the one in a page header. */
+    val SmallMedia = RoundedCornerShape(6.dp)
 }

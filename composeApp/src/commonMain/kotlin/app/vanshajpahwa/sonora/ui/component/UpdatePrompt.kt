@@ -11,28 +11,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
@@ -49,6 +36,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.vanshajpahwa.domain.data.model.update.UpdateData
 import app.vanshajpahwa.sonora.expect.openUrl
+import app.vanshajpahwa.sonora.expect.ui.PlatformBackdrop
+import app.vanshajpahwa.sonora.expect.ui.isLiquidGlassSupported
 import app.vanshajpahwa.sonora.expect.ui.UpdateInstallState
 import app.vanshajpahwa.sonora.expect.ui.UpdateInstaller
 import app.vanshajpahwa.sonora.resources.Res
@@ -65,6 +54,9 @@ import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
 import app.vanshajpahwa.sonora.ui.theme.typo
 import app.vanshajpahwa.sonora.utils.LATEST_RELEASE_URL
 import org.jetbrains.compose.resources.stringResource
+import app.vanshajpahwa.sonora.ui.theme.PromptColors
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
+import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 
 /**
  * One installer for the whole app, so a download started from Home still shows its progress in
@@ -90,43 +82,53 @@ private data class UpdateColors(
     val container: Color,
     val title: Color,
     val supporting: Color,
-    val button: Color,
-    val buttonText: Color,
     val bar: Color,
     val barAccent: Color,
-    val sheetButton: Color,
 )
 
 private val DarkUpdateColors =
     UpdateColors(
-        container = Color(0xFF12304A),
-        title = Color.White,
-        supporting = Color(0xFFBCD9F5),
-        button = Color(0xFFD3E8FD),
-        buttonText = Color(0xFF06263F),
-        bar = Color(0xFF3F82B8),
-        barAccent = Color(0xFF9CCBFB),
-        sheetButton = Color(0xFF9CCBFB),
+        container = PromptColors.DarkContainer,
+        title = SonoraColors.OnArtwork,
+        supporting = PromptColors.DarkSupporting,
+        bar = PromptColors.Bar,
+        barAccent = PromptColors.DarkBarAccent,
     )
 
-// The same family inverted: a pale container with the dark blue carrying the text and the button.
+// The same family inverted: a pale container with the dark blue carrying the text.
 private val LightUpdateColors =
     UpdateColors(
-        container = Color(0xFFD3E8FD),
-        title = Color(0xFF06263F),
-        supporting = Color(0xFF2E4C68),
-        button = Color(0xFF12304A),
-        buttonText = Color.White,
-        bar = Color(0xFF3F82B8),
-        barAccent = Color(0xFF12304A),
-        sheetButton = Color(0xFF12304A),
+        container = PromptColors.LightUpdateContainer,
+        title = SonoraColors.OnAccent,
+        supporting = PromptColors.LightSupporting,
+        bar = PromptColors.Bar,
+        barAccent = PromptColors.DarkContainer,
     )
 
 @Composable
 private fun updateColors(): UpdateColors =
     if (MaterialTheme.colorScheme.background.luminance() < 0.5f) DarkUpdateColors else LightUpdateColors
 
-private val PromptShape = RoundedCornerShape(16.dp)
+private val PromptShape = SonoraShapes.Container
+
+/**
+ * The surface of a prompt: its solid container, or glass tinted with the container colour when a
+ * [backdrop] is passed, which callers do only while liquid glass is on. The backdrop source must be
+ * a sibling of the prompt, never an ancestor of it.
+ */
+@Composable
+private fun Modifier.promptSurface(
+    backdrop: PlatformBackdrop?,
+    container: Color,
+): Modifier =
+    if (backdrop != null && isLiquidGlassSupported()) {
+        this
+            .liquidGlass(backdrop, PromptShape, interactive = false)
+            .clip(PromptShape)
+            .background(container.copy(alpha = 0.45f))
+    } else {
+        this.clip(PromptShape).background(container)
+    }
 
 /** Download progress and its problems replace the supporting line, where the eye already is. */
 @Composable
@@ -156,36 +158,25 @@ private fun FadeIn(content: @Composable () -> Unit) {
     AnimatedVisibility(visibleState = state, enter = fadeIn(tween(200))) { content() }
 }
 
-/** The pill is 36dp to look like the reference; the touch target around it is the full 48dp. */
+/**
+ * Update, as the Main button, or as a Quiet one when [quiet] because the page already has its Main
+ * action. The pill is 36dp inside a 48dp touch target.
+ */
 @Composable
 private fun UpdateCapsule(
-    colors: UpdateColors,
+    quiet: Boolean,
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
     Box(
-        modifier =
-            Modifier
-                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                .clip(CircleShape)
-                .clickable(enabled = enabled, onClick = onClick),
+        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
-        Box(
-            modifier =
-                Modifier
-                    .heightIn(min = 36.dp)
-                    .clip(CircleShape)
-                    .background(colors.button)
-                    .padding(horizontal = 18.dp, vertical = 8.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = stringResource(Res.string.update),
-                style = typo().labelMedium,
-                color = colors.buttonText,
-                maxLines = 1,
-            )
+        val label = stringResource(Res.string.update)
+        if (quiet) {
+            QuietButton(text = label, onClick = onClick, enabled = enabled, size = SonoraButtonSize.Card)
+        } else {
+            MainButton(text = label, onClick = onClick, enabled = enabled, size = SonoraButtonSize.Card)
         }
     }
 }
@@ -219,6 +210,8 @@ private fun EqualizerBars(
 /**
  * For a major or minor release. Sized by its content: headline, supporting line and Update on the
  * left, the icon's bars on the right, and close in the top corner clear of the bars.
+ *
+ * @param quiet draws Update as a Quiet button, for a page that shows another Main action.
  */
 @Composable
 fun UpdateBanner(
@@ -229,6 +222,8 @@ fun UpdateBanner(
     onClose: () -> Unit,
     onOpen: () -> Unit,
     modifier: Modifier = Modifier,
+    backdrop: PlatformBackdrop? = null,
+    quiet: Boolean = false,
 ) {
     val colors = updateColors()
     FadeIn {
@@ -236,8 +231,7 @@ fun UpdateBanner(
             modifier =
                 modifier
                     .fillMaxWidth()
-                    .clip(PromptShape)
-                    .background(colors.container)
+                    .promptSurface(backdrop, colors.container)
                     .clickable(onClick = onOpen),
         ) {
             Row(
@@ -261,7 +255,7 @@ fun UpdateBanner(
                         overflow = TextOverflow.Ellipsis,
                     )
                     UpdateCapsule(
-                        colors = colors,
+                        quiet = quiet,
                         enabled = installState !is UpdateInstallState.Downloading,
                         onClick = onUpdate,
                     )
@@ -269,7 +263,7 @@ fun UpdateBanner(
                 Spacer(Modifier.width(12.dp))
                 EqualizerBars(colors = colors)
             }
-            IconButton(
+            PlainIconButton(
                 onClick = onClose,
                 modifier = Modifier.align(Alignment.TopEnd).size(48.dp),
             ) {
@@ -284,7 +278,7 @@ fun UpdateBanner(
     }
 }
 
-/** For a patch release: text on the left, Update on the right, nothing else. */
+/** For a patch release: text on the left, Update on the right, nothing else. [quiet] as for [UpdateBanner]. */
 @Composable
 fun UpdateStrip(
     title: String,
@@ -293,6 +287,8 @@ fun UpdateStrip(
     onUpdate: () -> Unit,
     onOpen: () -> Unit,
     modifier: Modifier = Modifier,
+    backdrop: PlatformBackdrop? = null,
+    quiet: Boolean = false,
 ) {
     val colors = updateColors()
     FadeIn {
@@ -300,8 +296,7 @@ fun UpdateStrip(
             modifier =
                 modifier
                     .fillMaxWidth()
-                    .clip(PromptShape)
-                    .background(colors.container)
+                    .promptSurface(backdrop, colors.container)
                     .clickable(onClick = onOpen)
                     .padding(start = 16.dp, end = 10.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -320,7 +315,7 @@ fun UpdateStrip(
             }
             Spacer(Modifier.width(12.dp))
             UpdateCapsule(
-                colors = colors,
+                quiet = quiet,
                 enabled = installState !is UpdateInstallState.Downloading,
                 onClick = onUpdate,
             )
@@ -328,8 +323,10 @@ fun UpdateStrip(
     }
 }
 
-/** The release notes, opened from the banner, the strip, or the Settings row. */
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * The release notes, opened from the banner, the strip, or the Settings row. Update leaves the
+ * sheet open, so the download can be followed on it.
+ */
 @Composable
 fun UpdateNotesSheet(
     version: String,
@@ -339,73 +336,26 @@ fun UpdateNotesSheet(
     onNotNow: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val colors = updateColors()
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+    SonoraSheet(
+        onDismiss = onDismiss,
+        title = stringResource(Res.string.update_sheet_title, version),
+        mainButton =
+            SheetButton(
+                text = stringResource(Res.string.update),
+                enabled = installState !is UpdateInstallState.Downloading,
+                closes = false,
+                onClick = onUpdate,
+            ),
+        quietButton = SheetButton(text = stringResource(Res.string.update_not_now), onClick = onNotNow),
     ) {
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .windowInsetsPadding(WindowInsets.navigationBars)
-                    .padding(horizontal = 24.dp)
-                    .padding(bottom = 12.dp),
-        ) {
+        SheetText(notes.ifBlank { stringResource(Res.string.update_sheet_no_notes) })
+        if (installState != UpdateInstallState.Idle) {
             Text(
-                text = stringResource(Res.string.update_sheet_title, version),
-                style = typo().titleLarge,
-                color = MaterialTheme.colorScheme.onSurface,
+                text = supportingText(installState, ""),
+                style = typo().bodySmall,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(horizontal = SheetPadding).padding(top = 4.dp),
             )
-            Spacer(Modifier.height(12.dp))
-            // Capped and scrolled so a long changelog never pushes the buttons off screen.
-            Text(
-                text = notes.ifBlank { stringResource(Res.string.update_sheet_no_notes) },
-                style = typo().bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 320.dp)
-                        .verticalScroll(rememberScrollState()),
-            )
-            if (installState != UpdateInstallState.Idle) {
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = supportingText(installState, ""),
-                    style = typo().bodySmall,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            }
-            Spacer(Modifier.height(20.dp))
-            Box(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .clip(CircleShape)
-                        .background(colors.sheetButton)
-                        .clickable(enabled = installState !is UpdateInstallState.Downloading, onClick = onUpdate),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = stringResource(Res.string.update),
-                    style = typo().labelLarge,
-                    color = colors.buttonText,
-                )
-            }
-            Spacer(Modifier.height(4.dp))
-            TextButton(
-                onClick = onNotNow,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-            ) {
-                Text(
-                    text = stringResource(Res.string.update_not_now),
-                    style = typo().labelLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
         }
     }
 }

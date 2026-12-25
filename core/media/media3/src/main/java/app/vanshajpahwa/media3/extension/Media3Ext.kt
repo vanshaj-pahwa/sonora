@@ -153,9 +153,9 @@ fun GenericCommandButton.toCommandButton(context: Context): CommandButton =
                     // don't map the media3 icon constants
                 ).setCustomIconResId(
                     if (liked) {
-                        R.drawable.baseline_favorite_24
+                        R.drawable.ic_car_liked
                     } else {
-                        R.drawable.baseline_favorite_border_24
+                        R.drawable.ic_car_favourites
                     },
                 ).setDisplayName(
                     if (liked) {
@@ -173,7 +173,8 @@ fun GenericCommandButton.toCommandButton(context: Context): CommandButton =
             CommandButton
                 .Builder(
                     CommandButton.ICON_RADIO,
-                ).setDisplayName(context.getString(R.string.radio))
+                ).setCustomIconResId(R.drawable.ic_car_radio)
+                .setDisplayName(context.getString(R.string.radio))
                 .setSessionCommand(
                     SessionCommand(
                         MEDIA_CUSTOM_COMMAND.RADIO,
@@ -192,6 +193,14 @@ fun GenericCommandButton.toCommandButton(context: Context): CommandButton =
                         RepeatState.All -> CommandButton.ICON_REPEAT_ALL
 
                         else -> CommandButton.ICON_REPEAT_OFF
+                    },
+                ).setCustomIconResId(
+                    when (repeatMode) {
+                        RepeatState.One -> R.drawable.ic_car_repeat_one
+
+                        RepeatState.All -> R.drawable.ic_car_repeat
+
+                        else -> R.drawable.ic_car_repeat_off
                     },
                 ).setDisplayName(
                     when (repeatMode) {
@@ -219,7 +228,7 @@ fun GenericCommandButton.toCommandButton(context: Context): CommandButton =
                     },
                     // Resource fallback for hosts that don't map the media3 icon
                     // constants (AA templated surface renders a gear otherwise)
-                ).setCustomIconResId(R.drawable.baseline_shuffle_24)
+                ).setCustomIconResId(if (this.isShuffled) R.drawable.ic_car_shuffle else R.drawable.ic_car_shuffle_off)
                 .setDisplayName(context.getString(R.string.shuffle))
                 .setSessionCommand(
                     SessionCommand(

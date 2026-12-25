@@ -1,6 +1,7 @@
 package app.vanshajpahwa.sonora.ui.component
 
 import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -59,6 +61,7 @@ fun SettingChoiceRow(
     previewHeight: Dp = 56.dp,
 ) {
     val shape = SonoraShapes.Container
+    val glassTheme = rememberGlassTheme()
     Row(
         // selectableGroup, plus Role.RadioButton on each tile, is what makes this announce as a radio
         // group to accessibility services instead of as a handful of unrelated buttons.
@@ -68,22 +71,35 @@ fun SettingChoiceRow(
     ) {
         choices.forEach { choice ->
             val isSelected = choice.value == selected
+            val interactionSource = remember { MutableInteractionSource() }
             Column(
                 modifier =
                     Modifier
                         .weight(1f)
                         .clip(shape)
-                        .border(
-                            width = if (isSelected) 2.dp else 1.dp,
-                            color =
-                                if (isSelected) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
-                                },
-                            shape = shape,
+                        .then(
+                            // With glass on nothing on the page carries an outline, so a tile that
+                            // is not chosen is marked by a soft fill. The ring on the chosen one
+                            // stays: it is the selection, not decoration.
+                            if (glassTheme && !isSelected) {
+                                Modifier.glassPageCardBackground(interactionSource)
+                            } else {
+                                Modifier.border(
+                                    width = if (isSelected) 2.dp else 1.dp,
+                                    color =
+                                        if (isSelected) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                                        },
+                                    shape = shape,
+                                )
+                            },
                         ).selectable(
                             selected = isSelected,
+                            interactionSource = interactionSource,
+                            // The chosen tile has no fill to answer a press, so it keeps the ripple.
+                            indication = pageCardIndication(glassTheme && !isSelected),
                             role = Role.RadioButton,
                             onClick = { onSelect(choice.value) },
                         ).padding(vertical = 12.dp, horizontal = 10.dp),

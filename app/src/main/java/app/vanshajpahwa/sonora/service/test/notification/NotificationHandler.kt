@@ -102,6 +102,69 @@ object NotificationHandler {
         }
     }
 
+    // Fixed, so a newer summary replaces an unread older one instead of stacking beside it.
+    private const val RELEASE_SUMMARY_NOTIFICATION_ID = 7301
+    private const val RELEASE_SUMMARY_MAX_LINES = 6
+
+    /**
+     * Posts the single notification that sums up one release check, on the artist release channel.
+     * Tapping it opens the What's new page. Returns false when notifications are not permitted and
+     * nothing was posted.
+     */
+    suspend fun createReleaseSummaryNotification(
+        context: Context,
+        title: String,
+        text: String,
+        lines: List<String>,
+        artworkUrl: String?,
+    ): Boolean {
+        if (ActivityCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            return false
+        }
+        val action = Intent(context, MainActivity::class.java)
+        action.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        action.data = "sonora://notification".toUri()
+        val pendingIntent =
+            PendingIntent.getActivity(
+                context,
+                0,
+                action,
+                PendingIntent.FLAG_IMMUTABLE,
+            )
+        val largeIcon =
+            artworkUrl?.takeIf { it.isNotBlank() }?.let { url ->
+                val request =
+                    ImageRequest
+                        .Builder(context)
+                        .data(url)
+                        .allowHardware(false)
+                        .build()
+                (ImageLoader(context).execute(request) as? SuccessResult)?.image?.toBitmap()
+            }
+        val builder =
+            NotificationCompat
+                .Builder(context, CHANNEL_ID)
+                .setSmallIcon(R.drawable.mono)
+                .setContentTitle(title)
+                .setContentText(text)
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setContentIntent(pendingIntent)
+                .setAutoCancel(true)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+        if (largeIcon != null) builder.setLargeIcon(largeIcon)
+        if (lines.size > 1) {
+            val style = NotificationCompat.InboxStyle()
+            lines.take(RELEASE_SUMMARY_MAX_LINES).forEach { style.addLine(it) }
+            builder.setStyle(style)
+        }
+        NotificationManagerCompat.from(context).notify(RELEASE_SUMMARY_NOTIFICATION_ID, builder.build())
+        return true
+    }
+
     /**
      * Required on Android O+
      */

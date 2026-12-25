@@ -83,6 +83,7 @@ kotlin {
             implementation(libs.constraintlayout.compose)
 
             api(libs.work.runtime.ktx)
+            implementation(libs.car.app.core)
 
             // Runtime
             api(libs.startup.runtime)
@@ -196,6 +197,8 @@ buildkonfig {
         buildConfigField(INT, "versionCode", "$versionCode")
     }
 }
+
+apply(from = "ui-parts.gradle.kts")
 
 aboutLibraries {
     collect.configPath = file("../config")

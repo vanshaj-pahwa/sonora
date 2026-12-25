@@ -1,73 +1,25 @@
 package app.vanshajpahwa.sonora.ui.icon
 
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
 
-@Suppress("CheckReturnValue")
 val SonoraIcons.Speed: ImageVector
-  get() {
-    if (_Speed != null) {
-      return _Speed!!
+    get() {
+        _Speed?.let { return it }
+        return ImageVector
+            .Builder(
+                    name = "Speed",
+                    defaultWidth = 24.dp,
+                    defaultHeight = 24.dp,
+                    viewportWidth = 256f,
+                    viewportHeight = 256f,
+                )
+                .addPath(pathData = addPathNodes("M207.06,72.67A111.24,111.24,0,0,0,128,40h-.4C66.07,40.21,16,91,16,153.13V176a16,16,0,0,0,16,16H224a16,16,0,0,0,16-16V152A111.25,111.25,0,0,0,207.06,72.67ZM224,176H119.71l54.76-75.3a8,8,0,0,0-12.94-9.42L99.92,176H32V153.13c0-3.08.15-6.12.43-9.13H56a8,8,0,0,0,0-16H35.27c10.32-38.86,44-68.24,84.73-71.66V80a8,8,0,0,0,16,0V56.33A96.14,96.14,0,0,1,221,128H200a8,8,0,0,0,0,16h23.67c.21,2.65.33,5.31.33,8Z"), fill = SolidColor(Color.Black))
+                .build()
+                .also { _Speed = it }
     }
-    _Speed =
-      ImageVector.Builder(
-          name = "Speed",
-          defaultWidth = 24.dp,
-          defaultHeight = 24.dp,
-          viewportWidth = 24f,
-          viewportHeight = 24f,
-        )
-        .apply {
-          path(
-            fill = SolidColor(Color.Black),
-            fillAlpha = 1f,
-            stroke = null,
-            strokeAlpha = 1f,
-            strokeLineWidth = 1f,
-            strokeLineCap = StrokeCap.Butt,
-            strokeLineJoin = StrokeJoin.Bevel,
-            strokeLineMiter = 1f,
-            pathFillType = PathFillType.Companion.NonZero,
-          ) {
-            moveTo(10.45f, 15.5f)
-            quadToRelative(0.63f, 0.63f, 1.57f, 0.59f)
-            reflectiveQuadTo(13.4f, 15.4f)
-            lineTo(17.63f, 9.07f)
-            quadTo(17.85f, 8.73f, 17.56f, 8.44f)
-            quadTo(17.28f, 8.15f, 16.93f, 8.38f)
-            lineTo(10.6f, 12.6f)
-            quadTo(9.95f, 13.05f, 9.89f, 13.96f)
-            quadToRelative(-0.06f, 0.91f, 0.56f, 1.54f)
-            close()
-            moveTo(5.1f, 20f)
-            quadTo(4.55f, 20f, 4.09f, 19.76f)
-            reflectiveQuadTo(3.35f, 19.05f)
-            quadTo(2.7f, 17.88f, 2.35f, 16.61f)
-            reflectiveQuadTo(2f, 14f)
-            quadTo(2f, 11.93f, 2.79f, 10.1f)
-            quadTo(3.58f, 8.27f, 4.93f, 6.93f)
-            quadTo(6.28f, 5.57f, 8.1f, 4.79f)
-            quadTo(9.93f, 4f, 12f, 4f)
-            quadToRelative(2.05f, 0f, 3.85f, 0.77f)
-            reflectiveQuadTo(19f, 6.89f)
-            quadToRelative(1.35f, 1.34f, 2.15f, 3.13f)
-            reflectiveQuadToRelative(0.82f, 3.84f)
-            quadTo(22f, 15.23f, 21.66f, 16.54f)
-            reflectiveQuadToRelative(-1.04f, 2.51f)
-            quadToRelative(-0.27f, 0.47f, -0.74f, 0.71f)
-            reflectiveQuadTo(18.88f, 20f)
-            horizontalLineTo(5.1f)
-            close()
-          }
-        }
-        .build()
-    return _Speed!!
-  }
 
 private var _Speed: ImageVector? = null

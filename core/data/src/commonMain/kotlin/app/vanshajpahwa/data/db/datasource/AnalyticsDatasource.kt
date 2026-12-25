@@ -70,9 +70,9 @@ internal class AnalyticsDatasource(
         endTimestamp: LocalDateTime,
     ) = databaseDao.queryTopAlbumsInRange(startTimestamp, endTimestamp)
 
-    suspend fun getTotalPlaybackEventCount(): Long = databaseDao.getTotalPlaybackEventCount()
+    suspend fun getDistinctPlayedSongCount(): Long = databaseDao.getDistinctPlayedSongCount()
 
-    suspend fun getTotalEventArtistCount(): Long = databaseDao.getTotalEventArtistCount()
+    suspend fun getDistinctPlayedArtistCount(): Long = databaseDao.getDistinctPlayedArtistCount()
 
     suspend fun getTotalListeningTimeInSeconds(): Long = databaseDao.getTotalListeningTimeInSeconds()
 

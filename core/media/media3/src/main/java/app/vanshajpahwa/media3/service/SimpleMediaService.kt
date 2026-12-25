@@ -14,6 +14,8 @@ import android.os.Binder
 import android.os.Build
 import android.os.IBinder
 import androidx.core.content.getSystemService
+import androidx.car.app.connection.CarConnection
+import androidx.lifecycle.Observer
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.DefaultMediaNotificationProvider
@@ -27,6 +29,7 @@ import app.vanshajpahwa.domain.manager.DataStoreManager
 import app.vanshajpahwa.domain.mediaservice.handler.MediaPlayerHandler
 import app.vanshajpahwa.logger.Logger
 import app.vanshajpahwa.media3.R
+import app.vanshajpahwa.media3.exoplayer.SessionQueuePlayer
 import app.vanshajpahwa.media3.extension.toCommandButton
 import app.vanshajpahwa.media3.utils.CoilBitmapLoader
 import kotlinx.coroutines.CoroutineScope
@@ -43,9 +46,12 @@ internal class SimpleMediaService :
     MediaLibraryService(),
     KoinComponent {
     private val coroutineScope by inject<CoroutineScope>(named(app.vanshajpahwa.common.Config.SERVICE_SCOPE))
-    // Session-level player from DI: the ForwardingPlayer wrapped with Cast support in the
-    // full build (plain ForwardingPlayer in the FOSS build).
-    private val player: Player by inject<Player>(qualifier = named(app.vanshajpahwa.common.Config.MAIN_PLAYER))
+    // The player the session is built on: the main player from DI, reporting the real queue as
+    // its timeline so a host can show it and jump within it.
+    private val player: SessionQueuePlayer by inject()
+    private val carConnection by lazy { CarConnection(this).type }
+    private val carObserver =
+        Observer<Int> { type -> player.squareArtwork = type != CarConnection.CONNECTION_TYPE_NOT_CONNECTED }
     private val coilBitmapLoader: CoilBitmapLoader by inject<CoilBitmapLoader>()
 
     private var mediaSession: MediaLibrarySession? = null
@@ -106,6 +112,8 @@ internal class SimpleMediaService :
                     simpleMediaSessionCallback,
                 )
         }
+
+        carConnection.observeForever(carObserver)
 
         simpleMediaServiceHandler.onUpdateNotification = { list ->
             val commandButtonList = list.map { it.toCommandButton(this) }
@@ -178,6 +186,7 @@ internal class SimpleMediaService :
 
     @UnstableApi
     override fun onDestroy() {
+        carConnection.removeObserver(carObserver)
         super.onDestroy()
         Logger.w("Service", "Simple Media Service Destroyed")
         if (simpleMediaServiceHandler.shouldReleaseOnTaskRemoved()) {

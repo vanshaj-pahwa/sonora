@@ -2,7 +2,14 @@ package app.vanshajpahwa.sonora.ui.component
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -13,11 +20,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
@@ -32,12 +38,89 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.vanshajpahwa.logger.Logger
-import app.vanshajpahwa.sonora.ui.theme.seed
-import org.jetbrains.compose.resources.painterResource
-import app.vanshajpahwa.sonora.resources.Res
-import app.vanshajpahwa.sonora.resources.monochrome
+import app.vanshajpahwa.sonora.expect.ui.toImageBitmap
+import app.vanshajpahwa.sonora.ui.icon.QueueMusic
+import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
+import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.request.CachePolicy
+import coil3.request.ImageRequest
+import coil3.request.crossfade
 import kotlin.math.abs
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
+
+/**
+ * A playlist's artwork: its own cover when it has one, otherwise a 2x2 collage of four song
+ * covers, otherwise the first song's cover. [onArtworkLoaded] reports the first image shown, for
+ * callers that tint the page from it.
+ */
+@Composable
+fun PlaylistCollageArtwork(
+    customCover: String?,
+    covers: List<String>,
+    modifier: Modifier = Modifier,
+    onArtworkLoaded: (ImageBitmap) -> Unit = {},
+) {
+    @Composable
+    fun Cover(
+        url: String?,
+        reportsPalette: Boolean,
+        coverModifier: Modifier,
+    ) {
+        AsyncImage(
+            model =
+                ImageRequest
+                    .Builder(LocalPlatformContext.current)
+                    .data(url)
+                    .diskCachePolicy(CachePolicy.ENABLED)
+                    .memoryCachePolicy(CachePolicy.ENABLED)
+                    .diskCacheKey(url)
+                    .memoryCacheKey(url)
+                    .crossfade(false)
+                    .build(),
+            placeholder = rememberHolderPainter(),
+            error = rememberHolderPainter(),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            onSuccess = {
+                if (reportsPalette) onArtworkLoaded(it.result.image.toImageBitmap())
+            },
+            modifier = coverModifier,
+        )
+    }
+
+    when {
+        customCover != null -> Cover(customCover, true, modifier)
+        covers.size >= 4 ->
+            Column(modifier) {
+                for (row in 0 until 2) {
+                    Row(Modifier.weight(1f).fillMaxWidth()) {
+                        for (col in 0 until 2) {
+                            val index = row * 2 + col
+                            Cover(covers[index], index == 0, Modifier.weight(1f).fillMaxHeight())
+                        }
+                    }
+                }
+            }
+        else -> Cover(covers.firstOrNull(), true, modifier)
+    }
+}
+
+/** The cover of a playlist with no artwork to show: a flat tile, so its name is only drawn below. */
+@Composable
+fun PlaylistPlainCover(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = SonoraIcons.QueueMusic,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(32.dp),
+        )
+    }
+}
 
 @Composable
 fun PlaylistThumbnail(
@@ -57,7 +140,7 @@ fun PlaylistThumbnail(
         // Title in bottom right
         Text(
             text = title,
-            color = Color.White,
+            color = SonoraColors.OnArtwork,
             
             fontWeight = FontWeight.Bold,
             modifier = Modifier
@@ -154,7 +237,6 @@ private class PlaylistThumbnailPainter(
     private val size: Size,
     private val title: String,
     private val textLayoutResult: TextLayoutResult,
-    private val iconPainter: Painter
 ): Painter() {
     override val intrinsicSize: Size
         get() = size
@@ -179,22 +261,6 @@ private class PlaylistThumbnailPainter(
                 size.height.toInt(),
             ),
         ))
-        Logger.d("PlaylistThumbnailPainter", "Drawing icon $title")
-        Logger.d("PlaylistThumbnailPainter", "Colors: ${colors.map { it.toArgb() }}")
-        val centerX = size.width * 0.9f
-        val centerY = size.height * 0.1f
-        // No white disc behind the mark: it sits straight on the tile as a watermark.
-        translate(
-            left = centerX - size.width * 0.15f / 2,
-            top = centerY - size.height * 0.15f / 2,
-        ) {
-            with(iconPainter) {
-                draw(
-                    size * 0.15f,
-                    colorFilter = ColorFilter.tint(seed),
-                )
-            }
-        }
     }
 }
 
@@ -234,7 +300,7 @@ fun painterPlaylistThumbnail(
             textMeasurer.measure(
                 title,
                 style.copy(
-                    color = Color.White,
+                    color = SonoraColors.OnArtwork,
                     textAlign = TextAlign.Start
                 ),
                 maxLines = 2,
@@ -248,7 +314,6 @@ fun painterPlaylistThumbnail(
                     ),
             )
         }
-    val painterRes = painterResource(Res.drawable.monochrome)
     return PlaylistThumbnailPainter(
         size = Size(
             width = with(density) { sizeDp.first.toPx() },
@@ -256,6 +321,5 @@ fun painterPlaylistThumbnail(
         ),
         title = title,
         textLayoutResult = textLayoutResult,
-        iconPainter = painterRes
     )
 }

@@ -1,6 +1,7 @@
 package app.vanshajpahwa.sonora.ui.component
 
 import androidx.compose.animation.animateContentSize
+import app.vanshajpahwa.sonora.extension.hsvToColor
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -36,6 +37,7 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 
 /**
  * A [Surface] with an infinite border animation.
@@ -46,7 +48,7 @@ import kotlinx.coroutines.delay
 @Composable
 fun InfiniteBorderAnimationView(
     isAnimated: Boolean = false,
-    brush: Brush = Brush.sweepGradient(listOf(Color.Gray, Color.White)),
+    brush: Brush = Brush.sweepGradient(listOf(SonoraColors.OnArtworkFaint, SonoraColors.OnArtwork)),
     backgroundColor: Color = MaterialTheme.colorScheme.background,
     contentPadding: Dp = 0.dp,
     borderWidth: Dp = 1.dp,
@@ -95,7 +97,7 @@ fun InfiniteBorderAnimationView(
             modifier =
                 Modifier
                     .background(
-                        color = if (isAnimated) Color.Black else backgroundColor,
+                        color = if (isAnimated) SonoraColors.Shade else backgroundColor,
                     ).padding(
                         contentPadding,
                     ),
@@ -109,7 +111,7 @@ fun InfiniteBorderAnimationView(
 @Composable
 fun LimitedBorderAnimationView(
     isAnimated: Boolean = false,
-    brush: Brush = Brush.sweepGradient(listOf(Color.Gray, Color.White)),
+    brush: Brush = Brush.sweepGradient(listOf(SonoraColors.OnArtworkFaint, SonoraColors.OnArtwork)),
     backgroundColor: Color = MaterialTheme.colorScheme.background,
     contentPadding: Dp = 0.dp,
     borderWidth: Dp = 1.dp,
@@ -183,4 +185,23 @@ fun LimitedBorderAnimationView(
             content()
         }
     }
+}
+
+/**
+ * The colour that runs through the seek bar while one song fades into the next. Call it only during
+ * a crossfade: it builds its caller again on every frame.
+ */
+@Composable
+internal fun crossfadeRainbowColor(): Color {
+    val hue by rememberInfiniteTransition(label = "crossfadeRainbow").animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec =
+            infiniteRepeatable(
+                animation = tween(1000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+        label = "rainbowHue",
+    )
+    return hsvToColor(hue, 1f, 1f)
 }

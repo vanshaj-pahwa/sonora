@@ -41,6 +41,8 @@ import app.vanshajpahwa.sonora.pagination.PagingActions
 import app.vanshajpahwa.sonora.viewModel.base.BaseViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -48,11 +50,14 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.lastOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.singleOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.LocalDateTime
 import org.koin.core.component.inject
 import app.vanshajpahwa.sonora.resources.Res
@@ -68,7 +73,6 @@ import app.vanshajpahwa.sonora.resources.error
 import app.vanshajpahwa.sonora.resources.playlist
 import app.vanshajpahwa.sonora.resources.playlist_is_empty
 import app.vanshajpahwa.sonora.resources.removed_from_YouTube_playlist
-import app.vanshajpahwa.sonora.resources.suggest
 import app.vanshajpahwa.sonora.resources.synced
 import app.vanshajpahwa.sonora.resources.syncing
 import app.vanshajpahwa.sonora.resources.unsynced
@@ -76,6 +80,13 @@ import app.vanshajpahwa.sonora.resources.unsyncing
 import app.vanshajpahwa.sonora.resources.updated
 import app.vanshajpahwa.sonora.resources.updated_to_youtube_playlist
 import app.vanshajpahwa.sonora.resources.updating
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
+
+// An empty playlist shows this many suggested songs at once, found from this many library songs,
+// with up to this many kept to swap in.
+private const val STARTER_SUGGESTIONS = 5
+private const val STARTER_SEEDS = 4
+private const val STARTER_POOL = 30
 
 class LocalPlaylistViewModel(
     private val dataStoreManager: DataStoreManager,
@@ -180,6 +191,7 @@ class LocalPlaylistViewModel(
                             it.id
                         }.distinctUntilChanged()
                         .collectLatest {
+                            clearHistorySuggestions()
                             _uiState.update {
                                 it.copy(
                                     suggestions = null,
@@ -293,7 +305,7 @@ class LocalPlaylistViewModel(
                     loading.value = false
                 },
                 onError = { e ->
-                    makeToast(e)
+                    log("Suggestions failed to load: $e")
                     loading.value = false
                     _uiState.update {
                         it.copy(
@@ -303,6 +315,99 @@ class LocalPlaylistViewModel(
                 },
             )
         }
+    }
+
+    // Suggestions for a playlist YouTube holds no copy of: songs related to what the listener plays
+    // and likes. The whole pool is kept, so showing different songs needs no second request.
+    private var historyPool: List<Track> = emptyList()
+    private var historyWindowStart = 0
+    private var historySuggestionJob: Job? = null
+
+    private fun clearHistorySuggestions() {
+        historySuggestionJob?.cancel()
+        historyPool = emptyList()
+        historyWindowStart = 0
+    }
+
+    private fun publishHistoryWindow() {
+        val pool = historyPool
+        val songs =
+            if (pool.size <= STARTER_SUGGESTIONS) {
+                pool
+            } else {
+                List(STARTER_SUGGESTIONS) { pool[(historyWindowStart + it) % pool.size] }
+            }
+        _uiState.update {
+            it.copy(
+                suggestions =
+                    if (songs.isEmpty()) {
+                        null
+                    } else {
+                        LocalPlaylistState.SuggestionSongs(
+                            reloadParams = "",
+                            songs = songs,
+                            canShowDifferent = pool.size > STARTER_SUGGESTIONS,
+                        )
+                    },
+            )
+        }
+    }
+
+    /**
+     * Loads songs to start an empty playlist with. A playlist synced with YouTube asks YouTube;
+     * any other is seeded from the most played and liked songs. Nothing is published when neither
+     * has anything to offer.
+     */
+    fun getStarterSuggestions() {
+        val state = uiState.value
+        if (!state.suggestions?.songs.isNullOrEmpty() || historySuggestionJob?.isActive == true) return
+        if (!state.ytPlaylistId.isNullOrEmpty() && state.syncState != LocalPlaylistEntity.YouTubeSyncState.NotSynced) {
+            getSuggestions(state.id)
+            return
+        }
+        val playlistId = state.id
+        historySuggestionJob =
+            viewModelScope.launch {
+                val seeds =
+                    (songRepository.getMostPlayedSongs().first() + songRepository.getLikedSongs().first())
+                        .distinctBy { it.videoId }
+                        .take(STARTER_SEEDS)
+                val related =
+                    seeds
+                        .map { seed ->
+                            async {
+                                runCatching {
+                                    songRepository
+                                        .getRelatedData(seed.videoId)
+                                        .firstOrNull()
+                                        ?.data
+                                        ?.first
+                                        .orEmpty()
+                                }.getOrDefault(emptyList())
+                            }
+                        }.awaitAll()
+                // One song from each seed in turn, so the first few shown do not all follow one song.
+                val longest = related.maxOfOrNull { it.size } ?: 0
+                val pool =
+                    (0 until longest)
+                        .flatMap { index -> related.mapNotNull { it.getOrNull(index) } }
+                        .distinctBy { it.videoId }
+                        .take(STARTER_POOL)
+                if (uiState.value.id != playlistId) return@launch
+                historyPool = pool
+                historyWindowStart = 0
+                publishHistoryWindow()
+            }
+    }
+
+    /** Swaps the suggested songs for other ones. */
+    fun showDifferentSuggestions() {
+        if (historyPool.isEmpty()) {
+            reloadSuggestion()
+            return
+        }
+        historyWindowStart = (historyWindowStart + STARTER_SUGGESTIONS) % historyPool.size
+        publishHistoryWindow()
     }
 
     fun reloadSuggestion() {
@@ -428,7 +533,8 @@ class LocalPlaylistViewModel(
                         hideLoadingDialog()
                     },
                     onError = {
-                        makeToast(it)
+                        log("Playlist action failed: $it")
+                        makeToast(getString(Res.string.error))
                         hideLoadingDialog()
                     },
                 )
@@ -447,7 +553,8 @@ class LocalPlaylistViewModel(
                         hideLoadingDialog()
                     },
                     onError = {
-                        makeToast(it)
+                        log("Playlist action failed: $it")
+                        makeToast(getString(Res.string.error))
                         hideLoadingDialog()
                     },
                 )
@@ -469,7 +576,8 @@ class LocalPlaylistViewModel(
                         hideLoadingDialog()
                     },
                     onError = {
-                        makeToast(it)
+                        log("Playlist action failed: $it")
+                        makeToast(getString(Res.string.error))
                         hideLoadingDialog()
                     },
                 )
@@ -496,7 +604,8 @@ class LocalPlaylistViewModel(
                         updatePlaylistState(id)
                     },
                     onError = {
-                        makeToast(it)
+                        log("Playlist action failed: $it")
+                        makeToast(getString(Res.string.error))
                     },
                 )
         }
@@ -566,7 +675,8 @@ class LocalPlaylistViewModel(
                         hideLoadingDialog()
                     },
                     onError = {
-                        makeToast(it)
+                        log("Playlist action failed: $it")
+                        makeToast(getString(Res.string.error))
                         updateLocalPlaylistSyncState(id, LocalPlaylistEntity.YouTubeSyncState.NotSynced)
                         hideLoadingDialog()
                     },
@@ -625,7 +735,8 @@ class LocalPlaylistViewModel(
                         hideLoadingDialog()
                     },
                     onError = {
-                        makeToast(it)
+                        log("Playlist action failed: $it")
+                        makeToast(getString(Res.string.error))
                         hideLoadingDialog()
                     },
                 )
@@ -664,7 +775,8 @@ class LocalPlaylistViewModel(
                         hideLoadingDialog()
                     },
                     onError = {
-                        makeToast(it)
+                        log("Playlist action failed: $it")
+                        makeToast(getString(Res.string.error))
                         hideLoadingDialog()
                     },
                 )
@@ -686,6 +798,7 @@ class LocalPlaylistViewModel(
     }
 
     fun removeListSuggestion() {
+        clearHistorySuggestions()
         _uiState.update { it.copy(suggestions = null) }
     }
 
@@ -698,6 +811,11 @@ class LocalPlaylistViewModel(
                             songs = state.suggestions.songs.filter { it.videoId != track.videoId },
                         ),
                 )
+            }
+            if (historyPool.isNotEmpty()) {
+                // The next song in the pool takes the place of the one just added.
+                historyPool = historyPool.filter { it.videoId != track.videoId }
+                publishHistoryWindow()
             }
             _uiState.value.id.let { id ->
                 localPlaylistRepository
@@ -715,10 +833,13 @@ class LocalPlaylistViewModel(
                                     // Add to UI
                                     onApplyActions(PagingActions.Insert(track.toSongEntity() to pair))
                                 }
+                                // The header's count, length and covers come from the stored playlist.
+                                updatePlaylistState(id)
                             }
                         },
                         onError = {
-                            makeToast(it)
+                            log("Playlist action failed: $it")
+                            makeToast(getString(Res.string.error))
                         },
                     )
             }
@@ -757,6 +878,7 @@ class LocalPlaylistViewModel(
                                 Res.string.playlist,
                             )
                         } \"${uiState.value.title}\"",
+                        sourceName = uiState.value.title,
                         playlistType = PlaylistType.LOCAL_PLAYLIST,
                         continuation =
                             if (offset.value > 0) {
@@ -798,13 +920,7 @@ class LocalPlaylistViewModel(
                         listTracks = suggestionsList.toCollection(ArrayList()),
                         firstPlayedTrack = clickedSong,
                         playlistId = "RDAMVM${clickedSong.videoId}",
-                        playlistName = "${
-                            getString(
-                                Res.string.playlist,
-                            )
-                        } \"${uiState.value.title}\" ${
-                            getString(Res.string.suggest)
-                        }",
+                        playlistName = uiState.value.title,
                         playlistType = PlaylistType.RADIO,
                         continuation = null,
                     ),
@@ -834,6 +950,7 @@ class LocalPlaylistViewModel(
                                 Res.string.playlist,
                             )
                         } \"${uiState.value.title}\"",
+                        sourceName = uiState.value.title,
                         playlistType = PlaylistType.LOCAL_PLAYLIST,
                         continuation =
                             if (offset.value > 0) {
@@ -892,6 +1009,7 @@ class LocalPlaylistViewModel(
                                     Res.string.playlist,
                                 )
                             } \"${uiState.value.title}\"",
+                            sourceName = uiState.value.title,
                             playlistType = PlaylistType.LOCAL_PLAYLIST,
                             continuation = "",
                         ),
@@ -1001,52 +1119,66 @@ class LocalPlaylistViewModel(
         }
     }
 
-    suspend fun changeLocalPlaylistItemPosition(
-        from: Int,
-        to: Int,
-    ) {
-        val isSynced =
-            uiState.value.syncState == LocalPlaylistEntity.YouTubeSyncState.Synced
-        if (isSynced) {
-            // Synced playlist: show loading dialog to block user interaction during API call
-            showLoadingDialog(message = getString(Res.string.updating))
-            localPlaylistRepository
-                .moveItemInSyncedPlaylist(
-                    playlistId = uiState.value.id,
-                    fromIndex = from,
-                    toIndex = to,
-                ).collectResource(
-                    onLoading = {
-                        log("changeLocalPlaylistItemPosition (synced): loading")
-                    },
-                    onSuccess = {
-                        log("changeLocalPlaylistItemPosition (synced): success $it")
-                        hideLoadingDialog()
-                    },
-                    onError = { message ->
-                        log("changeLocalPlaylistItemPosition (synced): error $message")
-                        makeToast(message ?: getString(Res.string.error))
-                        hideLoadingDialog()
-                    },
-                )
-        } else {
-            // Unsynced playlist: local only, no loading dialog needed
-            val loadedList =
-                lazyTrackPagingItems.value?.itemSnapshotList?.toList() ?: return
-            val fromItem = loadedList.getOrNull(from)?.first ?: return
-            val toItem = loadedList.getOrNull(to)?.first ?: return
-            val fromPosition = loadedList.getOrNull(from)?.second?.position ?: from
-            val toPosition = loadedList.getOrNull(to)?.second?.position ?: to
-            val playlistId = uiState.value.id
+    private val _reorderTracks = MutableStateFlow<List<Pair<SongEntity, PairSongLocalPlaylist>>?>(null)
 
-            localPlaylistRepository
-                .changePositionOfSongInPlaylist(playlistId, fromItem.videoId, toPosition)
-                .lastOrNull()
-                ?.let { log("changeLocalPlaylistItemPosition: from $it") }
-            localPlaylistRepository
-                .changePositionOfSongInPlaylist(playlistId, toItem.videoId, fromPosition)
-                .lastOrNull()
-                ?.let { log("changeLocalPlaylistItemPosition: to $it") }
+    /**
+     * The whole playlist in its custom order while the order is being changed, null otherwise. The
+     * paged list holds only what has been scrolled to and shows a move only after a reload.
+     */
+    val reorderTracks: StateFlow<List<Pair<SongEntity, PairSongLocalPlaylist>>?> = _reorderTracks
+    private val moveLock = Mutex()
+
+    suspend fun loadReorderTracks() {
+        // Behind the lock, so a move still being written is in what gets read.
+        moveLock.withLock {
+            _reorderTracks.value = localPlaylistRepository.getFullPlaylistPairs(uiState.value.id)
+        }
+    }
+
+    fun clearReorderTracks() {
+        _reorderTracks.value = null
+    }
+
+    /** Returns once every move made so far has been written. */
+    suspend fun awaitMoves() = moveLock.withLock { }
+
+    /** Moves a song to the place [targetPairId] holds. The list on screen changes at once. */
+    fun moveTrack(
+        movedPairId: Int,
+        targetPairId: Int,
+    ) {
+        val tracks = _reorderTracks.value ?: return
+        val from = tracks.indexOfFirst { it.second.id == movedPairId }
+        val to = tracks.indexOfFirst { it.second.id == targetPairId }
+        if (from < 0 || to < 0 || from == to) return
+        val playlistId = uiState.value.id
+        _reorderTracks.value = tracks.toMutableList().apply { add(to, removeAt(from)) }
+        viewModelScope.launch {
+            moveLock.withLock {
+                if (uiState.value.syncState != LocalPlaylistEntity.YouTubeSyncState.Synced) {
+                    localPlaylistRepository.movePlaylistTrack(playlistId, movedPairId, targetPairId)
+                    return@withLock
+                }
+                // A synced playlist changes on YouTube first, behind a dialog that blocks the page.
+                showLoadingDialog(message = getString(Res.string.updating))
+                var refused = false
+                localPlaylistRepository
+                    .moveItemInSyncedPlaylist(
+                        playlistId = playlistId,
+                        fromIndex = from,
+                        toIndex = to,
+                    ).collectResource(
+                        onSuccess = { hideLoadingDialog() },
+                        onError = { message ->
+                            log("moveTrack: $message")
+                            refused = true
+                            makeToast(getString(Res.string.error))
+                            hideLoadingDialog()
+                        },
+                    )
+                // The list goes back to the order that is stored.
+                if (refused) _reorderTracks.value = localPlaylistRepository.getFullPlaylistPairs(playlistId)
+            }
         }
     }
 }
@@ -1075,8 +1207,8 @@ data class LocalPlaylistState(
     val thumbnail: String? = null,
     val colors: List<Color> =
         listOf(
-            Color.Black,
-            Color.Black,
+            SonoraColors.Shade,
+            SonoraColors.Shade,
         ),
     val inLibrary: LocalDateTime? = null,
     val downloadState: Int = DownloadState.STATE_NOT_DOWNLOADED,
@@ -1113,6 +1245,8 @@ data class LocalPlaylistState(
     data class SuggestionSongs(
         val reloadParams: String,
         val songs: List<Track>,
+        // False when there is nothing else to swap the shown songs for.
+        val canShowDifferent: Boolean = true,
     )
 
     companion object {

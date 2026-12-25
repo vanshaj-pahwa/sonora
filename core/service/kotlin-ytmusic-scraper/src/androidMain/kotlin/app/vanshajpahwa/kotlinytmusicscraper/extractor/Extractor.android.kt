@@ -5,6 +5,7 @@ import com.arthenica.ffmpegkit.ReturnCode
 import app.vanshajpahwa.kotlinytmusicscraper.models.SongItem
 import app.vanshajpahwa.kotlinytmusicscraper.models.response.DownloadProgress
 import app.vanshajpahwa.logger.Logger
+import app.vanshajpahwa.logger.SpeedLog
 import dev.maxrave.pipepipe.extractor.NewPipe
 import dev.maxrave.pipepipe.extractor.ServiceList
 import dev.maxrave.pipepipe.extractor.stream.StreamInfo
@@ -31,31 +32,42 @@ actual class Extractor {
     }
 
     actual fun newPipePlayer(videoId: String): List<Pair<Int, String>> {
+        val speedPipeStart = SpeedLog.now()
         try {
             val streamInfo =
                 StreamInfo.getInfo(ServiceList.YouTube, "https://music.youtube.com/watch?v=$videoId")
+            val speedInfoEnd = SpeedLog.now()
             val streamsList = streamInfo.audioStreams + streamInfo.videoStreams + streamInfo.videoOnlyStreams
             val pipeResult =
                 streamsList.mapNotNull {
                     (it.itagItem?.id ?: return@mapNotNull null) to it.content
                 }
             if (!pipeResult.hasRequiredItags()) {
+                SpeedLog.mark("pipepipe", videoId) { "info_ms=${speedInfoEnd - speedPipeStart} head_ms=0 result=itags" }
                 Logger.d(
                     TAG,
                     "PipePipe missing required itags for $videoId (got=${pipeResult.map { it.first }}), falling back to BravePipe",
                 )
             } else if (!pipeResult.headCheckRandomStream()) {
+                SpeedLog.mark("pipepipe", videoId) {
+                    "info_ms=${speedInfoEnd - speedPipeStart} head_ms=${SpeedLog.now() - speedInfoEnd} result=head"
+                }
                 Logger.d(
                     TAG,
                     "PipePipe stream URL HEAD check failed (non 2xx) for $videoId, falling back to BravePipe",
                 )
             } else {
+                SpeedLog.mark("pipepipe", videoId) {
+                    "info_ms=${speedInfoEnd - speedPipeStart} head_ms=${SpeedLog.now() - speedInfoEnd} result=ok"
+                }
                 return pipeResult
             }
         } catch (e: Throwable) {
+            SpeedLog.mark("pipepipe", videoId) { "info_ms=${SpeedLog.now() - speedPipeStart} head_ms=0 result=throw" }
             Logger.w(TAG, "PipePipe extractor failed for $videoId: ${e.message}, falling back to BravePipe")
         }
 
+        val speedBraveStart = SpeedLog.now()
         return runCatching {
             val streamInfo =
                 BraveStreamInfo.getInfo(BraveServiceList.YouTube, "https://www.youtube.com/watch?v=$videoId")
@@ -66,6 +78,11 @@ actual class Extractor {
         }.onFailure {
             Logger.w(TAG, "BravePipe extractor failed for $videoId: ${it.message}")
         }.getOrElse { emptyList() }
+            .also { result ->
+                SpeedLog.mark("bravepipe", videoId) {
+                    "ms=${SpeedLog.now() - speedBraveStart} ok=${if (result.isNotEmpty()) 1 else 0}"
+                }
+            }
     }
 
     actual fun mergeAudioVideoDownload(filePath: String): DownloadProgress {

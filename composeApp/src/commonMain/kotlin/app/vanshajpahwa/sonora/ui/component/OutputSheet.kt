@@ -1,0 +1,266 @@
+package app.vanshajpahwa.sonora.ui.component
+
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.vanshajpahwa.domain.mediaservice.handler.MediaPlayerHandler
+import app.vanshajpahwa.sonora.expect.OutputDevice
+import app.vanshajpahwa.sonora.expect.OutputKind
+import app.vanshajpahwa.sonora.expect.rememberMediaVolume
+import app.vanshajpahwa.sonora.expect.rememberOutputDevice
+import app.vanshajpahwa.sonora.resources.Res
+import app.vanshajpahwa.sonora.resources.media_volume
+import app.vanshajpahwa.sonora.resources.output_bluetooth
+import app.vanshajpahwa.sonora.resources.output_car
+import app.vanshajpahwa.sonora.resources.output_display
+import app.vanshajpahwa.sonora.resources.output_phone_speaker
+import app.vanshajpahwa.sonora.resources.output_playing_on
+import app.vanshajpahwa.sonora.resources.output_speaker
+import app.vanshajpahwa.sonora.resources.output_this_phone
+import app.vanshajpahwa.sonora.resources.output_wired
+import app.vanshajpahwa.sonora.ui.icon.DeviceMobile
+import app.vanshajpahwa.sonora.ui.icon.Cast
+import app.vanshajpahwa.sonora.ui.icon.DirectionsCar
+import app.vanshajpahwa.sonora.ui.icon.Headphones
+import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
+import app.vanshajpahwa.sonora.ui.icon.VolumeOff
+import app.vanshajpahwa.sonora.ui.icon.VolumeUp
+import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
+import app.vanshajpahwa.sonora.ui.theme.typo
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
+import kotlin.math.roundToInt
+
+internal fun OutputKind.icon(): ImageVector =
+    when (this) {
+        OutputKind.Phone -> SonoraIcons.DeviceMobile
+        OutputKind.Wired -> SonoraIcons.Headphones
+        OutputKind.Bluetooth -> SonoraIcons.Headphones
+        OutputKind.BluetoothSpeaker, OutputKind.Speaker -> SonoraIcons.VolumeUp
+        OutputKind.Cast -> SonoraIcons.Cast
+        OutputKind.Car -> SonoraIcons.DirectionsCar
+    }
+
+@Composable
+internal fun OutputKind.label(): String =
+    stringResource(
+        when (this) {
+            OutputKind.Phone -> Res.string.output_phone_speaker
+            OutputKind.Wired -> Res.string.output_wired
+            OutputKind.Bluetooth, OutputKind.BluetoothSpeaker -> Res.string.output_bluetooth
+            OutputKind.Speaker -> Res.string.output_speaker
+            OutputKind.Cast -> Res.string.output_display
+            OutputKind.Car -> Res.string.output_car
+        },
+    )
+
+/** What the device calls itself, or failing that what kind of thing it is. */
+@Composable
+internal fun OutputDevice.title(): String =
+    when {
+        kind == OutputKind.Phone -> stringResource(Res.string.output_this_phone)
+        name.isNotBlank() -> name
+        else -> kind.label()
+    }
+
+/** Where the sound is going, and its volume. */
+@Composable
+fun OutputSheet(
+    onDismiss: () -> Unit,
+    mediaPlayerHandler: MediaPlayerHandler = koinInject(),
+) {
+    val device = rememberOutputDevice()
+    val volume = rememberMediaVolume()
+    val controlState by mediaPlayerHandler.controlState.collectAsStateWithLifecycle()
+    val colors = rememberSurfaceDarkColors()
+    val accent = MaterialTheme.colorScheme.primary
+    SonoraSheet(onDismiss = onDismiss, title = stringResource(Res.string.output_playing_on)) {
+        Column(
+            modifier =
+                Modifier
+                    .padding(horizontal = SheetPadding)
+                    .fillMaxWidth()
+                    .clip(SonoraShapes.Container)
+                    .background(colors.content.copy(alpha = 0.06f))
+                    .padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 4.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier.size(44.dp).clip(CircleShape).background(accent.copy(alpha = 0.16f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(device.kind.icon(), contentDescription = null, tint = accent, modifier = Modifier.size(22.dp))
+                }
+                Spacer(Modifier.width(14.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = device.title(),
+                        style = typo().labelMedium,
+                        color = colors.content,
+                    )
+                    if (device.kind == OutputKind.Phone || device.name.isNotBlank()) {
+                        Text(text = device.kind.label(), style = typo().bodyMedium, color = colors.subtitle, maxLines = 1)
+                    }
+                }
+                Spacer(Modifier.width(12.dp))
+                LevelBars(playing = controlState.isPlaying, color = accent)
+            }
+            Spacer(Modifier.height(2.dp))
+            VolumeRow(
+                fraction = volume.fraction,
+                onChange = volume.set,
+                tint = colors.subtitle,
+                accent = accent,
+                track = colors.handle,
+                thumb = colors.content,
+            )
+        }
+    }
+}
+
+/** The media volume as a slider with its level beside it as a percentage. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun VolumeRow(
+    fraction: Float,
+    onChange: (Float) -> Unit,
+    tint: Color,
+    accent: Color,
+    track: Color,
+    thumb: Color,
+) {
+    // The system reports volume in steps, so following it mid drag would pull the thumb back
+    // under the finger. The drag owns the value until it ends.
+    var dragged by remember { mutableStateOf<Float?>(null) }
+    val shown = (dragged ?: fraction).coerceIn(0f, 1f)
+    val label = stringResource(Res.string.media_volume)
+    val sliderColors =
+        SliderDefaults.colors(
+            thumbColor = thumb,
+            activeTrackColor = accent,
+            inactiveTrackColor = track,
+        )
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(
+            imageVector = if (shown <= 0f) SonoraIcons.VolumeOff else SonoraIcons.VolumeUp,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(22.dp),
+        )
+        Spacer(Modifier.width(10.dp))
+        SonoraSlider(
+            value = shown,
+            onValueChange = {
+                dragged = it
+                onChange(it)
+            },
+            modifier = Modifier.weight(1f).semantics { contentDescription = label },
+            onValueChangeFinished = { dragged = null },
+            colors = sliderColors,
+            track = { sliderState ->
+                SliderDefaults.Track(
+                    modifier = Modifier.height(4.dp),
+                    enabled = true,
+                    sliderState = sliderState,
+                    colors = sliderColors,
+                    thumbTrackGapSize = 0.dp,
+                    drawTick = { _, _ -> },
+                    drawStopIndicator = null,
+                )
+            },
+            thumb = {
+                SliderDefaults.Thumb(
+                    modifier = Modifier.height(18.dp).width(8.dp).padding(vertical = 4.dp),
+                    thumbSize = DpSize(8.dp, 8.dp),
+                    interactionSource = remember { MutableInteractionSource() },
+                    colors = sliderColors,
+                    enabled = true,
+                )
+            },
+        )
+        Spacer(Modifier.width(10.dp))
+        // Wide enough for "100%", so the slider does not change length as the number does.
+        Text(
+            text = "${(shown * 100).roundToInt()}%",
+            style = typo().bodyMedium,
+            color = tint,
+            maxLines = 1,
+            textAlign = TextAlign.End,
+            modifier = Modifier.widthIn(min = 40.dp),
+        )
+    }
+}
+
+/** Five bars that move while music plays and rest at fixed heights while it does not. */
+@Composable
+private fun LevelBars(
+    playing: Boolean,
+    color: Color,
+) {
+    val transition = rememberInfiniteTransition()
+    val resting = listOf(0.4f, 0.9f, 0.6f, 1f, 0.5f)
+    Row(
+        modifier = Modifier.height(20.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        resting.forEachIndexed { index, rest ->
+            val moving by transition.animateFloat(
+                initialValue = 0.25f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(tween(420 + index * 90, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+            )
+            Box(
+                Modifier
+                    .width(4.dp)
+                    .fillMaxHeight()
+                    .graphicsLayer {
+                        scaleY = if (playing) moving else rest
+                        transformOrigin = TransformOrigin(0.5f, 1f)
+                    }.clip(CircleShape)
+                    .background(color),
+            )
+        }
+    }
+}

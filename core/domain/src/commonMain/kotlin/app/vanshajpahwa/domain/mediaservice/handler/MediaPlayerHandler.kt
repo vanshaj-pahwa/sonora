@@ -9,7 +9,10 @@ import app.vanshajpahwa.domain.data.player.GenericCommandButton
 import app.vanshajpahwa.domain.data.player.GenericMediaItem
 import app.vanshajpahwa.domain.data.player.PlayerError
 import app.vanshajpahwa.domain.mediaservice.player.MediaPlayerInterface
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+
+private val NoUserQueue: StateFlow<Int> = MutableStateFlow(0)
 
 /**
  * Handler interface for managing media playback service operations
@@ -125,6 +128,10 @@ interface MediaPlayerHandler {
 
     // How many songs the user queued directly after the current one, ahead of the radio.
     fun userQueuedAhead(): Int = 0
+
+    // The same count as state, for a queue list that shows those songs as their own section.
+    val userQueuedAheadCount: StateFlow<Int>
+        get() = NoUserQueue
 
     suspend fun <T> loadMediaItem(
         anyTrack: T,
@@ -269,6 +276,11 @@ data class QueueData(
         val firstPlayedTrack: Track? = null,
         val playlistId: String? = null,
         val playlistName: String? = null,
+        /**
+         * The bare name of the album, playlist or artist the queue was started from, with none of
+         * the labels [playlistName] carries for display. Null when the queue has no such source.
+         */
+        val sourceName: String? = null,
         val playlistType: PlaylistType? = null,
         val continuation: String? = null,
         /**
@@ -277,7 +289,13 @@ data class QueueData(
          * the player says what it is actually doing instead of still claiming the album it began on.
          */
         val isRecommendation: Boolean = false,
-    )
+        /** The songs the endless queue added by itself, by video id. */
+        val autoAddedIds: Set<String> = emptySet(),
+    ) {
+        /** True when the songs that follow are picked for the listener instead of read from a list. */
+        fun fillsItself(): Boolean =
+            isRecommendation || playlistType == PlaylistType.RADIO || playlistId?.startsWith("RDAMVM") == true
+    }
 
     enum class StateSource {
         STATE_CREATED,

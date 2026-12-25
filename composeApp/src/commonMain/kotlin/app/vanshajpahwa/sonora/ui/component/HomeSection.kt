@@ -1,11 +1,10 @@
 package app.vanshajpahwa.sonora.ui.component
 
-import app.vanshajpahwa.sonora.expect.ui.rememberBackdrop
-import app.vanshajpahwa.sonora.expect.ui.layerBackdrop
 import androidx.compose.animation.Crossfade
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,10 +22,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.runtime.getValue
@@ -45,16 +44,21 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import app.vanshajpahwa.sonora.expect.ui.PlatformBackdrop
+import app.vanshajpahwa.sonora.expect.ui.isLiquidGlassSupported
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import app.vanshajpahwa.sonora.ui.icon.ArrowForwardIos
-import app.vanshajpahwa.sonora.ui.icon.PlayArrow
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
 import app.vanshajpahwa.sonora.ui.theme.typo
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 
 /** Horizontal gutter every Home section shares, so section titles and cards line up down the page. */
 val HomeGutter = 16.dp
@@ -178,11 +182,13 @@ fun HomeSectionHeader(
  *
  * [onOpen] is kept separate so the text below can still lead to the detail screen, which means the
  * card offers both without either being hidden behind a long press.
+ *
+ * A null [subtitle] drops the second line, for rows that show the title alone.
  */
 @Composable
 fun HomeTrackCard(
     title: String,
-    subtitle: String,
+    subtitle: String?,
     thumbnail: String?,
     modifier: Modifier = Modifier,
     isPlaying: Boolean = false,
@@ -190,14 +196,25 @@ fun HomeTrackCard(
     onOpen: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
 ) {
+    val artSource = remember { MutableInteractionSource() }
+    // The artwork is the control and holds no text, so it speaks the card's words. The lines under
+    // it are then left out for a screen reader, unless the title is a control of its own.
+    val spoken = if (subtitle.isNullOrBlank()) title else "$title, $subtitle"
+    val captionModifier = if (onOpen == null) Modifier.clearAndSetSemantics { } else Modifier
     Column(modifier = modifier) {
         Box(
             modifier =
                 Modifier
+                    .pressScale(artSource)
                     .fillMaxWidth()
                     .aspectRatio(1f)
                     .clip(SonoraShapes.Media)
-                    .songClickable(onClick = onPlay, onLongClick = onLongClick),
+                    .songClickable(
+                        onClick = onPlay,
+                        onLongClick = onLongClick,
+                        interactionSource = artSource,
+                        indication = ripple(),
+                    ).semantics { contentDescription = spoken },
         ) {
             AsyncImage(
                 model = thumbnail,
@@ -207,23 +224,7 @@ fun HomeTrackCard(
                 error = rememberHolderPainter(),
                 modifier = Modifier.fillMaxSize(),
             )
-            // Scrim only under the badge rather than over the whole card: the art is the reason the
-            // card works as a target, so darkening all of it to float one control costs more than it
-            // buys. This keeps contrast where the glyph actually sits.
-            //
-            // The badge doubles as the now playing indicator. A play triangle on the track that is
-            // already playing is a lie about what tapping does, and the bars are the same signal the
-            // list rows elsewhere in the app already use, so it needs no explaining.
-            // Only the track that is playing carries a badge. Every other card in the feed shows
-            // artwork alone, and a play triangle on all of them said nothing tapping did not.
-            if (isPlaying) {
-                NowPlayingIndicator(
-                    modifier =
-                        Modifier
-                            .align(Alignment.Center)
-                            .size(48.dp),
-                )
-            }
+            if (isPlaying) NowPlayingBadge()
         }
         Spacer(Modifier.height(7.dp))
         Text(
@@ -236,16 +237,19 @@ fun HomeTrackCard(
                 if (onOpen != null) {
                     Modifier.clickable(onClick = onOpen)
                 } else {
-                    Modifier
+                    captionModifier
                 },
         )
-        Text(
-            text = subtitle,
-            style = typo().bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        if (subtitle != null) {
+            Text(
+                text = subtitle,
+                style = typo().bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = captionModifier,
+            )
+        }
     }
 }
 
@@ -408,12 +412,13 @@ fun <T : Any> SpeedDialGrid(
 }
 
 /**
- * The dice cell of Speed dial: a die over a gradient, labelled like the tiles around it. Tapping it
- * plays at random.
+ * The dice cell of Speed dial: a die over a gradient, or over glass when a [backdrop] is passed,
+ * labelled like the tiles around it. Tapping it plays at random.
  */
 @Composable
 fun SpeedDialDiceTile(
     label: String,
+    backdrop: PlatformBackdrop? = null,
     onClick: () -> Unit,
 ) {
     val face = MaterialTheme.colorScheme.onPrimaryContainer
@@ -423,15 +428,24 @@ fun SpeedDialDiceTile(
             Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .clip(SonoraShapes.Media)
-                .background(
-                    Brush.linearGradient(
-                        listOf(
-                            MaterialTheme.colorScheme.primary,
-                            MaterialTheme.colorScheme.primaryContainer,
-                            MaterialTheme.colorScheme.tertiaryContainer,
-                        ),
-                    ),
+                .then(
+                    if (backdrop != null && isLiquidGlassSupported()) {
+                        // The accent stays as a wash over the glass, so the tile still reads as
+                        // the one that is not a song.
+                        Modifier
+                            .glassPanelBackground(backdrop, SonoraShapes.Media, Color.Transparent)
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
+                    } else {
+                        Modifier.clip(SonoraShapes.Media).background(
+                            Brush.linearGradient(
+                                listOf(
+                                    MaterialTheme.colorScheme.primary,
+                                    MaterialTheme.colorScheme.primaryContainer,
+                                    MaterialTheme.colorScheme.tertiaryContainer,
+                                ),
+                            ),
+                        )
+                    },
                 ).clickable(onClick = onClick),
     ) {
         Box(
@@ -441,8 +455,8 @@ fun SpeedDialDiceTile(
                     .offset(y = (-8).dp)
                     .fillMaxSize(0.42f)
                     .rotate(-14f)
-                    .shadow(10.dp, RoundedCornerShape(22))
-                    .background(face, RoundedCornerShape(22))
+                    .shadow(10.dp, SonoraShapes.Tile)
+                    .background(face, SonoraShapes.Tile)
                     .drawBehind {
                         val radius = size.minDimension * 0.1f
                         listOf(0.27f, 0.5f, 0.73f).forEach { f ->
@@ -453,7 +467,7 @@ fun SpeedDialDiceTile(
         Text(
             text = label,
             style = typo().bodyMedium.copy(fontWeight = FontWeight.Medium),
-            color = Color.White,
+            color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             modifier =
                 Modifier
@@ -471,13 +485,20 @@ fun SpeedDialTile(
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
 ) {
+    val source = remember { MutableInteractionSource() }
     Box(
         modifier =
             Modifier
+                .pressScale(source)
                 .fillMaxWidth()
                 .aspectRatio(1f)
                 .clip(SonoraShapes.Media)
-                .songClickable(onClick = onClick, onLongClick = onLongClick),
+                .songClickable(
+                    onClick = onClick,
+                    onLongClick = onLongClick,
+                    interactionSource = source,
+                    indication = ripple(),
+                ),
     ) {
         AsyncImage(
             model = thumbnail,
@@ -495,22 +516,15 @@ fun SpeedDialTile(
                     .background(
                         Brush.verticalGradient(
                             0.45f to Color.Transparent,
-                            1f to Color.Black.copy(alpha = 0.75f),
+                            1f to SonoraColors.Shade.copy(alpha = 0.75f),
                         ),
                     ),
         )
-        if (isPlaying) {
-            NowPlayingIndicator(
-                modifier =
-                    Modifier
-                        .align(Alignment.Center)
-                        .size(40.dp),
-            )
-        }
+        if (isPlaying) NowPlayingBadge()
         Text(
             text = title,
             style = typo().bodyMedium.copy(fontWeight = FontWeight.Medium),
-            color = Color.White,
+            color = SonoraColors.OnArtwork,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier =
@@ -528,9 +542,6 @@ fun SpeedDialTile(
  * The layout follows the number of distinct covers (one fills the card, two split it, three put one
  * beside a stacked pair, four make a 2x2) so a cover is never repeated to fill space. [wide] lays
  * the covers in one row for a card that has the row to itself.
- *
- * With [glass] the label sits on a liquid glass pill sampling the collage, in place of the dark
- * gradient. The collage is the glass source and a sibling of the pill, never its parent.
  */
 @Composable
 fun HomeCollageCard(
@@ -541,17 +552,18 @@ fun HomeCollageCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     wide: Boolean = false,
-    glass: Boolean = false,
 ) {
     val covers = thumbnails.filterNotNull().distinct().take(4)
-    val backdrop = rememberBackdrop(Color.Black)
+    val source = remember { MutableInteractionSource() }
     Box(
         modifier =
-            modifier
+            Modifier
+                .pressScale(source)
+                .then(modifier)
                 .aspectRatio(if (wide) 2.4f else 1f)
                 .clip(SonoraShapes.Media)
                 .background(MaterialTheme.colorScheme.surfaceVariant)
-                .clickable(onClick = onClick),
+                .clickable(interactionSource = source, indication = ripple(), onClick = onClick),
     ) {
         if (covers.isNotEmpty()) {
             val cover: @Composable (String, Modifier) -> Unit = { url, m ->
@@ -564,7 +576,7 @@ fun HomeCollageCard(
                     modifier = m.fillMaxSize(),
                 )
             }
-            val source = Modifier.fillMaxSize().then(if (glass) Modifier.layerBackdrop(backdrop) else Modifier)
+            val source = Modifier.fillMaxSize()
             if (wide || covers.size < 3) {
                 Row(modifier = source) {
                     covers.forEach { cover(it, Modifier.weight(1f)) }
@@ -587,40 +599,29 @@ fun HomeCollageCard(
                 }
             }
         }
-        if (!glass) {
-            Box(
-                modifier =
-                    Modifier
-                        .matchParentSize()
-                        .background(
-                            Brush.verticalGradient(
-                                0.35f to Color.Transparent,
-                                1f to Color.Black.copy(alpha = 0.85f),
-                            ),
+        Box(
+            modifier =
+                Modifier
+                    .matchParentSize()
+                    .background(
+                        Brush.verticalGradient(
+                            0.35f to Color.Transparent,
+                            1f to SonoraColors.Shade.copy(alpha = 0.85f),
                         ),
-            )
-        }
+                    ),
+        )
         Row(
             modifier =
                 Modifier
                     .align(Alignment.BottomStart)
                     .fillMaxWidth()
-                    .then(
-                        if (glass && covers.isNotEmpty()) {
-                            Modifier
-                                .padding(8.dp)
-                                .liquidGlass(backdrop, SonoraShapes.Container, interactive = false)
-                                .padding(horizontal = 10.dp, vertical = 8.dp)
-                        } else {
-                            Modifier.padding(12.dp)
-                        },
-                    ),
+                    .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = Color.White,
+                tint = SonoraColors.OnArtwork,
                 modifier = Modifier.size(22.dp),
             )
             Spacer(Modifier.width(8.dp))
@@ -628,14 +629,14 @@ fun HomeCollageCard(
                 Text(
                     text = label,
                     style = typo().titleSmall,
-                    color = Color.White,
+                    color = SonoraColors.OnArtwork,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = count.toString(),
                     style = typo().bodySmall,
-                    color = Color.White.copy(alpha = 0.75f),
+                    color = SonoraColors.OnArtwork.copy(alpha = 0.75f),
                     maxLines = 1,
                 )
             }

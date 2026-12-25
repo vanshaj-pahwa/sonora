@@ -1,70 +1,25 @@
 package app.vanshajpahwa.sonora.ui.icon
 
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
 
-@Suppress("CheckReturnValue")
 val SonoraIcons.Close: ImageVector
-  get() {
-    if (_Close != null) {
-      return _Close!!
+    get() {
+        _Close?.let { return it }
+        return ImageVector
+            .Builder(
+                    name = "Close",
+                    defaultWidth = 24.dp,
+                    defaultHeight = 24.dp,
+                    viewportWidth = 256f,
+                    viewportHeight = 256f,
+                )
+                .addPath(pathData = addPathNodes("M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"), fill = SolidColor(Color.Black))
+                .build()
+                .also { _Close = it }
     }
-    _Close =
-      ImageVector.Builder(
-          name = "Close",
-          defaultWidth = 24.dp,
-          defaultHeight = 24.dp,
-          viewportWidth = 24f,
-          viewportHeight = 24f,
-        )
-        .apply {
-          path(
-            fill = SolidColor(Color.Black),
-            fillAlpha = 1f,
-            stroke = null,
-            strokeAlpha = 1f,
-            strokeLineWidth = 1f,
-            strokeLineCap = StrokeCap.Butt,
-            strokeLineJoin = StrokeJoin.Bevel,
-            strokeLineMiter = 1f,
-            pathFillType = PathFillType.Companion.NonZero,
-          ) {
-            moveTo(12f, 13.4f)
-            lineTo(7.1f, 18.3f)
-            quadTo(6.83f, 18.58f, 6.4f, 18.58f)
-            reflectiveQuadTo(5.7f, 18.3f)
-            quadTo(5.43f, 18.02f, 5.43f, 17.6f)
-            reflectiveQuadTo(5.7f, 16.9f)
-            lineTo(10.6f, 12f)
-            lineTo(5.7f, 7.1f)
-            quadTo(5.43f, 6.82f, 5.43f, 6.4f)
-            reflectiveQuadTo(5.7f, 5.7f)
-            reflectiveQuadTo(6.4f, 5.43f)
-            reflectiveQuadTo(7.1f, 5.7f)
-            lineTo(12f, 10.6f)
-            lineTo(16.9f, 5.7f)
-            quadTo(17.18f, 5.43f, 17.6f, 5.43f)
-            reflectiveQuadTo(18.3f, 5.7f)
-            reflectiveQuadToRelative(0.27f, 0.7f)
-            reflectiveQuadTo(18.3f, 7.1f)
-            lineTo(13.4f, 12f)
-            lineToRelative(4.9f, 4.9f)
-            quadToRelative(0.27f, 0.28f, 0.27f, 0.7f)
-            quadToRelative(0f, 0.42f, -0.27f, 0.7f)
-            reflectiveQuadToRelative(-0.7f, 0.27f)
-            reflectiveQuadTo(16.9f, 18.3f)
-            lineTo(12f, 13.4f)
-            close()
-          }
-        }
-        .build()
-    return _Close!!
-  }
 
 private var _Close: ImageVector? = null

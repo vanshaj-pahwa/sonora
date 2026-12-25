@@ -32,13 +32,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -59,7 +55,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -83,28 +78,39 @@ import androidx.compose.runtime.CompositionLocalProvider
 import app.vanshajpahwa.sonora.expect.ui.ObserveNetwork
 import app.vanshajpahwa.sonora.viewModel.ConnectionStatus
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import app.vanshajpahwa.sonora.ui.component.AppBottomNavigationBar
 import app.vanshajpahwa.sonora.ui.component.AppSnackbar
 import app.vanshajpahwa.sonora.ui.component.AppSnackbarHost
+import app.vanshajpahwa.sonora.ui.component.SignInIntroHost
 import app.vanshajpahwa.sonora.ui.component.AppNavigationRail
 import app.vanshajpahwa.sonora.ui.component.LiquidGlassAppBottomNavigationBar
 import app.vanshajpahwa.sonora.ui.icon.ArrowForwardIos
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
+import app.vanshajpahwa.sonora.ui.navigation.destination.home.HomeDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.home.NotificationDestination
+import app.vanshajpahwa.sonora.ui.navigation.destination.library.LibraryDestination
+import app.vanshajpahwa.sonora.ui.navigation.destination.search.SearchDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.AlbumDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.ArtistDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.PlaylistDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.player.FullscreenDestination
 import app.vanshajpahwa.sonora.ui.navigation.graph.AppNavigationGraph
 import app.vanshajpahwa.sonora.ui.screen.MiniPlayer
+import app.vanshajpahwa.sonora.ui.screen.onboarding.FirstRunFrame
 import app.vanshajpahwa.sonora.ui.screen.player.NowPlayingScreen
 import app.vanshajpahwa.sonora.ui.screen.player.NowPlayingScreenContent
 import app.vanshajpahwa.sonora.ui.theme.AppTheme
 import app.vanshajpahwa.sonora.ui.theme.ForceDarkContent
+import app.vanshajpahwa.sonora.ui.theme.GlassStrength
+import app.vanshajpahwa.sonora.ui.theme.LocalGlassStrength
+import app.vanshajpahwa.sonora.ui.theme.LocalReduceMotion
+import app.vanshajpahwa.sonora.expect.systemAnimationsRemoved
+import app.vanshajpahwa.sonora.ui.component.LocalCoveredByPlayer
 import app.vanshajpahwa.sonora.ui.theme.parseThemeColorHex
 import app.vanshajpahwa.sonora.ui.theme.fontFamily
-import app.vanshajpahwa.sonora.ui.theme.typo
 import app.vanshajpahwa.sonora.utils.VersionManager
+import app.vanshajpahwa.sonora.viewModel.FirstRunGate
 import app.vanshajpahwa.sonora.viewModel.SharedViewModel
 import com.mikepenz.markdown.m3.Markdown
 import com.mikepenz.markdown.m3.markdownTypography
@@ -135,13 +141,30 @@ import app.vanshajpahwa.sonora.resources.this_link_is_not_supported
 import app.vanshajpahwa.sonora.resources.unknown
 import app.vanshajpahwa.sonora.resources.update_message
 import app.vanshajpahwa.sonora.resources.version_format
-import app.vanshajpahwa.sonora.resources.yes
 import kotlin.time.ExperimentalTime
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import app.vanshajpahwa.sonora.ui.icon.Close
 import app.vanshajpahwa.sonora.resources.update
+import app.vanshajpahwa.sonora.ui.component.ProgressDialog
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
+import app.vanshajpahwa.sonora.resources.close
+
+private const val SHORTCUT_ACTION_HOME = "app.vanshajpahwa.sonora.action.HOME"
+private const val SHORTCUT_ACTION_SEARCH = "app.vanshajpahwa.sonora.action.SEARCH"
+private const val SHORTCUT_ACTION_LIBRARY = "app.vanshajpahwa.sonora.action.LIBRARY"
+
+// The actions are the ones declared in the app module's shortcuts.xml. They are plain strings and
+// do not follow the applicationId, so every build type sends the same three.
+private fun appShortcutTab(action: String?): Any? =
+    when (action) {
+        SHORTCUT_ACTION_HOME -> HomeDestination
+        SHORTCUT_ACTION_SEARCH -> SearchDestination
+        SHORTCUT_ACTION_LIBRARY -> LibraryDestination
+        else -> null
+    }
+
+fun isAppShortcutAction(action: String?): Boolean = appShortcutTab(action) != null
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalTime::class, ExperimentalFoundationApi::class)
 @Composable
@@ -171,6 +194,11 @@ fun App(
 
     val isTranslucentBottomBar by viewModel.getTranslucentBottomBar().collectAsStateWithLifecycle(DataStoreManager.FALSE)
     val isLiquidGlassEnabled by viewModel.getEnableLiquidGlass().collectAsStateWithLifecycle(DataStoreManager.FALSE)
+    val dataStoreManager: DataStoreManager = koinInject()
+    val firstRunGate: FirstRunGate = koinInject()
+    val glassStrengthKey by dataStoreManager.glassStrength
+        .collectAsStateWithLifecycle(DataStoreManager.GLASS_STRENGTH_BALANCED)
+    val glassStrength = GlassStrength.fromKey(glassStrengthKey)
 
     val themeMode by viewModel.getThemeMode().collectAsStateWithLifecycle(DataStoreManager.THEME_MODE_DARK)
     val themeColorSource by viewModel.getThemeColorSource().collectAsStateWithLifecycle(DataStoreManager.THEME_COLOR_DEFAULT)
@@ -212,6 +240,27 @@ fun App(
 
     LaunchedEffect(intent) {
         val intent = intent ?: return@LaunchedEffect
+        val shortcutTab = appShortcutTab(intent.action)
+        if (shortcutTab != null) {
+            // On a cold start this runs before the graph holds its start destination, and
+            // navigating then throws. The intent is cleared only after the wait, because clearing
+            // it restarts this effect.
+            navController.currentBackStackEntryFlow.first()
+            viewModel.setIntent(null)
+            viewModel.setNowPlayingOpen(false)
+            val isOnTab = navController.currentBackStackEntry?.destination?.hasRoute(shortcutTab::class) == true
+            if (!isOnTab) {
+                navController.navigate(shortcutTab) {
+                    popUpTo(navController.graph.startDestinationId) { saveState = true }
+                    launchSingleTop = true
+                    // Search has to end on the search page itself, where the field is, and not on
+                    // a page that was left open inside the tab.
+                    restoreState = shortcutTab != SearchDestination
+                }
+            }
+            if (shortcutTab == SearchDestination) viewModel.requestSearchFocus()
+            return@LaunchedEffect
+        }
         val data = intent.data
         Logger.d("MainActivity", "onCreate: $data")
         if (data != null) {
@@ -263,6 +312,14 @@ fun App(
                     "album" -> {
                         data.getQueryParameter("id")?.let { albumId ->
                             navController.navigate(AlbumDestination(browseId = albumId))
+                        }
+                    }
+
+                    // sonora://firstrun opens the first run picker as a preview, on a debuggable
+                    // build only. Any other build treats it as a link it does not know.
+                    "firstrun" -> {
+                        if (!firstRunGate.openPreview()) {
+                            viewModel.makeToast(getString(Res.string.this_link_is_not_supported))
                         }
                     }
 
@@ -334,10 +391,24 @@ fun App(
     }
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
+    // Turning the phone rebuilds the activity and with it the view model, which would close the
+    // player, and the full screen video turns the phone both on the way in and on the way out.
+    var wasPlayerOpen by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(viewModel) {
+        if (wasPlayerOpen) viewModel.setNowPlayingOpen(true)
+        viewModel.isNowPlayingOpen.collect { wasPlayerOpen = it }
+    }
+    // The page under the full screen video, kept while the player was open over it, so that going
+    // back from the video opens the player again.
+    var pageUnderVideo by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(navBackStackEntry) {
         Logger.d("MainActivity", "Current destination: ${navBackStackEntry?.destination?.route}")
         if (navBackStackEntry?.destination?.route?.contains("FullscreenDestination") == true) {
+            if (viewModel.isNowPlayingOpen.value) pageUnderVideo = navController.previousBackStackEntry?.id
             viewModel.setNowPlayingOpen(false)
+        } else if (navBackStackEntry != null) {
+            if (navBackStackEntry?.id == pageUnderVideo) viewModel.setNowPlayingOpen(true)
+            pageUnderVideo = null
         }
         isInFullscreen = navBackStackEntry?.destination?.hierarchy?.any {
             it.hasRoute(FullscreenDestination::class)
@@ -346,11 +417,20 @@ fun App(
     var isScrolledToTop by rememberSaveable {
         mutableStateOf(false)
     }
+    // Only the three tabs report their scroll position. Arriving anywhere starts with the full
+    // bar, so a collapsed state from the tab just left does not follow the user onto a page that
+    // will never report.
+    LaunchedEffect(navBackStackEntry?.destination?.route) { isScrolledToTop = true }
     val titleScrolling by viewModel.getTitleScrolling().collectAsStateWithLifecycle(TRUE)
     val isTablet = windowSize.isWidthAtLeastBreakpoint(WIDTH_DP_MEDIUM_LOWER_BOUND)
     val isTabletLandscape = isTablet && currentOrientation() == Orientation.LANDSCAPE
 
-    CompositionLocalProvider(LocalUpdateInstaller provides updateInstaller) {
+    CompositionLocalProvider(
+        LocalUpdateInstaller provides updateInstaller,
+        LocalGlassStrength provides glassStrength,
+        LocalReduceMotion provides systemAnimationsRemoved(),
+        LocalCoveredByPlayer provides (isShowNowPlaylistScreen && !isTabletLandscape),
+    ) {
     AppTheme(
         themeMode = themeMode,
         themeColorSource = themeColorSource,
@@ -362,8 +442,10 @@ fun App(
         // Read inside AppTheme so MaterialTheme reflects the resolved scheme (light background is #FFFFFF).
         val backdrop =
             rememberBackdrop(
-                if (MaterialTheme.colorScheme.background.luminance() > 0.5f) Color.White else Color.Black,
+                if (MaterialTheme.colorScheme.background.luminance() > 0.5f) SonoraColors.GlassLight else SonoraColors.GlassShade,
             )
+        SignInIntroHost(navController)
+        FirstRunFrame(gate = firstRunGate) {
         Scaffold(
             snackbarHost = { AppSnackbarHost() },
             bottomBar = {
@@ -402,6 +484,7 @@ fun App(
                                                         .height(56.dp)
                                                         .padding(bottom = 4.dp),
                                                     backdrop = backdrop,
+                                                    navController = navController,
                                                     onClick = {
                                                         viewModel.setNowPlayingOpen(true)
                                                     },
@@ -528,6 +611,7 @@ fun App(
                                             }
                                     },
                                     backdrop = backdrop,
+                                    navController = navController,
                                     onClick = {
                                         viewModel.setNowPlayingOpen(true)
                                     },
@@ -581,54 +665,32 @@ fun App(
                 }
 
                 if (isShowNowPlaylistScreen && !isTabletLandscape) {
-                    ForceDarkContent {
-                        NowPlayingScreen(
-                            navController = navController,
-                        ) {
-                            viewModel.setNowPlayingOpen(false)
+                    CompositionLocalProvider(LocalCoveredByPlayer provides false) {
+                        ForceDarkContent {
+                            NowPlayingScreen(
+                                navController = navController,
+                            ) {
+                                viewModel.setNowPlayingOpen(false)
+                            }
                         }
                     }
                 }
 
                 if (sleepTimerState.isDone) {
                     Logger.w("MainActivity", "Sleep Timer Done: $sleepTimerState")
-                    AlertDialog(
-                        properties =
-                            DialogProperties(
-                                dismissOnBackPress = false,
-                                dismissOnClickOutside = false,
-                            ),
-                        onDismissRequest = {
-                            viewModel.stopSleepTimer()
-                        },
-                        confirmButton = {
-                            TextButton(onClick = {
-                                viewModel.stopSleepTimer()
-                            }) {
-                                Text(
-                                    stringResource(Res.string.yes),
-                                    style = typo().bodySmall,
-                                )
-                            }
-                        },
-                        text = {
-                            Text(
-                                stringResource(Res.string.sleep_timer_off),
-                                style = typo().labelSmall,
-                            )
-                        },
-                        title = {
-                            Text(
-                                stringResource(Res.string.good_night),
-                                style = typo().bodySmall,
-                            )
-                        },
+                    ProgressDialog(
+                        title = stringResource(Res.string.good_night),
+                        text = stringResource(Res.string.sleep_timer_off),
+                        showProgress = false,
+                        closeText = stringResource(Res.string.close),
+                        onDismiss = { viewModel.stopSleepTimer() },
                     )
                 }
 
 
             },
         )
+        }
     }
     }
 }

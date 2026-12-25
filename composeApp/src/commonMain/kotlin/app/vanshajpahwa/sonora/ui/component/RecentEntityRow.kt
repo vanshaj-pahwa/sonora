@@ -79,7 +79,13 @@ fun RecentEntityRow(
                     modifier =
                         Modifier
                             .clip(SonoraShapes.Container)
-                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f))
+                            .background(
+                                if (rememberGlassTheme()) {
+                                    glassPageCardFill()
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
+                                },
+                            )
                             .padding(horizontal = 6.dp, vertical = 1.dp),
                 ) {
                     Text(

@@ -1,13 +1,10 @@
 package app.vanshajpahwa.sonora.viewModel
 
-import app.vanshajpahwa.sonora.utils.GlassBackLaunch
-import app.vanshajpahwa.sonora.utils.GLASS_BACK_LAUNCHES_KEY
-import app.vanshajpahwa.sonora.utils.GLASS_BACK_DONE_KEY
+import app.vanshajpahwa.domain.mediaservice.handler.playingVideoId
+import app.vanshajpahwa.sonora.utils.LOOK_OFFER_HIDDEN_KEY
+import app.vanshajpahwa.sonora.utils.LookOffer
+import app.vanshajpahwa.domain.mediaservice.handler.titleFor
 import app.vanshajpahwa.sonora.expect.ui.isLiquidGlassSupported
-import app.vanshajpahwa.sonora.utils.GlassPromoLaunch
-import app.vanshajpahwa.sonora.utils.GLASS_PROMO_MAX_LAUNCHES
-import app.vanshajpahwa.sonora.utils.GLASS_PROMO_LAUNCHES_KEY
-import app.vanshajpahwa.sonora.utils.GLASS_PROMO_DONE_KEY
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.lifecycle.viewModelScope
 import app.vanshajpahwa.common.Config.ALBUM_CLICK
@@ -109,19 +106,23 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
-import app.vanshajpahwa.sonora.resources.added_local_playlist
 import app.vanshajpahwa.sonora.resources.queue_cleared
 import app.vanshajpahwa.sonora.resources.removed_from_queue
-import app.vanshajpahwa.sonora.resources.saved_as_playlist
+import app.vanshajpahwa.sonora.resources.save_queue_added_songs
+import app.vanshajpahwa.sonora.resources.save_queue_all_already_in
+import app.vanshajpahwa.sonora.resources.save_queue_open
+import app.vanshajpahwa.sonora.resources.save_queue_saved_to
+import app.vanshajpahwa.sonora.resources.save_queue_suggested_name
 import app.vanshajpahwa.sonora.resources.undo
 import app.vanshajpahwa.sonora.ui.component.AppSnackbar
 import app.vanshajpahwa.sonora.ui.component.AppSnackbarMessage
 import app.vanshajpahwa.sonora.resources.Res
-import app.vanshajpahwa.sonora.resources.recommended_songs
 import app.vanshajpahwa.sonora.resources.added_to_queue
 import app.vanshajpahwa.sonora.resources.added_to_youtube_liked
 import app.vanshajpahwa.sonora.resources.error
+import app.vanshajpahwa.sonora.resources.state_error_title
 import app.vanshajpahwa.sonora.resources.login_success
 import app.vanshajpahwa.sonora.resources.play_next
 import app.vanshajpahwa.sonora.resources.removed_from_youtube_liked
@@ -217,7 +218,7 @@ class SharedViewModel(
     private val _getVideo: MutableStateFlow<Boolean> = MutableStateFlow(false)
 
     // Null until the listener decides for this track, at which point the setting stops applying.
-    private val _videoOverride: MutableStateFlow<Boolean?> = MutableStateFlow(null)
+    private val _videoOverride: MutableStateFlow<Boolean?> = MutableStateFlow(VideoPlaybackOverride.enabled)
 
     /** What the player should actually show right now: the track's own choice, else the setting. */
     val getVideo: StateFlow<Boolean> =
@@ -381,20 +382,17 @@ class SharedViewModel(
                                 lyricsData = null,
                                 songInfoData = null,
                                 playlistName =
-                                    mediaPlayerHandler.queueData.value?.data.let { data ->
-                                        if (data?.isRecommendation == true) {
-                                            getString(Res.string.recommended_songs)
-                                        } else {
-                                            data?.playlistName.orEmpty()
-                                        }
-                                    },
+                                    mediaPlayerHandler.queueData.value
+                                        ?.data
+                                        ?.titleFor(state.mediaItem.playingVideoId())
+                                        .orEmpty(),
                                 playlistType = mediaPlayerHandler.queueData.value?.data?.playlistType,
                             )
                     }
                     state.mediaItem.let { now ->
                         _canvas.value = null
                         // A choice is made about one track, not about everything that follows it.
-                        clearVideoOverride()
+                        if (now.playingVideoId() != VideoPlaybackOverride.trackId) clearVideoOverride()
                         getLikeStatus(now.mediaId)
                         getSongInfo(now.mediaId)
                         getFormat(now.mediaId)
@@ -513,18 +511,13 @@ class SharedViewModel(
                 }
             val playlistNameJob =
                 launch {
-                    // Reads the queue it collected. This copied the existing name back onto itself,
-                    // so the header kept whatever it was first given and never followed the queue.
-                    mediaPlayerHandler.queueData.collectLatest { queue ->
-                        val data = queue?.data
-                        // Once the endless queue takes over, the album or shelf it started from is no
-                        // longer what is playing, so it stops being what the player claims.
-                        val name =
-                            if (data?.isRecommendation == true) {
-                                getString(Res.string.recommended_songs)
-                            } else {
-                                data?.playlistName.orEmpty()
-                            }
+                    // Follows the song as well as the queue: past the end of an album the endless queue
+                    // plays songs of its own, and what is playing is then a radio.
+                    combine(
+                        mediaPlayerHandler.queueData,
+                        mediaPlayerHandler.nowPlayingState.map { it.mediaItem.playingVideoId() }.distinctUntilChanged(),
+                    ) { queue, playingId -> queue?.data to playingId }.collectLatest { (data, playingId) ->
+                        val name = data?.titleFor(playingId).orEmpty()
                         _nowPlayingScreenData.update {
                             it.copy(playlistName = name, playlistType = data?.playlistType)
                         }
@@ -545,8 +538,8 @@ class SharedViewModel(
      * Switch the current track between its video and its audio.
      *
      * The source for an item is built once, when the player prepares it, so flipping the flag alone
-     * would not reach a track already playing. Replacing the item at its own index rebuilds it, and
-     * the position is restored so the switch costs a re-buffer rather than the listener's place.
+     * would not reach a track already playing. Replacing the item at its own index rebuilds it at the
+     * position it had, so the switch costs a re-buffer rather than the listener's place.
      */
     fun toggleVideoForCurrentTrack() {
         val next = !getVideo.value
@@ -554,16 +547,14 @@ class SharedViewModel(
         VideoPlaybackOverride.enabled = next
         val player = mediaPlayerHandler.player
         val item = player.currentMediaItem ?: return
-        val index = player.currentMediaItemIndex
-        val position = player.currentPosition
-        player.replaceMediaItem(index, item)
-        player.seekTo(position)
-        player.prepare()
+        VideoPlaybackOverride.trackId = item.playingVideoId()
+        player.replaceMediaItem(player.currentMediaItemIndex, item)
     }
 
     private fun clearVideoOverride() {
         _videoOverride.value = null
         VideoPlaybackOverride.enabled = null
+        VideoPlaybackOverride.trackId = null
     }
 
     fun setIntent(intent: GenericIntent?) {
@@ -793,7 +784,7 @@ class SharedViewModel(
 
                         else -> {
                             log("Load shared media item error: ${response.message}", LogLevel.WARN)
-                            makeToast("${getString(Res.string.error)}: ${response.message}")
+                            makeToast(getString(Res.string.state_error_title))
                         }
                     }
                 }
@@ -1091,111 +1082,22 @@ class SharedViewModel(
         }
     }
 
-    /**
-     * Whether Home offers the liquid glass strip: the device can draw glass, it is off, the user
-     * has never had it on, and the strip has not used up its launches or been tapped or dismissed.
-     */
-    private val updateCheckReturned = MutableStateFlow(false)
-
-    // The look strips wait for the launch update check, so one never flashes up and is then
-    // replaced by an update offer that arrives a moment later.
-    private val updateCheckSettled =
-        combine(dataStoreManager.autoCheckForUpdates, updateCheckReturned) { auto, returned ->
-            auto != TRUE || returned
-        }
-
-    val glassPromoVisible: StateFlow<Boolean> =
+    /** The other look, offered on the What's new page. Null when hidden or when the device has no glass. */
+    val lookOffer: StateFlow<LookOffer?> =
         combine(
             dataStoreManager.enableLiquidGlass,
-            dataStoreManager.getString(GLASS_PROMO_DONE_KEY),
-            dataStoreManager.getString(GLASS_PROMO_LAUNCHES_KEY),
-            GlassPromoLaunch.counted,
-            updateCheckSettled,
-        ) { glass, done, launches, countedThisLaunch, settled ->
-            settled &&
-                isLiquidGlassSupported() &&
-                glass != DataStoreManager.TRUE &&
-                done != "true" &&
-                ((launches?.toIntOrNull() ?: 0) < GLASS_PROMO_MAX_LAUNCHES || countedThisLaunch)
-        }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+            dataStoreManager.getString(LOOK_OFFER_HIDDEN_KEY),
+        ) { glass, hidden ->
+            val offer = if (glass == DataStoreManager.TRUE) LookOffer.CLASSIC else LookOffer.GLASS
+            offer.takeIf { isLiquidGlassSupported() && it.name != hidden }
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    init {
-        // Turning glass on from anywhere, Settings included, means the strip has nothing to offer.
-        viewModelScope.launch {
-            dataStoreManager.enableLiquidGlass.first { it == DataStoreManager.TRUE }
-            dataStoreManager.putString(GLASS_PROMO_DONE_KEY, "true")
-        }
+    fun switchLook(to: LookOffer) {
+        viewModelScope.launch { dataStoreManager.setEnableLiquidGlass(to == LookOffer.GLASS) }
     }
 
-    /** Counts this launch as one the strip was shown on, once per process. */
-    fun noteGlassPromoShown() {
-        if (GlassPromoLaunch.counted.value) return
-        GlassPromoLaunch.counted.value = true
-        viewModelScope.launch {
-            val shown = dataStoreManager.getString(GLASS_PROMO_LAUNCHES_KEY).first()?.toIntOrNull() ?: 0
-            dataStoreManager.putString(GLASS_PROMO_LAUNCHES_KEY, (shown + 1).toString())
-        }
-    }
-
-    /** The strip was tapped: glass goes on, and the strip is retired. */
-    fun tryLiquidGlass() {
-        viewModelScope.launch {
-            dataStoreManager.putString(GLASS_PROMO_DONE_KEY, "true")
-            dataStoreManager.setEnableLiquidGlass(true)
-        }
-    }
-
-    /** Undo from the confirmation. The strip stays retired; Settings can still turn glass on. */
-    fun undoLiquidGlass() {
-        viewModelScope.launch { dataStoreManager.setEnableLiquidGlass(false) }
-    }
-
-    fun dismissGlassPromo() {
-        viewModelScope.launch { dataStoreManager.putString(GLASS_PROMO_DONE_KEY, "true") }
-    }
-
-    /**
-     * The reverse offer, shown while glass is on: a way back to the classic look on Home, with the
-     * same limits as the glass strip.
-     */
-    val glassBackVisible: StateFlow<Boolean> =
-        combine(
-            dataStoreManager.enableLiquidGlass,
-            dataStoreManager.getString(GLASS_BACK_DONE_KEY),
-            dataStoreManager.getString(GLASS_BACK_LAUNCHES_KEY),
-            GlassBackLaunch.counted,
-            updateCheckSettled,
-        ) { glass, done, launches, countedThisLaunch, settled ->
-            settled &&
-                glass == DataStoreManager.TRUE &&
-                done != "true" &&
-                ((launches?.toIntOrNull() ?: 0) < GLASS_PROMO_MAX_LAUNCHES || countedThisLaunch)
-        }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
-
-    fun noteGlassBackShown() {
-        if (GlassBackLaunch.counted.value) return
-        GlassBackLaunch.counted.value = true
-        viewModelScope.launch {
-            val shown = dataStoreManager.getString(GLASS_BACK_LAUNCHES_KEY).first()?.toIntOrNull() ?: 0
-            dataStoreManager.putString(GLASS_BACK_LAUNCHES_KEY, (shown + 1).toString())
-        }
-    }
-
-    /** The reverse strip was tapped: glass goes off, and that strip is retired. */
-    fun switchToClassicLook() {
-        viewModelScope.launch {
-            dataStoreManager.putString(GLASS_BACK_DONE_KEY, "true")
-            dataStoreManager.setEnableLiquidGlass(false)
-        }
-    }
-
-    /** Undo from the confirmation after switching back. */
-    fun undoClassicLook() {
-        viewModelScope.launch { dataStoreManager.setEnableLiquidGlass(true) }
-    }
-
-    fun dismissGlassBack() {
-        viewModelScope.launch { dataStoreManager.putString(GLASS_BACK_DONE_KEY, "true") }
+    fun hideLookOffer(offer: LookOffer) {
+        viewModelScope.launch { dataStoreManager.putString(LOOK_OFFER_HIDDEN_KEY, offer.name) }
     }
 
     /** The banner steps down to the strip for this version. */
@@ -1238,7 +1140,6 @@ class SharedViewModel(
                         }
                     }
                     _isCheckingUpdate.value = false
-                    updateCheckReturned.value = true
                 }
             } else if (updateChannel == DataStoreManager.FDROID) {
                 updateRepository.checkForFdroidUpdate().collectLatest { response ->
@@ -1253,11 +1154,9 @@ class SharedViewModel(
                         }
                     }
                     _isCheckingUpdate.value = false
-                    updateCheckReturned.value = true
                 }
             } else {
                 _isCheckingUpdate.value = false
-                updateCheckReturned.value = true
             }
         }
     }
@@ -1987,36 +1886,97 @@ class SharedViewModel(
         }
     }
 
-    /** Saves the whole queue, in order, as a new local playlist. */
-    fun saveQueueAsPlaylist(title: String) {
+    /**
+     * Saves [tracks], in order, as a new local playlist, then offers to open it.
+     *
+     * @param onOpen shows the playlist with the id it is given; null leaves the action out.
+     */
+    fun saveQueueAsPlaylist(
+        title: String,
+        tracks: List<Track>,
+        onOpen: ((playlistId: Long) -> Unit)? = null,
+    ) {
         val name = title.trim()
-        val tracks = mediaPlayerHandler.queueData.value?.data?.listTracks?.toList() ?: return
         if (name.isEmpty() || tracks.isEmpty()) return
         viewModelScope.launch {
-            localPlaylistRepository
-                .insertLocalPlaylist(LocalPlaylistEntity(title = name), getString(Res.string.added_local_playlist))
-                .lastOrNull()
-            // The insert reports a message rather than the new id, so find it again by title.
-            val playlist =
-                localPlaylistRepository
-                    .getAllLocalPlaylists()
-                    .first()
-                    .filter { it.title == name }
-                    .maxByOrNull { it.id } ?: return@launch
-            tracks.distinctBy { it.videoId }.forEach { track ->
-                val song = track.toSongEntity()
-                songRepository.insertSong(song).lastOrNull()
-                localPlaylistRepository
-                    .addTrackToLocalPlaylist(
-                        id = playlist.id,
-                        song = song,
-                        successMessage = "",
-                        updatedYtMessage = "",
-                        errorMessage = "",
-                    ).lastOrNull()
-            }
-            AppSnackbar.show(AppSnackbarMessage(getString(Res.string.saved_as_playlist, name)))
+            val id = localPlaylistRepository.insertLocalPlaylistWithTracks(name, tracks.map { it.toSongEntity() })
+            if (id == -1L) return@launch
+            AppSnackbar.show(
+                AppSnackbarMessage(
+                    message = getString(Res.string.save_queue_saved_to, name),
+                    actionLabel = onOpen?.let { getString(Res.string.save_queue_open) },
+                    onAction = onOpen?.let { open -> { open(id) } },
+                ),
+            )
         }
+    }
+
+    /**
+     * Adds [tracks] to a local playlist in one write, skipping the songs it already holds, and
+     * reports how many went in. A playlist synced with YouTube gets the new songs sent afterwards.
+     */
+    fun addQueueToPlaylist(
+        playlist: LocalPlaylistEntity,
+        tracks: List<Track>,
+    ) {
+        if (tracks.isEmpty()) return
+        viewModelScope.launch {
+            val added =
+                localPlaylistRepository.addTracksToLocalPlaylist(playlist.id, tracks.map { it.toSongEntity() })
+                    ?: return@launch
+            val message =
+                if (added.isEmpty()) {
+                    getString(Res.string.save_queue_all_already_in, playlist.title)
+                } else {
+                    getPluralString(Res.plurals.save_queue_added_songs, added.size, added.size, playlist.title)
+                }
+            AppSnackbar.show(AppSnackbarMessage(message))
+            val youtubePlaylistId = playlist.youtubePlaylistId ?: return@launch
+            added.forEach { videoId ->
+                localPlaylistRepository.addYouTubePlaylistItem(youtubePlaylistId, videoId).lastOrNull()
+            }
+        }
+    }
+
+    /** The local playlists as they are now, for a picker opened from the queue. */
+    suspend fun localPlaylists(): List<LocalPlaylistEntity> = localPlaylistRepository.getAllLocalPlaylists().first()
+
+    /**
+     * A name to offer for a playlist made from the queue: what the queue is called, else the artist
+     * most of its songs share, else the artist of the song that is playing. Empty when none of them
+     * is known.
+     */
+    suspend fun suggestedQueuePlaylistName(): String {
+        val data = mediaPlayerHandler.queueData.value?.data
+        val playingId = mediaPlayerHandler.nowPlayingState.value.mediaItem.playingVideoId()
+        data?.titleFor(playingId)?.takeIf { it.isNotBlank() }?.let { return it }
+        val playing =
+            nowPlayingState.value
+                ?.songEntity
+                ?.artistName
+                ?.firstOrNull()
+                ?.takeIf { it.isNotBlank() }
+        val counts =
+            data
+                ?.listTracks
+                .orEmpty()
+                .mapNotNull { track -> track.artists?.firstOrNull()?.name?.takeIf { it.isNotBlank() } }
+                .groupingBy { it }
+                .eachCount()
+        val most = counts.values.maxOrNull()
+        val common =
+            when {
+                most == null -> null
+                // Between artists with as many songs, the one playing is the one on screen.
+                playing != null && counts[playing] == most -> playing
+                else -> counts.entries.first { it.value == most }.key
+            }
+        val base = (common ?: playing)?.trim().orEmpty()
+        if (base.isEmpty()) return ""
+        // A source that is already called a mix keeps its name as it is.
+        val suffix = getString(Res.string.save_queue_suggested_name, "").trim()
+        val alreadyNamed = base.equals(suffix, ignoreCase = true) || base.endsWith(" $suffix", ignoreCase = true)
+        return if (alreadyNamed) base else getString(Res.string.save_queue_suggested_name, base)
     }
 
     fun addListToQueue(listTrack: ArrayList<Track>) {
@@ -2146,6 +2106,19 @@ class SharedViewModel(
 
     fun reloadDestinationDone() {
         _reloadDestination.value = null
+    }
+
+    // Held as state, not sent as an event: the Search shortcut raises it before the search screen
+    // is composed, and the screen clears it when it takes the request, so it is acted on once.
+    private val _searchFocusRequest = MutableStateFlow(false)
+    val searchFocusRequest: StateFlow<Boolean> = _searchFocusRequest.asStateFlow()
+
+    fun requestSearchFocus() {
+        _searchFocusRequest.value = true
+    }
+
+    fun searchFocusRequestHandled() {
+        _searchFocusRequest.value = false
     }
 
     fun shouldCheckForUpdate(): Boolean = runBlocking { dataStoreManager.autoCheckForUpdates.first() == TRUE }

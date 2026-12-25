@@ -66,11 +66,14 @@ class SpotifyClient {
             expectSuccess = false
             install(HttpCache)
             install(Logging) {
-                logger = Logger.DEFAULT
+                logger =
+                    object : Logger {
+                        override fun log(message: String) = app.vanshajpahwa.logger.Logger.d("Spotify", message)
+                    }
                 level = LogLevel.ALL
             }
             install(CurlLogger) {
-                logger = { Logger.DEFAULT.log(it) }
+                logger = { app.vanshajpahwa.logger.Logger.d("Spotify", it) }
             }
             install(HttpSend) {
                 maxSendCount = 100

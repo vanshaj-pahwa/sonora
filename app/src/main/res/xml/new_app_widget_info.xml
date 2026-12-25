@@ -1,8 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  The 4x1 widget. A launcher turns the dp limits into cells by rounding against its own cell size,
+  so the width limit is set generously: one that rounds down to three cells on a wide grid would
+  also override the four cell target. Height is fixed at one cell, because the strip does not grow.
+-->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
-    android:description="@string/app_name"
+    android:description="@string/widget_strip_description"
     android:previewImage="@mipmap/ic_launcher"
-    android:resizeMode="horizontal|vertical"
+    android:previewLayout="@layout/widget_preview_strip"
+    android:minWidth="250dp"
+    android:minHeight="40dp"
+    android:minResizeWidth="180dp"
+    android:minResizeHeight="40dp"
+    android:maxResizeWidth="600dp"
+    android:resizeMode="horizontal"
     android:targetCellWidth="4"
     android:targetCellHeight="1"
     android:updatePeriodMillis="30000"

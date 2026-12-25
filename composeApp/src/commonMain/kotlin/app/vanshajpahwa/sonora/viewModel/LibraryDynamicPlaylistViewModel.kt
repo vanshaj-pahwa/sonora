@@ -4,6 +4,11 @@ import androidx.lifecycle.viewModelScope
 import app.vanshajpahwa.common.Config
 import app.vanshajpahwa.common.Config.REMOVED_SONG_DATE_TIME
 import app.vanshajpahwa.domain.data.entities.AlbumEntity
+import app.vanshajpahwa.domain.data.entities.DownloadState
+import app.vanshajpahwa.domain.mediaservice.handler.DownloadHandler
+import app.vanshajpahwa.sonora.resources.removed_download
+import org.jetbrains.compose.resources.getString
+import org.koin.core.component.inject
 import app.vanshajpahwa.domain.data.entities.ArtistEntity
 import app.vanshajpahwa.domain.data.entities.PlaylistEntity
 import app.vanshajpahwa.domain.data.entities.SongEntity
@@ -11,6 +16,7 @@ import app.vanshajpahwa.domain.mediaservice.handler.PlaylistType
 import app.vanshajpahwa.domain.mediaservice.handler.QueueData
 import app.vanshajpahwa.domain.repository.AlbumRepository
 import app.vanshajpahwa.domain.repository.ArtistRepository
+import app.vanshajpahwa.domain.repository.CacheRepository
 import app.vanshajpahwa.domain.repository.PlaylistRepository
 import app.vanshajpahwa.domain.repository.SongRepository
 import app.vanshajpahwa.domain.utils.toArrayListTrack
@@ -23,14 +29,16 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import app.vanshajpahwa.sonora.resources.Res
-import app.vanshajpahwa.sonora.resources.playlist
 
 class LibraryDynamicPlaylistViewModel(
     private val songRepository: SongRepository,
     private val artistRepository: ArtistRepository,
     private val albumRepository: AlbumRepository,
     private val playlistRepository: PlaylistRepository,
+    private val cacheRepository: CacheRepository,
 ) : BaseViewModel() {
+    private val downloadUtils: DownloadHandler by inject()
+
     private val _listFavoriteSong: MutableStateFlow<List<SongEntity>> = MutableStateFlow(emptyList())
     val listFavoriteSong: StateFlow<List<SongEntity>> get() = _listFavoriteSong
 
@@ -42,6 +50,10 @@ class LibraryDynamicPlaylistViewModel(
 
     private val _listDownloadedSong: MutableStateFlow<List<SongEntity>> = MutableStateFlow(emptyList())
     val listDownloadedSong: StateFlow<List<SongEntity>> get() = _listDownloadedSong
+
+    /** Storage the downloads take up, in bytes. Null until it has been measured. */
+    private val _downloadedBytes: MutableStateFlow<Long?> = MutableStateFlow(null)
+    val downloadedBytes: StateFlow<Long?> get() = _downloadedBytes
 
     // Favourites is every kind of favourite, not only songs. Albums and playlists are stored in
     // their own tables, so the page has to ask for them separately and merge.
@@ -110,7 +122,18 @@ class LibraryDynamicPlaylistViewModel(
                     (downloadedSong ?: emptyList()).sortedByDescending {
                         it.downloadedAt ?: REMOVED_SONG_DATE_TIME
                     }
+                _downloadedBytes.value = cacheRepository.getCacheSize(Config.DOWNLOAD_CACHE)
             }
+        }
+    }
+
+    fun removeDownloads(videoIds: List<String>) {
+        viewModelScope.launch {
+            videoIds.forEach { videoId ->
+                downloadUtils.removeDownload(videoId)
+                songRepository.updateDownloadState(videoId, DownloadState.STATE_NOT_DOWNLOADED)
+            }
+            makeToast(getString(Res.string.removed_download))
         }
     }
 
@@ -132,11 +155,7 @@ class LibraryDynamicPlaylistViewModel(
                 listTracks = targetList.toArrayListTrack(),
                 firstPlayedTrack = playTrack.toTrack(),
                 playlistId = null,
-                playlistName = "${
-                    getString(
-                        Res.string.playlist,
-                    )
-                } ${getString(type.name())}",
+                playlistName = getString(type.name()),
                 playlistType = PlaylistType.RADIO,
                 continuation = null,
             ),
@@ -164,7 +183,7 @@ class LibraryDynamicPlaylistViewModel(
                 listTracks = targetList.toArrayListTrack(),
                 firstPlayedTrack = firstTrack.toTrack(),
                 playlistId = null,
-                playlistName = "${getString(Res.string.playlist)} ${getString(type.name())}",
+                playlistName = getString(type.name()),
                 playlistType = PlaylistType.RADIO,
                 continuation = null,
             ),
@@ -186,7 +205,7 @@ class LibraryDynamicPlaylistViewModel(
                 listTracks = shuffledList.toArrayListTrack(),
                 firstPlayedTrack = firstTrack.toTrack(),
                 playlistId = null,
-                playlistName = "${getString(Res.string.playlist)} ${getString(type.name())}",
+                playlistName = getString(type.name()),
                 playlistType = PlaylistType.RADIO,
                 continuation = null,
             ),

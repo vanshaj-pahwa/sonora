@@ -25,11 +25,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -52,12 +48,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
-import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.CachePolicy
@@ -72,12 +66,11 @@ import app.vanshajpahwa.sonora.extension.getScreenSizeInfo
 import app.vanshajpahwa.sonora.extension.rgbFactor
 import app.vanshajpahwa.sonora.extension.smoothScrimBrush
 import app.vanshajpahwa.sonora.extension.toSquareThumbnailUrl
-import app.vanshajpahwa.sonora.ui.icon.ArrowBackIosNew
-import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import org.jetbrains.compose.resources.painterResource
-import app.vanshajpahwa.sonora.resources.Res
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
+import app.vanshajpahwa.sonora.ui.theme.typo
 
 private val paddingMedium = 0.dp
 
@@ -125,7 +118,7 @@ fun CollapsingToolbarParallaxEffect(
     var bitmap by remember {
         mutableStateOf<ImageBitmap?>(null)
     }
-    var color by remember { mutableStateOf(Color.Black) }
+    var color by remember { mutableStateOf(SonoraColors.Shade) }
     var showBackButton by rememberSaveable {
         mutableStateOf(true)
     }
@@ -200,21 +193,17 @@ fun CollapsingToolbarParallaxEffect(
                             12.dp,
                         ),
             ) {
-                IconButton(
-                    onClick = onBack,
-                    colors =
-                        IconButtonDefaults.iconButtonColors().copy(
-                            containerColor =
-                                Color.DarkGray.copy(
-                                    alpha = 0.8f,
-                                ),
-                            contentColor =
-                                Color.White.copy(
-                                    alpha = 0.6f,
-                                ),
-                        ),
+                // The button keeps its 48dp target, and the disc behind it is the 40dp it draws at.
+                Box(
+                    modifier =
+                        Modifier
+                            .padding(4.dp)
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(SonoraColors.ArtworkTrack.copy(alpha = 0.8f)),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Icon(SonoraIcons.ArrowBackIosNew, "Back")
+                    BackButton(onBack = onBack, tint = SonoraColors.OnArtwork.copy(alpha = 0.6f))
                 }
             }
         }
@@ -269,8 +258,8 @@ private fun Header(
                 .background(
                     brush =
                         smoothScrimBrush(
-                            from = Color.Black.copy(alpha = 0f),
-                            to = Color.Black,
+                            from = SonoraColors.Shade.copy(alpha = 0f),
+                            to = SonoraColors.Shade,
                             startY = headerHeightPx / 2, // Start fade at middle of header
                             endY = headerHeightPx, // Complete at bottom of header
                         ),
@@ -297,7 +286,7 @@ private fun Body(
         Spacer(Modifier.height(headerHeight))
         Box(
             Modifier.background(
-                Color.Black,
+                SonoraColors.Shade,
             ),
         ) {
             content()
@@ -312,7 +301,7 @@ private fun Toolbar(
     scroll: ScrollState,
     headerHeightPx: Float,
     toolbarHeightPx: Float,
-    backgroundColor: Color = Color.Black,
+    backgroundColor: Color = SonoraColors.Shade,
     onShow: (Boolean) -> Unit,
     onBack: () -> Unit,
 ) {
@@ -336,7 +325,8 @@ private fun Toolbar(
         enter = fadeIn(animationSpec = tween(300)),
         exit = fadeOut(animationSpec = tween(300)),
     ) {
-        TopAppBar(
+        SonoraTopBar(
+            title = {},
             windowInsets =
                 TopAppBarDefaults.windowInsets.exclude(
                     TopAppBarDefaults.windowInsets.only(WindowInsetsSides.Start),
@@ -350,30 +340,17 @@ private fun Toolbar(
                         ),
                     ),
                 ),
-            navigationIcon = {
-                IconButton(
-                    onClick = {
-                        onBack.invoke()
-                    },
+            navigation = {
+                BackButton(
+                    onBack = onBack,
                     modifier =
                         Modifier
                             .padding(16.dp)
                             .size(24.dp),
-                ) {
-                    Icon(
-                        imageVector = SonoraIcons.ArrowBackIosNew,
-                        contentDescription = null,
-                        tint = Color.White,
-                    )
-                }
+                    tint = SonoraColors.OnArtwork,
+                )
             },
-            title = {},
-            colors =
-                TopAppBarDefaults
-                    .topAppBarColors()
-                    .copy(
-                        containerColor = Color.Transparent,
-                    ),
+            contentColor = SonoraColors.OnArtwork,
         )
     }
 }
@@ -391,9 +368,8 @@ private fun Title(
 
     Text(
         text = title,
-        fontSize = 30.sp, // Reduced from 48.sp — still bold and prominent, fits longer names
-        fontWeight = FontWeight.Bold,
-        color = Color.White,
+        style = typo().titleLarge,
+        color = SonoraColors.OnArtwork,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         modifier =

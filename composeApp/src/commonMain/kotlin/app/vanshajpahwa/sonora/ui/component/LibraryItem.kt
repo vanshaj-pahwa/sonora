@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -30,7 +31,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
@@ -75,6 +75,7 @@ import app.vanshajpahwa.sonora.resources.no_playlists_downloaded
 import app.vanshajpahwa.sonora.resources.radio
 import app.vanshajpahwa.sonora.resources.recently_played
 import app.vanshajpahwa.domain.mediaservice.handler.PlaylistType as DomainPlaylistType
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -116,7 +117,8 @@ fun LibraryItem(
         }
         Column {
             Row(
-                modifier = Modifier.padding(top = 15.dp, start = 10.dp, end = 10.dp),
+                // The shortcut cards above sit on a 16dp gutter, and the heading shares their edge.
+                modifier = Modifier.padding(top = 15.dp, start = 16.dp, end = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -128,7 +130,7 @@ fun LibraryItem(
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .height(35.dp)
+                            .heightIn(min = 35.dp)
                             .wrapContentHeight(align = Alignment.CenterVertically)
                             .weight(1f),
                 )
@@ -285,7 +287,7 @@ fun LibraryItem(
                                         Text(
                                             text = song.title,
                                             style = typo().labelSmall,
-                                            color = Color.White,
+                                            color = SonoraColors.OnArtwork,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                             modifier =

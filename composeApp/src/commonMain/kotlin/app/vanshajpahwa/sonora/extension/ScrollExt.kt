@@ -17,6 +17,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import app.vanshajpahwa.logger.Logger
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flow
 import kotlin.math.max
 
 // Lazy list and grid scroll helpers: direction, visibility and centring.
@@ -111,3 +114,43 @@ fun LazyGridState.isScrollingUp(): State<Boolean> {
         }
     }
 }
+
+/**
+ * True while the list is near its top or moving up, false while it moves down. Drives the bottom
+ * bar: it returns on the first upward movement and collapses on a downward one.
+ *
+ * Direction is worked out here from plain values. [isScrollingUp] writes snapshot state while it is
+ * read, which throws inside snapshotFlow because that block runs in a read-only snapshot.
+ */
+fun LazyListState.barExpandedFlow(): Flow<Boolean> =
+    barExpandedFlow(snapshotFlow { firstVisibleItemIndex to firstVisibleItemScrollOffset })
+
+fun LazyGridState.barExpandedFlow(): Flow<Boolean> =
+    barExpandedFlow(snapshotFlow { firstVisibleItemIndex to firstVisibleItemScrollOffset })
+
+// Movement smaller than this within one item is layout settling, not a scroll gesture.
+private const val SCROLL_DIRECTION_SLOP_PX = 6
+
+private fun barExpandedFlow(positions: Flow<Pair<Int, Int>>): Flow<Boolean> =
+    flow {
+        var lastIndex = -1
+        var lastOffset = 0
+        var expanded = true
+        positions.collect { (index, offset) ->
+            when {
+                index <= 1 -> expanded = true
+                lastIndex < 0 -> Unit
+                index != lastIndex -> expanded = index < lastIndex
+                offset - lastOffset > SCROLL_DIRECTION_SLOP_PX -> expanded = false
+                lastOffset - offset > SCROLL_DIRECTION_SLOP_PX -> expanded = true
+                // Inside the slop: keep the reference point so slow drags still add up.
+                else -> {
+                    emit(expanded)
+                    return@collect
+                }
+            }
+            lastIndex = index
+            lastOffset = offset
+            emit(expanded)
+        }
+    }.distinctUntilChanged()

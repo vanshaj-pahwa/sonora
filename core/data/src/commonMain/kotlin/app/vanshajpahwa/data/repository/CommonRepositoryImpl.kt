@@ -177,15 +177,14 @@ internal class CommonRepositoryImpl(
             // Fetch job: pull the latest TIDAL credentials from GitHub raw on each launch
             // (async, non-blocking). On success we persist into DataStore; the observe job
             // above then propagates the new values into YouTube reactively.
-            // Gated on the existing DJ mode toggle: that feature is the only consumer of this
-            // config, so fetching it while DJ mode is off was a request nothing could use.
-            // With DJ mode off this job returns before any network call is made.
+            // Crossfade with DJ mode is the only consumer of this config, so the job waits until
+            // both are on and makes no network call before that. DJ mode defaults to on while
+            // crossfade defaults to off, which is why the pair is checked and not DJ mode alone.
             val tidalRemoteConfigJob =
                 launch {
-                    if (dataStoreManager.crossfadeDjMode.first() != DataStoreManager.TRUE) {
-                        Logger.d("RemoteConfig", "DJ mode off, skipping remote config fetch")
-                        return@launch
-                    }
+                    combine(dataStoreManager.crossfadeEnabled, dataStoreManager.crossfadeDjMode) { crossfade, djMode ->
+                        crossfade == DataStoreManager.TRUE && djMode == DataStoreManager.TRUE
+                    }.first { it }
                     youTube
                         .getTidalRemoteConfig()
                         .onSuccess { config ->
@@ -203,6 +202,11 @@ internal class CommonRepositoryImpl(
                             Logger.e("RemoteConfig", "TIDAL remote config fetch failed: ${it.message}")
                         }
                 }
+            launch {
+                dataStoreManager.songStatsLookupEnabled.collectLatest {
+                    youTube.songStatsLookupEnabled = it == DataStoreManager.TRUE
+                }
+            }
             val aiClientProviderJob =
                 launch {
                     dataStoreManager.aiProvider.collectLatest { provider ->
@@ -304,6 +308,16 @@ internal class CommonRepositoryImpl(
             emit(localDataSource.getAllRecentData())
         }.flowOn(Dispatchers.IO)
 
+    override fun observeLatestRecentDate(): Flow<Long?> = localDataSource.observeLatestRecentDate().flowOn(Dispatchers.IO)
+
+    override fun observePlaylistChanges(): Flow<Int> = localDataSource.observePlaylistChanges().flowOn(Dispatchers.IO)
+
+    override fun observeDownloadedSongCount(): Flow<Int> = localDataSource.observeDownloadedSongCount().flowOn(Dispatchers.IO)
+
+    override fun observeLikedSongCount(): Flow<Int> = localDataSource.observeLikedSongCount().flowOn(Dispatchers.IO)
+
+    override fun observeFollowedArtistCount(): Flow<Int> = localDataSource.observeFollowedArtistCount().flowOn(Dispatchers.IO)
+
     // Notifications
     override suspend fun insertNotification(notificationEntity: NotificationEntity) =
         withContext(Dispatchers.IO) {
@@ -314,6 +328,9 @@ internal class CommonRepositoryImpl(
         flow {
             emit(localDataSource.getAllNotification())
         }.flowOn(Dispatchers.IO)
+
+    override fun observeNotifications(): Flow<List<NotificationEntity>> =
+        localDataSource.observeAllNotification().flowOn(Dispatchers.IO)
 
     override suspend fun isNotificationExists(link: String): Boolean =
         withContext(Dispatchers.IO) {

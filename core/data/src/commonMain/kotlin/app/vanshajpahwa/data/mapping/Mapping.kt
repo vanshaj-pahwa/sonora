@@ -304,11 +304,7 @@ internal fun SearchSuggestions.toDomainSearchSuggestions(): app.vanshajpahwa.dom
                 when (it) {
                     is SongItem -> {
                         SongsResult(
-                            album =
-                                Album(
-                                    id = it.album?.id ?: "",
-                                    name = it.album?.name ?: "",
-                                ),
+                            album = it.album?.let { album -> Album(id = album.id ?: "", name = album.name) },
                             artists =
                                 it.artists.map { artist ->
                                     Artist(
@@ -317,7 +313,7 @@ internal fun SearchSuggestions.toDomainSearchSuggestions(): app.vanshajpahwa.dom
                                     )
                                 },
                             category = "",
-                            duration = it.duration.toString(),
+                            duration = it.duration?.toString(),
                             durationSeconds = it.duration,
                             feedbackTokens = null,
                             isExplicit = it.explicit,

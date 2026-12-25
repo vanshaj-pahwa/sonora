@@ -5,33 +5,20 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.LocalMinimumInteractiveComponentSize
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.DialogProperties
-import app.vanshajpahwa.sonora.ui.theme.typo
 import org.jetbrains.compose.resources.stringResource
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.contributor_email
@@ -39,7 +26,7 @@ import app.vanshajpahwa.sonora.resources.contributor_name
 import app.vanshajpahwa.sonora.resources.help_build_lyrics_database
 import app.vanshajpahwa.sonora.resources.help_build_lyrics_database_description
 import app.vanshajpahwa.sonora.resources.later
-import app.vanshajpahwa.sonora.resources.ok
+import app.vanshajpahwa.sonora.resources.share
 import app.vanshajpahwa.sonora.resources.use_anonymous
 
 @Composable
@@ -60,18 +47,11 @@ fun ShareSavedLyricsDialog(
         mutableStateOf("")
     }
 
-    AlertDialog(
-        properties =
-            DialogProperties(
-                dismissOnBackPress = false,
-                dismissOnClickOutside = false,
-            ),
-        onDismissRequest = {
-            onDismissRequest.invoke()
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                onDismissRequest.invoke()
+    SonoraSheet(
+        onDismiss = onDismissRequest,
+        title = stringResource(Res.string.help_build_lyrics_database),
+        mainButton =
+            SheetButton(stringResource(Res.string.share)) {
                 onConfirm(
                     if (useAnonymous) {
                         null
@@ -79,105 +59,38 @@ fun ShareSavedLyricsDialog(
                         Pair(contributorName, contributorEmail)
                     },
                 )
-            }) {
-                Text(
-                    stringResource(Res.string.ok),
-                    style = typo().bodySmall,
-                )
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = {
-                onDismissRequest.invoke()
-            }) {
-                Text(
-                    stringResource(Res.string.later),
-                    style = typo().bodySmall,
-                )
-            }
-        },
-        title = {
-            Text(
-                stringResource(Res.string.help_build_lyrics_database),
-                style = typo().labelSmall,
-            )
-        },
-        text = {
+            },
+        quietButton = SheetButton(stringResource(Res.string.later)) {},
+    ) {
+        SheetText(stringResource(Res.string.help_build_lyrics_database_description))
+        AnimatedVisibility(
+            modifier = Modifier.padding(horizontal = SheetPadding, vertical = 12.dp),
+            visible = !useAnonymous,
+            enter = fadeIn() + slideInHorizontally(),
+            exit = fadeOut() + slideOutHorizontally(),
+        ) {
             Column {
-                Text(
-                    stringResource(Res.string.help_build_lyrics_database_description),
-                    style = typo().bodySmall,
+                SonoraTextField(
+                    value = contributorName,
+                    onValueChange = { contributorName = it },
+                    label = stringResource(Res.string.contributor_name),
+                    placeholder = stringResource(Res.string.contributor_name),
                 )
                 Spacer(Modifier.height(8.dp))
-                AnimatedVisibility(
-                    modifier =
-                        Modifier.padding(
-                            vertical = 12.dp,
-                        ),
-                    visible = !useAnonymous,
-                    enter = fadeIn() + slideInHorizontally(),
-                    exit = fadeOut() + slideOutHorizontally(),
-                ) {
-                    Column {
-                        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-                            OutlinedTextField(
-                                value = contributorName,
-                                textStyle = typo().bodySmall,
-                                onValueChange = { contributorName = it },
-                                label = {
-                                    Text(
-                                        stringResource(Res.string.contributor_name),
-                                        style =
-                                            typo().labelSmall.copy(
-                                                
-                                            ),
-                                    )
-                                },
-                                placeholder = { Text(stringResource(Res.string.contributor_name), style = typo().bodySmall) },
-                                singleLine = true,
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            OutlinedTextField(
-                                value = contributorEmail,
-                                textStyle = typo().bodySmall,
-                                onValueChange = { contributorEmail = it },
-                                label = {
-                                    Text(
-                                        stringResource(Res.string.contributor_email),
-                                        style =
-                                            typo().labelSmall.copy(
-                                                
-                                            ),
-                                    )
-                                },
-                                placeholder = { Text(stringResource(Res.string.contributor_email), style = typo().bodySmall) },
-                                singleLine = true,
-                                isError = contributorEmail.isNotEmpty() && !contributorEmail.contains("@"),
-                            )
-                            Spacer(Modifier.height(8.dp))
-                        }
-                    }
-                }
-                Row(
-                    modifier =
-                        Modifier.clickable {
-                            useAnonymous = !useAnonymous
-                        },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-                        Checkbox(
-                            checked = useAnonymous,
-                            onCheckedChange = { useAnonymous = it },
-                        )
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        stringResource(Res.string.use_anonymous),
-                        style = typo().bodySmall,
-                    )
-                }
+                SonoraTextField(
+                    value = contributorEmail,
+                    onValueChange = { contributorEmail = it },
+                    label = stringResource(Res.string.contributor_email),
+                    placeholder = stringResource(Res.string.contributor_email),
+                    isError = contributorEmail.isNotEmpty() && !contributorEmail.contains("@"),
+                )
             }
-        },
-    )
+        }
+        SheetRow(
+            title = stringResource(Res.string.use_anonymous),
+            onClick = null,
+            modifier = Modifier.toggleable(value = useAnonymous, role = Role.Checkbox) { useAnonymous = it },
+            trailing = { CheckMark(checked = useAnonymous) },
+        )
+    }
 }

@@ -1,6 +1,6 @@
 ---
 name: sonora-icons
-description: Add or change an icon in Sonora. Every icon is a generated Material Symbols ImageVector under ui/icon, addressed as SonoraIcons.<Name> — there is no material-icons dependency and no XML icon drawable. Use when adding a new icon, replacing one, or hitting ImageVector/Painter type errors.
+description: Add or change an icon in Sonora. Every icon is a generated Phosphor ImageVector under ui/icon, addressed as SonoraIcons.<Name> — there is no material-icons dependency and no XML icon drawable. Use when adding a new icon, replacing one, or hitting ImageVector/Painter type errors.
 ---
 
 # Sonora Icons
@@ -14,34 +14,31 @@ Two things are deliberately absent and must not come back:
 
 ## Adding an icon
 
-Google's font service generates the Compose file directly — no conversion tool needed:
+The set is Phosphor (MIT, licence text in `ui/icon/PHOSPHOR_LICENSE.txt`), regular weight.
+`.claude/skills/sonora-icons/phosphor.mjs` turns a Phosphor SVG into the Compose file.
 
 ```bash
-curl -sfL --compressed \
-  "https://fonts.gstatic.com/render/v1/Material+Symbols+Rounded/24dp/<symbol_name>.kt?var=opsz,wght,FILL,GRAD,ROND@24,400,1,0,50" \
-  -o <PascalName>.kt
+npm pack @phosphor-icons/core@2 && tar -xzf phosphor-icons-core-*.tgz   # in a scratch folder
+node .claude/skills/sonora-icons/phosphor.mjs <scratch>/package/assets \
+  composeApp/src/commonMain/kotlin/app/vanshajpahwa/sonora/ui/icon <PascalName>
 ```
 
-Keep these axes identical for every icon, or the set stops looking like one set:
-**Rounded, opsz 24, wght 400, GRAD 0, ROND 50**, `FILL=1`.
+1. Add `<PascalName>: "<phosphor-name>"` to the `ICONS` table in the script first. The table is
+   the record of which glyph each name stands for, so keep it sorted and complete.
+2. Regular weight is the default. Write `"<phosphor-name>:fill"` only for the filled half of a
+   state pair: the active tab (`HomeFilled`, `SearchFilled`, `PlaylistPlayFilled`), a liked heart
+   (`Favorite`), and play or pause on a light button (`PlayArrowFilled`, `PauseFilled`,
+   `PlayCircle`, `PauseCircle`).
+3. If the glyph must flip in RTL, add the name to `MIRRORED` in the script.
 
-Use `FILL=0` **only** for the "off" half of a state pair — `FavoriteBorder`,
-`AddCircleOutline`, `DownloadForOfflineOutlined`. At `FILL=1` the off state renders identically to
-the on state and the distinction is lost.
-
-Then edit the downloaded file:
-
-1. `package com.example.test` → `package com.maxrave.sonora.ui.icon`
-2. `public val <symbol_name>: ImageVector` → `val SonoraIcons.<PascalName>: ImageVector`
-3. Rename the backing field `_<symbol_name>` → `_<PascalName>`, and `name = "<symbol_name>"` → `"<PascalName>"`
-4. If the glyph must flip in RTL, add `autoMirror = true,` inside `ImageVector.Builder(...)`
-   (currently: `ArrowForwardIos`, `QueueMusic`, `Sort`, `TrendingUp`, `VolumeOff`, `VolumeUp`)
+`Explicit`, `Forward5` and `Replay5` are still Material Symbols Rounded files, because Phosphor
+has no glyph with the letter or the number. Do not regenerate them.
 
 ## Using an icon
 
 ```kotlin
-import com.maxrave.sonora.ui.icon.PlayArrow   // per-icon import, required
-import com.maxrave.sonora.ui.icon.SonoraIcons
+import app.vanshajpahwa.sonora.ui.icon.PlayArrow   // per-icon import, required
+import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
 
 Icon(SonoraIcons.PlayArrow, contentDescription = null)
 ```
@@ -78,11 +75,3 @@ compile errors in one pass: it also hit `Painter` parameters, and it landed *ins
 
 If a state needs that colour with a shared symbol, pass it explicitly — e.g. `ActionButton`'s
 `iconColor = Color(0xFF00A0CB)` for the downloaded state.
-
-**Verify the symbol name exists** before assuming a mapping, against
-`google/material-design-icons` → `variablefont/MaterialSymbolsRounded[FILL,GRAD,opsz,wght].codepoints`.
-Legacy names such as `favorite_border`, `add_circle_outline` and `thumb_up_alt` *do* still exist;
-`person_add_alt_1` does not (use `person_add`).
-
-**The response is gzipped** even when the request asks for `identity` — `curl --compressed`, or
-decompress by magic bytes (`\x1f\x8b`) when fetching from a script.

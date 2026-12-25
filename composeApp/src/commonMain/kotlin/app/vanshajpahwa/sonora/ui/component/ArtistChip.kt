@@ -14,9 +14,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.vanshajpahwa.sonora.ui.theme.typo
 import coil3.compose.AsyncImage
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 
 /**
  * An artist's name, with their picture when one is known, as a single tappable target.
@@ -32,7 +34,7 @@ fun ArtistChip(
     thumbnail: String?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    textColor: Color = Color.White,
+    textColor: Color = SonoraColors.OnArtwork,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -48,6 +50,7 @@ fun ArtistChip(
                 model = url,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
+                error = rememberHolderPainter(),
                 modifier =
                     Modifier
                         .size(24.dp)
@@ -59,6 +62,8 @@ fun ArtistChip(
             style = typo().titleSmall,
             color = textColor,
             textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }

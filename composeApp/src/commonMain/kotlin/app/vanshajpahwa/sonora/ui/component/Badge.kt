@@ -25,9 +25,13 @@ import app.vanshajpahwa.sonora.ui.theme.typo
 import org.jetbrains.compose.resources.stringResource
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.ai
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 
 @Composable
-fun ExplicitBadge(modifier: Modifier = Modifier) {
+fun ExplicitBadge(
+    modifier: Modifier = Modifier,
+    tint: Color = SonoraColors.OnArtworkQuiet,
+) {
     Box(
         modifier = modifier,
         contentAlignment = Alignment.Center,
@@ -35,7 +39,7 @@ fun ExplicitBadge(modifier: Modifier = Modifier) {
         Icon(
             imageVector = SonoraIcons.Explicit,
             "Explicit",
-            tint = Color.LightGray,
+            tint = tint,
         )
     }
 }
@@ -47,12 +51,12 @@ fun AIBadge() {
             .padding(3.dp)
             .wrapContentWidth()
             .clip(SonoraShapes.Container)
-            .background(Color.LightGray),
+            .background(SonoraColors.OnArtworkQuiet),
         contentAlignment = Alignment.Center,
     ) {
         BasicText(
             text = stringResource(Res.string.ai),
-            color = { Color.Black },
+            color = { SonoraColors.Ink },
             maxLines = 1,
             autoSize = TextAutoSize.StepBased(minFontSize = 6.sp),
             style = typo().labelSmall,

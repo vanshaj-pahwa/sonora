@@ -1,7 +1,11 @@
 package app.vanshajpahwa.sonora.ui.screen.other
 
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.layout
+import app.vanshajpahwa.sonora.resources.start_radio
+import app.vanshajpahwa.sonora.ui.component.DetailDownloadButton
+import app.vanshajpahwa.sonora.ui.component.QuietIconButton
+import app.vanshajpahwa.sonora.ui.component.DetailHeaderState
+import app.vanshajpahwa.sonora.ui.component.DetailHeader
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.animation.AnimatedVisibility
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
@@ -10,12 +14,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.MarqueeAnimationMode
-import app.vanshajpahwa.sonora.ui.component.titleMarquee
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,21 +40,15 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.SearchBar
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -79,6 +72,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -90,7 +84,6 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import coil3.toBitmap
 import com.kmpalette.rememberPaletteState
-import app.vanshajpahwa.domain.data.entities.DownloadState
 import app.vanshajpahwa.domain.data.model.browse.album.Track
 import app.vanshajpahwa.domain.utils.toSongEntity
 import app.vanshajpahwa.logger.Logger
@@ -110,35 +103,38 @@ import app.vanshajpahwa.sonora.ui.component.CenterLoadingBox
 import app.vanshajpahwa.sonora.ui.component.ArtistChip
 import app.vanshajpahwa.sonora.ui.component.DescriptionView
 import app.vanshajpahwa.sonora.ui.component.DetailActionRow
-import app.vanshajpahwa.sonora.ui.component.DetailCircleButton
+import app.vanshajpahwa.sonora.ui.component.DetailPageStateBox
+import app.vanshajpahwa.sonora.ui.component.ErrorState
+import app.vanshajpahwa.sonora.ui.component.SkeletonDetailPage
+import app.vanshajpahwa.sonora.ui.component.artworkControlScrim
 import app.vanshajpahwa.sonora.ui.component.EndOfPage
 import app.vanshajpahwa.sonora.ui.component.HeartCheckBox
-import app.vanshajpahwa.domain.manager.DataStoreManager
-import app.vanshajpahwa.sonora.ui.component.LiquidGlassIconButton
+import app.vanshajpahwa.sonora.ui.component.GlassPageBody
+import app.vanshajpahwa.sonora.ui.component.fadeOutBottom
+import app.vanshajpahwa.sonora.ui.component.glassPanelBackground
+import app.vanshajpahwa.sonora.ui.component.rememberGlassTheme
+import androidx.compose.ui.graphics.RectangleShape
 import app.vanshajpahwa.sonora.ui.component.LoadingDialog
 import app.vanshajpahwa.sonora.ui.component.NowPlayingBottomSheet
 import app.vanshajpahwa.sonora.ui.component.PlaylistBottomSheet
 import app.vanshajpahwa.sonora.ui.component.RippleIconButton
 import app.vanshajpahwa.sonora.ui.component.SongFullWidthItems
 import app.vanshajpahwa.sonora.ui.component.rememberSelectionState
+import app.vanshajpahwa.sonora.ui.component.thumbnailShape
 import app.vanshajpahwa.sonora.ui.component.liquidGlass
 import app.vanshajpahwa.sonora.ui.icon.ArrowBackIosNew
 import app.vanshajpahwa.sonora.ui.icon.Close
 import app.vanshajpahwa.sonora.ui.icon.Favorite
 import app.vanshajpahwa.sonora.ui.icon.Check
+import app.vanshajpahwa.sonora.ui.icon.Download
 import app.vanshajpahwa.sonora.ui.icon.DownloadForOffline
 import app.vanshajpahwa.sonora.ui.icon.MoreVert
-import app.vanshajpahwa.sonora.ui.icon.Pause
-import app.vanshajpahwa.sonora.ui.icon.PauseCircle
-import app.vanshajpahwa.sonora.ui.icon.PlayArrow
-import app.vanshajpahwa.sonora.ui.icon.PlayCircle
 import app.vanshajpahwa.sonora.ui.icon.Search
 import app.vanshajpahwa.sonora.ui.icon.Sensors
 import app.vanshajpahwa.sonora.ui.icon.Shuffle
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.ArtistDestination
 import app.vanshajpahwa.sonora.ui.theme.LocalIsDarkTheme
-import app.vanshajpahwa.sonora.ui.theme.seed
 import app.vanshajpahwa.sonora.ui.theme.typo
 import app.vanshajpahwa.sonora.viewModel.ListState
 import app.vanshajpahwa.sonora.viewModel.PlaylistUIEvent
@@ -152,30 +148,33 @@ import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
 import dev.chrisbanes.haze.rememberHazeState
-import io.github.alexzhirkevich.compottie.Compottie
-import io.github.alexzhirkevich.compottie.LottieCompositionSpec
-import io.github.alexzhirkevich.compottie.rememberLottieComposition
-import io.github.alexzhirkevich.compottie.rememberLottiePainter
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
-import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.n_song
-import app.vanshajpahwa.sonora.resources.baseline_downloaded
-import app.vanshajpahwa.sonora.resources.downloaded
-import app.vanshajpahwa.sonora.resources.downloading
+import app.vanshajpahwa.sonora.resources.cancel
+import app.vanshajpahwa.sonora.resources.close
+import app.vanshajpahwa.sonora.resources.download
+import app.vanshajpahwa.sonora.resources.like
+import app.vanshajpahwa.sonora.resources.more
+import app.vanshajpahwa.sonora.resources.n_selected
+import app.vanshajpahwa.sonora.resources.select_all
+import app.vanshajpahwa.sonora.resources.shuffle
 import app.vanshajpahwa.sonora.resources.error
 import app.vanshajpahwa.sonora.resources.playlist
 import app.vanshajpahwa.sonora.resources.radio
 import app.vanshajpahwa.sonora.resources.search
 import app.vanshajpahwa.sonora.resources.unlimited
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
+import app.vanshajpahwa.sonora.ui.component.PlainIconButton
+import app.vanshajpahwa.sonora.ui.component.SonoraTopBar
 
 @OptIn(ExperimentalCoroutinesApi::class, ExperimentalMaterial3Api::class, ExperimentalHazeMaterialsApi::class)
 @Composable
@@ -193,11 +192,6 @@ fun PlaylistScreen(
     val id = playlistId.removePrefix("VL")
     val tag = "PlaylistScreen"
 
-    val composition by rememberLottieComposition {
-        LottieCompositionSpec.JsonString(
-            Res.readBytes("files/downloading_animation.json").decodeToString(),
-        )
-    }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val continuation by viewModel.continuation.collectAsStateWithLifecycle()
     val listColors by viewModel.listColors.collectAsStateWithLifecycle()
@@ -209,10 +203,10 @@ fun PlaylistScreen(
     var showSearchBar by rememberSaveable { mutableStateOf(false) }
     var searchBarHeightPx by remember { mutableStateOf(0) }
 
-    val isLiquidGlassEnabled by sharedViewModel
-        .getEnableLiquidGlass()
-        .collectAsStateWithLifecycle(DataStoreManager.FALSE)
-    val glassOn = isLiquidGlassEnabled == DataStoreManager.TRUE
+    val glassOn = rememberGlassTheme(sharedViewModel)
+    // The list and the glow behind it, sampled by the bars pinned over them. The header buttons
+    // keep the artwork backdrop: they sit inside this source and may not sample it.
+    val pageBackdrop = rememberBackdrop(SonoraColors.Shade)
     val authorThumbnail by viewModel.authorThumbnail.collectAsStateWithLifecycle()
     // Feeds the author id to the view model so it can look the picture up locally. Without this the
     // flow never has an id and the chip silently renders the name only. Uses the uiState already
@@ -224,16 +218,10 @@ fun PlaylistScreen(
     val selection = rememberSelectionState()
 
     val lazyState = rememberLazyListState()
-    // The header counts as visible only while the title above its action row is still clear of
-    // where the top bar sits. Waiting for the whole header to leave let the title and buttons slide
-    // under the clock first.
-    val density = LocalDensity.current
-    val topBarPx = WindowInsets.statusBars.getTop(density) + with(density) { 112.dp.toPx() }
-    var actionsTopPx by remember { mutableFloatStateOf(Float.MAX_VALUE) }
-    val firstItemVisible by remember(topBarPx) {
-        derivedStateOf { lazyState.firstVisibleItemIndex == 0 && actionsTopPx > topBarPx }
+    val headerState = remember(lazyState) { DetailHeaderState { lazyState.firstVisibleItemIndex > 0 } }
+    val headerVisible by remember {
+        derivedStateOf { headerState.playReached }
     }
-    var shouldHideTopBar by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
 
     val filteredTrack by remember {
@@ -292,11 +280,13 @@ fun PlaylistScreen(
         }
     }
 
-    val playingTrack by sharedViewModel.nowPlayingState
-        .mapLatest {
-            it?.songEntity
-        }.collectAsState(initial = null)
-    val isPlaying by sharedViewModel.controllerState.map { it.isPlaying }.collectAsState(initial = false)
+    // Remembered, so a recomposition of the page keeps the two collectors it already has.
+    val playingTrack by remember(sharedViewModel) {
+        sharedViewModel.nowPlayingState.mapLatest { it?.songEntity }
+    }.collectAsState(initial = null)
+    val isPlaying by remember(sharedViewModel) {
+        sharedViewModel.controllerState.map { it.isPlaying }
+    }.collectAsState(initial = false)
 
     var currentItem by remember {
         mutableStateOf<Track?>(null)
@@ -332,9 +322,6 @@ fun PlaylistScreen(
             viewModel.getData(id)
         }
     }
-    LaunchedEffect(key1 = firstItemVisible) {
-        shouldHideTopBar = !firstItemVisible
-    }
     val paletteState = rememberPaletteState()
     val hazeState =
         rememberHazeState(
@@ -363,7 +350,7 @@ fun PlaylistScreen(
         snapshotFlow { paletteState.palette }
             .distinctUntilChanged()
             .collectLatest {
-                viewModel.setBrush(listOf(it.getColorFromPalette(), Color.Black))
+                viewModel.setBrush(listOf(it.getColorFromPalette(), SonoraColors.Shade))
             }
     }
 
@@ -371,7 +358,7 @@ fun PlaylistScreen(
     // foldable open state, landscape orientation, and Desktop keep the existing layout.
     val screenInfo = getScreenSizeInfo()
     val isMobilePortrait = getPlatform() == Platform.Android && screenInfo.wDP < screenInfo.hDP
-    val dominantColor = listColors.firstOrNull() ?: Color.Black
+    val dominantColor = listColors.firstOrNull() ?: SonoraColors.Shade
     // Apple Music-style page background from the artwork's dominant tone (see UIExt.toImmersiveBackground).
     val mutedPaletteBg = paletteState.palette.toImmersiveBackground()
     val artworkSizeDp =
@@ -399,636 +386,431 @@ fun PlaylistScreen(
                 val data = state.data
                 Logger.d(tag, "data: $data")
                 if (data == null) return@Crossfade
+                val isThisQueue = playingPlaylistId == data.id
+                val showPause = isThisQueue && isPlaying
+                val onPlayPlaylist: () -> Unit = {
+                    if (showPause) {
+                        sharedViewModel.onUIEvent(UIEvent.PlayPause)
+                    } else {
+                        viewModel.onUIEvent(PlaylistUIEvent.PlayAll)
+                    }
+                }
                 val hazeState =
                     rememberHazeState(
                         blurEnabled = true,
                     )
-                LazyColumn(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .background(if (isMobilePortrait) mutedPaletteBg else Color.Black)
-                            .hazeSource(hazeState),
-                    state = lazyState,
-                ) {
-                    if (!showSearchBar) {
-                        item(contentType = "header") {
-                            Box(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .wrapContentHeight()
-                                        .background(Color.Transparent)
-                                        .animateItem(),
-                            ) {
-                                if (!isMobilePortrait) {
-                                    Box(
-                                        modifier =
-                                            Modifier
-                                                .fillMaxWidth(),
-                                    ) {
-                                        Box(
-                                            modifier =
-                                                Modifier
-                                                    .fillMaxWidth()
-                                                    .height(260.dp)
-                                                    .clip(
-                                                        SonoraShapes.Container,
-                                                    ).angledGradientBackground(listColors, 25f),
-                                        )
-                                        Box(
-                                            modifier =
-                                                Modifier
-                                                    .fillMaxWidth()
-                                                    .height(180.dp)
-                                                    .align(Alignment.BottomCenter)
-                                                    .background(artworkScrimBrush(Color.Black)),
-                                        )
-                                    }
-                                }
-                                Column(
-                                    Modifier
-                                        .background(Color.Transparent),
+                // With glass on the glow is the page background, so the list paints none of its own.
+                GlassPageBody(glassOn, pageBackdrop, Modifier.fillMaxSize()) {
+                    LazyColumn(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .background(
+                                    when {
+                                        glassOn -> Color.Transparent
+                                        isMobilePortrait -> mutedPaletteBg
+                                        else -> SonoraColors.Shade
+                                    },
+                                )
+                                .hazeSource(hazeState),
+                        state = lazyState,
+                    ) {
+                        if (!showSearchBar) {
+                            item(contentType = "header") {
+                                Box(
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .wrapContentHeight()
+                                            .background(Color.Transparent)
+                                            .animateItem(),
                                 ) {
                                     if (!isMobilePortrait) {
-                                        Row(
+                                        Box(
                                             modifier =
                                                 Modifier
-                                                    .wrapContentWidth()
-                                                    .padding(16.dp)
-                                                    .windowInsetsPadding(WindowInsets.statusBars),
+                                                    .fillMaxWidth(),
                                         ) {
-                                            RippleIconButton(
-                                                imageVector = SonoraIcons.ArrowBackIosNew,
-                                            ) {
-                                                navController.navigateUp()
-                                            }
-                                            Spacer(Modifier.weight(1f))
-                                            IconButton(
-                                                onClick = {
-                                                    showSearchBar = !showSearchBar
-                                                },
-                                            ) {
-                                                Icon(SonoraIcons.Search, null, tint = Color.White)
-                                            }
-                                        }
-                                    }
-                                    Column(
-                                        horizontalAlignment = Alignment.Start,
-                                    ) {
-                                        if (isMobilePortrait) {
-                                            // Apple Music-style: edge-to-edge artwork + liquid glass buttons.
-                                            // Glass buttons MUST be siblings of the backdrop source (not children)
-                                            // to avoid render feedback loop / RuntimeShader crash.
-                                            val artworkBackdrop = rememberBackdrop(Color.Black)
                                             Box(
                                                 modifier =
                                                     Modifier
                                                         .fillMaxWidth()
-                                                        .height((screenInfo.hDP / 2).dp),
+                                                        .height(260.dp)
+                                                        .clip(
+                                                            SonoraShapes.Container,
+                                                        ).angledGradientBackground(listColors, 25f),
+                                            )
+                                            Box(
+                                                modifier =
+                                                    Modifier
+                                                        .fillMaxWidth()
+                                                        .height(180.dp)
+                                                        .align(Alignment.BottomCenter)
+                                                        .background(artworkScrimBrush(SonoraColors.Shade)),
+                                            )
+                                        }
+                                    }
+                                    Column(
+                                        Modifier
+                                            .background(Color.Transparent),
+                                    ) {
+                                        if (!isMobilePortrait) {
+                                            Row(
+                                                modifier =
+                                                    Modifier
+                                                        .wrapContentWidth()
+                                                        .padding(16.dp)
+                                                        .windowInsetsPadding(WindowInsets.statusBars),
                                             ) {
-                                                // Inner Box — backdrop SOURCE (artwork + overlays only, NO glass)
-                                                Box(modifier = Modifier.fillMaxSize().layerBackdrop(artworkBackdrop)) {
-                                                    AsyncImage(
-                                                        model =
-                                                            ImageRequest
-                                                                .Builder(LocalPlatformContext.current)
-                                                                .data(data.thumbnail)
-                                                                .diskCachePolicy(CachePolicy.ENABLED)
-                                                                .memoryCachePolicy(CachePolicy.ENABLED)
-                                                                .diskCacheKey(data.thumbnail)
-                                                                .memoryCacheKey(data.thumbnail)
-                                                                .crossfade(false)
-                                                                .build(),
-                                                        placeholder = rememberHolderPainter(),
-                                                        error = rememberHolderPainter(),
-                                                        contentDescription = null,
-                                                        contentScale = ContentScale.Crop,
-                                                        onSuccess = {
-                                                            bitmap = it.result.image.toImageBitmap()
-                                                        },
-                                                        modifier = Modifier.fillMaxSize(),
-                                                    )
-                                                    // Scrim spans 70% of the artwork (not a fixed 200dp): the
-                                                    // shorter the ramp, the steeper the alpha, and a steep ramp
-                                                    // is what makes the fade read as an edge. See
-                                                    // artworkScrimBrush for the curve itself.
-                                                    Box(
-                                                        modifier =
-                                                            Modifier
-                                                                .fillMaxWidth()
-                                                                .height((screenInfo.hDP * 0.35f).dp)
-                                                                .align(Alignment.BottomCenter)
-                                                                .background(artworkScrimBrush(mutedPaletteBg)),
-                                                    )
-                                                    Column(
-                                                        modifier =
-                                                            Modifier
-                                                                .align(Alignment.BottomCenter)
-                                                                .fillMaxWidth()
-                                                                .padding(horizontal = 16.dp)
-                                                                .padding(bottom = 16.dp),
-                                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                                    ) {
-                                                        Text(
-                                                            text = data.title,
-                                                            style = typo().titleLarge,
-                                                            color = Color.White,
-                                                            maxLines = 2,
-                                                            textAlign = TextAlign.Center,
-                                                        )
-                                                        Spacer(modifier = Modifier.height(4.dp))
-                                                        CompositionLocalProvider(
-                                                            LocalMinimumInteractiveComponentSize provides Dp.Unspecified,
-                                                        ) {
-                                                            ArtistChip(
-                                                                name = data.author.name,
-                                                                thumbnail = authorThumbnail,
-                                                                onClick = {
-                                                                    if (data.author.id.isNotEmpty()) {
-                                                                        navController.navigate(ArtistDestination(data.author.id))
-                                                                    }
-                                                                },
-                                                            )
-                                                        }
-                                                        Spacer(modifier = Modifier.height(2.dp))
-                                                        Text(
-                                                            text = "${
-                                                                if (data.isRadio) {
-                                                                    stringResource(Res.string.radio)
-                                                                } else {
-                                                                    stringResource(Res.string.playlist)
-                                                                }
-                                                            } • ${data.year}",
-                                                            style = typo().bodyMedium,
-                                                            color = Color(0xC4FFFFFF),
-                                                            textAlign = TextAlign.Center,
-                                                        )
-                                                    }
+                                                Spacer(Modifier.weight(1f))
+                                                PlainIconButton(
+                                                    modifier = Modifier.artworkControlScrim(),
+                                                    onClick = {
+                                                        showSearchBar = !showSearchBar
+                                                    },
+                                                    contentDescription = stringResource(Res.string.search),
+                                                ) {
+                                                    Icon(SonoraIcons.Search, contentDescription = null, tint = SonoraColors.OnArtwork)
                                                 }
-                                                // Back + Heart + Search button overlays on artwork top — liquid glass
-                                                Row(
+                                            }
+                                        }
+                                        Column(
+                                            horizontalAlignment = Alignment.Start,
+                                        ) {
+                                            if (isMobilePortrait) {
+                                                // Apple Music-style: edge-to-edge artwork + liquid glass buttons.
+                                                // Glass buttons MUST be siblings of the backdrop source (not children)
+                                                // to avoid render feedback loop / RuntimeShader crash.
+                                                val artworkBackdrop = rememberBackdrop(SonoraColors.Shade)
+                                                Box(
                                                     modifier =
                                                         Modifier
-                                                            .align(Alignment.TopCenter)
                                                             .fillMaxWidth()
-                                                            // Keeps the clock and the buttons legible on bright artwork.
-                                                            .background(
-                                                                Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.45f), Color.Transparent)),
-                                                            ).padding(horizontal = 12.dp, vertical = 4.dp)
-                                                            .windowInsetsPadding(WindowInsets.statusBars),
-                                                    verticalAlignment = Alignment.CenterVertically,
+                                                            .height((screenInfo.hDP / 2).dp),
                                                 ) {
-                                                    if (glassOn) {
-                                                        LiquidGlassIconButton(
-                                                            backdrop = artworkBackdrop,
-                                                            imageVector = SonoraIcons.ArrowBackIosNew,
+                                                    // Inner Box — backdrop SOURCE (artwork + overlays only, NO glass)
+                                                    Box(modifier = Modifier.fillMaxSize().layerBackdrop(artworkBackdrop)) {
+                                                        AsyncImage(
+                                                            model =
+                                                                ImageRequest
+                                                                    .Builder(LocalPlatformContext.current)
+                                                                    .data(data.thumbnail)
+                                                                    .diskCachePolicy(CachePolicy.ENABLED)
+                                                                    .memoryCachePolicy(CachePolicy.ENABLED)
+                                                                    .diskCacheKey(data.thumbnail)
+                                                                    .memoryCacheKey(data.thumbnail)
+                                                                    .crossfade(false)
+                                                                    .build(),
+                                                            placeholder = rememberHolderPainter(),
+                                                            error = rememberHolderPainter(),
+                                                            contentDescription = null,
+                                                            contentScale = ContentScale.Crop,
+                                                            onSuccess = {
+                                                                bitmap = it.result.image.toImageBitmap()
+                                                            },
+                                                            // With glass on the artwork fades into the glow
+                                                            // itself, in place of the scrim below.
                                                             modifier =
                                                                 Modifier
-                                                                    .size(48.dp),
+                                                                    .fillMaxSize()
+                                                                    .then(if (glassOn) Modifier.fadeOutBottom(0.3f) else Modifier),
+                                                        )
+                                                        // Scrim spans 70% of the artwork (not a fixed 200dp): the
+                                                        // shorter the ramp, the steeper the alpha, and a steep ramp
+                                                        // is what makes the fade read as an edge. See
+                                                        // artworkScrimBrush for the curve itself.
+                                                        Box(
+                                                            modifier =
+                                                                Modifier
+                                                                    .fillMaxWidth()
+                                                                    .height((screenInfo.hDP * 0.35f).dp)
+                                                                    .align(Alignment.BottomCenter)
+                                                                    .then(if (glassOn) Modifier else Modifier.background(artworkScrimBrush(mutedPaletteBg))),
+                                                        )
+                                                        Column(
+                                                            modifier =
+                                                                Modifier
+                                                                    .align(Alignment.BottomCenter)
+                                                                    .fillMaxWidth()
+                                                                    .padding(horizontal = 16.dp)
+                                                                    .padding(bottom = 16.dp),
+                                                            horizontalAlignment = Alignment.CenterHorizontally,
                                                         ) {
-                                                            navController.navigateUp()
-                                                        }
-                                                    } else {
-                                                        IconButton(
-                                                            onClick = { navController.navigateUp() },
-                                                            modifier = Modifier.size(48.dp),
-                                                        ) {
-                                                            Icon(
-                                                                imageVector = SonoraIcons.ArrowBackIosNew,
-                                                                contentDescription = "Back",
-                                                                tint = Color.White,
-                                                                modifier = Modifier.size(20.dp),
+                                                            Text(
+                                                                text = data.title,
+                                                                style = typo().titleLarge,
+                                                                color = SonoraColors.OnArtwork,
+                                                                maxLines = 2,
+                                                                overflow = TextOverflow.Ellipsis,
+                                                                textAlign = TextAlign.Center,
+                                                            )
+                                                            Spacer(modifier = Modifier.height(4.dp))
+                                                            CompositionLocalProvider(
+                                                                LocalMinimumInteractiveComponentSize provides Dp.Unspecified,
+                                                            ) {
+                                                                ArtistChip(
+                                                                    name = data.author.name,
+                                                                    thumbnail = authorThumbnail,
+                                                                    onClick = {
+                                                                        if (data.author.id.isNotEmpty()) {
+                                                                            navController.navigate(ArtistDestination(data.author.id))
+                                                                        }
+                                                                    },
+                                                                )
+                                                            }
+                                                            Spacer(modifier = Modifier.height(2.dp))
+                                                            Text(
+                                                                text = playlistDetailsLine(data.isRadio, data.year, data.trackCount),
+                                                                style = typo().bodyMedium,
+                                                                color = SonoraColors.OnArtworkMuted,
+                                                                textAlign = TextAlign.Center,
                                                             )
                                                         }
                                                     }
-                                                    Spacer(Modifier.weight(1f))
+                                                    // Back + Heart + Search button overlays on artwork top — liquid glass
                                                     Row(
                                                         modifier =
                                                             Modifier
-                                                                .height(48.dp)
-                                                                .then(
-                                                                    // Glass only when the toggle is on. With it off these
-                                                                    // still rendered glass, so the setting looked broken.
-                                                                    // The fallback is a scrim rather than nothing: these
-                                                                    // are white glyphs sitting on album art, and on a pale
-                                                                    // cover they vanish without a floor under them. Same
-                                                                    // reasoning as the badge scrim on the home cards.
-                                                                    if (glassOn) {
-                                                                        Modifier.liquidGlass(artworkBackdrop, SonoraShapes.Capsule)
-                                                                    } else {
-                                                                        Modifier
-                                                                            .clip(SonoraShapes.Capsule)
-                                                                            .background(Color.Black.copy(alpha = 0.35f))
-                                                                    },
-                                                                ),
+                                                                .align(Alignment.TopCenter)
+                                                                .fillMaxWidth()
+                                                                // Keeps the clock and the buttons legible on bright artwork.
+                                                                .background(
+                                                                    Brush.verticalGradient(listOf(SonoraColors.Shade.copy(alpha = 0.45f), Color.Transparent)),
+                                                                ).padding(horizontal = 12.dp, vertical = 4.dp)
+                                                                .windowInsetsPadding(WindowInsets.statusBars),
                                                         verticalAlignment = Alignment.CenterVertically,
                                                     ) {
-                                                        if (!data.isRadio) {
-                                                            Box(
-                                                                modifier = Modifier.size(48.dp),
-                                                                contentAlignment = Alignment.Center,
+                                                        Spacer(Modifier.weight(1f))
+                                                        Row(
+                                                            modifier =
+                                                                Modifier
+                                                                    .height(48.dp)
+                                                                    .then(
+                                                                        // Glass only when the toggle is on. With it off these
+                                                                        // still rendered glass, so the setting looked broken.
+                                                                        // The fallback is a scrim rather than nothing: these
+                                                                        // are white glyphs sitting on album art, and on a pale
+                                                                        // cover they vanish without a floor under them. Same
+                                                                        // reasoning as the badge scrim on the home cards.
+                                                                        if (glassOn) {
+                                                                            Modifier.liquidGlass(artworkBackdrop, SonoraShapes.Capsule)
+                                                                        } else {
+                                                                            Modifier
+                                                                                .clip(SonoraShapes.Capsule)
+                                                                                .background(SonoraColors.Shade.copy(alpha = 0.35f))
+                                                                        },
+                                                                    ),
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                        ) {
+                                                            if (!data.isRadio) {
+                                                                Box(
+                                                                    modifier = Modifier.size(48.dp),
+                                                                    contentAlignment = Alignment.Center,
+                                                                ) {
+                                                                    HeartCheckBox(
+                                                                        size = 28,
+                                                                        checked = liked,
+                                                                        onStateChange = {
+                                                                            viewModel.onUIEvent(PlaylistUIEvent.Favorite)
+                                                                        },
+                                                                    )
+                                                                }
+                                                            }
+                                                            PlainIconButton(
+                                                                onClick = {
+                                                                    showSearchBar = !showSearchBar
+                                                                },
+                                                                contentDescription = stringResource(Res.string.search),
                                                             ) {
+                                                                Icon(SonoraIcons.Search, contentDescription = null, tint = SonoraColors.OnArtwork)
+                                                            }
+                                                            PlainIconButton(
+                                                                onClick = onPlaylistMoreClick,
+                                                                contentDescription = stringResource(Res.string.more),
+                                                            ) {
+                                                                Icon(
+                                                                    imageVector = SonoraIcons.MoreVert,
+                                                                    contentDescription = null,
+                                                                    tint = SonoraColors.OnArtwork,
+                                                                )
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            } else {
+                                                AsyncImage(
+                                                    model =
+                                                        ImageRequest
+                                                            .Builder(LocalPlatformContext.current)
+                                                            .data(data.thumbnail)
+                                                            .diskCachePolicy(CachePolicy.ENABLED)
+                                                            .diskCacheKey(data.thumbnail)
+                                                            .crossfade(true)
+                                                            .build(),
+                                                    placeholder = rememberHolderPainter(),
+                                                    error = rememberHolderPainter(),
+                                                    contentDescription = null,
+                                                    contentScale = ContentScale.FillHeight,
+                                                    onSuccess = {
+                                                        bitmap = it.result.image.toImageBitmap()
+                                                    },
+                                                    modifier =
+                                                        Modifier
+                                                            .height(artworkSizeDp.dp)
+                                                            .wrapContentWidth()
+                                                            .align(Alignment.CenterHorizontally)
+                                                            .clip(SonoraShapes.Media),
+                                                )
+                                            }
+                                            Box(
+                                                modifier =
+                                                    Modifier
+                                                        .fillMaxWidth()
+                                                        .wrapContentHeight(),
+                                            ) {
+                                                Column(Modifier.padding(horizontal = 32.dp)) {
+                                                    if (!isMobilePortrait) {
+                                                        Spacer(modifier = Modifier.size(25.dp))
+                                                        Text(
+                                                            text = data.title,
+                                                            style = typo().titleMedium,
+                                                            color = SonoraColors.OnArtwork,
+                                                            maxLines = 2,
+                                                            overflow = TextOverflow.Ellipsis,
+                                                        )
+                                                        Column(
+                                                            modifier = Modifier.padding(vertical = 4.dp),
+                                                        ) {
+                                                            CompositionLocalProvider(
+                                                                LocalMinimumInteractiveComponentSize provides Dp.Unspecified,
+                                                            ) {
+                                                                ArtistChip(
+                                                                    name = data.author.name,
+                                                                    thumbnail = authorThumbnail,
+                                                                    onClick = {
+                                                                        if (data.author.id.isNotEmpty()) {
+                                                                            navController.navigate(ArtistDestination(data.author.id))
+                                                                        }
+                                                                    },
+                                                                )
+                                                            }
+                                                            Spacer(modifier = Modifier.size(4.dp))
+                                                            Text(
+                                                                text = playlistDetailsLine(data.isRadio, data.year, data.trackCount),
+                                                                style = typo().bodyMedium,
+                                                            )
+                                                        }
+                                                    }
+                                                    DetailActionRow(
+                                                        isPlaying = showPause,
+                                                        onPlayPause = onPlayPlaylist,
+                                                        // The column around this is inset 32dp. In portrait the
+                                                        // row keeps the 16dp margin it has on the other pages.
+                                                        modifier =
+                                                            if (isMobilePortrait) {
+                                                                Modifier.layout { measurable, constraints ->
+                                                                    val outset = 16.dp.roundToPx()
+                                                                    val placeable =
+                                                                        measurable.measure(
+                                                                            constraints.copy(maxWidth = constraints.maxWidth + 2 * outset),
+                                                                        )
+                                                                    layout(constraints.maxWidth, placeable.height) {
+                                                                        placeable.place(-outset, 0)
+                                                                    }
+                                                                }
+                                                            } else {
+                                                                Modifier
+                                                            },
+                                                        playModifier = headerState.playModifier,
+                                                        contentPadding = PaddingValues(vertical = 8.dp),
+                                                        centered = isMobilePortrait,
+                                                    ) {
+                                                        // A radio has no fixed order to shuffle and
+                                                        // no fixed set of songs to download.
+                                                        if (!data.isRadio) {
+                                                            QuietIconButton(
+                                                                icon = SonoraIcons.Shuffle,
+                                                                contentDescription = stringResource(Res.string.shuffle),
+                                                                onClick = { viewModel.onUIEvent(PlaylistUIEvent.Shuffle) },
+                                                            )
+                                                            DetailDownloadButton(
+                                                                downloadState = downloadState,
+                                                                onDownload = { viewModel.onUIEvent(PlaylistUIEvent.Download) },
+                                                                onMessage = { viewModel.makeToast(it) },
+                                                            )
+                                                        }
+                                                        // The portrait header carries these over the artwork.
+                                                        if (!isMobilePortrait) {
+                                                            Spacer(Modifier.weight(1f))
+                                                            if (!data.isRadio) {
                                                                 HeartCheckBox(
-                                                                    size = 28,
+                                                                    size = 32,
                                                                     checked = liked,
                                                                     onStateChange = {
                                                                         viewModel.onUIEvent(PlaylistUIEvent.Favorite)
                                                                     },
                                                                 )
+                                                                QuietIconButton(
+                                                                    icon = SonoraIcons.Sensors,
+                                                                    contentDescription = stringResource(Res.string.start_radio),
+                                                                    onClick = { viewModel.onUIEvent(PlaylistUIEvent.StartRadio) },
+                                                                )
                                                             }
-                                                        }
-                                                        IconButton(
-                                                            onClick = {
-                                                                showSearchBar = !showSearchBar
-                                                            },
-                                                        ) {
-                                                            Icon(SonoraIcons.Search, null, tint = Color.White)
-                                                        }
-                                                        IconButton(
-                                                            onClick = onPlaylistMoreClick,
-                                                        ) {
-                                                            Icon(
-                                                                imageVector = SonoraIcons.MoreVert,
-                                                                contentDescription = "More",
-                                                                tint = Color.White,
+                                                            QuietIconButton(
+                                                                icon = SonoraIcons.MoreVert,
+                                                                contentDescription = stringResource(Res.string.more),
+                                                                onClick = { onPlaylistMoreClick() },
                                                             )
                                                         }
                                                     }
-                                                }
-                                            }
-                                        } else {
-                                            AsyncImage(
-                                                model =
-                                                    ImageRequest
-                                                        .Builder(LocalPlatformContext.current)
-                                                        .data(data.thumbnail)
-                                                        .diskCachePolicy(CachePolicy.ENABLED)
-                                                        .diskCacheKey(data.thumbnail)
-                                                        .crossfade(true)
-                                                        .build(),
-                                                placeholder = rememberHolderPainter(),
-                                                error = rememberHolderPainter(),
-                                                contentDescription = null,
-                                                contentScale = ContentScale.FillHeight,
-                                                onSuccess = {
-                                                    bitmap = it.result.image.toImageBitmap()
-                                                },
-                                                modifier =
-                                                    Modifier
-                                                        .height(artworkSizeDp.dp)
-                                                        .wrapContentWidth()
-                                                        .align(Alignment.CenterHorizontally)
-                                                        .clip(SonoraShapes.Media),
-                                            )
-                                        }
-                                        Box(
-                                            modifier =
-                                                Modifier
-                                                    .fillMaxWidth()
-                                                    .wrapContentHeight(),
-                                        ) {
-                                            Column(Modifier.padding(horizontal = 32.dp)) {
-                                                if (!isMobilePortrait) {
-                                                    Spacer(modifier = Modifier.size(25.dp))
-                                                    Text(
-                                                        text = data.title,
-                                                        style = typo().titleMedium,
-                                                        color = Color.White,
-                                                        maxLines = 2,
-                                                    )
-                                                    Column(
-                                                        modifier = Modifier.padding(vertical = 4.dp),
-                                                    ) {
-                                                        CompositionLocalProvider(
-                                                            LocalMinimumInteractiveComponentSize provides Dp.Unspecified,
-                                                        ) {
-                                                            ArtistChip(
-                                                                name = data.author.name,
-                                                                thumbnail = authorThumbnail,
-                                                                onClick = {
-                                                                    if (data.author.id.isNotEmpty()) {
-                                                                        navController.navigate(ArtistDestination(data.author.id))
-                                                                    }
-                                                                },
-                                                            )
-                                                        }
-                                                        Spacer(modifier = Modifier.size(4.dp))
-                                                        Text(
-                                                            text = "${
-                                                                if (data.isRadio) {
-                                                                    stringResource(Res.string.radio)
-                                                                } else {
-                                                                    stringResource(Res.string.playlist)
-                                                                }
-                                                            } • ${data.year}",
-                                                            style = typo().bodyMedium,
-                                                        )
-                                                    }
-                                                }
-                                                if (isMobilePortrait) {
-                                                    // Apple Music-style action row:
-                                                    // [Shuffle][Play pill][Download/More] (cluster centered, all 48dp matching size)
-                                                    val isThisPlaying = isPlaying && playingPlaylistId == data.id
-                                                    DetailActionRow(
-                                                        modifier = Modifier.onGloballyPositioned { actionsTopPx = it.boundsInWindow().top },
-                                                        isPlaying = isThisPlaying,
-                                                        playLabel = if (isThisPlaying) "Pause" else "Play",
-                                                        onPlayPause = {
-                                                            if (isThisPlaying) {
-                                                                sharedViewModel.onUIEvent(UIEvent.PlayPause)
-                                                            } else {
-                                                                viewModel.onUIEvent(PlaylistUIEvent.PlayAll)
-                                                            }
-                                                        },
-                                                        // A radio has no fixed order to shuffle.
-                                                        leading =
-                                                            if (data.isRadio) {
-                                                                null
-                                                            } else {
-                                                                {
-                                                                    DetailCircleButton(
-                                                                        icon = SonoraIcons.Shuffle,
-                                                                        contentDescription = "Shuffle",
-                                                                        onClick = { viewModel.onUIEvent(PlaylistUIEvent.Shuffle) },
-                                                                    )
-                                                                }
-                                                            },
-                                                        trailing = {
-                                                            if (!data.isRadio) {
-                                                                Box(
-                                                                    modifier =
-                                                                        Modifier
-                                                                            .size(48.dp)
-                                                                            .clip(CircleShape)
-                                                                            .background(Color.White.copy(alpha = 0.12f)),
-                                                                    contentAlignment = Alignment.Center,
-                                                                ) {
-                                                                    Crossfade(targetState = downloadState) { state ->
-                                                                        when (state) {
-                                                                            DownloadState.STATE_DOWNLOADED -> {
-                                                                                Box(
-                                                                                    modifier =
-                                                                                        Modifier
-                                                                                            .fillMaxSize()
-                                                                                            .clickable {
-                                                                                                viewModel.makeToast(
-                                                                                                    getStringBlocking(Res.string.downloaded),
-                                                                                                )
-                                                                                            },
-                                                                                    contentAlignment = Alignment.Center,
-                                                                                ) {
-                                                                                    Icon(
-                                                                                        painter = painterResource(Res.drawable.baseline_downloaded),
-                                                                                        tint = Color(0xFF00A0CB),
-                                                                                        contentDescription = "",
-                                                                                        modifier = Modifier.size(22.dp),
-                                                                                    )
-                                                                                }
-                                                                            }
-
-                                                                            DownloadState.STATE_DOWNLOADING -> {
-                                                                                Box(
-                                                                                    modifier =
-                                                                                        Modifier
-                                                                                            .fillMaxSize()
-                                                                                            .clickable {
-                                                                                                viewModel.makeToast(
-                                                                                                    getStringBlocking(Res.string.downloading),
-                                                                                                )
-                                                                                            },
-                                                                                    contentAlignment = Alignment.Center,
-                                                                                ) {
-                                                                                    Image(
-                                                                                        painter =
-                                                                                            rememberLottiePainter(
-                                                                                                composition = composition,
-                                                                                                iterations = Compottie.IterateForever,
-                                                                                            ),
-                                                                                        contentDescription = "Lottie animation",
-                                                                                        modifier = Modifier.size(28.dp),
-                                                                                    )
-                                                                                }
-                                                                            }
-
-                                                                            else -> {
-                                                                                Box(
-                                                                                    modifier =
-                                                                                        Modifier
-                                                                                            .fillMaxSize()
-                                                                                            .clickable {
-                                                                                                Logger.w(
-                                                                                                    "PlaylistScreen",
-                                                                                                    "downloadState: $downloadState",
-                                                                                                )
-                                                                                                viewModel.onUIEvent(PlaylistUIEvent.Download)
-                                                                                            },
-                                                                                    contentAlignment = Alignment.Center,
-                                                                                ) {
-                                                                                    Icon(
-                                                                                        imageVector = SonoraIcons.DownloadForOffline,
-                                                                                        tint = Color.White,
-                                                                                        contentDescription = "Download",
-                                                                                        modifier = Modifier.size(22.dp),
-                                                                                    )
-                                                                                }
-                                                                            }
-                                                                        }
-                                                                    }
-                                                                }
-                                                            }
-                                                        },
-                                                    )
-                                                } else {
-                                                    Row(
+                                                    val uriHandler = LocalUriHandler.current
+                                                    // Same as the album page: an empty description gets
+                                                    // no row, rather than a row saying it is empty.
+                                                    val playlistDescription = state.data.description?.takeIf { it.isNotBlank() }
+                                                    if (playlistDescription != null) {
+                                                        DescriptionView(
                                                         modifier =
-                                                            Modifier.fillMaxWidth(),
-                                                        verticalAlignment = Alignment.CenterVertically,
-                                                    ) {
-                                                        Crossfade(isPlaying && playingPlaylistId == data.id) { isThisPlaying ->
-                                                            if (isThisPlaying) {
-                                                                RippleIconButton(
-                                                                    imageVector = SonoraIcons.PauseCircle,
-                                                                    fillMaxSize = true,
-                                                                    tint = seed,
-                                                                    modifier = Modifier.size(48.dp),
-                                                                ) {
-                                                                    sharedViewModel.onUIEvent(UIEvent.PlayPause)
-                                                                }
-                                                            } else {
-                                                                RippleIconButton(
-                                                                    imageVector = SonoraIcons.PlayCircle,
-                                                                    fillMaxSize = true,
-                                                                    tint = seed,
-                                                                    modifier = Modifier.size(48.dp),
-                                                                ) {
-                                                                    viewModel.onUIEvent(PlaylistUIEvent.PlayAll)
-                                                                }
-                                                            }
-                                                        }
-                                                        if (!data.isRadio) {
-                                                            HeartCheckBox(
-                                                                size = 32,
-                                                                checked = liked,
-                                                                onStateChange = {
-                                                                    viewModel.onUIEvent(PlaylistUIEvent.Favorite)
-                                                                },
-                                                            )
-                                                            Crossfade(targetState = downloadState) {
-                                                                when (it) {
-                                                                    DownloadState.STATE_DOWNLOADED -> {
-                                                                        Box(
-                                                                            modifier =
-                                                                                Modifier
-                                                                                    .size(36.dp)
-                                                                                    .clip(
-                                                                                        CircleShape,
-                                                                                    ).clickable {
-                                                                                        viewModel.makeToast(getStringBlocking(Res.string.downloaded))
-                                                                                    },
-                                                                        ) {
-                                                                            Icon(
-                                                                                painter = painterResource(Res.drawable.baseline_downloaded),
-                                                                                tint = Color(0xFF00A0CB),
-                                                                                contentDescription = "",
-                                                                                modifier =
-                                                                                    Modifier
-                                                                                        .size(36.dp)
-                                                                                        .padding(2.dp),
-                                                                            )
-                                                                        }
-                                                                    }
-
-                                                                    DownloadState.STATE_DOWNLOADING -> {
-                                                                        Box(
-                                                                            modifier =
-                                                                                Modifier
-                                                                                    .size(36.dp)
-                                                                                    .clip(
-                                                                                        CircleShape,
-                                                                                    ).clickable {
-                                                                                        viewModel.makeToast(getStringBlocking(Res.string.downloading))
-                                                                                    },
-                                                                        ) {
-                                                                            Image(
-                                                                                painter =
-                                                                                    rememberLottiePainter(
-                                                                                        composition = composition,
-                                                                                        iterations = Compottie.IterateForever,
-                                                                                    ),
-                                                                                contentDescription = "Lottie animation",
-                                                                                modifier = Modifier.fillMaxSize(),
-                                                                            )
-                                                                        }
-                                                                    }
-
-                                                                    else -> {
-                                                                        RippleIconButton(
-                                                                            fillMaxSize = true,
-                                                                            imageVector = SonoraIcons.DownloadForOffline,
-                                                                            modifier = Modifier.size(36.dp),
-                                                                        ) {
-                                                                            Logger.w("PlaylistScreen", "downloadState: $downloadState")
-                                                                            viewModel.onUIEvent(PlaylistUIEvent.Download)
-                                                                        }
-                                                                    }
-                                                                }
-                                                            }
-                                                        }
-                                                        Spacer(Modifier.weight(1f))
-                                                        if (!data.isRadio) {
-                                                            RippleIconButton(
-                                                                modifier =
-                                                                    Modifier.size(36.dp),
-                                                                imageVector = SonoraIcons.Sensors,
-                                                                fillMaxSize = true,
-                                                            ) {
-                                                                viewModel.onUIEvent(PlaylistUIEvent.StartRadio)
-                                                            }
-                                                            Spacer(Modifier.size(5.dp))
-                                                            RippleIconButton(
-                                                                modifier =
-                                                                    Modifier.size(36.dp),
-                                                                imageVector = SonoraIcons.Shuffle,
-                                                                fillMaxSize = true,
-                                                            ) {
-                                                                viewModel.onUIEvent(PlaylistUIEvent.Shuffle)
-                                                            }
-                                                            Spacer(Modifier.size(5.dp))
-                                                        }
-                                                        RippleIconButton(
-                                                            modifier =
-                                                                Modifier.size(36.dp),
-                                                            imageVector = SonoraIcons.MoreVert,
-                                                            fillMaxSize = true,
-                                                        ) {
-                                                            onPlaylistMoreClick()
-                                                        }
+                                                            Modifier
+                                                                .padding(
+                                                                    top = 8.dp,
+                                                                ),
+                                                            text = playlistDescription,
+                                                        limitLine = 3,
+                                                        onTimeClicked = {},
+                                                        onURLClicked = { url ->
+                                                            uriHandler.openUri(url)
+                                                        },
+                                                    )
                                                     }
                                                 }
-                                                val uriHandler = LocalUriHandler.current
-                                                // Same as the album page: an empty description gets
-                                                // no row, rather than a row saying it is empty.
-                                                val playlistDescription = state.data.description?.takeIf { it.isNotBlank() }
-                                                if (playlistDescription != null) {
-                                                    DescriptionView(
-                                                    modifier =
-                                                        Modifier
-                                                            .padding(
-                                                                top = 8.dp,
-                                                            ),
-                                                        text = playlistDescription,
-                                                    limitLine = 3,
-                                                    onTimeClicked = {},
-                                                    onURLClicked = { url ->
-                                                        uriHandler.openUri(url)
-                                                    },
-                                                )
-                                                }
-                                                Text(
-                                                    text =
-                                                        if (data.isRadio) {
-                                                            stringResource(Res.string.unlimited)
-                                                        } else {
-                                                            pluralStringResource(
-                                                                Res.plurals.n_song,
-                                                                data.trackCount,
-                                                                data.trackCount,
-                                                            )
-                                                        },
-                                                    color = Color.White,
-                                                    style = typo().bodyMedium,
-                                                    modifier = Modifier.padding(vertical = 8.dp),
-                                                )
                                             }
                                         }
                                     }
                                 }
                             }
+                        } else {
+                            item {
+                                val density = LocalDensity.current
+                                Spacer(
+                                    Modifier.height(
+                                        with(density) { searchBarHeightPx.toDp() },
+                                    ),
+                                )
+                            }
                         }
-                    } else {
-                        item {
-                            val density = LocalDensity.current
-                            Spacer(
-                                Modifier.height(
-                                    with(density) { searchBarHeightPx.toDp() },
-                                ),
-                            )
-                        }
-                    }
-                    items(count = filteredTrack.size, key = { index ->
-                        val item = filteredTrack.getOrNull(index)
-                        (item?.videoId ?: "") + "item_$index"
-                    }) { index ->
-                        val item = filteredTrack.getOrNull(index)
-                        if (item != null) {
-                            Column(modifier = Modifier.animateItem()) {
-                                if (playingTrack?.videoId == item.videoId && isPlaying) {
+                        items(count = filteredTrack.size, key = { index ->
+                            val item = filteredTrack.getOrNull(index)
+                            (item?.videoId ?: "") + "item_$index"
+                        }, contentType = { "song" }) { index ->
+                            val item = filteredTrack.getOrNull(index)
+                            if (item != null) {
+                                Column(modifier = Modifier.animateItem()) {
                                     SongFullWidthItems(
                                         forceDark = true,
-                                        isPlaying = true,
+                                        isPlaying = playingTrack?.videoId == item.videoId,
                                         track = item,
                                         showDuration = true,
+                                        thumbnailSlot = item.thumbnailShape(),
                                         onMoreClickListener = { onItemMoreClick(it) },
                                         onClickListener = {
                                             Logger.w("PlaylistScreen", "index: $index")
@@ -1044,87 +826,66 @@ fun PlaylistScreen(
                                         onLongClick = { selection.toggle(it) },
                                         modifier = Modifier,
                                     )
-                                } else {
-                                    SongFullWidthItems(
-                                        forceDark = true,
-                                        isPlaying = false,
-                                        track = item,
-                                        showDuration = true,
-                                        onMoreClickListener = { onItemMoreClick(it) },
-                                        onClickListener = {
-                                            Logger.w("PlaylistScreen", "index: $index")
-                                            onPlaylistItemClick(it)
-                                        },
-                                        onAddToQueue = {
-                                            sharedViewModel.addListToQueue(
-                                                arrayListOf(item),
-                                            )
-                                        },
-                                        selectionActive = selection.isActive,
-                                        selected = selection.isSelected(item.videoId),
-                                        onLongClick = { selection.toggle(it) },
-                                        modifier = Modifier,
-                                    )
-                                }
-                                if (isMobilePortrait && index < filteredTrack.size - 1) {
-                                    HorizontalDivider(
-                                        modifier = Modifier.padding(start = 72.dp, end = 16.dp),
-                                        thickness = 0.5.dp,
-                                        color = Color.White.copy(alpha = 0.12f),
-                                    )
+                                    if (isMobilePortrait && index < filteredTrack.size - 1) {
+                                        HorizontalDivider(
+                                            modifier = Modifier.padding(start = 72.dp, end = 16.dp),
+                                            thickness = 0.5.dp,
+                                            color = SonoraColors.OnArtwork.copy(alpha = 0.12f),
+                                        )
+                                    }
                                 }
                             }
                         }
-                    }
-                    when (tracksListState) {
-                        ListState.IDLE -> {
-                            // DO NOTHING
-                            item {
-                                EndOfPage()
+                        when (tracksListState) {
+                            ListState.IDLE -> {
+                                // DO NOTHING
+                                item {
+                                    EndOfPage()
+                                }
                             }
-                        }
 
-                        ListState.LOADING, ListState.PAGINATING -> {
-                            item {
-                                Box(
-                                    modifier =
-                                        Modifier
-                                            .fillMaxWidth(),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    CenterLoadingBox(
-                                        modifier = Modifier.size(80.dp),
-                                    )
+                            ListState.LOADING, ListState.PAGINATING -> {
+                                item {
+                                    Box(
+                                        modifier =
+                                            Modifier
+                                                .fillMaxWidth(),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        CenterLoadingBox(
+                                            modifier = Modifier.size(80.dp),
+                                        )
+                                    }
+                                }
+                                item {
+                                    EndOfPage()
                                 }
                             }
-                            item {
-                                EndOfPage()
-                            }
-                        }
 
-                        ListState.ERROR -> {
-                            item {
-                                Box(
-                                    modifier =
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .height(64.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        text = stringResource(Res.string.error),
-                                        style = typo().bodyMedium,
-                                    )
+                            ListState.ERROR -> {
+                                item {
+                                    Box(
+                                        modifier =
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .height(64.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            text = stringResource(Res.string.error),
+                                            style = typo().bodyMedium,
+                                        )
+                                    }
+                                }
+                                item {
+                                    EndOfPage()
                                 }
                             }
-                            item {
-                                EndOfPage()
-                            }
-                        }
 
-                        ListState.PAGINATION_EXHAUST -> {
-                            item {
-                                EndOfPage()
+                            ListState.PAGINATION_EXHAUST -> {
+                                item {
+                                    EndOfPage()
+                                }
                             }
                         }
                     }
@@ -1140,7 +901,9 @@ fun PlaylistScreen(
                             .fillMaxWidth()
                             .onGloballyPositioned { searchBarHeightPx = it.size.height }
                             .then(
-                                if (isMobilePortrait) {
+                                if (glassOn) {
+                                    Modifier.glassPanelBackground(pageBackdrop, RectangleShape, SonoraColors.Shade)
+                                } else if (isMobilePortrait) {
                                     Modifier.hazeEffect(hazeState) {
                                         blurEnabled = true
                                         blurRadius = 24.dp
@@ -1148,7 +911,7 @@ fun PlaylistScreen(
                                         tints = listOf(HazeTint(mutedPaletteBg.copy(alpha = 0.55f)))
                                     }
                                 } else {
-                                    Modifier.background(Color.Black)
+                                    Modifier.background(SonoraColors.Shade)
                                 },
                             ),
                     ) {
@@ -1197,12 +960,13 @@ fun PlaylistScreen(
                                 windowInsets = WindowInsets(0, 0, 0, 0),
                             ) {
                             }
-                            IconButton(
+                            PlainIconButton(
                                 onClick = {
                                     showSearchBar = !showSearchBar
                                 },
+                                contentDescription = stringResource(Res.string.close),
                             ) {
-                                Icon(SonoraIcons.Close, null, tint = Color.White)
+                                Icon(SonoraIcons.Close, contentDescription = null, tint = SonoraColors.OnArtwork)
                             }
                         }
                     }
@@ -1244,90 +1008,18 @@ fun PlaylistScreen(
                         onAddToQueue = if (data.isRadio) null else addToQueue,
                     )
                 }
-                AnimatedVisibility(
-                    visible = shouldHideTopBar && !showSearchBar,
-                    enter = fadeIn() + slideInVertically(),
-                    exit = fadeOut() + slideOutVertically(),
-                ) {
-                    TopAppBar(
-                        windowInsets =
-                            TopAppBarDefaults.windowInsets.exclude(
-                                TopAppBarDefaults.windowInsets.only(WindowInsetsSides.Start),
-                            ),
-                        title = {
-                            Text(
-                                text = data.title,
-                                style = typo().titleMedium,
-                                maxLines = 1,
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .wrapContentHeight(
-                                            align = Alignment.CenterVertically,
-                                        ).titleMarquee(
-                                            iterations = Int.MAX_VALUE,
-                                            animationMode = MarqueeAnimationMode.Immediately,
-                                        ).focusable(),
-                            )
-                        },
-                        navigationIcon = {
-                            Box(Modifier.padding(horizontal = 5.dp)) {
-                                RippleIconButton(
-                                    SonoraIcons.ArrowBackIosNew,
-                                    Modifier
-                                        .size(32.dp),
-                                    true,
-                                ) {
-                                    navController.navigateUp()
-                                }
-                            }
-                        },
-                        actions = {
-                            IconButton(
-                                onClick = {
-                                    showSearchBar = !showSearchBar
-                                },
-                            ) {
-                                Icon(SonoraIcons.Search, null, tint = Color.White)
-                            }
-                            // The primary action pins into the collapsed bar, so a long track list
-                            // never puts the control the page exists for out of reach.
-                            IconButton(
-                                onClick = {
-                                    if (isPlaying && playingPlaylistId == data.id) {
-                                        sharedViewModel.onUIEvent(UIEvent.PlayPause)
-                                    } else {
-                                        viewModel.onUIEvent(PlaylistUIEvent.PlayAll)
-                                    }
-                                },
-                            ) {
-                                Icon(
-                                    imageVector =
-                                        if (isPlaying && playingPlaylistId == data.id) {
-                                            SonoraIcons.Pause
-                                        } else {
-                                            SonoraIcons.PlayArrow
-                                        },
-                                    contentDescription = "Play",
-                                    tint = MaterialTheme.colorScheme.primary,
-                                )
-                            }
-                        },
-                        colors =
-                            TopAppBarDefaults.topAppBarColors(
-                                containerColor = Color.Transparent,
-                            ),
-                        modifier =
-                            if (isMobilePortrait) {
-                                Modifier.hazeEffect(hazeState) {
-                                    blurEnabled = true
-                                    blurRadius = 24.dp
-                                    backgroundColor = mutedPaletteBg
-                                    tints = listOf(HazeTint(mutedPaletteBg.copy(alpha = 0.55f)))
-                                }
-                            } else {
-                                Modifier.angledGradientBackground(listColors, 90f)
-                            },
+                // The search bar takes the place of the header while it is open.
+                if (!showSearchBar) {
+                    DetailHeader(
+                        title = data.title,
+                        state = headerState,
+                        visible = { headerVisible && !selection.isActive },
+                        isPlaying = showPause,
+                        onPlay = onPlayPlaylist,
+                        onBack = { navController.navigateUp() },
+                        color = if (isMobilePortrait) mutedPaletteBg else dominantColor,
+                        pictureUrl = data.thumbnail,
+                        backdrop = pageBackdrop.takeIf { glassOn },
                     )
                 }
 
@@ -1339,85 +1031,89 @@ fun PlaylistScreen(
                     enter = fadeIn() + slideInVertically(),
                     exit = fadeOut() + slideOutVertically(),
                 ) {
-                    TopAppBar(
+                    SonoraTopBar(
                         title = {
                             Text(
-                                text = "${selection.count} selected",
+                                text = stringResource(Res.string.n_selected, selection.count),
                                 style = typo().titleMedium,
                                 maxLines = 1,
                             )
                         },
-                        navigationIcon = {
-                            IconButton(onClick = { selection.clear() }) {
-                                Icon(
-                                    imageVector = SonoraIcons.Close,
-                                    contentDescription = "Cancel selection",
-                                    tint = Color.White,
-                                )
+                        modifier = Modifier.background(mutedPaletteBg),
+                        navigation = {
+                            PlainIconButton(
+                                onClick = { selection.clear() },
+                                contentDescription = stringResource(Res.string.cancel),
+                            ) {
+                                Icon(imageVector = SonoraIcons.Close, contentDescription = null)
                             }
                         },
+                        contentColor = SonoraColors.OnArtwork,
                         actions = {
-                            IconButton(
+                            PlainIconButton(
                                 onClick = { selection.selectAll(filteredTrack.map { it.videoId }) },
+                                contentDescription = stringResource(Res.string.select_all),
                             ) {
-                                Icon(
-                                    imageVector = SonoraIcons.Check,
-                                    contentDescription = "Select all",
-                                    tint = Color.White,
-                                )
+                                Icon(imageVector = SonoraIcons.Check, contentDescription = null)
                             }
-                            IconButton(
+                            PlainIconButton(
                                 onClick = {
                                     viewModel.onUIEvent(
                                         PlaylistUIEvent.DownloadTracks(selection.selected.toList()),
                                     )
                                     selection.clear()
                                 },
+                                contentDescription = stringResource(Res.string.download),
                             ) {
-                                Icon(
-                                    imageVector = SonoraIcons.DownloadForOffline,
-                                    contentDescription = "Download selected",
-                                    tint = Color.White,
-                                )
+                                Icon(imageVector = SonoraIcons.DownloadForOffline, contentDescription = null)
                             }
-                            IconButton(
+                            PlainIconButton(
                                 onClick = {
                                     viewModel.onUIEvent(
                                         PlaylistUIEvent.LikeTracks(selection.selected.toList()),
                                     )
                                     selection.clear()
                                 },
+                                contentDescription = stringResource(Res.string.like),
                             ) {
-                                Icon(
-                                    imageVector = SonoraIcons.Favorite,
-                                    contentDescription = "Like selected",
-                                    tint = Color.White,
-                                )
+                                Icon(imageVector = SonoraIcons.Favorite, contentDescription = null)
                             }
                         },
-                        colors =
-                            TopAppBarDefaults.topAppBarColors(
-                                containerColor = mutedPaletteBg,
-                            ),
                     )
                 }
             }
 
             is PlaylistUIState.Loading -> {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    CenterLoadingBox(
-                        modifier = Modifier.size(80.dp),
-                    )
+                DetailPageStateBox(glass = glassOn, onBack = { navController.navigateUp() }) {
+                    SkeletonDetailPage(artModifier = Modifier.fillMaxWidth().height((screenInfo.hDP / 2).dp))
                 }
             }
 
             is PlaylistUIState.Error -> {
-                viewModel.makeToast("Error: ${state.message}")
-                navController.navigateUp()
+                DetailPageStateBox(glass = glassOn, onBack = { navController.navigateUp() }) {
+                    ErrorState(
+                        onRetry = { viewModel.getData(id) },
+                        modifier = Modifier.align(Alignment.Center),
+                    )
+                }
             }
         }
     }
 }
+
+/** The details under a playlist title on one line: its kind, its year when known, then its size. */
+@Composable
+private fun playlistDetailsLine(
+    isRadio: Boolean,
+    year: String,
+    trackCount: Int,
+): String =
+    listOf(
+        stringResource(if (isRadio) Res.string.radio else Res.string.playlist),
+        year,
+        if (isRadio) {
+            stringResource(Res.string.unlimited)
+        } else {
+            pluralStringResource(Res.plurals.n_song, trackCount, trackCount)
+        },
+    ).filter { it.isNotBlank() }.joinToString(", ")

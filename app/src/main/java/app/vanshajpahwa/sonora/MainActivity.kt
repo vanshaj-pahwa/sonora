@@ -83,6 +83,11 @@ class MainActivity : AppCompatActivity() {
         startMusicService()
     }
 
+    private companion object {
+        /** The activity that loaded the view model modules last. */
+        var viewModelModuleOwner: MainActivity? = null
+    }
+
     override fun onStop() {
         super.onStop()
         if (shouldUnbind) {
@@ -113,6 +118,7 @@ class MainActivity : AppCompatActivity() {
         // Recreate view model to fix the issue of view model not getting data from the service
         unloadKoinModules(viewModelModule)
         loadKoinModules(viewModelModule)
+        viewModelModuleOwner = this
         VersionManager.initialize()
         // A saved state means a rotation or a restore, which is the same launch continuing.
         if (savedInstanceState == null) viewModel.countAppLaunch()
@@ -124,12 +130,18 @@ class MainActivity : AppCompatActivity() {
         }
         Logger.d("MainActivity", "onCreate: ")
         val data = (intent?.data ?: intent?.getStringExtra(Intent.EXTRA_TEXT)?.toUri())?.toKmpUriOrNull()
-        if (data != null) {
+        // A launcher shortcut carries only its action. A saved state, or a task reopened from
+        // Recents, is the same launch continuing and must not run the shortcut a second time.
+        val isShortcutLaunch =
+            savedInstanceState == null &&
+                ((intent?.flags ?: 0) and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0 &&
+                isAppShortcutAction(intent?.action)
+        if (data != null || isShortcutLaunch) {
             viewModel.setIntent(
                 GenericIntent(
-                    action = intent.action,
+                    action = intent?.action,
                     data = data,
-                    type = intent.type,
+                    type = intent?.type,
                 ),
             )
         }
@@ -191,7 +203,7 @@ class MainActivity : AppCompatActivity() {
         viewModel.checkIsRestoring()
         val request =
             PeriodicWorkRequestBuilder<NotifyWork>(
-                12L,
+                24L,
                 TimeUnit.HOURS,
             ).addTag("Worker Test")
                 .setConstraints(
@@ -200,9 +212,11 @@ class MainActivity : AppCompatActivity() {
                         .setRequiredNetworkType(NetworkType.CONNECTED)
                         .build(),
                 ).build()
+        // UPDATE rewrites the schedule already stored under this name, so an install that enqueued
+        // a different interval moves to this one without a second worker being added.
         WorkManager.getInstance(this).enqueueUniquePeriodicWork(
             "Artist Worker",
-            ExistingPeriodicWorkPolicy.KEEP,
+            ExistingPeriodicWorkPolicy.UPDATE,
             request,
         )
         lifecycleScope.launch {
@@ -266,7 +280,12 @@ class MainActivity : AppCompatActivity() {
         if (shouldStopMusicService && shouldUnbind && isFinishing) {
             viewModel.isServiceRunning = false
         }
-        unloadKoinModules(viewModelModule)
+        // A launch that clears the task can create the next activity before this one is destroyed.
+        // The modules then belong to that activity, and unloading them here would take them from it.
+        if (viewModelModuleOwner === this) {
+            viewModelModuleOwner = null
+            unloadKoinModules(viewModelModule)
+        }
         super.onDestroy()
         Logger.d("MainActivity", "onDestroy: ")
     }
