@@ -1,5 +1,6 @@
 package app.vanshajpahwa.sonora.ui.component
 
+import androidx.compose.runtime.SideEffect
 import app.vanshajpahwa.domain.data.model.browse.album.Track
 import app.vanshajpahwa.sonora.extension.toCompactCount
 import app.vanshajpahwa.sonora.resources.menu_equalizer
@@ -13,10 +14,6 @@ import app.vanshajpahwa.sonora.resources.save_queue_title
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.ui.input.pointer.positionChange
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.awaitEachGesture
 import app.vanshajpahwa.sonora.resources.playlist_name
 import app.vanshajpahwa.sonora.resources.create
 import app.vanshajpahwa.sonora.resources.new_playlist
@@ -28,8 +25,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.animation.AnimatedVisibility
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.FastOutLinearInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -39,8 +34,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.gestures.animateScrollBy
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -65,7 +58,6 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -131,7 +123,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalDensity
@@ -221,7 +212,6 @@ import app.vanshajpahwa.sonora.viewModel.NowPlayingBottomSheetUIEvent
 import app.vanshajpahwa.sonora.viewModel.NowPlayingBottomSheetViewModel
 import app.vanshajpahwa.sonora.viewModel.SharedViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -1020,6 +1010,34 @@ private fun buildQueueRows(
     return rows
 }
 
+/** The rows of the queue list, the tracks they point into, and a key for each row. */
+private class QueueView(
+    val rows: List<Int>,
+    val tracks: List<Track>,
+    val keys: List<String>,
+)
+
+/**
+ * A key per row that stays with its song when the song moves. A song can be queued more than once,
+ * so the second and later copies carry their count.
+ */
+private fun queueRowKeys(
+    rows: List<Int>,
+    tracks: List<Track>,
+): List<String> {
+    val seen = HashMap<String, Int>()
+    return rows.map { index ->
+        val id = tracks.getOrNull(index)?.videoId
+        if (index < 0 || id == null) {
+            "section$index"
+        } else {
+            val copy = seen.getOrElse(id) { 0 }
+            seen[id] = copy + 1
+            "$id#$copy"
+        }
+    }
+}
+
 /**
  * Turns a drag from one list row to another into a track move, or null when nothing should move.
  *
@@ -1140,9 +1158,6 @@ fun QueueBottomSheet(
             skipPartiallyExpanded = true,
         )
     val lazyListState = rememberLazyListState()
-    // True while the row handle owns the drag, so the long-press drag on the same touch stands aside.
-    val handleDrag = remember { booleanArrayOf(false) }
-    var overscrollJob by remember { mutableStateOf<Job?>(null) }
     var shouldShowQueueItemBottomSheet by rememberSaveable { mutableStateOf(false) }
     var showSaveQueueSheet by rememberSaveable { mutableStateOf(false) }
     var clickMoreIndex by rememberSaveable { mutableIntStateOf(0) }
@@ -1205,37 +1220,40 @@ fun QueueBottomSheet(
                 tailIsRadio = tailIsRadio,
             )
         }
-    // The drag state and the gesture blocks below are created once, so they read the rows through
-    // these rather than capturing the first list.
-    val latestQueueRows by rememberUpdatedState(queueRows)
+    val liveView =
+        remember(queueRows, queue) {
+            QueueView(rows = queueRows, tracks = queue, keys = queueRowKeys(queueRows, queue))
+        }
+    // What the list shows. During a drag, and until the player has taken the drop, that is the queue
+    // as it stood when the drag began: a song ending or more songs loading moves rows and headings,
+    // and must not do so under the finger.
+    val heldView = remember { arrayOf(liveView) }
+    val latestLiveView by rememberUpdatedState(liveView)
     val latestCurrentIndex by rememberUpdatedState(currentIndex)
-    // The rows as they stood when the drag in hand began. A song ending mid drag moves the headings,
-    // and the row the drag started on may then hold a different track, so such a drop is ignored.
-    val rowsAtDragStart = remember { arrayOfNulls<List<Int>>(1) }
-    val dragDropState =
-        rememberDragDropState(lazyListState) { fromRow, toRow ->
-            val rows = latestQueueRows
-            if (rowsAtDragStart[0] === rows) {
-                queueMoveFor(rows, fromRow, toRow, latestCurrentIndex)?.let { (from, to) ->
-                    coroutineScope.launch {
-                        musicServiceHandler.swap(from, to)
+    val reorderState =
+        rememberReorderState(
+            list = lazyListState,
+            canLift = { row -> (heldView[0].rows.getOrNull(row) ?: -1) >= 0 },
+            canDrop = { origin, target ->
+                target == origin || queueMoveFor(heldView[0].rows, origin, target, latestCurrentIndex)?.second == heldView[0].rows.getOrNull(target)
+            },
+            onDrop = { fromRow, toRow ->
+                val held = heldView[0]
+                val live = latestLiveView.tracks
+                val move =
+                    queueMoveFor(held.rows, fromRow, toRow, latestCurrentIndex)?.takeIf { (from, to) ->
+                        // Only if both ends still hold the songs they held when the drag began.
+                        live.getOrNull(from)?.videoId == held.tracks.getOrNull(from)?.videoId &&
+                            live.getOrNull(to)?.videoId == held.tracks.getOrNull(to)?.videoId
                     }
+                if (move != null) {
+                    coroutineScope.launch { musicServiceHandler.swap(move.first, move.second) }
                 }
-            }
-        }
-    // Run straight after the drag state picks up the list row under the finger. That row can be a
-    // heading, which must not be dragged, so anything that is not a track is put down again.
-    val acceptDragStart: () -> Boolean = {
-        val rows = latestQueueRows
-        val row = dragDropState.currentIndexOfDraggedItem
-        val isTrack = row != null && (rows.getOrNull(row) ?: -1) >= 0
-        if (isTrack) {
-            rowsAtDragStart[0] = rows
-        } else {
-            dragDropState.onDragInterrupted()
-        }
-        isTrack
-    }
+            },
+        )
+    val shownView = if (reorderState.isHolding) heldView[0] else liveView
+    SideEffect { if (!reorderState.isHolding) heldView[0] = liveView }
+    LaunchedEffect(queue) { reorderState.release() }
 
     val shouldLoadMore =
         remember {
@@ -1493,148 +1511,69 @@ fun QueueBottomSheet(
                 LazyColumn(
                     horizontalAlignment = Alignment.Start,
                     state = lazyListState,
-                    modifier =
-                        Modifier
-                            .pointerInput(Unit) {
-                                // The handle at the end of each row drags straight away. It claims
-                                // the gesture in the Initial pass, before the list can turn it into
-                                // a scroll.
-                                val handleZone = 48.dp.toPx()
-                                awaitEachGesture {
-                                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                                    if (down.position.x < size.width - handleZone) return@awaitEachGesture
-                                    dragDropState.onDragStart(down.position)
-                                    if (!acceptDragStart()) return@awaitEachGesture
-                                    down.consume()
-                                    handleDrag[0] = true
-                                    while (true) {
-                                        val change =
-                                            awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id }
-                                                ?: break
-                                        if (!change.pressed) break
-                                        val delta = change.positionChange()
-                                        change.consume()
-                                        dragDropState.onDrag(delta)
-                                        if (overscrollJob?.isActive != true) {
-                                            dragDropState
-                                                .checkForOverScroll()
-                                                .takeIf { it != 0f }
-                                                ?.let {
-                                                    overscrollJob =
-                                                        coroutineScope.launch {
-                                                            dragDropState.state.animateScrollBy(
-                                                                it * 1.3f,
-                                                                tween(easing = FastOutLinearInEasing),
-                                                            )
-                                                        }
-                                                }
-                                        }
-                                    }
-                                    dragDropState.onDragInterrupted(true)
-                                    overscrollJob?.cancel()
-                                    handleDrag[0] = false
-                                }
-                            }.pointerInput(Unit) {
-                                detectDragGesturesAfterLongPress(
-                                    onDrag = { change, offset ->
-                                        if (handleDrag[0]) return@detectDragGesturesAfterLongPress
-                                        Logger.d("QueueBottomSheet", "onDrag $offset")
-                                        change.consume()
-                                        dragDropState.onDrag(offset = offset)
-
-                                        if (overscrollJob?.isActive == true) {
-                                            return@detectDragGesturesAfterLongPress
-                                        }
-
-                                        dragDropState
-                                            .checkForOverScroll()
-                                            .takeIf { it != 0f }
-                                            ?.let {
-                                                overscrollJob =
-                                                    coroutineScope.launch {
-                                                        dragDropState.state.animateScrollBy(
-                                                            it * 1.3f,
-                                                            tween(easing = FastOutLinearInEasing),
-                                                        )
-                                                    }
-                                            }
-                                            ?: run { overscrollJob?.cancel() }
-                                    },
-                                    onDragStart = { offset ->
-                                        if (handleDrag[0]) return@detectDragGesturesAfterLongPress
-                                        Logger.d("QueueBottomSheet", "onDragStart $offset")
-                                        dragDropState.onDragStart(offset)
-                                        acceptDragStart()
-                                    },
-                                    onDragEnd = {
-                                        if (handleDrag[0]) return@detectDragGesturesAfterLongPress
-                                        Logger.d("QueueBottomSheet", "onDragEnd")
-                                        dragDropState.onDragInterrupted(true)
-                                        overscrollJob?.cancel()
-                                    },
-                                    onDragCancel = {
-                                        if (handleDrag[0]) return@detectDragGesturesAfterLongPress
-                                        Logger.d("QueueBottomSheet", "onDragCancel")
-                                        dragDropState.onDragInterrupted()
-                                        overscrollJob?.cancel()
-                                    },
-                                )
-                            },
+                    modifier = Modifier.reorderGestures(reorderState),
                 ) {
                     // The row index is the list's and is what the drag state works in. The track index
                     // is the player's and is what every action on a song takes. They differ by the
                     // heading rows above, so the two are kept apart by name throughout.
-                    itemsIndexed(
-                        queueRows,
-                        key = { _, trackIndex ->
-                            if (trackIndex >= 0) trackIndex.toString() + queue.getOrNull(trackIndex)?.videoId else "section$trackIndex"
-                        },
-                        contentType = { _, trackIndex -> if (trackIndex >= 0) 0 else trackIndex },
-                    ) { rowIndex, trackIndex ->
-                        val track = queue.getOrNull(trackIndex)
-                        if (trackIndex == QUEUE_ROW_NOW_PLAYING) {
-                            QueueSectionHeader(
-                                title = stringResource(Res.string.queue_section_now_playing),
-                                filled = !glassTheme,
-                            )
-                        } else if (trackIndex == QUEUE_ROW_NEXT_IN_QUEUE) {
-                            QueueSectionHeader(
-                                title = stringResource(Res.string.queue_next_in_queue),
-                                filled = !glassTheme,
-                            )
-                        } else if (trackIndex == QUEUE_ROW_RADIO) {
-                            QueueSectionHeader(
-                                title =
-                                    if (tailIsRadio && currentIndex >= 0) {
-                                        stringResource(Res.string.queue_next_from_radio)
-                                    } else {
-                                        null
-                                    },
-                                subtitle = stringResource(Res.string.endless_queue),
-                                filled = !glassTheme,
-                            ) {
-                                Switch(
-                                    checked = endlessQueueEnable,
-                                    onCheckedChange = {
-                                        coroutineScope.launch {
-                                            dataStoreManager.setEndlessQueue(it)
+                    val origin = reorderState.origin
+                    val target = reorderState.target
+                    items(
+                        count = shownView.rows.size,
+                        key = { shownView.keys[reorderedRow(it, origin, target)] },
+                        contentType = { shownView.rows[reorderedRow(it, origin, target)].coerceAtMost(0) },
+                    ) { rowIndex ->
+                        val trackIndex = shownView.rows[reorderedRow(rowIndex, origin, target)]
+                        val track = shownView.tracks.getOrNull(trackIndex)
+                        if (trackIndex < 0) {
+                            // Headings slide aside with the songs, though they cannot be lifted.
+                            ReorderableRow(state = reorderState, row = rowIndex) {
+                                when (trackIndex) {
+                                    QUEUE_ROW_NOW_PLAYING ->
+                                        QueueSectionHeader(
+                                            title = stringResource(Res.string.queue_section_now_playing),
+                                            filled = !glassTheme,
+                                        )
+
+                                    QUEUE_ROW_NEXT_IN_QUEUE ->
+                                        QueueSectionHeader(
+                                            title = stringResource(Res.string.queue_next_in_queue),
+                                            filled = !glassTheme,
+                                        )
+
+                                    QUEUE_ROW_RADIO ->
+                                        QueueSectionHeader(
+                                            title =
+                                                if (tailIsRadio && currentIndex >= 0) {
+                                                    stringResource(Res.string.queue_next_from_radio)
+                                                } else {
+                                                    null
+                                                },
+                                            subtitle = stringResource(Res.string.endless_queue),
+                                            filled = !glassTheme,
+                                        ) {
+                                            Switch(
+                                                checked = endlessQueueEnable,
+                                                onCheckedChange = {
+                                                    coroutineScope.launch {
+                                                        dataStoreManager.setEndlessQueue(it)
+                                                    }
+                                                },
+                                            )
                                         }
-                                    },
-                                )
+                                }
                             }
                         } else if (track != null) {
-                            DraggableItem(
-                                dragDropState = dragDropState,
-                                index = rowIndex,
-                                modifier = Modifier,
-                            ) { isDragging ->
+                            ReorderableRow(state = reorderState, row = rowIndex) { isDragging ->
                                 val isCurrent = trackIndex == currentIndex
+                                // The swipe state outlives a move, so it reads the position through this.
+                                val latestTrackIndex by rememberUpdatedState(trackIndex)
                                 val rowFill = rememberSurfaceDarkColors().container
                                 val dismissState =
                                     rememberSwipeToDismissBoxState(
                                         confirmValueChange = { value ->
                                             if (value == SwipeToDismissBoxValue.EndToStart) {
-                                                sharedViewModel.removeFromQueue(trackIndex)
+                                                sharedViewModel.removeFromQueue(latestTrackIndex)
                                                 true
                                             } else {
                                                 false
