@@ -252,6 +252,10 @@ private const val MAX_ARTWORK_GAP_DP = 28
 // is handed to the spacers under the title. The default layout keeps 28 and is not touched.
 private const val MAX_ARTWORK_GAP_GLASS_DP = 20
 
+/** What the spaces under the title, over the buttons and around the Up next card give back when it is tight. */
+private const val INFO_SLACK_GLASS_DP = 34
+private const val INFO_SLACK_DP = 20
+
 private const val TAG = "NowPlayingScreen"
 private val RICH_SYNC_TIMESTAMP_REGEX = Regex("""<\d{2}:\d{2}\.\d{2,3}>\s*""")
 private val WHITESPACE_REGEX = Regex("""\s+""")
@@ -594,14 +598,10 @@ fun NowPlayingScreenContent(
     var infoLayoutHeightDp by rememberSaveable {
         mutableIntStateOf(0)
     }
-    var middleLayoutPaddingDp by rememberSaveable {
-        mutableIntStateOf(0)
-    }
-    val minimumPaddingDp by rememberSaveable {
-        mutableIntStateOf(
-            30,
-        )
-    }
+    var spacing by remember { mutableStateOf(PlayerSpacing()) }
+    val middleLayoutPaddingDp = spacing.gap
+    val tight = spacing.compact
+    val coverSidePadding = 16.dp + (spacing.coverTrim / 2f).dp
     // The compact toolbar takes over once the artwork has scrolled away. Without it the title, heart
     // and output icon scroll up into the status bar and sit on the clock.
     LaunchedEffect(mainScrollState, middleLayoutHeightDp, middleLayoutPaddingDp) {
@@ -613,24 +613,27 @@ fun NowPlayingScreenContent(
     LaunchedEffect(
         topAppBarHeightDp,
         screenInfo,
+        middleLayoutHeightDp,
         infoLayoutHeightDp,
-        minimumPaddingDp,
+        artworkStyle,
         // Keyed so the gap is recomputed when the glass setting is toggled while the player is open,
         // since the two layouts cap it differently.
         useGlass,
     ) {
         if (topAppBarHeightDp > 0 && middleLayoutHeightDp > 0 && infoLayoutHeightDp > 0 && screenInfo.hDP > 0) {
-            val result = (screenInfo.hDP - topAppBarHeightDp - middleLayoutHeightDp - infoLayoutHeightDp - minimumPaddingDp) / 2
-            middleLayoutPaddingDp =
-                if (result > minimumPaddingDp) {
-                    // Capped. This gap is whatever vertical space is left over, halved, so it grows
-                    // to absorb anything removed below it: dropping the separate slider container
-                    // and timestamp row shrank infoLayoutHeightDp and the gap swallowed the
-                    // difference, leaving the title stranded far under the artwork.
-                    result.coerceAtMost(if (useGlass) MAX_ARTWORK_GAP_GLASS_DP else MAX_ARTWORK_GAP_DP)
-                } else {
-                    minimumPaddingDp
-                }
+            spacing =
+                playerSpacing(
+                    screen = screenInfo.hDP,
+                    topBar = topAppBarHeightDp,
+                    cover = middleLayoutHeightDp,
+                    info = infoLayoutHeightDp,
+                    coverFoot =
+                        if (artworkStyle == DataStoreManager.ARTWORK_STYLE_SQUARE) SQUARE_ARTWORK_BOTTOM_GAP.value.toInt() else 0,
+                    infoSlack = if (useGlass) INFO_SLACK_GLASS_DP else INFO_SLACK_DP,
+                    // Capped, so a tall screen does not strand the title far under the cover.
+                    maxGap = if (useGlass) MAX_ARTWORK_GAP_GLASS_DP else MAX_ARTWORK_GAP_DP,
+                    current = spacing,
+                )
         }
     }
 
@@ -1245,7 +1248,7 @@ fun NowPlayingScreenContent(
                                 modifier =
                                     Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 16.dp)
+                                        .padding(horizontal = coverSidePadding)
                                         .alpha(if (pageShowsCanvas) 0f else 1f),
                             ) {
                                 if (isCurrentArtworkPage) {
@@ -1542,7 +1545,7 @@ fun NowPlayingScreenContent(
                                 modifier =
                                     Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 16.dp)
+                                        .padding(horizontal = coverSidePadding)
                                         .onGloballyPositioned { coords ->
                                             middleLayoutHeightDp =
                                                 with(localDensity) {
@@ -1559,7 +1562,7 @@ fun NowPlayingScreenContent(
                             // wider and leaves the lyric line, title and controls fighting for what
                             // is left. This pushes the stack down rather than shrinking the art,
                             // and the ring path adds nothing so its layout is untouched.
-                            if (artworkStyle == DataStoreManager.ARTWORK_STYLE_SQUARE) {
+                            if (artworkStyle == DataStoreManager.ARTWORK_STYLE_SQUARE && !tight) {
                                 Spacer(Modifier.height(SQUARE_ARTWORK_BOTTOM_GAP))
                             }
 
@@ -1811,7 +1814,7 @@ fun NowPlayingScreenContent(
                                         }
                                     }
                                     if (getPlatform() == Platform.Android) {
-                                        Spacer(modifier = Modifier.height(if (useGlass) 20.dp else 14.dp))
+                                        Spacer(modifier = Modifier.height(if (tight) 10.dp else if (useGlass) 20.dp else 14.dp))
                                         // Waves or a line between the two timestamps, by the seek bar setting. The Slider
                                         // carries the drag, keyboard and accessibility handling; only what it draws changes.
                                         // A playing video always takes the line: bars are hard to read next to a moving
@@ -1903,7 +1906,7 @@ fun NowPlayingScreenContent(
                                             modifier =
                                                 Modifier
                                                     .fillMaxWidth()
-                                                    .height(if (useGlass) 18.dp else 5.dp),
+                                                    .height(if (!useGlass) 5.dp else if (tight) 10.dp else 18.dp),
                                         )
                                         // Control Button Layout
                                         //
@@ -1932,7 +1935,10 @@ fun NowPlayingScreenContent(
                                                 .padding(horizontal = 16.dp)
                                                 // Bottom padding clears the navigation bar. Without it
                                                 // the artist line is cut by the screen edge.
-                                                .padding(top = 12.dp, bottom = 24.dp + navigationBarInsetDp),
+                                                .padding(
+                                                    top = if (tight) 8.dp else 12.dp,
+                                                    bottom = (if (tight) 12.dp else 24.dp) + navigationBarInsetDp,
+                                                ),
                                         backdrop = playerBackdrop.takeIf { useGlass },
                                         onOpenQueue = { showQueueBottomSheet = true },
                                     )
