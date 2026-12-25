@@ -40,10 +40,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -76,6 +73,8 @@ import app.vanshajpahwa.sonora.extension.getScreenSizeInfo
 import app.vanshajpahwa.sonora.extension.getStringBlocking
 import app.vanshajpahwa.sonora.extension.smoothScrimBrush
 import app.vanshajpahwa.sonora.ui.component.CenterLoadingBox
+import app.vanshajpahwa.sonora.ui.component.Choice
+import app.vanshajpahwa.sonora.ui.component.SwitchBar
 import app.vanshajpahwa.sonora.ui.component.EndOfPage
 import app.vanshajpahwa.sonora.ui.component.GlassPageBody
 import app.vanshajpahwa.sonora.ui.component.glassPanelBackground
@@ -130,6 +129,10 @@ import app.vanshajpahwa.sonora.resources.analytics_listening_time
 import app.vanshajpahwa.sonora.resources.analytics_top_song_in_range
 import app.vanshajpahwa.sonora.resources.analytics_played_today
 import app.vanshajpahwa.sonora.resources.analytics_played_yesterday
+import app.vanshajpahwa.sonora.resources.analytics_range_30_days
+import app.vanshajpahwa.sonora.resources.analytics_range_7_days
+import app.vanshajpahwa.sonora.resources.analytics_range_90_days
+import app.vanshajpahwa.sonora.resources.analytics_range_year
 import app.vanshajpahwa.sonora.resources.duration_hours_minutes
 import app.vanshajpahwa.sonora.resources.duration_minutes
 import app.vanshajpahwa.sonora.resources.n_play
@@ -371,7 +374,7 @@ fun AnalyticsScreen(
                 // a calendar glyph with the range printed inside it at 8sp, which is smaller than the
                 // minimum legible size and hid the current selection behind a tap.
                 item {
-                    DayRangeChips(
+                    DayRangeBar(
                         selected = uiState.dayRange,
                         onSelect = { analyticsViewModel.setDayRange(it) },
                         backdrop = cardBackdrop,
@@ -1009,55 +1012,40 @@ private fun dayRangeLabel(range: AnalyticsUiState.DayRange): String =
     )
 
 /**
- * The four ranges as chips, with the current one filled.
+ * The four ranges in one bar, so the current one is readable without a tap and switching costs one.
+ * The labels are the short form of [dayRangeLabel]; "Year" is this calendar year so far.
  *
- * A row of four is small enough to show every option at once, which means the selected range is
- * readable without tapping anything and switching costs one tap instead of two.
+ * [backdrop] is the page glow alone, which this bar sits beside, never the page that contains it.
  */
 @Composable
-private fun DayRangeChips(
+private fun DayRangeBar(
     selected: AnalyticsUiState.DayRange,
     onSelect: (AnalyticsUiState.DayRange) -> Unit,
     backdrop: PlatformBackdrop?,
     modifier: Modifier = Modifier,
 ) {
-    val ranges = AnalyticsUiState.DayRange.entries.map { it to dayRangeLabel(it) }
-    Row(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        ranges.forEach { (range, label) ->
-            val isSelected = range == selected
-            Box(
-                modifier =
-                    Modifier
-                        .weight(1f)
-                        .then(
-                            if (isSelected) {
-                                Modifier.clip(SonoraShapes.Capsule).background(MaterialTheme.colorScheme.primary)
-                            } else {
-                                Modifier.glassPanelBackground(
-                                    backdrop,
-                                    SonoraShapes.Capsule,
-                                    MaterialTheme.colorScheme.surfaceContainer,
-                                )
-                            },
-                        ).clickable { onSelect(range) }
-                        .semantics { this.selected = isSelected }
-                        .padding(vertical = 8.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = label,
-                    style = typo().bodySmall,
-                    // Black on the brand blue, matching the nav pill, rather than onPrimary which
-                    // flips light in dark mode and loses contrast against the accent.
-                    color = if (isSelected) Color.Black else MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                )
-            }
+    val ranges =
+        AnalyticsUiState.DayRange.entries.map { range ->
+            Choice(
+                key = range,
+                label =
+                    stringResource(
+                        when (range) {
+                            AnalyticsUiState.DayRange.LAST_7_DAYS -> Res.string.analytics_range_7_days
+                            AnalyticsUiState.DayRange.LAST_30_DAYS -> Res.string.analytics_range_30_days
+                            AnalyticsUiState.DayRange.LAST_90_DAYS -> Res.string.analytics_range_90_days
+                            AnalyticsUiState.DayRange.THIS_YEAR -> Res.string.analytics_range_year
+                        },
+                    ),
+            )
         }
-    }
+    SwitchBar(
+        choices = ranges,
+        selected = selected,
+        onSelect = onSelect,
+        modifier = modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        backdrop = backdrop,
+    )
 }
 
 /**

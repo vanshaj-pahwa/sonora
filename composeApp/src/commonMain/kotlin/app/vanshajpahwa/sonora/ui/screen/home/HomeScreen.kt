@@ -22,7 +22,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.clickable
@@ -68,6 +67,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -138,7 +138,8 @@ import app.vanshajpahwa.sonora.ui.component.SpeedDialDiceTile
 import app.vanshajpahwa.sonora.ui.component.SpeedDialGrid
 import app.vanshajpahwa.sonora.ui.component.SpeedDialHeader
 import app.vanshajpahwa.sonora.ui.component.SpeedDialTile
-import app.vanshajpahwa.sonora.ui.component.Chip
+import app.vanshajpahwa.sonora.ui.component.Choice
+import app.vanshajpahwa.sonora.ui.component.ChoiceChipRow
 import app.vanshajpahwa.sonora.ui.component.EndOfPage
 import app.vanshajpahwa.sonora.ui.component.HomeItem
 import app.vanshajpahwa.sonora.ui.component.HomeShimmer
@@ -151,7 +152,17 @@ import app.vanshajpahwa.sonora.ui.component.RippleIconButton
 import app.vanshajpahwa.sonora.ui.icon.History
 import app.vanshajpahwa.sonora.ui.icon.Close
 import app.vanshajpahwa.sonora.ui.icon.DownloadForOffline
+import app.vanshajpahwa.sonora.ui.icon.Barbell
+import app.vanshajpahwa.sonora.ui.icon.CloudRain
+import app.vanshajpahwa.sonora.ui.icon.Confetti
+import app.vanshajpahwa.sonora.ui.icon.DirectionsCar
 import app.vanshajpahwa.sonora.ui.icon.Favorite
+import app.vanshajpahwa.sonora.ui.icon.FavoriteBorder
+import app.vanshajpahwa.sonora.ui.icon.Leaf
+import app.vanshajpahwa.sonora.ui.icon.Lightning
+import app.vanshajpahwa.sonora.ui.icon.Moon
+import app.vanshajpahwa.sonora.ui.icon.Smiley
+import app.vanshajpahwa.sonora.ui.icon.Target
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
 import app.vanshajpahwa.sonora.ui.navigation.destination.home.HomeDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.home.MoodDestination
@@ -203,6 +214,7 @@ import io.ktor.client.engine.cio.CIO
 import io.ktor.http.Url
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -274,20 +286,38 @@ import app.vanshajpahwa.sonora.viewModel.CHART_TOP_TRACKS_SHOWN
 
 // DataStore key for blog-promo one-shot dialog. Bump the suffix (v2, v3, …) to re-promote.
 
-private val listOfHomeChip =
+// The feed's mood filters, in the order the row shows them while none is picked. Null is the
+// unfiltered feed.
+private val homeMoods: List<Pair<String?, StringResource>> =
     listOf(
-        Res.string.all,
-        Res.string.relax,
-        Res.string.sleep,
-        Res.string.energize,
-        Res.string.sad,
-        Res.string.romance,
-        Res.string.feel_good,
-        Res.string.workout,
-        Res.string.party,
-        Res.string.commute,
-        Res.string.focus,
+        null to Res.string.all,
+        HOME_PARAMS_RELAX to Res.string.relax,
+        HOME_PARAMS_SLEEP to Res.string.sleep,
+        HOME_PARAMS_ENERGIZE to Res.string.energize,
+        HOME_PARAMS_SAD to Res.string.sad,
+        HOME_PARAMS_ROMANCE to Res.string.romance,
+        HOME_PARAMS_FEEL_GOOD to Res.string.feel_good,
+        HOME_PARAMS_WORKOUT to Res.string.workout,
+        HOME_PARAMS_PARTY to Res.string.party,
+        HOME_PARAMS_COMMUTE to Res.string.commute,
+        HOME_PARAMS_FOCUS to Res.string.focus,
     )
+
+/** The icon for a mood, chosen by the filter it asks the feed for and never by its translated name. */
+private fun homeMoodIcon(params: String?): ImageVector? =
+    when (params) {
+        HOME_PARAMS_RELAX -> SonoraIcons.Leaf
+        HOME_PARAMS_SLEEP -> SonoraIcons.Moon
+        HOME_PARAMS_ENERGIZE -> SonoraIcons.Lightning
+        HOME_PARAMS_SAD -> SonoraIcons.CloudRain
+        HOME_PARAMS_ROMANCE -> SonoraIcons.FavoriteBorder
+        HOME_PARAMS_FEEL_GOOD -> SonoraIcons.Smiley
+        HOME_PARAMS_WORKOUT -> SonoraIcons.Barbell
+        HOME_PARAMS_PARTY -> SonoraIcons.Confetti
+        HOME_PARAMS_COMMUTE -> SonoraIcons.DirectionsCar
+        HOME_PARAMS_FOCUS -> SonoraIcons.Target
+        else -> null
+    }
 
 // Header heights below the status bar: the wordmark with its greeting, and the slim pinned bar.
 private val HomeHeaderExpandedHeight = 64.dp
@@ -319,7 +349,6 @@ fun HomeScreen(
     val reloadDestination by sharedViewModel.reloadDestination.collectAsStateWithLifecycle()
     val pullToRefreshState = rememberPullToRefreshState()
     var isRefreshing by remember { mutableStateOf(false) }
-    val chipRowState = rememberScrollState()
     val params by viewModel.params.collectAsStateWithLifecycle()
     val homeListState by viewModel.homeListState.collectAsStateWithLifecycle()
     val continuation by viewModel.continuation.collectAsStateWithLifecycle()
@@ -667,8 +696,6 @@ fun HomeScreen(
                                         Column {
                                             HomeMoodChips(
                                                 params = params,
-                                                loading = loading,
-                                                chipRowState = chipRowState,
                                                 viewModel = viewModel,
                                             )
                                             Spacer(Modifier.height(8.dp))
@@ -1161,58 +1188,34 @@ private fun HomeGlow(
 /**
  * YouTube's mood filter for the Discover feed. It only changes which shelves the feed returns; the
  * local sections are not affected.
+ *
+ * A picked mood leads the row with an x and All is left out, so tapping the mood again is the way
+ * back to the unfiltered feed and to the usual order.
  */
 @Composable
 private fun HomeMoodChips(
     params: String?,
-    loading: Boolean,
-    chipRowState: ScrollState,
     viewModel: HomeViewModel,
 ) {
-        Row(
-            modifier =
-                Modifier
-                    .horizontalScroll(chipRowState)
-                    .padding(vertical = 8.dp, horizontal = 16.dp)
-                    .background(Color.Transparent),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            listOfHomeChip.forEach { id ->
-                val isSelected =
-                    when (params) {
-                        HOME_PARAMS_RELAX -> id == Res.string.relax
-                        HOME_PARAMS_SLEEP -> id == Res.string.sleep
-                        HOME_PARAMS_ENERGIZE -> id == Res.string.energize
-                        HOME_PARAMS_SAD -> id == Res.string.sad
-                        HOME_PARAMS_ROMANCE -> id == Res.string.romance
-                        HOME_PARAMS_FEEL_GOOD -> id == Res.string.feel_good
-                        HOME_PARAMS_WORKOUT -> id == Res.string.workout
-                        HOME_PARAMS_PARTY -> id == Res.string.party
-                        HOME_PARAMS_COMMUTE -> id == Res.string.commute
-                        HOME_PARAMS_FOCUS -> id == Res.string.focus
-                        else -> id == Res.string.all
-                    }
-                Chip(
-                    isAnimated = loading,
-                    isSelected = isSelected,
-                    text = stringResource(id),
-                ) {
-                    when (id) {
-                        Res.string.all -> viewModel.setParams(null)
-                        Res.string.relax -> viewModel.setParams(HOME_PARAMS_RELAX)
-                        Res.string.sleep -> viewModel.setParams(HOME_PARAMS_SLEEP)
-                        Res.string.energize -> viewModel.setParams(HOME_PARAMS_ENERGIZE)
-                        Res.string.sad -> viewModel.setParams(HOME_PARAMS_SAD)
-                        Res.string.romance -> viewModel.setParams(HOME_PARAMS_ROMANCE)
-                        Res.string.feel_good -> viewModel.setParams(HOME_PARAMS_FEEL_GOOD)
-                        Res.string.workout -> viewModel.setParams(HOME_PARAMS_WORKOUT)
-                        Res.string.party -> viewModel.setParams(HOME_PARAMS_PARTY)
-                        Res.string.commute -> viewModel.setParams(HOME_PARAMS_COMMUTE)
-                        Res.string.focus -> viewModel.setParams(HOME_PARAMS_FOCUS)
-                    }
-                }
-            }
+    val all = homeMoods.map { (mood, label) -> Choice(mood, stringResource(label), homeMoodIcon(mood)) }
+    val picked = all.firstOrNull { it.key != null && it.key == params }
+    val choices =
+        if (picked == null) {
+            all
+        } else {
+            listOf(picked) + all.filter { it.key != null && it.key != picked.key }
         }
+    // A new order starts the row from its first chip again: the scroll position that suited the old
+    // order would otherwise leave the picked mood out of sight.
+    key(params) {
+        ChoiceChipRow(
+            choices = choices,
+            selected = params,
+            onSelect = { mood -> viewModel.setParams(if (mood == params) null else mood) },
+            contentPadding = PaddingValues(horizontal = HomeGutter),
+            clearKey = picked?.key,
+        )
+    }
 }
 
 /**

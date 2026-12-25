@@ -7,7 +7,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -29,7 +28,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -84,7 +82,8 @@ import app.vanshajpahwa.sonora.resources.first_run_title
 import app.vanshajpahwa.sonora.resources.popular
 import app.vanshajpahwa.sonora.ui.component.ArtworkGlow
 import app.vanshajpahwa.sonora.ui.component.ArtworkGlowBackground
-import app.vanshajpahwa.sonora.ui.component.Chip
+import app.vanshajpahwa.sonora.ui.component.Choice
+import app.vanshajpahwa.sonora.ui.component.ChoiceChipRow
 import app.vanshajpahwa.sonora.ui.component.ErrorState
 import app.vanshajpahwa.sonora.ui.component.IconButton
 import app.vanshajpahwa.sonora.ui.component.NoResultsState
@@ -219,25 +218,15 @@ private fun FirstRunScreen(viewModel: FirstRunViewModel = koinViewModel()) {
             )
             // One chip would be a filter with nothing to switch to, so Popular alone is not drawn.
             if (languages.isNotEmpty()) {
-                Row(
-                    modifier =
-                        Modifier
-                            .horizontalScroll(rememberScrollState())
-                            .padding(horizontal = PageGutter)
-                            .padding(top = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Chip(
-                        isSelected = language == null,
-                        text = stringResource(Res.string.popular),
-                    ) { viewModel.selectLanguage(null) }
-                    languages.forEach { item ->
-                        Chip(
-                            isSelected = language == item,
-                            text = stringResource(item.label()),
-                        ) { viewModel.selectLanguage(item) }
-                    }
-                }
+                // Null is Popular, the grid with no language filter.
+                val popular = Choice<FirstRunLanguage?>(null, stringResource(Res.string.popular))
+                ChoiceChipRow(
+                    choices = listOf(popular) + languages.map { Choice<FirstRunLanguage?>(it, stringResource(it.label())) },
+                    selected = language,
+                    onSelect = { viewModel.selectLanguage(it) },
+                    modifier = Modifier.padding(top = 1.dp),
+                    contentPadding = PaddingValues(horizontal = PageGutter),
+                )
             }
             Spacer(Modifier.height(8.dp))
             BoxWithConstraints(modifier = Modifier.fillMaxWidth().weight(1f)) {

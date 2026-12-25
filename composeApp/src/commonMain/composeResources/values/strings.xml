@@ -941,4 +941,8 @@ Read this to learn how to log in on desktop:
     <string name="storage_limit_none">No limit</string>
     <string name="storage_limit_footer">The songs you played longest ago are removed first. Downloads are never touched. A new limit applies after Sonora restarts.</string>
     <string name="storage_limit_hint">Played songs use %1$s. Choose a limit below to stop them growing.</string>
+    <string name="analytics_range_7_days">7 days</string>
+    <string name="analytics_range_30_days">30 days</string>
+    <string name="analytics_range_90_days">90 days</string>
+    <string name="analytics_range_year">Year</string>
 </resources>

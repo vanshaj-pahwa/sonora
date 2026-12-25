@@ -16,7 +16,6 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,7 +41,6 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -114,7 +112,8 @@ import app.vanshajpahwa.sonora.ui.component.CenterLoadingBox
 import app.vanshajpahwa.sonora.ui.component.MoodCategoryCard
 import app.vanshajpahwa.sonora.extension.getStringBlocking
 import app.vanshajpahwa.sonora.ui.component.ArtistFullWidthItems
-import app.vanshajpahwa.sonora.ui.component.Chip
+import app.vanshajpahwa.sonora.ui.component.Choice
+import app.vanshajpahwa.sonora.ui.component.ChoiceChipRow
 import app.vanshajpahwa.sonora.ui.component.EndOfPage
 import app.vanshajpahwa.sonora.ui.component.ErrorState
 import app.vanshajpahwa.sonora.ui.component.NoResultsState
@@ -317,7 +316,6 @@ fun SearchScreen(
     val useGlass = rememberGlassTheme(sharedViewModel)
     // The results and the glow behind them, sampled by the search block pinned over them.
     val pageBackdrop = rememberBackdrop(MaterialTheme.colorScheme.background)
-    val chipRowState = rememberScrollState()
     val pullToRefreshState = rememberPullToRefreshState()
 
     // A sheet opened over the keyboard sits underneath it, so anything that leaves the text field
@@ -1547,28 +1545,17 @@ fun SearchScreen(
                 // results branch. That way searchBarHeight covers them too, results scroll
                 // underneath the whole thing, and the glass has something to blur.
                 AnimatedVisibility(visible = searchUIType == SearchUIType.SEARCH_RESULTS) {
-                    Row(
-                        modifier =
-                            Modifier
-                                .horizontalScroll(chipRowState)
-                                .padding(top = 10.dp)
-                                .padding(horizontal = 12.dp),
-                    ) {
-                        SearchType.entries.forEach { id ->
-                            val isSelected = id == searchScreenState.searchType
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Chip(
-                                isAnimated = uiState is SearchScreenUIState.Loading,
-                                isSelected = isSelected,
-                                text = stringResource(id.toStringRes()),
-                            ) {
-                                searchViewModel.setSearchType(id)
-                                val query = searchText.trim()
-                                if (query.isNotEmpty() && searchViewModel.searchedQuery(id) != query) searchByType(id, query)
-                            }
-                            Spacer(modifier = Modifier.width(4.dp))
-                        }
-                    }
+                    ChoiceChipRow(
+                        choices = SearchType.entries.map { Choice(it, stringResource(it.toStringRes())) },
+                        selected = searchScreenState.searchType,
+                        onSelect = { id ->
+                            searchViewModel.setSearchType(id)
+                            val query = searchText.trim()
+                            if (query.isNotEmpty() && searchViewModel.searchedQuery(id) != query) searchByType(id, query)
+                        },
+                        modifier = Modifier.padding(top = 3.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                    )
                 }
             }
         }

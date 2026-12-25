@@ -40,7 +40,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -3342,7 +3341,6 @@ fun AddToPlaylistModalBottomSheet(
                     ) {}
                     Spacer(modifier = Modifier.height(5.dp))
 
-                    val chipRowState = rememberScrollState()
                     var isYouTubePlaylistClicked by remember { mutableStateOf(false) }
                     var tabPickedByUser by remember { mutableStateOf(false) }
                     // Both lists load after the sheet opens. Until the user picks a tab, show
@@ -3353,34 +3351,19 @@ fun AddToPlaylistModalBottomSheet(
                         }
                     }
                     if (listYouTubePlaylist.isNotEmpty()) {
-                        Row(
-                            modifier =
-                                Modifier
-                                    .horizontalScroll(chipRowState)
-                                    .padding(horizontal = 16.dp)
-                                    .padding(vertical = 8.dp)
-                                    .background(Color.Transparent),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Chip(
-                                isAnimated = false,
-                                isSelected = !isYouTubePlaylistClicked,
-                                text = stringResource(Res.string.your_playlists),
-                                onClick = {
-                                    tabPickedByUser = true
-                                    isYouTubePlaylistClicked = false
-                                },
-                            )
-                            Chip(
-                                isAnimated = false,
-                                isSelected = isYouTubePlaylistClicked,
-                                text = stringResource(Res.string.your_youtube_playlists),
-                                onClick = {
-                                    tabPickedByUser = true
-                                    isYouTubePlaylistClicked = true
-                                },
-                            )
-                        }
+                        SwitchBar(
+                            choices =
+                                listOf(
+                                    Choice(false, stringResource(Res.string.your_playlists)),
+                                    Choice(true, stringResource(Res.string.your_youtube_playlists)),
+                                ),
+                            selected = isYouTubePlaylistClicked,
+                            onSelect = {
+                                tabPickedByUser = true
+                                isYouTubePlaylistClicked = it
+                            },
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
+                        )
                     }
 
                     if (onCreatePlaylist != null && !isYouTubePlaylistClicked) {

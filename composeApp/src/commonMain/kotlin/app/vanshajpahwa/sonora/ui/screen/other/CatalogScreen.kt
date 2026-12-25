@@ -46,7 +46,7 @@ import app.vanshajpahwa.sonora.resources.most_viewed
 import app.vanshajpahwa.sonora.resources.new_releases
 import app.vanshajpahwa.sonora.ui.component.ArtworkGlow
 import app.vanshajpahwa.sonora.ui.component.ArtworkGlowBackground
-import app.vanshajpahwa.sonora.ui.component.Chip
+import app.vanshajpahwa.sonora.ui.component.ChoiceChip
 import app.vanshajpahwa.sonora.ui.component.NowPlayingBottomSheet
 import app.vanshajpahwa.sonora.ui.component.rememberGlassTheme
 import app.vanshajpahwa.sonora.ui.component.rememberHolderPainter
@@ -259,7 +259,7 @@ fun CatalogScreen(
                         if (videos.isNotEmpty()) {
                             item {
                                 Row(
-                                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp),
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Text(
@@ -270,10 +270,10 @@ fun CatalogScreen(
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1f),
                                     )
-                                    Chip(
-                                        isSelected = mostViewed,
-                                        text = stringResource(Res.string.most_viewed),
+                                    ChoiceChip(
+                                        label = stringResource(Res.string.most_viewed),
                                         onClick = { mostViewed = !mostViewed },
+                                        selected = mostViewed,
                                     )
                                 }
                             }

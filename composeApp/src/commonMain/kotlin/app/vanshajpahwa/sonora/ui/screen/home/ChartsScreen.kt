@@ -2,7 +2,6 @@ package app.vanshajpahwa.sonora.ui.screen.home
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -55,6 +54,8 @@ import app.vanshajpahwa.sonora.resources.play_all
 import app.vanshajpahwa.sonora.resources.see_all
 import app.vanshajpahwa.sonora.resources.top_artists
 import app.vanshajpahwa.sonora.ui.component.ChartTrackRow
+import app.vanshajpahwa.sonora.ui.component.Choice
+import app.vanshajpahwa.sonora.ui.component.SwitchBar
 import app.vanshajpahwa.sonora.ui.component.EndOfPage
 import app.vanshajpahwa.sonora.ui.component.ErrorState
 import app.vanshajpahwa.sonora.ui.component.GlassPageBody
@@ -122,30 +123,14 @@ fun ChartsScreen(
                 // section all start the same distance below it. Without a switch the gap stands alone.
                 if (regions.size > 1) {
                     item(key = "tabs") {
-                        Row(
-                            modifier =
-                                Modifier
-                                    .padding(start = 16.dp, end = 16.dp, bottom = SectionGap)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                                    .padding(4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            regions.forEach { code ->
-                                val on = code == selected
-                                Text(
-                                    text = regionName(code),
-                                    style = typo().labelLarge.copy(fontWeight = FontWeight.Bold),
-                                    color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                                    modifier =
-                                        Modifier
-                                            .clip(CircleShape)
-                                            .background(if (on) MaterialTheme.colorScheme.primary else Color.Transparent)
-                                            .clickable { viewModel.select(code) }
-                                            .padding(horizontal = 18.dp, vertical = 10.dp),
-                                )
-                            }
-                        }
+                        // No backdrop: this list is what the page backdrop records, so a bar in it
+                        // that blurred the backdrop would be sampling itself.
+                        SwitchBar(
+                            choices = regions.map { Choice<String?>(it, regionName(it)) },
+                            selected = selected,
+                            onSelect = { code -> code?.let { viewModel.select(it) } },
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = SectionGap),
+                        )
                     }
                 } else {
                     item(key = "top_gap") { Spacer(Modifier.height(SectionGap)) }

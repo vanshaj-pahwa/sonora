@@ -74,7 +74,7 @@ import app.vanshajpahwa.sonora.resources.search_trending_in
 import app.vanshajpahwa.sonora.resources.song
 import app.vanshajpahwa.sonora.resources.trending
 import app.vanshajpahwa.sonora.ui.component.ChartTrackRow
-import app.vanshajpahwa.sonora.ui.component.Chip
+import app.vanshajpahwa.sonora.ui.component.ChoiceChip
 import app.vanshajpahwa.sonora.ui.component.EndOfPage
 import app.vanshajpahwa.sonora.ui.component.HomeGutter
 import app.vanshajpahwa.sonora.ui.component.OfflineCard
@@ -282,11 +282,12 @@ fun SearchExplore(
                                 .fillMaxWidth()
                                 .horizontalScroll(rememberScrollState())
                                 .padding(horizontal = HomeGutter)
-                                .padding(top = 12.dp),
+                                .padding(top = 5.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
+                        // Each one opens its page, so none of them is ever shown as selected.
                         moods.forEach { moodItem ->
-                            Chip(text = moodItem.title) { onOpenMood(moodItem) }
+                            ChoiceChip(label = moodItem.title, onClick = { onOpenMood(moodItem) })
                         }
                     }
                 }
