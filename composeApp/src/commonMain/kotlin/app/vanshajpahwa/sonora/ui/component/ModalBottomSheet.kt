@@ -21,7 +21,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.animation.AnimatedVisibility
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import androidx.compose.animation.Crossfade
@@ -36,56 +35,32 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AlertDialogDefaults
-import androidx.compose.material3.BasicAlertDialog
-import androidx.compose.material3.BottomSheetDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import app.vanshajpahwa.sonora.ui.component.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import app.vanshajpahwa.sonora.ui.component.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -114,14 +89,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -163,7 +136,6 @@ import app.vanshajpahwa.sonora.expect.copyToClipboard
 import app.vanshajpahwa.sonora.expect.shareUrl
 import app.vanshajpahwa.sonora.expect.ui.photoPickerResult
 import app.vanshajpahwa.sonora.extension.displayNameRes
-import app.vanshajpahwa.sonora.extension.greyScale
 import app.vanshajpahwa.sonora.getPlatform
 import app.vanshajpahwa.sonora.ui.icon.AccessAlarm
 import app.vanshajpahwa.sonora.ui.icon.Add
@@ -199,7 +171,6 @@ import app.vanshajpahwa.sonora.ui.icon.Sync
 import app.vanshajpahwa.sonora.ui.icon.SyncDisabled
 import app.vanshajpahwa.sonora.ui.icon.Tune
 import app.vanshajpahwa.sonora.expect.ui.openEqResult
-import app.vanshajpahwa.sonora.resources.open_system_equalizer
 import app.vanshajpahwa.sonora.ui.icon.Update
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.AlbumDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.ArtistDestination
@@ -210,16 +181,9 @@ import app.vanshajpahwa.sonora.viewModel.NowPlayingBottomSheetUIEvent
 import app.vanshajpahwa.sonora.viewModel.NowPlayingBottomSheetViewModel
 import app.vanshajpahwa.sonora.viewModel.SharedViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
-import multiplatform.network.cmptoast.ToastGravity
-import multiplatform.network.cmptoast.showToast
 import org.jetbrains.compose.resources.StringResource
-import org.jetbrains.compose.resources.getString
-import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -232,12 +196,9 @@ import app.vanshajpahwa.sonora.resources.album
 import app.vanshajpahwa.sonora.resources.artists
 import app.vanshajpahwa.sonora.resources.go_to_album
 import app.vanshajpahwa.sonora.resources.go_to_artist
-import app.vanshajpahwa.sonora.resources.baseline_downloaded
 import app.vanshajpahwa.sonora.resources.better_lyrics
 import app.vanshajpahwa.sonora.resources.bitrate
 import app.vanshajpahwa.sonora.resources.bpm
-import app.vanshajpahwa.sonora.resources.can_not_be_empty
-import app.vanshajpahwa.sonora.resources.cancel
 import app.vanshajpahwa.sonora.resources.close
 import app.vanshajpahwa.sonora.resources.dev_cookie_copy
 import app.vanshajpahwa.sonora.resources.codec
@@ -269,11 +230,8 @@ import app.vanshajpahwa.sonora.resources.merging_audio_and_video
 import app.vanshajpahwa.sonora.resources.mime_type
 import app.vanshajpahwa.sonora.resources.move_down
 import app.vanshajpahwa.sonora.resources.move_up
-import app.vanshajpahwa.sonora.resources.no_album
 import app.vanshajpahwa.sonora.resources.no_playlist_found
-import app.vanshajpahwa.sonora.resources.now_playing
 import app.vanshajpahwa.sonora.resources.now_playing_upper
-import app.vanshajpahwa.sonora.resources.ok
 import app.vanshajpahwa.sonora.resources.pitch
 import app.vanshajpahwa.sonora.resources.play_next
 import app.vanshajpahwa.sonora.resources.playback_pitch_decrease
@@ -282,8 +240,6 @@ import app.vanshajpahwa.sonora.resources.playback_speed
 import app.vanshajpahwa.sonora.resources.playback_speed_decrease
 import app.vanshajpahwa.sonora.resources.playback_speed_increase
 import app.vanshajpahwa.sonora.resources.playback_speed_pitch
-import app.vanshajpahwa.sonora.resources.playback_speed_pitch_disabled
-import app.vanshajpahwa.sonora.resources.playlist_name_cannot_be_empty
 import app.vanshajpahwa.sonora.resources.plays
 import app.vanshajpahwa.sonora.resources.processing
 import app.vanshajpahwa.sonora.resources.player_playing_from
@@ -305,10 +261,7 @@ import app.vanshajpahwa.sonora.resources.share
 import app.vanshajpahwa.sonora.resources.share_url
 import app.vanshajpahwa.sonora.resources.sonora_lyrics
 import app.vanshajpahwa.sonora.resources.sleep_minutes
-import app.vanshajpahwa.sonora.resources.sleep_timer
-import app.vanshajpahwa.sonora.resources.sleep_timer_end_of_song
 import app.vanshajpahwa.sonora.resources.sleep_timer_off
-import app.vanshajpahwa.sonora.resources.sleep_timer_set_error
 import app.vanshajpahwa.sonora.resources.sleep_timer_warning
 import app.vanshajpahwa.sonora.resources.sort_by
 import app.vanshajpahwa.sonora.resources.start_radio
@@ -320,7 +273,6 @@ import app.vanshajpahwa.sonora.resources.to_download_folder
 import app.vanshajpahwa.sonora.resources.unknown
 import app.vanshajpahwa.sonora.resources.update_playlist
 import app.vanshajpahwa.sonora.resources.warning
-import app.vanshajpahwa.sonora.resources.yes
 import app.vanshajpahwa.sonora.resources.your_discord_token
 import app.vanshajpahwa.sonora.resources.your_playlists
 import app.vanshajpahwa.sonora.resources.your_sp_dc_param_of_spotify_cookie
@@ -328,12 +280,14 @@ import app.vanshajpahwa.sonora.resources.your_youtube_cookie
 import app.vanshajpahwa.sonora.resources.your_youtube_playlists
 import app.vanshajpahwa.sonora.resources.youtube_transcript
 import app.vanshajpahwa.sonora.resources.youtube_url
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.heading
+import app.vanshajpahwa.sonora.resources.sleep_timer_remove
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Sentinel value used by SleepTimerBottomSheet to signal "end of current song"
-// Handle this in NowPlayingBottomSheetViewModel / SharedViewModel:
-//   if (minutes == END_OF_SONG_SENTINEL) → stop after current track finishes
-// ─────────────────────────────────────────────────────────────────────────────
+/** What [SleepTimerBottomSheet] passes for "end of the current song" in place of a number of minutes. */
 const val END_OF_SONG_SENTINEL = Int.MAX_VALUE
 
 @ExperimentalMaterial3Api
@@ -342,622 +296,187 @@ fun InfoPlayerBottomSheet(
     onDismiss: () -> Unit,
     sharedViewModel: SharedViewModel = koinInject(),
 ) {
-    val coroutineScope = rememberCoroutineScope()
-    val localDensity = LocalDensity.current
-    val windowInsets = WindowInsets.systemBars
-    val scrollState = rememberScrollState()
-    val sheetState =
-        rememberModalBottomSheetState(
-            skipPartiallyExpanded = true,
-        )
-
     val screenDataState by sharedViewModel.nowPlayingScreenData.collectAsStateWithLifecycle()
     val songEntity by sharedViewModel.nowPlayingState.map { it?.songEntity }.collectAsState(null)
     val format by sharedViewModel.format.collectAsState(null)
     val downloadProgress by sharedViewModel.downloadFileProgress.collectAsStateWithLifecycle()
+    val colors = rememberSurfaceDarkColors()
+    val unknown = stringResource(Res.string.unknown)
 
     if (downloadProgress != DownloadProgress.INIT) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            BasicAlertDialog(
-                onDismissRequest = { },
-                modifier = Modifier.wrapContentSize(),
-            ) {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.large,
-                    color = rememberSurfaceDarkColors().container,
-                    tonalElevation = AlertDialogDefaults.TonalElevation,
-                    shadowElevation = 1.dp,
-                ) {
-                    Column(
-                        Modifier.padding(
-                            horizontal = 16.dp,
-                            vertical = 20.dp,
-                        ),
-                    ) {
-                        Text(
-                            stringResource(Res.string.downloading),
-                            style = typo().headlineMedium,
-                        )
-                        Row(Modifier.padding(top = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                            if (!downloadProgress.isDone && !downloadProgress.isError) {
-                                SonoraSpinner()
-                                Spacer(Modifier.size(15.dp))
-                            }
-                            Crossfade(downloadProgress) {
-                                if (it.isMerging) {
-                                    Text(
-                                        text = stringResource(Res.string.merging_audio_and_video),
-                                        modifier = Modifier.padding(vertical = 5.dp),
-                                        style = typo().bodyMedium,
-                                    )
-                                } else if (it.isError) {
-                                    Column {
-                                        Text(
-                                            text = stringResource(Res.string.error_occurred),
-                                            modifier = Modifier.padding(vertical = 5.dp),
-                                            style = typo().bodyMedium,
-                                        )
-                                        Text(
-                                            text = downloadProgress.errorMessage,
-                                            modifier = Modifier.padding(bottom = 5.dp),
-                                            maxLines = 2,
-                                            style = typo().bodyMedium,
-                                        )
-                                    }
-                                } else if (it.isDone) {
-                                    Text(
-                                        text =
-                                            stringResource(Res.string.downloaded) +
-                                                stringResource(Res.string.to_download_folder)
-                                                    .replace("\"", ""),
-                                        modifier = Modifier.padding(vertical = 5.dp),
-                                        style = typo().bodyMedium,
-                                    )
-                                } else {
-                                    Column {
-                                        if (it.audioDownloadProgress != 0f) {
-                                            Text(
-                                                text =
-                                                    stringResource(
-                                                        Res.string.downloading_audio,
-                                                        (downloadProgress.audioDownloadProgress * 100).toString() + "%",
-                                                    ),
-                                                modifier = Modifier.padding(vertical = 5.dp),
-                                                style = typo().bodyMedium,
-                                            )
-                                        }
-                                        if (it.videoDownloadProgress != 0f) {
-                                            Text(
-                                                text =
-                                                    stringResource(
-                                                        Res.string.downloading_video,
-                                                        (downloadProgress.videoDownloadProgress * 100).toString() + "%",
-                                                    ),
-                                                modifier = Modifier.padding(vertical = 5.dp),
-                                                style = typo().bodyMedium,
-                                            )
-                                        }
-                                        if (downloadProgress.downloadSpeed != 0) {
-                                            Text(
-                                                text =
-                                                    stringResource(
-                                                        Res.string.download_speed,
-                                                        downloadProgress.downloadSpeed.toString() + " kb/s",
-                                                    ),
-                                                modifier = Modifier.padding(vertical = 5.dp),
-                                                style = typo().bodyMedium,
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        Crossfade(downloadProgress) {
-                            if (it.isError) {
-                                Column {
-                                    Spacer(Modifier.height(10.dp))
-                                    TextButton(onClick = {
-                                        sharedViewModel.downloadFileDone()
-                                    }) { Text(stringResource(Res.string.ok)) }
-                                }
-                            }
-                            if (it.isDone) {
-                                Column {
-                                    Spacer(Modifier.height(10.dp))
-                                    TextButton(onClick = {
-                                        sharedViewModel.downloadFileDone()
-                                    }) { Text(stringResource(Res.string.ok)) }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        val finished = downloadProgress.isDone || downloadProgress.isError
+        val close: (() -> Unit)? = if (finished) ({ sharedViewModel.downloadFileDone() }) else null
+        ProgressDialog(
+            title = stringResource(Res.string.downloading),
+            text = downloadProgressText(downloadProgress),
+            showProgress = !finished,
+            closeText = if (finished) stringResource(Res.string.close) else null,
+            onDismiss = close,
+        )
     }
 
-    ModalBottomSheet(
-        onDismissRequest = {
-            onDismiss()
-        },
-        containerColor = rememberSurfaceDarkColors().container,
-        contentColor = Color.Transparent,
-        dragHandle = {},
-        scrimColor = Color.Black.copy(alpha = .5f),
-        sheetState = sheetState,
-        modifier = Modifier.fillMaxHeight(),
-        contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
-        shape = RectangleShape,
-    ) {
-        Card(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .fillMaxHeight(),
-            shape = RectangleShape,
-            colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().container),
-        ) {
+    SonoraSheet(
+        onDismiss = onDismiss,
+        modifier = Modifier.statusBarsPadding(),
+        header = {
             Column(
                 modifier =
                     Modifier
-                        .verticalScroll(scrollState)
-                        .padding(
-                            top =
-                                with(localDensity) {
-                                    windowInsets.getTop(localDensity).toDp()
-                                },
-                        ),
+                        .fillMaxWidth()
+                        .padding(horizontal = SheetPadding)
+                        .padding(top = 14.dp, bottom = 12.dp),
             ) {
-                TopAppBar(
-                    windowInsets = WindowInsets(0, 0, 0, 0),
-                    colors =
-                        TopAppBarDefaults.topAppBarColors().copy(
-                            containerColor = Color.Transparent,
-                        ),
-                    title = {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center,
-                        ) {
-                            Text(
-                                text = stringResource(Res.string.now_playing_upper),
-                                style = typo().bodyMedium,
-                                color = rememberSurfaceDarkColors().content,
-                            )
-                            Text(
-                                text = screenDataState.nowPlayingTitle,
-                                style = typo().labelMedium,
-                                color = rememberSurfaceDarkColors().content,
-                                textAlign = TextAlign.Center,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .wrapContentHeight(align = Alignment.CenterVertically)
-                                        .titleMarquee(
-                                            iterations = Int.MAX_VALUE,
-                                            animationMode = MarqueeAnimationMode.Immediately,
-                                        ).focusable(),
-                            )
-                        }
-                    },
-                    navigationIcon = {
-                        IconButton(onClick = {
-                            coroutineScope.launch {
-                                sheetState.hide()
-                                onDismiss()
-                            }
-                        }) {
-                            Icon(
-                                imageVector = SonoraIcons.KeyboardArrowDown,
-                                contentDescription = stringResource(Res.string.close),
-                                tint = rememberSurfaceDarkColors().content,
-                            )
-                        }
-                    },
-                    actions = {
-                        Box(
-                            modifier = Modifier.size(48.dp),
-                        )
-                    },
-                )
-
-                Spacer(modifier = Modifier.height(10.dp))
                 Text(
-                    text = stringResource(Res.string.title),
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 10.dp),
-                    textAlign = TextAlign.Center,
-                    style = typo().labelMedium,
-                    color = rememberSurfaceDarkColors().content,
+                    text = stringResource(Res.string.now_playing_upper),
+                    style = typo().bodyMedium,
+                    color = colors.subtitle,
                 )
                 Text(
                     text = screenDataState.nowPlayingTitle,
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .wrapContentHeight(align = Alignment.CenterVertically)
-                            .padding(horizontal = 10.dp)
-                            .titleMarquee(
-                                iterations = Int.MAX_VALUE,
-                                animationMode = MarqueeAnimationMode.Immediately,
-                            ).focusable()
-                            .padding(horizontal = 10.dp),
-                    style = typo().bodyMedium,
+                    style = typo().titleMedium,
+                    color = colors.content,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                )
-                Text(
-                    text = stringResource(Res.string.artists),
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 10.dp),
-                    textAlign = TextAlign.Center,
-                    style = typo().labelMedium,
-                    color = rememberSurfaceDarkColors().content,
-                )
-                Text(
-                    text = screenDataState.artistName,
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .wrapContentHeight(align = Alignment.CenterVertically)
                             .titleMarquee(
                                 iterations = Int.MAX_VALUE,
                                 animationMode = MarqueeAnimationMode.Immediately,
                             ).focusable()
-                            .padding(horizontal = 10.dp),
-                    style = typo().bodyMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
+                            .semantics { heading() },
                 )
-                Text(
-                    text = stringResource(Res.string.album),
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 10.dp),
-                    textAlign = TextAlign.Center,
-                    style = typo().labelMedium,
-                    color = rememberSurfaceDarkColors().content,
-                )
-                Text(
-                    text = songEntity?.albumName ?: stringResource(Res.string.unknown),
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .wrapContentHeight(align = Alignment.CenterVertically)
-                            .titleMarquee(
-                                iterations = Int.MAX_VALUE,
-                                animationMode = MarqueeAnimationMode.Immediately,
-                            ).focusable()
-                            .padding(horizontal = 10.dp),
-                    style = typo().bodyMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                )
-                Text(
-                    text = stringResource(Res.string.itag),
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 10.dp),
-                    textAlign = TextAlign.Center,
-                    style = typo().labelMedium,
-                    color = rememberSurfaceDarkColors().content,
-                )
-                Text(
-                    text = format?.itag?.toString() ?: stringResource(Res.string.unknown),
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .wrapContentHeight(align = Alignment.CenterVertically)
-                            .titleMarquee(
-                                iterations = Int.MAX_VALUE,
-                                animationMode = MarqueeAnimationMode.Immediately,
-                            ).focusable()
-                            .padding(horizontal = 10.dp),
-                    style = typo().bodyMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                )
-                Text(
-                    text = stringResource(Res.string.mime_type),
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 10.dp),
-                    textAlign = TextAlign.Center,
-                    style = typo().labelMedium,
-                    color = rememberSurfaceDarkColors().content,
-                )
-                Text(
-                    text = format?.mimeType ?: stringResource(Res.string.unknown),
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .wrapContentHeight(align = Alignment.CenterVertically)
-                            .titleMarquee(
-                                iterations = Int.MAX_VALUE,
-                                animationMode = MarqueeAnimationMode.Immediately,
-                            ).focusable()
-                            .padding(horizontal = 10.dp),
-                    style = typo().bodyMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                )
-                Text(
-                    text = stringResource(Res.string.codec),
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 10.dp),
-                    textAlign = TextAlign.Center,
-                    style = typo().labelMedium,
-                    color = rememberSurfaceDarkColors().content,
-                )
-                Text(
-                    text = format?.codecs ?: stringResource(Res.string.unknown),
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .wrapContentHeight(align = Alignment.CenterVertically)
-                            .titleMarquee(
-                                iterations = Int.MAX_VALUE,
-                                animationMode = MarqueeAnimationMode.Immediately,
-                            ).focusable()
-                            .padding(horizontal = 10.dp),
-                    style = typo().bodyMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                )
-                Text(
-                    text = stringResource(Res.string.bitrate),
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 10.dp),
-                    textAlign = TextAlign.Center,
-                    style = typo().labelMedium,
-                    color = rememberSurfaceDarkColors().content,
-                )
-                Text(
-                    text = format?.bitrate?.toString() ?: stringResource(Res.string.unknown),
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .wrapContentHeight(align = Alignment.CenterVertically)
-                            .titleMarquee(
-                                iterations = Int.MAX_VALUE,
-                                animationMode = MarqueeAnimationMode.Immediately,
-                            ).focusable()
-                            .padding(horizontal = 10.dp),
-                    style = typo().bodyMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                )
-                Text(
-                    text = stringResource(Res.string.bpm),
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 10.dp),
-                    textAlign = TextAlign.Center,
-                    style = typo().labelMedium,
-                    color = rememberSurfaceDarkColors().content,
-                )
-                Text(
-                    text = format?.bpm?.toString() ?: stringResource(Res.string.unknown),
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .wrapContentHeight(align = Alignment.CenterVertically)
-                            .titleMarquee(
-                                iterations = Int.MAX_VALUE,
-                                animationMode = MarqueeAnimationMode.Immediately,
-                            ).focusable()
-                            .padding(horizontal = 10.dp),
-                    style = typo().bodyMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                )
-                Text(
-                    text = stringResource(Res.string.key),
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 10.dp),
-                    textAlign = TextAlign.Center,
-                    style = typo().labelMedium,
-                    color = rememberSurfaceDarkColors().content,
-                )
-                Text(
-                    text = format?.musicKey ?: stringResource(Res.string.unknown),
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .wrapContentHeight(align = Alignment.CenterVertically)
-                            .titleMarquee(
-                                iterations = Int.MAX_VALUE,
-                                animationMode = MarqueeAnimationMode.Immediately,
-                            ).focusable()
-                            .padding(horizontal = 10.dp),
-                    style = typo().bodyMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                )
-                Text(
-                    text = stringResource(Res.string.scale),
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 10.dp),
-                    textAlign = TextAlign.Center,
-                    style = typo().labelMedium,
-                    color = rememberSurfaceDarkColors().content,
-                )
-                Text(
-                    text = format?.keyScale ?: stringResource(Res.string.unknown),
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .wrapContentHeight(align = Alignment.CenterVertically)
-                            .titleMarquee(
-                                iterations = Int.MAX_VALUE,
-                                animationMode = MarqueeAnimationMode.Immediately,
-                            ).focusable()
-                            .padding(horizontal = 10.dp),
-                    style = typo().bodyMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                )
-
-                Text(
-                    text = stringResource(Res.string.plays),
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 10.dp),
-                    textAlign = TextAlign.Center,
-                    style = typo().labelMedium,
-                    color = rememberSurfaceDarkColors().content,
-                )
-                Text(
-                    text = screenDataState.songInfoData?.viewCount?.toCompactCount() ?: stringResource(Res.string.unknown),
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .wrapContentHeight(align = Alignment.CenterVertically)
-                            .titleMarquee(
-                                iterations = Int.MAX_VALUE,
-                                animationMode = MarqueeAnimationMode.Immediately,
-                            ).focusable()
-                            .padding(horizontal = 10.dp),
-                    style = typo().bodyMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                )
-                Text(
-                    text = stringResource(Res.string.like),
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 10.dp),
-                    textAlign = TextAlign.Center,
-                    style = typo().labelMedium,
-                    color = rememberSurfaceDarkColors().content,
-                )
-                Text(
-                    text =
-                        stringResource(
-                            Res.string.like_and_dislike,
-                            (screenDataState.songInfoData?.like ?: 0).toCompactCount(),
-                            (screenDataState.songInfoData?.dislike ?: 0).toCompactCount(),
-                        ),
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .wrapContentHeight(align = Alignment.CenterVertically)
-                            .titleMarquee(
-                                iterations = Int.MAX_VALUE,
-                                animationMode = MarqueeAnimationMode.Immediately,
-                            ).focusable()
-                            .padding(horizontal = 10.dp),
-                    style = typo().bodyMedium,
-                    textAlign = TextAlign.Center,
-                )
-                // Heading and body together, or neither. A label over the words "No description"
-                // spends two rows saying there is nothing here.
-                val songDescription = screenDataState.songInfoData?.description?.takeIf { it.isNotBlank() }
-                if (songDescription != null) {
-                    Text(
-                        text = stringResource(Res.string.description),
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 10.dp),
-                        textAlign = TextAlign.Center,
-                        style = typo().labelMedium,
-                        color = rememberSurfaceDarkColors().content,
-                    )
-                    Text(
-                        text = songDescription,
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .wrapContentHeight(align = Alignment.CenterVertically)
-                                .padding(horizontal = 10.dp),
-                        style = typo().bodyMedium,
-                        textAlign = TextAlign.Center,
-                    )
-                }
-                Text(
-                    text = stringResource(Res.string.youtube_url),
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 10.dp),
-                    textAlign = TextAlign.Center,
-                    style = typo().labelMedium,
-                    color = rememberSurfaceDarkColors().content,
-                )
-                Text(
-                    text =
-                        buildAnnotatedString {
-                            withLink(
-                                LinkAnnotation.Url(
-                                    "https://music.youtube.com/watch?v=${songEntity?.videoId}",
-                                    TextLinkStyles(style = SpanStyle(textDecoration = TextDecoration.Underline)),
-                                ),
-                            ) {
-                                append("https://music.youtube.com/watch?v=${songEntity?.videoId}")
-                            }
-                        },
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .wrapContentHeight(align = Alignment.CenterVertically)
-                            .titleMarquee(
-                                iterations = Int.MAX_VALUE,
-                                animationMode = MarqueeAnimationMode.Immediately,
-                            ).focusable(),
-                    style = typo().bodyMedium,
-                    textAlign = TextAlign.Center,
-                )
-                QuietButton(
-                    text = stringResource(Res.string.download_this_song_video_file_to_your_device),
-                    onClick = { screenDataState.bitmap?.let { sharedViewModel.downloadFile(bitmap = it) } },
-                    modifier =
-                        Modifier
-                            .align(Alignment.CenterHorizontally)
-                            .padding(vertical = 10.dp),
-                    icon = SonoraIcons.Download,
-                    enabled = screenDataState.bitmap != null,
-                )
-                Spacer(modifier = Modifier.height(10.dp))
-
-                EndOfModalBottomSheet()
             }
+        },
+    ) {
+        InfoEntry(stringResource(Res.string.title), screenDataState.nowPlayingTitle)
+        InfoEntry(stringResource(Res.string.artists), screenDataState.artistName)
+        InfoEntry(stringResource(Res.string.album), songEntity?.albumName ?: unknown)
+        InfoEntry(stringResource(Res.string.itag), format?.itag?.toString() ?: unknown)
+        InfoEntry(stringResource(Res.string.mime_type), format?.mimeType ?: unknown)
+        InfoEntry(stringResource(Res.string.codec), format?.codecs ?: unknown)
+        InfoEntry(stringResource(Res.string.bitrate), format?.bitrate?.toString() ?: unknown)
+        InfoEntry(stringResource(Res.string.bpm), format?.bpm?.toString() ?: unknown)
+        InfoEntry(stringResource(Res.string.key), format?.musicKey ?: unknown)
+        InfoEntry(stringResource(Res.string.scale), format?.keyScale ?: unknown)
+        InfoEntry(
+            stringResource(Res.string.plays),
+            screenDataState.songInfoData?.viewCount?.toCompactCount() ?: unknown,
+        )
+        InfoEntry(
+            stringResource(Res.string.like),
+            stringResource(
+                Res.string.like_and_dislike,
+                (screenDataState.songInfoData?.like ?: 0).toCompactCount(),
+                (screenDataState.songInfoData?.dislike ?: 0).toCompactCount(),
+            ),
+        )
+        // Heading and body together, or neither. A label over the words "No description"
+        // spends two rows saying there is nothing here.
+        val songDescription = screenDataState.songInfoData?.description?.takeIf { it.isNotBlank() }
+        if (songDescription != null) {
+            InfoEntry(stringResource(Res.string.description), songDescription, oneLine = false)
         }
+        SheetLabel(stringResource(Res.string.youtube_url))
+        Text(
+            text =
+                buildAnnotatedString {
+                    withLink(
+                        LinkAnnotation.Url(
+                            "https://music.youtube.com/watch?v=${songEntity?.videoId}",
+                            TextLinkStyles(style = SpanStyle(textDecoration = TextDecoration.Underline)),
+                        ),
+                    ) {
+                        append("https://music.youtube.com/watch?v=${songEntity?.videoId}")
+                    }
+                },
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = SheetPadding)
+                    .titleMarquee(
+                        iterations = Int.MAX_VALUE,
+                        animationMode = MarqueeAnimationMode.Immediately,
+                    ).focusable(),
+            style = typo().labelMedium,
+            color = colors.content,
+        )
+        QuietButton(
+            text = stringResource(Res.string.download_this_song_video_file_to_your_device),
+            onClick = { screenDataState.bitmap?.let { sharedViewModel.downloadFile(bitmap = it) } },
+            modifier =
+                Modifier
+                    .padding(horizontal = SheetPadding)
+                    .padding(top = 16.dp),
+            icon = SonoraIcons.Download,
+            enabled = screenDataState.bitmap != null,
+        )
     }
 }
+
+/** One fact on the song info sheet: a small label over its value. */
+@Composable
+private fun InfoEntry(
+    label: String,
+    value: String,
+    oneLine: Boolean = true,
+) {
+    SheetLabel(label)
+    Text(
+        text = value,
+        style = typo().labelMedium,
+        color = rememberSurfaceDarkColors().content,
+        maxLines = if (oneLine) 1 else Int.MAX_VALUE,
+        overflow = TextOverflow.Ellipsis,
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = SheetPadding)
+                .then(
+                    if (oneLine) {
+                        Modifier
+                            .titleMarquee(
+                                iterations = Int.MAX_VALUE,
+                                animationMode = MarqueeAnimationMode.Immediately,
+                            ).focusable()
+                    } else {
+                        Modifier
+                    },
+                ),
+    )
+}
+
+/** What the download of the playing song is doing, as the lines of its progress card. */
+@Composable
+private fun downloadProgressText(progress: DownloadProgress): String =
+    when {
+        progress.isMerging -> stringResource(Res.string.merging_audio_and_video)
+
+        progress.isError -> stringResource(Res.string.error_occurred) + "\n" + progress.errorMessage
+
+        progress.isDone ->
+            stringResource(Res.string.downloaded) +
+                stringResource(Res.string.to_download_folder).replace("\"", "")
+
+        else ->
+            listOfNotNull(
+                if (progress.audioDownloadProgress != 0f) {
+                    stringResource(Res.string.downloading_audio, (progress.audioDownloadProgress * 100).toString() + "%")
+                } else {
+                    null
+                },
+                if (progress.videoDownloadProgress != 0f) {
+                    stringResource(Res.string.downloading_video, (progress.videoDownloadProgress * 100).toString() + "%")
+                } else {
+                    null
+                },
+                if (progress.downloadSpeed != 0) {
+                    stringResource(Res.string.download_speed, progress.downloadSpeed.toString() + " kb/s")
+                } else {
+                    null
+                },
+            ).joinToString("\n")
+    }
 
 // Rows of the queue list that are not tracks. Zero and up is a track's index in the queue.
 private const val QUEUE_ROW_NOW_PLAYING = -1
@@ -1341,7 +860,7 @@ fun QueueBottomSheet(
         containerColor = if (glassTheme) Color.Transparent else rememberSurfaceDarkColors().container,
         contentColor = Color.Transparent,
         dragHandle = {},
-        scrimColor = Color.Black.copy(alpha = .5f),
+        scrimColor = SonoraColors.Scrim,
         sheetState = sheetState,
         modifier =
             Modifier
@@ -1385,24 +904,11 @@ fun QueueBottomSheet(
                     },
             ) {
                 if (glassTheme) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Box(
-                        modifier =
-                            Modifier
-                                .align(Alignment.CenterHorizontally)
-                                .width(60.dp)
-                                .height(4.dp)
-                                .clip(SonoraShapes.Capsule)
-                                .background(rememberSurfaceDarkColors().handle),
-                    )
+                    SheetHandle(Modifier.align(Alignment.CenterHorizontally))
                     Spacer(modifier = Modifier.height(4.dp))
                 } else {
-                    TopAppBar(
+                    SonoraTopBar(
                         windowInsets = WindowInsets(0, 0, 0, 0),
-                        colors =
-                            TopAppBarDefaults.topAppBarColors().copy(
-                                containerColor = Color.Transparent,
-                            ),
                         title = {
                             // Left aligned, eyebrow over title, the shape every other header in the
                             // app uses. Centred text with the source beneath it read as a dialog
@@ -1431,8 +937,8 @@ fun QueueBottomSheet(
                                 )
                             }
                         },
-                        navigationIcon = {
-                            IconButton(onClick = {
+                        navigation = {
+                            PlainIconButton(onClick = {
                                 coroutineScope.launch {
                                     sheetState.hide()
                                     onDismiss()
@@ -1524,7 +1030,7 @@ fun QueueBottomSheet(
                                             subtitle = stringResource(Res.string.endless_queue),
                                             filled = !glassTheme,
                                         ) {
-                                            Switch(
+                                            SonoraSwitch(
                                                 checked = endlessQueueEnable,
                                                 onCheckedChange = {
                                                     coroutineScope.launch {
@@ -1739,17 +1245,6 @@ fun QueueItemBottomSheet(
     val radioWord = stringResource(Res.string.radio)
     val shareTitle = stringResource(Res.string.share_url)
     val coroutineScope = rememberCoroutineScope()
-    val modelBottomSheetState =
-        rememberModalBottomSheetState(
-            skipPartiallyExpanded = true,
-        )
-    val hideModalBottomSheet: () -> Unit =
-        {
-            coroutineScope.launch {
-                modelBottomSheetState.hide()
-                onDismiss()
-            }
-        }
     // The menu model holds one song at a time and is shared with the other song menus. It is pointed
     // at this row so Like has a song to act on, and its state is only used once it reports this
     // row's id back. Until then the artist and album come from the queue's own copy of the track.
@@ -1777,151 +1272,67 @@ fun QueueItemBottomSheet(
     val listAction = QueueItemAction.entries
     // The artist picker replaces the menu rather than stacking on it.
     if (!pickArtist) {
-        ModalBottomSheet(
-            onDismissRequest = onDismiss,
-            sheetState = modelBottomSheetState,
-            containerColor = Color.Transparent,
-            contentColor = Color.Transparent,
-            dragHandle = null,
-            scrimColor = Color.Black.copy(alpha = .5f),
-            contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
-        ) {
-            GlassSheetCard(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .wrapContentHeight(),
-                shape = SonoraShapes.SheetTop,
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Spacer(modifier = Modifier.height(5.dp))
-                    Card(
-                        modifier =
-                            Modifier
-                                .width(60.dp)
-                                .height(4.dp),
-                        colors =
-                            CardDefaults.cardColors().copy(
-                                containerColor = rememberSurfaceDarkColors().handle,
-                            ),
-                        shape = SonoraShapes.Capsule,
-                    ) {}
-                    Spacer(modifier = Modifier.height(5.dp))
-                    if (track != null) {
-                        Row(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 65.dp)
-                                    .padding(10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            val thumb = track.thumbnails?.lastOrNull()?.url
-                            AsyncImage(
-                                model =
-                                    ImageRequest
-                                        .Builder(LocalPlatformContext.current)
-                                        .data(thumb)
-                                        .diskCachePolicy(CachePolicy.ENABLED)
-                                        .diskCacheKey(thumb)
-                                        .crossfade(550)
-                                        .build(),
-                                placeholder = rememberHolderPainter(),
-                                error = rememberHolderPainter(),
-                                contentDescription = null,
-                                contentScale = ContentScale.Inside,
-                                modifier =
-                                    Modifier
-                                        .clip(SonoraShapes.Media)
-                                        .size(width = 60.dp, height = 45.dp),
-                            )
-                            Spacer(modifier = Modifier.width(20.dp))
-                            Column(
-                                verticalArrangement = Arrangement.Center,
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                Text(
-                                    text = track.title,
-                                    style = typo().labelMedium,
-                                    color = rememberSurfaceDarkColors().content,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.titleMarquee(animationMode = MarqueeAnimationMode.Immediately),
-                                )
-                                Text(
-                                    text = track.artists.toListName().connectArtists(),
-                                    style = typo().bodyMedium,
-                                    color = rememberSurfaceDarkColors().subtitle,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.titleMarquee(animationMode = MarqueeAnimationMode.Immediately),
-                                )
-                            }
-                            // Like acts on the song the menu model holds, so it waits for that to be
-                            // this row's song.
-                            if (loaded != null) {
-                                Spacer(modifier = Modifier.width(12.dp))
-                                HeartCheckBox(checked = loaded.liked, size = 32) {
-                                    radioViewModel.onUIEvent(NowPlayingBottomSheetUIEvent.ToggleLike)
-                                }
+        SonoraSheet(
+            onDismiss = onDismiss,
+            scrolls = false,
+            header = {
+                if (track != null) {
+                    SongSheetHeader(
+                        thumbnail = track.thumbnails?.lastOrNull()?.url,
+                        title = track.title,
+                        artists = track.artists.toListName().connectArtists(),
+                    ) {
+                        // Like acts on the song the menu model holds, so it waits for that to be
+                        // this row's song.
+                        if (loaded != null) {
+                            HeartCheckBox(checked = loaded.liked, size = 32) {
+                                radioViewModel.onUIEvent(NowPlayingBottomSheetUIEvent.ToggleLike)
                             }
                         }
-                        Spacer(modifier = Modifier.height(5.dp))
-                        HorizontalDivider(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                            thickness = 1.dp,
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
                     }
-                    LazyColumn {
-                        val queueSize =
-                            musicServiceHandler.queueData.value
-                                ?.data
-                                ?.listTracks
-                                ?.size ?: 0
-                        val canMoveUp = index > 0 && index < queueSize
-                        val canMoveDown = index >= 0 && index < queueSize - 1
-                        items(listAction) { action ->
-                            val hidden =
-                                when (action) {
-                                    // Already playing, or already next.
-                                    QueueItemAction.PLAY_NEXT -> index == currentIndex || index == currentIndex + 1 || currentIndex < 0
-                                    QueueItemAction.ADD_TO_PLAYLIST -> track == null || onAddToPlaylist == null
-                                    QueueItemAction.GO_TO_ARTIST -> navController == null || artists.isEmpty()
-                                    QueueItemAction.GO_TO_ALBUM -> navController == null || albumId == null
-                                    QueueItemAction.START_RADIO, QueueItemAction.SHARE -> track == null
-                                    QueueItemAction.MOVE -> !canMoveUp && !canMoveDown
-                                    // The playing song is skipped, not taken out from under itself.
-                                    QueueItemAction.REMOVE -> isCurrent
-                                }
-                            if (hidden) return@items
-                            if (action == QueueItemAction.MOVE) {
-                                // One row for both directions, set off from the actions above it.
-                                HorizontalDivider(
-                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                                    thickness = 1.dp,
-                                )
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Icon(SonoraIcons.SwapVert, null, tint = rememberSurfaceDarkColors().content)
-                                    Spacer(modifier = Modifier.width(10.dp))
-                                    Text(
-                                        text = stringResource(Res.string.queue_move),
-                                        style = typo().labelSmall,
-                                        modifier = Modifier.weight(1f),
-                                    )
+                }
+            },
+        ) { sheet ->
+            LazyColumn(modifier = Modifier.fillMaxWidth()) {
+                val queueSize =
+                    musicServiceHandler.queueData.value
+                        ?.data
+                        ?.listTracks
+                        ?.size ?: 0
+                val canMoveUp = index > 0 && index < queueSize
+                val canMoveDown = index >= 0 && index < queueSize - 1
+                items(listAction) { action ->
+                    val hidden =
+                        when (action) {
+                            // Already playing, or already next.
+                            QueueItemAction.PLAY_NEXT -> index == currentIndex || index == currentIndex + 1 || currentIndex < 0
+                            QueueItemAction.ADD_TO_PLAYLIST -> track == null || onAddToPlaylist == null
+                            QueueItemAction.GO_TO_ARTIST -> navController == null || artists.isEmpty()
+                            QueueItemAction.GO_TO_ALBUM -> navController == null || albumId == null
+                            QueueItemAction.START_RADIO, QueueItemAction.SHARE -> track == null
+                            QueueItemAction.MOVE -> !canMoveUp && !canMoveDown
+                            // The playing song is skipped, not taken out from under itself.
+                            QueueItemAction.REMOVE -> isCurrent
+                        }
+                    if (hidden) return@items
+                    if (action == QueueItemAction.MOVE) {
+                        // One row for both directions, set off from the actions above it.
+                        SheetDivider()
+                        SheetRow(
+                            title = stringResource(Res.string.queue_move),
+                            onClick = null,
+                            icon = SonoraIcons.SwapVert,
+                            titleMaxLines = 1,
+                            trailing = {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
                                     QuietButton(
                                         text = stringResource(Res.string.queue_move_up_short),
                                         modifier = Modifier.clickLabel(stringResource(Res.string.move_up)),
                                         onClick = {
-                                            hideModalBottomSheet()
                                             coroutineScope.launch {
                                                 musicServiceHandler.moveItemUp(index)
                                             }
+                                            sheet.close()
                                         },
                                         enabled = canMoveUp,
                                         icon = SonoraIcons.KeyboardDoubleArrowUp,
@@ -1932,133 +1343,184 @@ fun QueueItemBottomSheet(
                                         text = stringResource(Res.string.queue_move_down_short),
                                         modifier = Modifier.clickLabel(stringResource(Res.string.move_down)),
                                         onClick = {
-                                            hideModalBottomSheet()
                                             coroutineScope.launch {
                                                 musicServiceHandler.moveItemDown(index)
                                             }
+                                            sheet.close()
                                         },
                                         enabled = canMoveDown,
                                         icon = SonoraIcons.KeyboardDoubleArrowDown,
                                         size = SonoraButtonSize.Card,
                                     )
                                 }
-                                return@items
-                            }
-                            Box(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .clickable {
-                                            when (action) {
-                                                QueueItemAction.REMOVE -> {
-                                                    hideModalBottomSheet()
-                                                    musicServiceHandler.removeMediaItem(index)
-                                                }
-
-                                                QueueItemAction.PLAY_NEXT -> {
-                                                    hideModalBottomSheet()
-                                                    // Taking a row out from above the current song shifts it up one.
-                                                    val target = if (index > currentIndex) currentIndex + 1 else currentIndex
-                                                    coroutineScope.launch {
-                                                        musicServiceHandler.swap(index, target)
-                                                    }
-                                                }
-
-                                                QueueItemAction.ADD_TO_PLAYLIST -> {
-                                                    hideModalBottomSheet()
-                                                    track?.let { onAddToPlaylist?.invoke(it.toSongEntity()) }
-                                                }
-
-                                                // The two rows that leave the queue do not slide this
-                                                // menu away first: navigating closes the queue under it.
-                                                QueueItemAction.GO_TO_ARTIST -> {
-                                                    // A picker with one row is a wasted tap.
-                                                    if (onlyArtistId != null) {
-                                                        onNavigateToOtherScreen()
-                                                        navController?.navigate(ArtistDestination(onlyArtistId))
-                                                    } else {
-                                                        pickArtist = true
-                                                    }
-                                                }
-
-                                                QueueItemAction.GO_TO_ALBUM -> {
-                                                    if (albumId != null) {
-                                                        onNavigateToOtherScreen()
-                                                        navController?.navigate(AlbumDestination(browseId = albumId))
-                                                    }
-                                                }
-
-                                                QueueItemAction.START_RADIO -> {
-                                                    hideModalBottomSheet()
-                                                    track?.let {
-                                                        radioViewModel.onUIEvent(
-                                                            NowPlayingBottomSheetUIEvent.StartRadio(
-                                                                videoId = it.videoId,
-                                                                name = "\"${it.title}\" $radioWord",
-                                                            ),
-                                                        )
-                                                    }
-                                                }
-
-                                                QueueItemAction.SHARE -> {
-                                                    hideModalBottomSheet()
-                                                    track?.let { shareUrl(shareTitle, "https://music.youtube.com/watch?v=${it.videoId}") }
-                                                }
-
-                                                QueueItemAction.MOVE -> {}
-                                            }
-                                        },
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier =
-                                        Modifier
-                                            .padding(20.dp)
-                                            .align(Alignment.CenterStart),
-                                ) {
-                                    Icon(
-                                        imageVector =
-                                            when (action) {
-                                                QueueItemAction.PLAY_NEXT -> SonoraIcons.PlayArrow
-                                                QueueItemAction.ADD_TO_PLAYLIST -> SonoraIcons.PlaylistAdd
-                                                QueueItemAction.GO_TO_ARTIST -> SonoraIcons.PeopleAlt
-                                                QueueItemAction.GO_TO_ALBUM -> SonoraIcons.Album
-                                                QueueItemAction.START_RADIO -> SonoraIcons.Sensors
-                                                QueueItemAction.SHARE -> SonoraIcons.Share
-                                                QueueItemAction.MOVE -> SonoraIcons.SwapVert
-                                                QueueItemAction.REMOVE -> SonoraIcons.Delete
-                                            },
-                                        contentDescription = null,
-                                        tint = rememberSurfaceDarkColors().content,
-                                    )
-                                    Spacer(modifier = Modifier.width(10.dp))
-                                    Text(
-                                        text =
-                                            stringResource(
-                                                when (action) {
-                                                    QueueItemAction.PLAY_NEXT -> Res.string.play_next
-                                                    QueueItemAction.ADD_TO_PLAYLIST -> Res.string.add_to_a_playlist
-                                                    QueueItemAction.GO_TO_ARTIST -> if (onlyArtistId != null) Res.string.go_to_artist else Res.string.artists
-                                                    QueueItemAction.GO_TO_ALBUM -> Res.string.go_to_album
-                                                    QueueItemAction.START_RADIO -> Res.string.start_radio
-                                                    QueueItemAction.SHARE -> Res.string.share
-                                                    QueueItemAction.MOVE -> Res.string.queue_move
-                                                    QueueItemAction.REMOVE -> Res.string.queue_remove_from_queue
-                                                },
-                                            ),
-                                        style = typo().labelSmall,
-                                    )
-                                }
-                            }
-                        }
-                        item {
-                            EndOfModalBottomSheet()
-                        }
+                            },
+                        )
+                        return@items
                     }
+                    SheetRow(
+                        title =
+                            stringResource(
+                                when (action) {
+                                    QueueItemAction.PLAY_NEXT -> Res.string.play_next
+                                    QueueItemAction.ADD_TO_PLAYLIST -> Res.string.add_to_a_playlist
+                                    QueueItemAction.GO_TO_ARTIST -> if (onlyArtistId != null) Res.string.go_to_artist else Res.string.artists
+                                    QueueItemAction.GO_TO_ALBUM -> Res.string.go_to_album
+                                    QueueItemAction.START_RADIO -> Res.string.start_radio
+                                    QueueItemAction.SHARE -> Res.string.share
+                                    QueueItemAction.MOVE -> Res.string.queue_move
+                                    QueueItemAction.REMOVE -> Res.string.queue_remove_from_queue
+                                },
+                            ),
+                        icon =
+                            when (action) {
+                                QueueItemAction.PLAY_NEXT -> SonoraIcons.PlayArrow
+                                QueueItemAction.ADD_TO_PLAYLIST -> SonoraIcons.PlaylistAdd
+                                QueueItemAction.GO_TO_ARTIST -> SonoraIcons.PeopleAlt
+                                QueueItemAction.GO_TO_ALBUM -> SonoraIcons.Album
+                                QueueItemAction.START_RADIO -> SonoraIcons.Sensors
+                                QueueItemAction.SHARE -> SonoraIcons.Share
+                                QueueItemAction.MOVE -> SonoraIcons.SwapVert
+                                QueueItemAction.REMOVE -> SonoraIcons.Delete
+                            },
+                        onClick = {
+                            when (action) {
+                                QueueItemAction.REMOVE -> {
+                                    musicServiceHandler.removeMediaItem(index)
+                                    sheet.close()
+                                }
+
+                                QueueItemAction.PLAY_NEXT -> {
+                                    // Taking a row out from above the current song shifts it up one.
+                                    val target = if (index > currentIndex) currentIndex + 1 else currentIndex
+                                    coroutineScope.launch {
+                                        musicServiceHandler.swap(index, target)
+                                    }
+                                    sheet.close()
+                                }
+
+                                QueueItemAction.ADD_TO_PLAYLIST -> {
+                                    track?.let { onAddToPlaylist?.invoke(it.toSongEntity()) }
+                                    sheet.close()
+                                }
+
+                                // The two rows that leave the queue do not slide this
+                                // menu away first: navigating closes the queue under it.
+                                QueueItemAction.GO_TO_ARTIST -> {
+                                    // A picker with one row is a wasted tap.
+                                    if (onlyArtistId != null) {
+                                        onNavigateToOtherScreen()
+                                        navController?.navigate(ArtistDestination(onlyArtistId))
+                                    } else {
+                                        pickArtist = true
+                                    }
+                                }
+
+                                QueueItemAction.GO_TO_ALBUM -> {
+                                    if (albumId != null) {
+                                        onNavigateToOtherScreen()
+                                        navController?.navigate(AlbumDestination(browseId = albumId))
+                                    }
+                                }
+
+                                QueueItemAction.START_RADIO -> {
+                                    track?.let {
+                                        radioViewModel.onUIEvent(
+                                            NowPlayingBottomSheetUIEvent.StartRadio(
+                                                videoId = it.videoId,
+                                                name = "\"${it.title}\" $radioWord",
+                                            ),
+                                        )
+                                    }
+                                    sheet.close()
+                                }
+
+                                QueueItemAction.SHARE -> {
+                                    track?.let { shareUrl(shareTitle, "https://music.youtube.com/watch?v=${it.videoId}") }
+                                    sheet.close()
+                                }
+
+                                QueueItemAction.MOVE -> {}
+                            }
+                        },
+                    )
                 }
             }
         }
     }
+}
+
+/** The thin line between two groups of rows on a sheet. */
+@Composable
+private fun SheetDivider() {
+    HorizontalDivider(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = SheetPadding, vertical = 4.dp),
+        color = rememberSurfaceDarkColors().content.copy(alpha = 0.12f),
+    )
+}
+
+/** The cover, title and artists at the top of a song's menu. [trailing] sits at the end of the row. */
+@Composable
+private fun SongSheetHeader(
+    thumbnail: String?,
+    title: String,
+    artists: String,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    val colors = rememberSurfaceDarkColors()
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = SheetPadding)
+                .padding(top = 14.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AsyncImage(
+            model =
+                ImageRequest
+                    .Builder(LocalPlatformContext.current)
+                    .data(thumbnail)
+                    .diskCachePolicy(CachePolicy.ENABLED)
+                    .diskCacheKey(thumbnail)
+                    .crossfade(550)
+                    .build(),
+            placeholder = rememberHolderPainter(),
+            error = rememberHolderPainter(),
+            contentDescription = null,
+            contentScale = ContentScale.Inside,
+            modifier =
+                Modifier
+                    .clip(SonoraShapes.Media)
+                    .size(width = 60.dp, height = 45.dp),
+        )
+        Spacer(modifier = Modifier.width(14.dp))
+        Column(
+            verticalArrangement = Arrangement.Center,
+            modifier = Modifier.weight(1f),
+        ) {
+            Text(
+                text = title,
+                style = typo().labelMedium,
+                color = colors.content,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.titleMarquee(animationMode = MarqueeAnimationMode.Immediately),
+            )
+            Text(
+                text = artists,
+                style = typo().bodyMedium,
+                color = colors.subtitle,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.titleMarquee(animationMode = MarqueeAnimationMode.Immediately),
+            )
+        }
+        if (trailing != null) {
+            Spacer(modifier = Modifier.width(12.dp))
+            trailing()
+        }
+    }
+    SheetDivider()
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
@@ -2078,18 +1540,6 @@ fun NowPlayingBottomSheet(
     dataStoreManager: DataStoreManager = koinInject<DataStoreManager>(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val coroutineScope = rememberCoroutineScope()
-    val modelBottomSheetState =
-        rememberModalBottomSheetState(
-            skipPartiallyExpanded = true,
-        )
-    val hideModalBottomSheet: () -> Unit =
-        {
-            coroutineScope.launch {
-                modelBottomSheetState.hide()
-                onDismiss()
-            }
-        }
 
     var addToAPlaylist by remember { mutableStateOf(startInAddToPlaylist) }
     var artist by remember { mutableStateOf(false) }
@@ -2106,6 +1556,7 @@ fun NowPlayingBottomSheet(
             song.videoId == (nowPlayingTrack.songEntity?.videoId ?: nowPlayingTrack.track?.videoId)
     val equalizerLauncher = openEqResult(mediaPlayerHandler.player.audioSessionId)
     val crossfadeEnabled by dataStoreManager.crossfadeEnabled.collectAsState(DataStoreManager.FALSE)
+    val radioWord = stringResource(Res.string.radio)
 
     LaunchedEffect(uiState) {
         if (uiState.songUIState.videoId.isNotEmpty() && !isBottomSheetVisible) {
@@ -2188,468 +1639,240 @@ fun NowPlayingBottomSheet(
     }
 
     if (sleepTimerWarning) {
-        AlertDialog(
-            containerColor = rememberSurfaceDarkColors().container,
-            onDismissRequest = { sleepTimerWarning = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    sleepTimerWarning = false
-                    viewModel.onUIEvent(
-                        NowPlayingBottomSheetUIEvent.SetSleepTimer(
-                            cancel = true,
-                        ),
-                    )
-                }) {
-                    Text(text = stringResource(Res.string.yes), style = typo().labelSmall)
-                }
+        ConfirmDialog(
+            title = stringResource(Res.string.warning),
+            text = stringResource(Res.string.sleep_timer_warning),
+            confirmText = stringResource(Res.string.sleep_timer_remove),
+            onConfirm = {
+                sleepTimerWarning = false
+                viewModel.onUIEvent(
+                    NowPlayingBottomSheetUIEvent.SetSleepTimer(
+                        cancel = true,
+                    ),
+                )
             },
-            dismissButton = {
-                TextButton(onClick = { sleepTimerWarning = false }) {
-                    Text(text = stringResource(Res.string.cancel), style = typo().labelSmall)
-                }
-            },
-            title = {
-                Text(text = stringResource(Res.string.warning), style = typo().labelSmall)
-            },
-            text = {
-                Text(text = stringResource(Res.string.sleep_timer_warning), style = typo().bodyMedium)
-            },
+            onDismiss = { sleepTimerWarning = false },
         )
     }
 
     if (mainLyricsProvider) {
-        var selected by remember {
-            mutableIntStateOf(
-                when (uiState.mainLyricsProvider) {
-                    DataStoreManager.SONORA -> 0
-                    DataStoreManager.LRCLIB -> 1
-                    DataStoreManager.YOUTUBE -> 2
-                    DataStoreManager.BETTER_LYRICS -> 3
-                    else -> 0
-                },
+        val providers =
+            listOf(
+                PickerOption(DataStoreManager.SONORA, stringResource(Res.string.sonora_lyrics)),
+                PickerOption(DataStoreManager.LRCLIB, stringResource(Res.string.lrclib)),
+                PickerOption(DataStoreManager.YOUTUBE, stringResource(Res.string.youtube_transcript)),
+                PickerOption(DataStoreManager.BETTER_LYRICS, stringResource(Res.string.better_lyrics)),
             )
-        }
-
-        AlertDialog(
-            onDismissRequest = { mainLyricsProvider = false },
-            containerColor = rememberSurfaceDarkColors().container,
-            title = {
-                Text(
-                    text = stringResource(Res.string.main_lyrics_provider),
-                    style = typo().titleMedium,
-                )
-            },
-            text = {
-                Column {
-                    Row(
-                        modifier =
-                            Modifier
-                                .padding(horizontal = 4.dp)
-                                .fillMaxWidth()
-                                .clickable { selected = 0 },
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(selected = selected == 0, onClick = { selected = 0 })
-                        Spacer(modifier = Modifier.size(10.dp))
-                        Text(text = stringResource(Res.string.sonora_lyrics), style = typo().labelSmall)
-                    }
-                    Row(
-                        modifier =
-                            Modifier
-                                .padding(horizontal = 4.dp)
-                                .fillMaxWidth()
-                                .clickable { selected = 1 },
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(selected = selected == 1, onClick = { selected = 1 })
-                        Spacer(modifier = Modifier.size(10.dp))
-                        Text(text = stringResource(Res.string.lrclib), style = typo().labelSmall)
-                    }
-                    Row(
-                        modifier =
-                            Modifier
-                                .padding(horizontal = 4.dp)
-                                .fillMaxWidth()
-                                .clickable { selected = 2 },
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(selected = selected == 2, onClick = { selected = 2 })
-                        Spacer(modifier = Modifier.size(10.dp))
-                        Text(text = stringResource(Res.string.youtube_transcript), style = typo().labelSmall)
-                    }
-                    Row(
-                        modifier =
-                            Modifier
-                                .padding(horizontal = 4.dp)
-                                .fillMaxWidth()
-                                .clickable { selected = 3 },
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(selected = selected == 3, onClick = { selected = 3 })
-                        Spacer(modifier = Modifier.size(10.dp))
-                        Text(text = stringResource(Res.string.better_lyrics), style = typo().labelSmall)
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.onUIEvent(
-                            NowPlayingBottomSheetUIEvent.ChangeLyricsProvider(
-                                when (selected) {
-                                    0 -> DataStoreManager.SONORA
-                                    1 -> DataStoreManager.LRCLIB
-                                    2 -> DataStoreManager.YOUTUBE
-                                    3 -> DataStoreManager.BETTER_LYRICS
-                                    else -> DataStoreManager.SONORA
-                                },
-                            ),
-                        )
-                        mainLyricsProvider = false
-                    },
-                ) {
-                    Text(text = stringResource(Res.string.yes), style = typo().labelSmall)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { mainLyricsProvider = false }) {
-                    Text(text = stringResource(Res.string.cancel), style = typo().labelSmall)
-                }
-            },
+        PickerSheet(
+            title = stringResource(Res.string.main_lyrics_provider),
+            options = providers,
+            selected = providers.firstOrNull { it.value == uiState.mainLyricsProvider }?.value ?: DataStoreManager.SONORA,
+            onSelect = { viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.ChangeLyricsProvider(it)) },
+            onDismiss = { mainLyricsProvider = false },
         )
     }
 
     // A picker replaces the menu rather than stacking on it, so it gets the height it needs.
     if (isBottomSheetVisible && !startInAddToPlaylist && !addToAPlaylist && !artist) {
-        ModalBottomSheet(
-            onDismissRequest = onDismiss,
-            sheetState = modelBottomSheetState,
-            containerColor = Color.Transparent,
-            contentColor = Color.Transparent,
-            dragHandle = null,
-            scrimColor = Color.Black.copy(alpha = .5f),
-            contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
-        ) {
-            GlassSheetCard(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .wrapContentHeight(),
-                shape = SonoraShapes.SheetTop,
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
+        SonoraSheet(
+            onDismiss = onDismiss,
+            header = {
+                SongSheetHeader(
+                    thumbnail = uiState.songUIState.thumbnails,
+                    title = uiState.songUIState.title,
+                    artists =
+                        uiState.songUIState.listArtists
+                            .toListName()
+                            .connectArtists(),
+                )
+            },
+        ) { sheet ->
+            if (onDelete != null) {
+                ActionButton(
+                    icon = SonoraIcons.Delete,
+                    text = Res.string.delete_song_from_playlist,
                 ) {
-                    Spacer(modifier = Modifier.height(5.dp))
-                    Card(
-                        modifier =
-                            Modifier
-                                .width(60.dp)
-                                .height(4.dp),
-                        colors =
-                            CardDefaults.cardColors().copy(
-                                containerColor = rememberSurfaceDarkColors().handle,
-                            ),
-                        shape = SonoraShapes.Capsule,
-                    ) {}
-                    Spacer(modifier = Modifier.height(5.dp))
-                    Row(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 65.dp)
-                                .padding(10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        val thumb = uiState.songUIState.thumbnails
-                        AsyncImage(
-                            model =
-                                ImageRequest
-                                    .Builder(LocalPlatformContext.current)
-                                    .data(thumb)
-                                    .diskCachePolicy(CachePolicy.ENABLED)
-                                    .diskCacheKey(thumb)
-                                    .crossfade(550)
-                                    .build(),
-                            placeholder = rememberHolderPainter(),
-                            error = rememberHolderPainter(),
-                            contentDescription = null,
-                            contentScale = ContentScale.Inside,
-                            modifier =
-                                Modifier
-                                    .align(Alignment.CenterVertically)
-                                    .clip(SonoraShapes.Media)
-                                    .size(width = 60.dp, height = 45.dp),
-                        )
-                        Spacer(modifier = Modifier.width(20.dp))
-                        Column(verticalArrangement = Arrangement.Center) {
-                            Text(
-                                text = uiState.songUIState.title,
-                                style = typo().labelMedium,
-                                // typo() bakes a colour into the style, computed from the app's own
-                                // scheme — on this always-dark sheet that reads as washed out next
-                                // to the ActionButton rows below, which take their colour from here.
-                                color = rememberSurfaceDarkColors().content,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier =
-                                    Modifier
-                                        .wrapContentHeight(Alignment.CenterVertically)
-                                        .titleMarquee(animationMode = MarqueeAnimationMode.Immediately)
-                                        .focusable(),
-                            )
-                            Text(
-                                text =
-                                    uiState.songUIState.listArtists
-                                        .toListName()
-                                        .connectArtists(),
-                                style = typo().bodyMedium,
-                                color = rememberSurfaceDarkColors().subtitle,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier =
-                                    Modifier
-                                        .wrapContentHeight(Alignment.CenterVertically)
-                                        .titleMarquee(animationMode = MarqueeAnimationMode.Immediately)
-                                        .focusable(),
-                            )
-                        }
+                    onDelete()
+                    sheet.close()
+                }
+            }
+            if (onLibraryDelete != null) {
+                ActionButton(
+                    icon = SonoraIcons.Delete,
+                    text = Res.string.delete,
+                ) {
+                    onLibraryDelete()
+                    sheet.close()
+                }
+            }
+            CheckBoxActionButton(
+                defaultChecked = uiState.songUIState.liked,
+                isHeartIcon = true,
+                onChangeListener = {
+                    viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.ToggleLike)
+                },
+            )
+            ActionButton(
+                icon =
+                    when (uiState.songUIState.downloadState) {
+                        DownloadState.STATE_NOT_DOWNLOADED -> SonoraIcons.DownloadForOfflineOutlined
+                        DownloadState.STATE_DOWNLOADING -> SonoraIcons.Downloading
+                        DownloadState.STATE_DOWNLOADED -> SonoraIcons.DownloadForOffline
+                        DownloadState.STATE_PREPARING -> SonoraIcons.Downloading
+                        else -> SonoraIcons.DownloadForOfflineOutlined
+                    },
+                // The symbol is neutral, so the downloaded state names its own colour.
+                iconColor =
+                    if (uiState.songUIState.downloadState == DownloadState.STATE_DOWNLOADED) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        Color.Unspecified
+                    },
+                text =
+                    when (uiState.songUIState.downloadState) {
+                        DownloadState.STATE_NOT_DOWNLOADED -> Res.string.download
+                        // Named for what a tap does, not for the state the icon already shows.
+                        DownloadState.STATE_DOWNLOADING -> Res.string.cancel_download
+                        DownloadState.STATE_DOWNLOADED -> Res.string.remove_download
+                        DownloadState.STATE_PREPARING -> Res.string.cancel_download
+                        else -> Res.string.download
+                    },
+            ) {
+                viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.Download)
+            }
+            ActionButton(
+                icon = SonoraIcons.PlaylistAdd,
+                text = Res.string.add_to_a_playlist,
+            ) {
+                viewModel.resetPlaylists()
+                addToAPlaylist = true
+            }
+            // Left out for the playing song, which has no place to be queued behind itself.
+            if (!isCurrentSong) {
+                ActionButton(
+                    icon = SonoraIcons.PlayArrow,
+                    text = Res.string.play_next,
+                ) {
+                    viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.PlayNext)
+                    sheet.close()
+                }
+                ActionButton(
+                    icon = SonoraIcons.QueueMusic,
+                    text = Res.string.add_to_queue,
+                ) {
+                    viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.AddToQueue)
+                    sheet.close()
+                }
+            }
+            // Hidden rather than disabled when the item carried no artist or album, which
+            // search suggestions often do: a row that cannot do anything is noise.
+            val artists = uiState.songUIState.listArtists
+            val onlyArtistId = artists.singleOrNull()?.id?.takeIf { it.isNotBlank() }
+            if (artists.isNotEmpty()) {
+                ActionButton(
+                    icon = SonoraIcons.PeopleAlt,
+                    text = if (onlyArtistId != null) Res.string.go_to_artist else Res.string.artists,
+                ) {
+                    // A picker with one row is a wasted tap.
+                    if (onlyArtistId != null) {
+                        onNavigateToOtherScreen()
+                        navController.navigate(ArtistDestination(onlyArtistId))
+                    } else {
+                        artist = true
                     }
-                    Spacer(modifier = Modifier.height(5.dp))
-                    HorizontalDivider(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                        thickness = 1.dp,
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Crossfade(targetState = onDelete != null) {
-                        if (it) {
-                            ActionButton(
-                                icon = SonoraIcons.Delete,
-                                text = Res.string.delete_song_from_playlist,
-                            ) {
-                                hideModalBottomSheet()
-                                onDelete?.invoke()
-                            }
-                        }
+                }
+            }
+            if (uiState.songUIState.album != null) {
+                ActionButton(
+                    icon = SonoraIcons.Album,
+                    // An action label, not the album's name: a single usually shares its
+                    // title with the song, so the bare name read as a second copy of it.
+                    text = Res.string.go_to_album,
+                ) {
+                    uiState.songUIState.album?.id?.let { id ->
+                        onNavigateToOtherScreen()
+                        navController.navigate(AlbumDestination(browseId = id))
                     }
-                    Crossfade(targetState = onLibraryDelete != null) {
-                        if (it) {
-                            ActionButton(
-                                icon = SonoraIcons.Delete,
-                                text = Res.string.delete,
-                            ) {
-                                hideModalBottomSheet()
-                                onLibraryDelete?.invoke()
-                            }
-                        }
+                }
+            }
+            ActionButton(
+                icon = SonoraIcons.Sensors,
+                text = Res.string.start_radio,
+            ) {
+                viewModel.onUIEvent(
+                    NowPlayingBottomSheetUIEvent.StartRadio(
+                        videoId = uiState.songUIState.videoId,
+                        name = "\"${uiState.songUIState.title}\" $radioWord",
+                    ),
+                )
+                sheet.close()
+            }
+            // Song actions above, player tools below as one row, which keeps the sheet short.
+            SheetDivider()
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+            ) {
+                if (changeMainLyricsProviderEnable) {
+                    ToolButton(icon = SonoraIcons.Lyrics, label = stringResource(Res.string.lyrics)) {
+                        mainLyricsProvider = true
                     }
-                    CheckBoxActionButton(
-                        defaultChecked = uiState.songUIState.liked,
-                        isHeartIcon = true,
-                        onChangeListener = {
-                            viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.ToggleLike)
-                        },
-                    )
-                    ActionButton(
-                        icon =
-                            when (uiState.songUIState.downloadState) {
-                                DownloadState.STATE_NOT_DOWNLOADED -> SonoraIcons.DownloadForOfflineOutlined
-                                DownloadState.STATE_DOWNLOADING -> SonoraIcons.Downloading
-                                DownloadState.STATE_DOWNLOADED -> SonoraIcons.DownloadForOffline
-                                DownloadState.STATE_PREPARING -> SonoraIcons.Downloading
-                                else -> SonoraIcons.DownloadForOfflineOutlined
+                }
+                if (setSleepTimerEnable) {
+                    val sleepTimerState = uiState.sleepTimer
+                    // timeRemaining > 0 is a countdown, -1 is end of song, 0 is off
+                    val isEndOfSong = sleepTimerState.timeRemaining == -1
+                    val isRunning = sleepTimerState.timeRemaining > 0 || isEndOfSong
+                    ToolButton(
+                        icon = SonoraIcons.AccessAlarm,
+                        label =
+                            when {
+                                isEndOfSong -> stringResource(Res.string.sleep_timer_end_short)
+                                isRunning -> stringResource(Res.string.sleep_timer_short, sleepTimerState.timeRemaining.toString())
+                                else -> stringResource(Res.string.menu_timer)
                             },
-                        // The symbol is neutral, so the downloaded state names its own colour.
-                        iconColor =
-                            if (uiState.songUIState.downloadState == DownloadState.STATE_DOWNLOADED) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                Color.Unspecified
-                            },
-                        text =
-                            when (uiState.songUIState.downloadState) {
-                                DownloadState.STATE_NOT_DOWNLOADED -> Res.string.download
-                                // Named for what a tap does, not for the state the icon already shows.
-                                DownloadState.STATE_DOWNLOADING -> Res.string.cancel_download
-                                DownloadState.STATE_DOWNLOADED -> Res.string.remove_download
-                                DownloadState.STATE_PREPARING -> Res.string.cancel_download
-                                else -> Res.string.download
-                            },
+                        tint = if (isRunning) seed else null,
                     ) {
-                        viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.Download)
+                        if (isRunning) sleepTimerWarning = true else sleepTimer = true
                     }
-                    ActionButton(
-                        icon = SonoraIcons.PlaylistAdd,
-                        text = Res.string.add_to_a_playlist,
+                    ToolButton(
+                        icon = SonoraIcons.Speed,
+                        label = stringResource(Res.string.menu_speed),
+                        enable = crossfadeEnabled != DataStoreManager.TRUE,
                     ) {
-                        viewModel.resetPlaylists()
-                        addToAPlaylist = true
+                        changePlaybackSpeedPitch = true
                     }
-                    // Left out for the playing song, which has no place to be queued behind itself.
-                    if (!isCurrentSong) {
-                        ActionButton(
-                            icon = SonoraIcons.PlayArrow,
-                            text = Res.string.play_next,
-                        ) {
-                            viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.PlayNext)
-                            hideModalBottomSheet()
-                        }
-                        ActionButton(
-                            icon = SonoraIcons.QueueMusic,
-                            text = Res.string.add_to_queue,
-                        ) {
-                            viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.AddToQueue)
-                            hideModalBottomSheet()
+                    if (getPlatform() != Platform.Desktop) {
+                        ToolButton(icon = SonoraIcons.Tune, label = stringResource(Res.string.menu_equalizer)) {
+                            equalizerLauncher.launch()
                         }
                     }
-                    // Hidden rather than disabled when the item carried no artist or album, which
-                    // search suggestions often do: a row that cannot do anything is noise.
-                    val artists = uiState.songUIState.listArtists
-                    val onlyArtistId = artists.singleOrNull()?.id?.takeIf { it.isNotBlank() }
-                    if (artists.isNotEmpty()) {
-                        ActionButton(
-                            icon = SonoraIcons.PeopleAlt,
-                            text = if (onlyArtistId != null) Res.string.go_to_artist else Res.string.artists,
-                        ) {
-                            // A picker with one row is a wasted tap.
-                            if (onlyArtistId != null) {
-                                onNavigateToOtherScreen()
-                                navController.navigate(ArtistDestination(onlyArtistId))
-                            } else {
-                                artist = true
-                            }
-                        }
-                    }
-                    if (uiState.songUIState.album != null) ActionButton(
-                        icon = SonoraIcons.Album,
-                        // An action label, not the album's name: a single usually shares its
-                        // title with the song, so the bare name read as a second copy of it.
-                        text = Res.string.go_to_album,
-                    ) {
-                        uiState.songUIState.album?.id?.let { id ->
-                            onNavigateToOtherScreen()
-                            navController.navigate(AlbumDestination(browseId = id))
-                        }
-                    }
-                    ActionButton(
-                        icon = SonoraIcons.Sensors,
-                        text = Res.string.start_radio,
-                    ) {
-                        viewModel.onUIEvent(
-                            NowPlayingBottomSheetUIEvent.StartRadio(
-                                videoId = uiState.songUIState.videoId,
-                                name = "\"${uiState.songUIState.title}\" ${runBlocking { getString(Res.string.radio) }}",
-                            ),
-                        )
-                        hideModalBottomSheet()
-                    }
-                    // Song actions above, player tools below as one row, so the sheet no longer
-                    // runs to thirteen full-width rows.
-                    HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-                        color = rememberSurfaceDarkColors().content.copy(alpha = 0.12f),
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                    ) {
-                        if (changeMainLyricsProviderEnable) {
-                            ToolButton(icon = SonoraIcons.Lyrics, label = stringResource(Res.string.lyrics)) {
-                                mainLyricsProvider = true
-                            }
-                        }
-                        if (setSleepTimerEnable) {
-                            val sleepTimerState = uiState.sleepTimer
-                            // timeRemaining > 0 is a countdown, -1 is end of song, 0 is off
-                            val isEndOfSong = sleepTimerState.timeRemaining == -1
-                            val isRunning = sleepTimerState.timeRemaining > 0 || isEndOfSong
-                            ToolButton(
-                                icon = SonoraIcons.AccessAlarm,
-                                label =
-                                    when {
-                                        isEndOfSong -> stringResource(Res.string.sleep_timer_end_short)
-                                        isRunning -> stringResource(Res.string.sleep_timer_short, sleepTimerState.timeRemaining.toString())
-                                        else -> stringResource(Res.string.menu_timer)
-                                    },
-                                tint = if (isRunning) seed else null,
-                            ) {
-                                if (isRunning) sleepTimerWarning = true else sleepTimer = true
-                            }
-                            ToolButton(
-                                icon = SonoraIcons.Speed,
-                                label = stringResource(Res.string.menu_speed),
-                                enable = crossfadeEnabled != DataStoreManager.TRUE,
-                            ) {
-                                changePlaybackSpeedPitch = true
-                            }
-                            if (getPlatform() != Platform.Desktop) {
-                                ToolButton(icon = SonoraIcons.Tune, label = stringResource(Res.string.menu_equalizer)) {
-                                    equalizerLauncher.launch()
-                                }
-                            }
-                        }
-                        ToolButton(icon = SonoraIcons.Share, label = stringResource(Res.string.share)) {
-                            viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.Share)
-                        }
-                    }
-                    EndOfModalBottomSheet()
+                }
+                ToolButton(icon = SonoraIcons.Share, label = stringResource(Res.string.share)) {
+                    viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.Share)
                 }
             }
         }
     }
 }
 
+/** A row of a menu sheet: an icon and the name of what a tap does. */
 @Composable
 fun ActionButton(
     icon: ImageVector,
     text: StringResource?,
     textString: String? = null,
-    textColor: Color? = null,
     iconColor: Color = Color.Unspecified,
     enable: Boolean = true,
     onClick: () -> Unit,
 ) {
-    val c = rememberSurfaceDarkColors()
-    val resolvedIconColor = if (iconColor == Color.Unspecified) c.content else iconColor
-    Box(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .wrapContentHeight(Alignment.CenterVertically)
-                .then(
-                    if (enable) Modifier.clickable { onClick.invoke() } else Modifier.greyScale(),
-                ),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 16.dp),
-        ) {
-            Image(
-                imageVector = icon,
-                contentDescription = null,
-                modifier =
-                    Modifier
-                        .wrapContentSize(Alignment.Center)
-                        .padding(12.dp),
-                colorFilter =
-                    if (enable) {
-                        ColorFilter.tint(resolvedIconColor)
-                    } else {
-                        ColorFilter.tint(c.disabled)
-                    },
-            )
-            Text(
-                text = if (text != null) stringResource(text) else textString ?: "",
-                style = typo().labelSmall,
-                color = if (enable) textColor ?: c.content else c.disabled,
-                modifier =
-                    Modifier
-                        .padding(start = 10.dp)
-                        .wrapContentHeight(Alignment.CenterVertically),
-            )
-        }
-    }
+    SheetRow(
+        title = if (text != null) stringResource(text) else textString ?: "",
+        onClick = onClick,
+        icon = icon,
+        iconTint = iconColor.takeIf { it != Color.Unspecified },
+        enabled = enable,
+    )
 }
 
 /** A round 48dp tool with a short label under it, for the row at the foot of the song menu. */
@@ -2689,6 +1912,7 @@ private fun ToolButton(
     }
 }
 
+/** The Like row of a menu sheet. It keeps its own state from [defaultChecked] on. */
 @Composable
 fun CheckBoxActionButton(
     defaultChecked: Boolean,
@@ -2696,55 +1920,38 @@ fun CheckBoxActionButton(
     onChangeListener: (checked: Boolean) -> Unit,
 ) {
     var stateChecked by remember { mutableStateOf(defaultChecked) }
-    Box(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .clickable {
-                    stateChecked = !stateChecked
-                    onChangeListener(stateChecked)
-                },
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier =
-                Modifier
-                    .padding(horizontal = 16.dp)
-                    .fillMaxWidth(),
-        ) {
-            // HeartCheckBox insets its glyph by 4dp, so a 32dp box with 8dp around it draws the
-            // same 24dp glyph in the same 48dp slot as every ActionButton icon.
-            Box(Modifier.padding(if (isHeartIcon) 8.dp else 12.dp)) {
+    SheetRow(
+        title =
+            if (stateChecked) {
+                stringResource(Res.string.liked)
+            } else {
+                stringResource(Res.string.like)
+            },
+        onClick = {
+            stateChecked = !stateChecked
+            onChangeListener(stateChecked)
+        },
+        leading = {
+            // HeartCheckBox insets its glyph by 4dp, so a 32dp heart centred on a 24dp slot draws
+            // the same 24dp glyph as the icon of every other row. The 2dp makes up for the
+            // narrower gap a row leaves after a picture.
+            Box(Modifier.padding(end = 2.dp).size(24.dp), contentAlignment = Alignment.Center) {
                 if (isHeartIcon) {
-                    HeartCheckBox(checked = stateChecked, size = 32)
+                    Box(Modifier.requiredSize(32.dp)) {
+                        HeartCheckBox(checked = stateChecked, size = 32)
+                    }
                 } else {
                     Crossfade(stateChecked) {
-                        if (it) {
-                            Icon(SonoraIcons.CheckCircle, null)
-                        } else {
-                            Icon(SonoraIcons.AddCircleOutline, null)
-                        }
+                        Icon(
+                            imageVector = if (it) SonoraIcons.CheckCircle else SonoraIcons.AddCircleOutline,
+                            contentDescription = null,
+                            tint = rememberSurfaceDarkColors().content,
+                        )
                     }
                 }
             }
-            Text(
-                text =
-                    if (stateChecked) {
-                        stringResource(Res.string.liked)
-                    } else {
-                        stringResource(Res.string.like)
-                    },
-                style = typo().labelSmall,
-                // Matches [ActionButton], which this sits directly above in every sheet that uses
-                // both — without it the label alone falls back to the colour typo() carries.
-                color = rememberSurfaceDarkColors().content,
-                modifier =
-                    Modifier
-                        .padding(start = 10.dp)
-                        .wrapContentHeight(Alignment.CenterVertically),
-            )
-        }
-    }
+        },
+    )
 }
 
 @Composable
@@ -2778,7 +1985,7 @@ fun HeartCheckBox(
                     imageVector = SonoraIcons.Favorite,
                     contentDescription = null,
                     modifier = Modifier.fillMaxSize().padding(4.dp),
-                    colorFilter = ColorFilter.tint(Color(0xFFD10000)),
+                    colorFilter = ColorFilter.tint(SonoraColors.Liked),
                 )
             } else {
                 Image(
@@ -2800,139 +2007,79 @@ fun PlaybackSpeedPitchBottomSheet(
     pitch: Int,
     onSet: (playbackSpeed: Float, pitch: Int) -> Unit,
 ) {
-    val modelBottomSheetState =
-        rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = modelBottomSheetState,
-        containerColor = Color.Transparent,
-        contentColor = Color.Transparent,
-        dragHandle = null,
-        scrimColor = Color.Black.copy(alpha = .5f),
-        contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
-    ) {
-        GlassSheetCard(
-            modifier = Modifier.fillMaxWidth().wrapContentHeight(),
-            shape = SonoraShapes.SheetTop,
-        ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            ) {
-                Card(
-                    modifier = Modifier.width(40.dp).height(4.dp),
-                    colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().handle),
-                    shape = SonoraShapes.Capsule,
-                ) {}
-                Spacer(modifier = Modifier.height(16.dp))
-                // Playback Speed row
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Image(
-                        imageVector = SonoraIcons.Speed,
-                        contentDescription = stringResource(Res.string.playback_speed),
-                        modifier = Modifier.size(24.dp),
-                        colorFilter = ColorFilter.tint(rememberSurfaceDarkColors().subtitle),
-                    )
-                    Spacer(modifier = Modifier.weight(1f))
-                    IconButton(
-                        onClick = {
-                            val newSpeed = (kotlin.math.floor((playbackSpeed - 0.1f) * 10f) / 10f).coerceIn(0.2f, 2f)
-                            onSet(
-                                newSpeed,
-                                pitch,
-                            )
-                        },
-                    ) {
-                        Icon(
-                            SonoraIcons.Remove,
-                            contentDescription = stringResource(Res.string.playback_speed_decrease),
-                            tint = rememberSurfaceDarkColors().subtitle,
-                        )
-                    }
-                    Text(
-                        text = "x${String.format("%.1f", playbackSpeed)}",
-                        style = typo().titleMedium,
-                        color = rememberSurfaceDarkColors().subtitle,
-                        modifier = Modifier.widthIn(min = 60.dp),
-                        textAlign = TextAlign.Center,
-                    )
-                    IconButton(
-                        onClick = {
-                            val newSpeed = (kotlin.math.floor((playbackSpeed + 0.1f) * 10f) / 10f).coerceIn(0.2f, 2f)
-                            onSet(
-                                newSpeed,
-                                pitch,
-                            )
-                        },
-                    ) {
-                        Icon(
-                            SonoraIcons.Add,
-                            contentDescription = stringResource(Res.string.playback_speed_increase),
-                            tint = rememberSurfaceDarkColors().subtitle,
-                        )
-                    }
-                }
-                // Pitch row — hidden on Desktop (LibVLC doesn't support independent pitch control)
-                if (getPlatform() != Platform.Desktop) {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            SonoraIcons.Tune,
-                            contentDescription = stringResource(Res.string.pitch),
-                            modifier = Modifier.size(24.dp),
-                            tint = rememberSurfaceDarkColors().subtitle,
-                        )
-                        Spacer(modifier = Modifier.weight(1f))
-                        IconButton(
-                            onClick = {
-                                val newPitch = (pitch - 1).coerceIn(-12, 12)
-                                onSet(playbackSpeed, newPitch)
-                            },
-                        ) {
-                            Icon(
-                                SonoraIcons.Remove,
-                                contentDescription = stringResource(Res.string.playback_pitch_decrease),
-                                tint = rememberSurfaceDarkColors().subtitle,
-                            )
-                        }
-                        Text(
-                            text = "$pitch",
-                            style = typo().titleMedium,
-                            color = rememberSurfaceDarkColors().subtitle,
-                            modifier = Modifier.widthIn(min = 60.dp),
-                            textAlign = TextAlign.Center,
-                        )
-                        IconButton(
-                            onClick = {
-                                val newPitch = (pitch + 1).coerceIn(-12, 12)
-                                onSet(playbackSpeed, newPitch)
-                            },
-                        ) {
-                            Icon(
-                                SonoraIcons.Add,
-                                contentDescription = stringResource(Res.string.playback_pitch_increase),
-                                tint = rememberSurfaceDarkColors().subtitle,
-                            )
-                        }
-                    }
-                }
-                EndOfModalBottomSheet()
-            }
+    SonoraSheet(onDismiss = onDismiss, title = stringResource(Res.string.playback_speed_pitch)) {
+        StepperRow(
+            icon = SonoraIcons.Speed,
+            label = stringResource(Res.string.playback_speed),
+            value = "x${String.format("%.1f", playbackSpeed)}",
+            decreaseLabel = stringResource(Res.string.playback_speed_decrease),
+            increaseLabel = stringResource(Res.string.playback_speed_increase),
+            onDecrease = {
+                val newSpeed = (kotlin.math.floor((playbackSpeed - 0.1f) * 10f) / 10f).coerceIn(0.2f, 2f)
+                onSet(newSpeed, pitch)
+            },
+            onIncrease = {
+                val newSpeed = (kotlin.math.floor((playbackSpeed + 0.1f) * 10f) / 10f).coerceIn(0.2f, 2f)
+                onSet(newSpeed, pitch)
+            },
+        )
+        // No pitch row on desktop, where the player cannot change pitch apart from speed.
+        if (getPlatform() != Platform.Desktop) {
+            StepperRow(
+                icon = SonoraIcons.Tune,
+                label = stringResource(Res.string.pitch),
+                value = "$pitch",
+                decreaseLabel = stringResource(Res.string.playback_pitch_decrease),
+                increaseLabel = stringResource(Res.string.playback_pitch_increase),
+                onDecrease = { onSet(playbackSpeed, (pitch - 1).coerceIn(-12, 12)) },
+                onIncrease = { onSet(playbackSpeed, (pitch + 1).coerceIn(-12, 12)) },
+            )
         }
     }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// REDESIGNED SleepTimerBottomSheet
-// Quick presets (5, 10, 15, 30, 45 min, 1 hour) + End of Song + Custom input
-// Passes END_OF_SONG_SENTINEL (Int.MAX_VALUE) for "End of Song" option.
-// ─────────────────────────────────────────────────────────────────────────────
+/** A value on a sheet with a button on each side of it that moves it one step. */
+@Composable
+private fun StepperRow(
+    icon: ImageVector,
+    label: String,
+    value: String,
+    decreaseLabel: String,
+    increaseLabel: String,
+    onDecrease: () -> Unit,
+    onIncrease: () -> Unit,
+) {
+    val colors = rememberSurfaceDarkColors()
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(start = SheetPadding, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(imageVector = icon, contentDescription = null, tint = colors.content, modifier = Modifier.size(24.dp))
+        Spacer(modifier = Modifier.width(16.dp))
+        Text(
+            text = label,
+            style = typo().labelMedium,
+            color = colors.content,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        PlainIconButton(onClick = onDecrease, contentDescription = decreaseLabel) {
+            Icon(SonoraIcons.Remove, contentDescription = null, tint = colors.content)
+        }
+        Text(
+            text = value,
+            style = typo().titleMedium,
+            color = colors.content,
+            modifier = Modifier.widthIn(min = 60.dp),
+            textAlign = TextAlign.Center,
+        )
+        PlainIconButton(onClick = onIncrease, contentDescription = increaseLabel) {
+            Icon(SonoraIcons.Add, contentDescription = null, tint = colors.content)
+        }
+    }
+}
+
 /** One choice of the sleep timer sheet: a filled tile, tinted with the accent when [selected]. */
 @Composable
 private fun SleepChoiceTile(
@@ -2962,16 +2109,16 @@ private fun SleepChoiceTile(
     }
 }
 
+/**
+ * Picks when the music stops: after some minutes, typed or one of the presets, or at the end of
+ * the song, which [onSetTimer] is told with [END_OF_SONG_SENTINEL].
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SleepTimerBottomSheet(
     onDismiss: () -> Unit,
     onSetTimer: (minutes: Int) -> Unit,
 ) {
-    val coroutineScope = rememberCoroutineScope()
-    val modelBottomSheetState =
-        rememberModalBottomSheetState(skipPartiallyExpanded = true)
-
     // -1 = nothing selected, Int.MAX_VALUE = End of Song, else = minutes
     var selectedPreset by rememberSaveable { mutableIntStateOf(-1) }
     var showCustomInput by rememberSaveable { mutableStateOf(false) }
@@ -2992,7 +2139,6 @@ fun SleepTimerBottomSheet(
             Preset("1 hour", 60),
         )
 
-    // Whether the Set button should be enabled
     val isSetEnabled =
         when {
             selectedPreset == END_OF_SONG_SENTINEL -> true
@@ -3001,67 +2147,31 @@ fun SleepTimerBottomSheet(
             else -> false
         }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = modelBottomSheetState,
-        containerColor = Color.Transparent,
-        contentColor = Color.Transparent,
-        dragHandle = null,
-        scrimColor = Color.Black.copy(alpha = .5f),
-        contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
-    ) {
-        GlassSheetCard(
-            modifier = Modifier.fillMaxWidth().wrapContentHeight(),
-            shape = SonoraShapes.SheetTop,
-        ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            ) {
-                Spacer(modifier = Modifier.height(8.dp))
-
-                // Drag handle
-                Card(
-                    modifier = Modifier.width(40.dp).height(4.dp),
-                    colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().disabled),
-                    shape = SonoraShapes.Capsule,
-                ) {}
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // Title row with alarm icon
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Image(
-                        imageVector = SonoraIcons.AccessAlarm,
-                        contentDescription = null,
-                        colorFilter = ColorFilter.tint(seed),
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = stringResource(Res.string.sleep_timer_off),
-                        style = typo().titleMedium,
-                        color = rememberSurfaceDarkColors().content,
-                    )
+    SonoraSheet(
+        onDismiss = onDismiss,
+        title = stringResource(Res.string.sleep_timer_off),
+        mainButton =
+            SheetButton(text = stringResource(Res.string.set), enabled = isSetEnabled) {
+                val custom = customMinutes.toIntOrNull() ?: 0
+                when {
+                    selectedPreset == END_OF_SONG_SENTINEL -> onSetTimer(END_OF_SONG_SENTINEL)
+                    showCustomInput -> if (custom > 0) onSetTimer(custom) else Unit
+                    selectedPreset > 0 -> onSetTimer(selectedPreset)
+                    else -> Unit
                 }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // ── Preset grid: 3 columns × 2 rows ──────────────────────
-                val presetRows = presets.chunked(3)
-                presetRows.forEach { row ->
+            },
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = SheetPadding)) {
+            Column(modifier = Modifier.fillMaxWidth().selectableGroup()) {
+                presets.chunked(3).forEach { row ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         row.forEach { preset ->
-                            val isSelected = selectedPreset == preset.minutes && !showCustomInput
                             SleepChoiceTile(
                                 label = preset.label,
-                                selected = isSelected,
+                                selected = selectedPreset == preset.minutes && !showCustomInput,
                                 modifier = Modifier.weight(1f),
                             ) {
                                 selectedPreset = preset.minutes
@@ -3072,118 +2182,42 @@ fun SleepTimerBottomSheet(
                     }
                     Spacer(modifier = Modifier.height(8.dp))
                 }
-
-                // ── End of Song + Custom row ─────────────────────────────
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    // End of Song
-                    val isEndSelected = selectedPreset == END_OF_SONG_SENTINEL && !showCustomInput
                     SleepChoiceTile(
                         label = "End of song",
-                        selected = isEndSelected,
+                        selected = selectedPreset == END_OF_SONG_SENTINEL && !showCustomInput,
                         modifier = Modifier.weight(1f),
                     ) {
                         selectedPreset = END_OF_SONG_SENTINEL
                         showCustomInput = false
                         customMinutes = ""
                     }
-
-                    // Custom
-                    val isCustomSelected = showCustomInput
                     SleepChoiceTile(
                         label = "Custom",
-                        selected = isCustomSelected,
+                        selected = showCustomInput,
                         modifier = Modifier.weight(1f),
                     ) {
                         showCustomInput = true
                         selectedPreset = -1
                     }
                 }
-
-                // ── Custom input (animated expand) ───────────────────────
-                AnimatedVisibility(visible = showCustomInput) {
-                    Column {
-                        Spacer(modifier = Modifier.height(12.dp))
-                        OutlinedTextField(
-                            value = customMinutes,
-                            onValueChange = { value ->
-                                if (value.all { it.isDigit() } && value.length <= 4) {
-                                    customMinutes = value
-                                }
-                            },
-                            label = {
-                                Text(
-                                    text = stringResource(Res.string.sleep_minutes),
-                                    style = typo().bodySmall,
-                                )
-                            },
-                            suffix = {
-                                Text(
-                                    text = "min",
-                                    style = typo().bodySmall,
-                                    color = rememberSurfaceDarkColors().disabled,
-                                )
-                            },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = SonoraShapes.Container,
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // ── Set button ───────────────────────────────────────────
-                MainButton(
-                    text = stringResource(Res.string.set),
-                    onClick = {
-                        when {
-                            selectedPreset == END_OF_SONG_SENTINEL -> {
-                                onSetTimer(END_OF_SONG_SENTINEL)
-                                coroutineScope.launch {
-                                    modelBottomSheetState.hide()
-                                    onDismiss()
-                                }
-                            }
-                            showCustomInput -> {
-                                val mins = customMinutes.toIntOrNull() ?: 0
-                                if (mins > 0) {
-                                    onSetTimer(mins)
-                                    coroutineScope.launch {
-                                        modelBottomSheetState.hide()
-                                        onDismiss()
-                                    }
-                                } else {
-                                    showToast(
-                                        runBlocking { getString(Res.string.sleep_timer_set_error) },
-                                        ToastGravity.Bottom,
-                                    )
-                                }
-                            }
-                            selectedPreset > 0 -> {
-                                onSetTimer(selectedPreset)
-                                coroutineScope.launch {
-                                    modelBottomSheetState.hide()
-                                    onDismiss()
-                                }
-                            }
-                            else -> {
-                                showToast(
-                                    runBlocking { getString(Res.string.sleep_timer_set_error) },
-                                    ToastGravity.Bottom,
-                                )
-                            }
+            }
+            AnimatedVisibility(visible = showCustomInput) {
+                SonoraTextField(
+                    value = customMinutes,
+                    onValueChange = { value ->
+                        if (value.all { it.isDigit() } && value.length <= 4) {
+                            customMinutes = value
                         }
                     },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = isSetEnabled,
+                    modifier = Modifier.padding(top = 12.dp),
+                    label = stringResource(Res.string.sleep_minutes),
+                    suffix = "min",
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 )
-
-                Spacer(modifier = Modifier.height(8.dp))
-                EndOfModalBottomSheet()
             }
         }
     }
@@ -3201,171 +2235,86 @@ fun AddToPlaylistModalBottomSheet(
     onDismiss: () -> Unit,
     onCreatePlaylist: ((String) -> Unit)? = null,
 ) {
-    val coroutineScope = rememberCoroutineScope()
-    val modelBottomSheetState =
-        rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val hideModalBottomSheet: () -> Unit =
-        {
-            coroutineScope.launch {
-                modelBottomSheetState.hide()
-                onDismiss()
-            }
-        }
     if (isBottomSheetVisible) {
-        ModalBottomSheet(
-            onDismissRequest = onDismiss,
-            sheetState = modelBottomSheetState,
-            containerColor = Color.Transparent,
-            contentColor = Color.Transparent,
-            dragHandle = null,
-            scrimColor = Color.Black.copy(alpha = .5f),
-            contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
-        ) {
-            GlassSheetCard(
-                modifier =
-                    Modifier
-                        .padding(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding())
-                        .fillMaxWidth()
-                        .wrapContentHeight(),
-                shape = BottomSheetDefaults.ExpandedShape,
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.padding(horizontal = 10.dp).imePadding(),
-                ) {
-                    Spacer(modifier = Modifier.height(5.dp))
-                    Card(
-                        modifier = Modifier.width(60.dp).height(4.dp),
-                        colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().handle),
-                        shape = SonoraShapes.Capsule,
-                    ) {}
-                    Spacer(modifier = Modifier.height(5.dp))
+        SonoraSheet(
+            onDismiss = onDismiss,
+            // The keyboard pushes a long list up, and the sheet must stop under the status bar.
+            modifier = Modifier.statusBarsPadding(),
+            title = stringResource(Res.string.add_to_a_playlist),
+            scrolls = false,
+        ) { sheet ->
+            var isYouTubePlaylistClicked by remember { mutableStateOf(false) }
+            var tabPickedByUser by remember { mutableStateOf(false) }
+            // Both lists load after the sheet opens. Until the user picks a tab, show
+            // YouTube playlists when there is nothing local to add to.
+            LaunchedEffect(listLocalPlaylist.isEmpty(), listYouTubePlaylist.isEmpty()) {
+                if (!tabPickedByUser) {
+                    isYouTubePlaylistClicked = listLocalPlaylist.isEmpty() && listYouTubePlaylist.isNotEmpty()
+                }
+            }
+            if (listYouTubePlaylist.isNotEmpty()) {
+                SwitchBar(
+                    choices =
+                        listOf(
+                            Choice(false, stringResource(Res.string.your_playlists)),
+                            Choice(true, stringResource(Res.string.your_youtube_playlists)),
+                        ),
+                    selected = isYouTubePlaylistClicked,
+                    onSelect = {
+                        tabPickedByUser = true
+                        isYouTubePlaylistClicked = it
+                    },
+                    modifier = Modifier.padding(horizontal = SheetPadding).padding(bottom = 8.dp),
+                )
+            }
 
-                    var isYouTubePlaylistClicked by remember { mutableStateOf(false) }
-                    var tabPickedByUser by remember { mutableStateOf(false) }
-                    // Both lists load after the sheet opens. Until the user picks a tab, show
-                    // YouTube playlists when there is nothing local to add to.
-                    LaunchedEffect(listLocalPlaylist.isEmpty(), listYouTubePlaylist.isEmpty()) {
-                        if (!tabPickedByUser) {
-                            isYouTubePlaylistClicked = listLocalPlaylist.isEmpty() && listYouTubePlaylist.isNotEmpty()
-                        }
-                    }
-                    if (listYouTubePlaylist.isNotEmpty()) {
-                        SwitchBar(
-                            choices =
-                                listOf(
-                                    Choice(false, stringResource(Res.string.your_playlists)),
-                                    Choice(true, stringResource(Res.string.your_youtube_playlists)),
-                                ),
-                            selected = isYouTubePlaylistClicked,
-                            onSelect = {
-                                tabPickedByUser = true
-                                isYouTubePlaylistClicked = it
-                            },
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
-                        )
-                    }
+            if (onCreatePlaylist != null && !isYouTubePlaylistClicked) {
+                NewPlaylistRow(
+                    onCreate = { title ->
+                        onCreatePlaylist(title)
+                        sheet.close()
+                    },
+                )
+            }
 
-                    if (onCreatePlaylist != null && !isYouTubePlaylistClicked) {
-                        NewPlaylistRow(
-                            onCreate = { title ->
-                                onCreatePlaylist(title)
-                                hideModalBottomSheet()
-                            },
-                        )
-                    }
-
-                    val localEmpty = listLocalPlaylist.isEmpty() && !isYouTubePlaylistClicked
-                    val youTubeEmpty = listYouTubePlaylist.isEmpty() && isYouTubePlaylistClicked
-                    if (localEmpty || youTubeEmpty) {
-                        // The New playlist row already offers the way out of an empty local list.
-                        if (!(localEmpty && onCreatePlaylist != null)) {
-                            Text(
-                                text = stringResource(Res.string.no_playlist_found),
-                                style = typo().labelSmall,
-                                modifier = Modifier.padding(20.dp),
-                                color = rememberSurfaceDarkColors().disabled,
-                            )
+            val localEmpty = listLocalPlaylist.isEmpty() && !isYouTubePlaylistClicked
+            val youTubeEmpty = listYouTubePlaylist.isEmpty() && isYouTubePlaylistClicked
+            if (localEmpty || youTubeEmpty) {
+                // The New playlist row already offers the way out of an empty local list.
+                if (!(localEmpty && onCreatePlaylist != null)) {
+                    SheetText(stringResource(Res.string.no_playlist_found))
+                }
+            } else {
+                Crossfade(isYouTubePlaylistClicked) { clicked ->
+                    if (clicked) {
+                        LazyColumn(modifier = Modifier.fillMaxWidth()) {
+                            items(listYouTubePlaylist) { playlist ->
+                                SheetRow(
+                                    title = playlist.title,
+                                    icon = SonoraIcons.PlaylistAdd,
+                                    onClick = {
+                                        onYTPlaylistClick(playlist)
+                                        sheet.close()
+                                    },
+                                )
+                            }
                         }
                     } else {
-                        Crossfade(isYouTubePlaylistClicked) { clicked ->
-                            if (clicked) {
-                                LazyColumn {
-                                    items(listYouTubePlaylist) { playlist ->
-                                        Box(
-                                            modifier =
-                                                Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(vertical = 3.dp)
-                                                    .clickable(onClick = {
-                                                        onYTPlaylistClick(playlist)
-                                                        hideModalBottomSheet()
-                                                    }),
-                                        ) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                modifier = Modifier.padding(12.dp).align(Alignment.CenterStart),
-                                            ) {
-                                                Icon(
-                                                    imageVector = SonoraIcons.PlaylistAdd,
-                                                    contentDescription = null,
-                                                    tint = rememberSurfaceDarkColors().content,
-                                                )
-                                                Spacer(modifier = Modifier.width(10.dp))
-                                                Text(
-                                                    text = playlist.title,
-                                                    style = typo().labelSmall,
-                                                    color = rememberSurfaceDarkColors().content,
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            } else {
-                                LazyColumn {
-                                    items(listLocalPlaylist) { playlist ->
-                                        Box(
-                                            modifier =
-                                                Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(vertical = 3.dp)
-                                                    .clickable(
-                                                        enabled = playlist.tracks?.contains(videoId) != true,
-                                                        onClick = {
-                                                            onClick(playlist)
-                                                            hideModalBottomSheet()
-                                                        },
-                                                    ),
-                                        ) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                modifier = Modifier.padding(12.dp).align(Alignment.CenterStart),
-                                            ) {
-                                                Crossfade(targetState = playlist.tracks?.contains(videoId) == true) {
-                                                    if (it) {
-                                                        Icon(imageVector = SonoraIcons.Done, contentDescription = null, tint = rememberSurfaceDarkColors().disabled)
-                                                    } else {
-                                                        Icon(
-                                                            imageVector = SonoraIcons.PlaylistAdd,
-                                                            contentDescription = null,
-                                                            tint = rememberSurfaceDarkColors().content,
-                                                        )
-                                                    }
-                                                }
-                                                Spacer(modifier = Modifier.width(10.dp))
-                                                Text(
-                                                    text = playlist.title,
-                                                    style = typo().labelSmall,
-                                                    color = if (playlist.tracks?.contains(videoId) == true) rememberSurfaceDarkColors().disabled else rememberSurfaceDarkColors().content,
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
+                        LazyColumn(modifier = Modifier.fillMaxWidth()) {
+                            items(listLocalPlaylist) { playlist ->
+                                val alreadyIn = playlist.tracks?.contains(videoId) == true
+                                SheetRow(
+                                    title = playlist.title,
+                                    icon = if (alreadyIn) SonoraIcons.Done else SonoraIcons.PlaylistAdd,
+                                    enabled = !alreadyIn,
+                                    onClick = {
+                                        onClick(playlist)
+                                        sheet.close()
+                                    },
+                                )
                             }
                         }
                     }
-                    EndOfModalBottomSheet()
                 }
             }
         }
@@ -3377,41 +2326,25 @@ private fun NewPlaylistRow(onCreate: (String) -> Unit) {
     var editing by remember { mutableStateOf(false) }
     var title by remember { mutableStateOf("") }
     if (!editing) {
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 3.dp)
-                    .clickable { editing = true },
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(12.dp).align(Alignment.CenterStart),
-            ) {
-                Icon(imageVector = SonoraIcons.Add, contentDescription = null, tint = rememberSurfaceDarkColors().content)
-                Spacer(modifier = Modifier.width(10.dp))
-                Text(
-                    text = stringResource(Res.string.new_playlist),
-                    style = typo().labelSmall,
-                    color = rememberSurfaceDarkColors().content,
-                )
-            }
-        }
+        SheetRow(
+            title = stringResource(Res.string.new_playlist),
+            icon = SonoraIcons.Add,
+            onClick = { editing = true },
+        )
     } else {
         val focusRequester = remember { FocusRequester() }
         LaunchedEffect(Unit) { focusRequester.requestFocus() }
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = SheetPadding, vertical = 6.dp),
         ) {
-            OutlinedTextField(
+            SonoraTextField(
                 value = title,
                 onValueChange = { title = it },
-                label = { Text(text = stringResource(Res.string.playlist_name)) },
-                singleLine = true,
+                modifier = Modifier.weight(1f).focusRequester(focusRequester),
+                label = stringResource(Res.string.playlist_name),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { if (title.isNotBlank()) onCreate(title) }),
-                modifier = Modifier.weight(1f).focusRequester(focusRequester),
             )
             Spacer(modifier = Modifier.width(8.dp))
             MainButton(
@@ -3433,71 +2366,54 @@ fun ArtistModalBottomSheet(
     onNavigateToOtherScreen: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val coroutineScope = rememberCoroutineScope()
-    val modelBottomSheetState =
-        rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val hideModalBottomSheet: () -> Unit =
-        {
-            coroutineScope.launch {
-                modelBottomSheetState.hide()
-                onDismiss()
-            }
-        }
     if (isBottomSheetVisible) {
-        ModalBottomSheet(
-            onDismissRequest = onDismiss,
-            sheetState = modelBottomSheetState,
-            containerColor = Color.Transparent,
-            contentColor = Color.Transparent,
-            dragHandle = null,
-            scrimColor = Color.Black.copy(alpha = .5f),
-            contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
+        SonoraSheet(
+            onDismiss = onDismiss,
+            title = stringResource(Res.string.artists),
+            scrolls = false,
         ) {
-            GlassSheetCard(
-                modifier = Modifier.fillMaxWidth().wrapContentHeight(),
-                shape = SonoraShapes.SheetTop,
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Spacer(modifier = Modifier.height(5.dp))
-                    Card(
-                        modifier = Modifier.width(60.dp).height(4.dp),
-                        colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().handle),
-                        shape = SonoraShapes.Capsule,
-                    ) {}
-                    Spacer(modifier = Modifier.height(5.dp))
-                    LazyColumn {
-                        items(artists) { artist ->
-                            Box(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .clickable {
-                                            val id = artist.id
-                                            if (!id.isNullOrBlank()) {
-                                                onNavigateToOtherScreen()
-                                                navController.navigate(ArtistDestination(id))
-                                            }
-                                        },
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.padding(20.dp).align(Alignment.CenterStart),
-                                ) {
-                                    Icon(
-                                        imageVector = SonoraIcons.PeopleAlt,
-                                        contentDescription = null,
-                                        tint = rememberSurfaceDarkColors().content,
-                                    )
-                                    Spacer(modifier = Modifier.width(10.dp))
-                                    Text(text = artist.name, style = typo().labelSmall)
-                                }
+            LazyColumn(modifier = Modifier.fillMaxWidth()) {
+                items(artists) { artist ->
+                    SheetRow(
+                        title = artist.name,
+                        icon = SonoraIcons.PeopleAlt,
+                        onClick = {
+                            val id = artist.id
+                            if (!id.isNullOrBlank()) {
+                                onNavigateToOtherScreen()
+                                navController.navigate(ArtistDestination(id))
                             }
-                        }
-                        item { EndOfModalBottomSheet() }
-                    }
+                        },
+                    )
                 }
             }
         }
+    }
+}
+
+/** Types a new title for a playlist. [onSave] runs once the sheet has closed. */
+@Composable
+private fun EditTitleSheet(
+    current: String,
+    onDismiss: () -> Unit,
+    onSave: (String) -> Unit,
+) {
+    var newTitle by remember { mutableStateOf(current) }
+    SonoraSheet(
+        onDismiss = onDismiss,
+        title = stringResource(Res.string.edit_title),
+        mainButton =
+            SheetButton(text = stringResource(Res.string.save), enabled = newTitle.isNotBlank()) {
+                onSave(newTitle)
+            },
+    ) {
+        SonoraTextField(
+            value = newTitle,
+            onValueChange = { newTitle = it },
+            modifier = Modifier.padding(horizontal = SheetPadding),
+            label = stringResource(Res.string.title),
+            singleLine = false,
+        )
     }
 }
 
@@ -3513,76 +2429,8 @@ fun PlaylistBottomSheet(
     onAddToQueue: (() -> Unit)? = null,
     localPlaylistRepository: LocalPlaylistRepository = koinInject(),
 ) {
-    val coroutineScope = rememberCoroutineScope()
     var isSavedToLocal by remember { mutableStateOf(false) }
-    val modelBottomSheetState =
-        rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val hideModalBottomSheet: () -> Unit =
-        {
-            coroutineScope.launch {
-                modelBottomSheetState.hide()
-                onDismiss()
-            }
-        }
     var showEditTitle by remember { mutableStateOf(false) }
-    if (showEditTitle) {
-        var newTitle by remember { mutableStateOf(playlistName) }
-        val showEditTitleSheetState =
-            rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        val hideEditTitleBottomSheet: () -> Unit =
-            {
-                coroutineScope.launch {
-                    showEditTitleSheetState.hide()
-                    onDismiss()
-                }
-            }
-        ModalBottomSheet(
-            onDismissRequest = { showEditTitle = false },
-            sheetState = showEditTitleSheetState,
-            containerColor = Color.Transparent,
-            contentColor = Color.Transparent,
-            dragHandle = null,
-            scrimColor = Color.Black.copy(alpha = .5f),
-            contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
-        ) {
-            GlassSheetCard(
-                modifier = Modifier.fillMaxWidth().wrapContentHeight(),
-                shape = SonoraShapes.SheetTop,
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Spacer(modifier = Modifier.height(5.dp))
-                    Card(
-                        modifier = Modifier.width(60.dp).height(4.dp),
-                        colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().handle),
-                        shape = SonoraShapes.Capsule,
-                    ) {}
-                    Spacer(modifier = Modifier.height(5.dp))
-                    OutlinedTextField(
-                        value = newTitle,
-                        onValueChange = { s -> newTitle = s },
-                        label = { Text(text = stringResource(Res.string.title)) },
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-                    )
-                    Spacer(modifier = Modifier.height(5.dp))
-                    val playlistNameError = stringResource(Res.string.playlist_name_cannot_be_empty)
-                    MainButton(
-                        text = stringResource(Res.string.save),
-                        onClick = {
-                            if (newTitle.isBlank()) {
-                                showToast(playlistNameError, ToastGravity.Bottom)
-                            } else {
-                                onEditTitle(newTitle)
-                                hideEditTitleBottomSheet()
-                                hideModalBottomSheet()
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-                    )
-                    EndOfModalBottomSheet()
-                }
-            }
-        }
-    }
 
     LaunchedEffect(true) {
         localPlaylistRepository.getAllLocalPlaylists().collect {
@@ -3590,65 +2438,54 @@ fun PlaylistBottomSheet(
         }
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = modelBottomSheetState,
-        containerColor = Color.Transparent,
-        contentColor = Color.Transparent,
-        dragHandle = null,
-        scrimColor = Color.Black.copy(alpha = .5f),
-        contentWindowInsets = { WindowInsets(0) },
-    ) {
-        GlassSheetCard(
-            modifier = Modifier.fillMaxWidth().wrapContentHeight(),
-            shape = SonoraShapes.SheetTop,
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Spacer(modifier = Modifier.height(5.dp))
-                Card(
-                    modifier = Modifier.width(60.dp).height(4.dp),
-                    colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().handle),
-                    shape = SonoraShapes.Capsule,
-                ) {}
-                Spacer(modifier = Modifier.height(5.dp))
-                if (onAddToQueue != null) {
-                    ActionButton(
-                        icon = SonoraIcons.QueueMusic,
-                        text = Res.string.add_to_queue,
-                    ) {
-                        onAddToQueue()
-                        hideModalBottomSheet()
-                    }
+    // The title sheet replaces the menu rather than stacking on it.
+    if (showEditTitle) {
+        EditTitleSheet(
+            current = playlistName,
+            onDismiss = { showEditTitle = false },
+            onSave = { newTitle ->
+                onEditTitle(newTitle)
+                onDismiss()
+            },
+        )
+    } else {
+        SonoraSheet(onDismiss = onDismiss, title = playlistName.takeIf { it.isNotBlank() }) { sheet ->
+            if (onAddToQueue != null) {
+                ActionButton(
+                    icon = SonoraIcons.QueueMusic,
+                    text = Res.string.add_to_queue,
+                ) {
+                    onAddToQueue()
+                    sheet.close()
                 }
-                if (isYourYouTubePlaylist) {
-                    ActionButton(icon = SonoraIcons.Edit, text = Res.string.edit_title) {
-                        showEditTitle = true
-                    }
-                    ActionButton(
-                        icon =
-                            if (isSavedToLocal) {
-                                SonoraIcons.SyncDisabled
-                            } else {
-                                SonoraIcons.Sync
-                            },
-                        text =
-                            if (isSavedToLocal) {
-                                Res.string.saved_to_local_playlist
-                            } else {
-                                Res.string.save_to_local_playlist
-                            },
-                        enable = !isSavedToLocal,
-                    ) {
-                        onSaveToLocal.invoke()
-                        hideModalBottomSheet()
-                    }
+            }
+            if (isYourYouTubePlaylist) {
+                ActionButton(icon = SonoraIcons.Edit, text = Res.string.edit_title) {
+                    showEditTitle = true
                 }
-                val shareTitle = stringResource(Res.string.share)
-                ActionButton(icon = SonoraIcons.Share, text = Res.string.share) {
-                    val url = "https://music.youtube.com/playlist?list=${playlistId.replaceFirst("VL", "")}"
-                    shareUrl(shareTitle, url)
+                ActionButton(
+                    icon =
+                        if (isSavedToLocal) {
+                            SonoraIcons.SyncDisabled
+                        } else {
+                            SonoraIcons.Sync
+                        },
+                    text =
+                        if (isSavedToLocal) {
+                            Res.string.saved_to_local_playlist
+                        } else {
+                            Res.string.save_to_local_playlist
+                        },
+                    enable = !isSavedToLocal,
+                ) {
+                    onSaveToLocal.invoke()
+                    sheet.close()
                 }
-                EndOfModalBottomSheet()
+            }
+            val shareTitle = stringResource(Res.string.share)
+            ActionButton(icon = SonoraIcons.Share, text = Res.string.share) {
+                val url = "https://music.youtube.com/playlist?list=${playlistId.replaceFirst("VL", "")}"
+                shareUrl(shareTitle, url)
             }
         }
     }
@@ -3668,148 +2505,67 @@ fun LocalPlaylistBottomSheet(
     onUpdatePlaylist: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    val coroutineScope = rememberCoroutineScope()
     var showEditTitle by remember { mutableStateOf(false) }
-    val modelBottomSheetState =
-        rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val hideModalBottomSheet: () -> Unit =
-        {
-            coroutineScope.launch {
-                modelBottomSheetState.hide()
-                onDismiss()
-            }
-        }
     val resultLauncher =
         photoPickerResult {
             it?.let { onEditThumbnail(it) }
         }
+    // The title sheet replaces the menu rather than stacking on it.
     if (showEditTitle) {
-        var newTitle by remember { mutableStateOf(title) }
-        val showEditTitleSheetState =
-            rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        val hideEditTitleBottomSheet: () -> Unit =
-            {
-                coroutineScope.launch {
-                    showEditTitleSheetState.hide()
-                    onDismiss()
-                }
+        EditTitleSheet(
+            current = title,
+            onDismiss = { showEditTitle = false },
+            onSave = { newTitle ->
+                onEditTitle(newTitle)
+                onDismiss()
+            },
+        )
+    } else if (isBottomSheetVisible) {
+        SonoraSheet(onDismiss = onDismiss, title = title.takeIf { it.isNotBlank() }) { sheet ->
+            ActionButton(icon = SonoraIcons.Edit, text = Res.string.edit_title) {
+                showEditTitle = true
             }
-        ModalBottomSheet(
-            onDismissRequest = { showEditTitle = false },
-            sheetState = showEditTitleSheetState,
-            containerColor = Color.Transparent,
-            contentColor = Color.Transparent,
-            dragHandle = null,
-            scrimColor = Color.Black.copy(alpha = .5f),
-            contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
-        ) {
-            GlassSheetCard(
-                modifier = Modifier.fillMaxWidth().wrapContentHeight(),
-                shape = SonoraShapes.SheetTop,
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Spacer(modifier = Modifier.height(5.dp))
-                    Card(
-                        modifier = Modifier.width(60.dp).height(4.dp),
-                        colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().handle),
-                        shape = SonoraShapes.Capsule,
-                    ) {}
-                    Spacer(modifier = Modifier.height(5.dp))
-                    OutlinedTextField(
-                        value = newTitle,
-                        onValueChange = { s -> newTitle = s },
-                        label = { Text(text = stringResource(Res.string.title)) },
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-                    )
-                    Spacer(modifier = Modifier.height(5.dp))
-                    val playlistNameError = stringResource(Res.string.playlist_name_cannot_be_empty)
-                    MainButton(
-                        text = stringResource(Res.string.save),
-                        onClick = {
-                            if (newTitle.isBlank()) {
-                                showToast(playlistNameError, ToastGravity.Bottom)
-                            } else {
-                                onEditTitle(newTitle)
-                                hideEditTitleBottomSheet()
-                                hideModalBottomSheet()
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-                    )
-                    EndOfModalBottomSheet()
-                }
+            ActionButton(icon = SonoraIcons.AddPhotoAlternate, text = Res.string.edit_thumbnail) {
+                resultLauncher.launch()
             }
-        }
-    }
-    if (isBottomSheetVisible) {
-        ModalBottomSheet(
-            onDismissRequest = onDismiss,
-            sheetState = modelBottomSheetState,
-            containerColor = Color.Transparent,
-            contentColor = Color.Transparent,
-            dragHandle = null,
-            scrimColor = Color.Black.copy(alpha = .5f),
-            contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
-        ) {
-            GlassSheetCard(
-                modifier = Modifier.fillMaxWidth().wrapContentHeight(),
-                shape = SonoraShapes.SheetTop,
+            ActionButton(icon = SonoraIcons.QueueMusic, text = Res.string.add_to_queue) {
+                onAddToQueue()
+            }
+            ActionButton(
+                icon =
+                    if (ytPlaylistId != null) {
+                        SonoraIcons.SyncDisabled
+                    } else {
+                        SonoraIcons.Sync
+                    },
+                text =
+                    if (ytPlaylistId != null) {
+                        Res.string.synced
+                    } else {
+                        Res.string.sync
+                    },
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Spacer(modifier = Modifier.height(5.dp))
-                    Card(
-                        modifier = Modifier.width(60.dp).height(4.dp),
-                        colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().handle),
-                        shape = SonoraShapes.Capsule,
-                    ) {}
-                    Spacer(modifier = Modifier.height(5.dp))
-                    ActionButton(icon = SonoraIcons.Edit, text = Res.string.edit_title) {
-                        showEditTitle = true
-                    }
-                    ActionButton(icon = SonoraIcons.AddPhotoAlternate, text = Res.string.edit_thumbnail) {
-                        resultLauncher.launch()
-                    }
-                    ActionButton(icon = SonoraIcons.QueueMusic, text = Res.string.add_to_queue) {
-                        onAddToQueue()
-                    }
-                    ActionButton(
-                        icon =
-                            if (ytPlaylistId != null) {
-                                SonoraIcons.SyncDisabled
-                            } else {
-                                SonoraIcons.Sync
-                            },
-                        text =
-                            if (ytPlaylistId != null) {
-                                Res.string.synced
-                            } else {
-                                Res.string.sync
-                            },
-                    ) {
-                        onSync()
-                    }
-                    ActionButton(
-                        icon = SonoraIcons.Update,
-                        text = Res.string.update_playlist,
-                        enable = (ytPlaylistId != null),
-                    ) {
-                        onUpdatePlaylist()
-                    }
-                    ActionButton(icon = SonoraIcons.Delete, text = Res.string.delete_playlist) {
-                        onDelete()
-                        hideModalBottomSheet()
-                    }
-                    val shareTitle = stringResource(Res.string.share_url)
-                    ActionButton(
-                        icon = SonoraIcons.Share,
-                        text = if (ytPlaylistId != null) Res.string.share else Res.string.sync_first,
-                        enable = (ytPlaylistId != null),
-                    ) {
-                        val url = "https://music.youtube.com/playlist?list=${ytPlaylistId?.replaceFirst("VL", "")}"
-                        shareUrl(shareTitle, url)
-                    }
-                    EndOfModalBottomSheet()
-                }
+                onSync()
+            }
+            ActionButton(
+                icon = SonoraIcons.Update,
+                text = Res.string.update_playlist,
+                enable = (ytPlaylistId != null),
+            ) {
+                onUpdatePlaylist()
+            }
+            ActionButton(icon = SonoraIcons.Delete, text = Res.string.delete_playlist) {
+                onDelete()
+                sheet.close()
+            }
+            val shareTitle = stringResource(Res.string.share_url)
+            ActionButton(
+                icon = SonoraIcons.Share,
+                text = if (ytPlaylistId != null) Res.string.share else Res.string.sync_first,
+                enable = (ytPlaylistId != null),
+            ) {
+                val url = "https://music.youtube.com/playlist?list=${ytPlaylistId?.replaceFirst("VL", "")}"
+                shareUrl(shareTitle, url)
             }
         }
     }
@@ -3822,85 +2578,23 @@ fun SortPlaylistBottomSheet(
     onDismiss: () -> Unit,
     onSortChanged: (FilterState) -> Unit,
 ) {
-    val modelBottomSheetState =
-        rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val filterOptions =
-        remember {
-            listOf(
-                FilterState.CustomOrder,
-                FilterState.NewerFirst,
-                FilterState.OlderFirst,
-                FilterState.Title,
-            )
-        }
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = modelBottomSheetState,
-        containerColor = Color.Transparent,
-        contentColor = Color.Transparent,
-        dragHandle = null,
-        scrimColor = Color.Black.copy(alpha = .5f),
-        contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
-    ) {
-        GlassSheetCard(
-            modifier = Modifier.fillMaxWidth().wrapContentHeight(),
-            shape = SonoraShapes.SheetTop,
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Spacer(modifier = Modifier.height(5.dp))
-                Card(
-                    modifier = Modifier.width(60.dp).height(4.dp),
-                    colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().handle),
-                    shape = SonoraShapes.Capsule,
-                ) {}
-                Text(
-                    stringResource(Res.string.sort_by),
-                    style = typo().labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier =
-                        Modifier
-                            .padding(start = 16.dp, top = 16.dp, bottom = 24.dp)
-                            .align(Alignment.Start),
-                )
-                LazyColumn(contentPadding = PaddingValues(horizontal = 16.dp)) {
-                    items(filterOptions, key = { it.hashCode() }) { filterOption ->
-                        val isSelected = filterOption == selectedState
-                        Row(
-                            Modifier
-                                .padding(vertical = 4.dp)
-                                .selectable(selected = isSelected, role = Role.RadioButton) {
-                                    onSortChanged(filterOption)
-                                    onDismiss()
-                                }.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = stringResource(filterOption.displayNameRes()),
-                                style = typo().labelMedium,
-                                fontWeight = FontWeight.Medium,
-                                color = if (isSelected) seed else rememberSurfaceDarkColors().content,
-                            )
-                            Spacer(modifier = Modifier.weight(1f))
-                            if (isSelected) {
-                                Image(
-                                    imageVector = SonoraIcons.Done,
-                                    contentDescription = null,
-                                    colorFilter = ColorFilter.tint(seed),
-                                    modifier = Modifier.size(32.dp),
-                                )
-                            } else {
-                                Spacer(modifier = Modifier.size(32.dp))
-                            }
-                        }
-                    }
-                }
-                EndOfModalBottomSheet()
-            }
-        }
-    }
+        listOf(
+            FilterState.CustomOrder,
+            FilterState.NewerFirst,
+            FilterState.OlderFirst,
+            FilterState.Title,
+        )
+    PickerSheet(
+        title = stringResource(Res.string.sort_by),
+        options = filterOptions.map { PickerOption(it, stringResource(it.displayNameRes())) },
+        selected = selectedState,
+        onSelect = onSortChanged,
+        onDismiss = onDismiss,
+    )
 }
 
+/** Takes a cookie or a token typed by hand. Nothing typed here is logged or shown anywhere else. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DevLogInBottomSheet(
@@ -3908,62 +2602,27 @@ fun DevLogInBottomSheet(
     type: DevLogInType,
     onDone: (String) -> Unit,
 ) {
-    val coroutineScope = rememberCoroutineScope()
-    val modelBottomSheetState =
-        rememberModalBottomSheetState(skipPartiallyExpanded = true)
-
     var value by rememberSaveable { mutableStateOf("") }
+    val processing = stringResource(Res.string.processing)
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = modelBottomSheetState,
-        containerColor = Color.Transparent,
-        contentColor = Color.Transparent,
-        dragHandle = null,
-        scrimColor = Color.Black.copy(alpha = .5f),
-        contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
+    SonoraSheet(
+        onDismiss = onDismiss,
+        title = stringResource(type.titleRes),
+        mainButton =
+            SheetButton(text = stringResource(Res.string.set), enabled = value.isNotBlank()) {
+                AppSnackbar.show(AppSnackbarMessage(processing))
+                onDone(value)
+            },
     ) {
-        GlassSheetCard(
-            modifier = Modifier.fillMaxWidth().wrapContentHeight(),
-            shape = SonoraShapes.SheetTop,
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Spacer(modifier = Modifier.height(5.dp))
-                Card(
-                    modifier = Modifier.width(60.dp).height(4.dp),
-                    colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().handle),
-                    shape = SonoraShapes.Capsule,
-                ) {}
-                Spacer(modifier = Modifier.height(10.dp))
-                Text(text = runBlocking { type.getTitle() }, style = typo().labelSmall)
-                Spacer(modifier = Modifier.height(5.dp))
-                OutlinedTextField(
-                    value = value,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                    onValueChange = { value = it },
-                    maxLines = 1,
-                )
-                Spacer(modifier = Modifier.height(5.dp))
-                MainButton(
-                    text = stringResource(Res.string.set),
-                    onClick = {
-                        if (value.isNotEmpty() && value.isNotBlank()) {
-                            showToast(runBlocking { getString(Res.string.processing) }, ToastGravity.Bottom)
-                            onDismiss()
-                            onDone(value)
-                        } else {
-                            showToast(runBlocking { getString(Res.string.can_not_be_empty) }, ToastGravity.Bottom)
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                )
-                Spacer(modifier = Modifier.height(5.dp))
-                EndOfModalBottomSheet()
-            }
-        }
+        SonoraTextField(
+            value = value,
+            onValueChange = { value = it },
+            modifier = Modifier.padding(horizontal = SheetPadding),
+        )
     }
 }
 
+/** Lists the cookies of a sign-in page so that one can be copied. They are never logged. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DevCookieLogInBottomSheet(
@@ -3971,76 +2630,33 @@ fun DevCookieLogInBottomSheet(
     type: DevLogInType,
     cookies: List<Pair<String, String?>>,
 ) {
-    val clipboardManager = LocalClipboard.current
-    val coroutineScope = rememberCoroutineScope()
-    val modelBottomSheetState =
-        rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val colors = rememberSurfaceDarkColors()
+    val copied = stringResource(Res.string.copied_to_clipboard)
+    val copyLabel = stringResource(Res.string.dev_cookie_copy)
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = modelBottomSheetState,
-        containerColor = Color.Transparent,
-        contentColor = Color.Transparent,
-        dragHandle = null,
-        scrimColor = Color.Black.copy(alpha = .5f),
-        contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
-    ) {
-        GlassSheetCard(
-            modifier = Modifier.fillMaxWidth().wrapContentHeight(),
-            shape = SonoraShapes.SheetTop,
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Spacer(modifier = Modifier.height(5.dp))
-                Card(
-                    modifier = Modifier.width(60.dp).height(4.dp),
-                    colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().handle),
-                    shape = SonoraShapes.Capsule,
-                ) {}
-                Spacer(modifier = Modifier.height(10.dp))
-                Text(
-                    text = stringResource(Res.string.list_all_cookies_of_this_page),
-                    style = typo().labelSmall,
-                )
-                cookies.forEach { cookie ->
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.padding(12.dp),
-                    ) {
-                        Text(text = cookie.first, style = typo().bodyMedium, modifier = Modifier.weight(1f))
-                        SelectionContainer(modifier = Modifier.weight(2f)) {
-                            Text(text = cookie.second ?: "", style = typo().bodyMedium)
-                        }
-                        val copied = stringResource(Res.string.copied_to_clipboard)
-                        IconButton(onClick = {
-                            copyToClipboard(cookie.first, cookie.second ?: "")
-                            showToast(copied, ToastGravity.Bottom)
-                        }) {
-                            Icon(imageVector = SonoraIcons.ContentCopy, contentDescription = stringResource(Res.string.dev_cookie_copy))
-                        }
-                    }
+    SonoraSheet(onDismiss = onDismiss, title = stringResource(Res.string.list_all_cookies_of_this_page)) {
+        cookies.forEach { cookie ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.padding(start = SheetPadding, end = 4.dp, top = 4.dp, bottom = 4.dp),
+            ) {
+                Text(text = cookie.first, style = typo().labelMedium, color = colors.content, modifier = Modifier.weight(1f))
+                SelectionContainer(modifier = Modifier.weight(2f)) {
+                    Text(text = cookie.second ?: "", style = typo().bodyMedium, color = colors.subtitle)
                 }
-                EndOfModalBottomSheet()
+                PlainIconButton(
+                    onClick = {
+                        copyToClipboard(cookie.first, cookie.second ?: "")
+                        AppSnackbar.show(AppSnackbarMessage(copied))
+                    },
+                    contentDescription = copyLabel,
+                ) {
+                    Icon(imageVector = SonoraIcons.ContentCopy, contentDescription = null, tint = colors.content)
+                }
             }
         }
     }
-}
-
-@Composable
-fun EndOfModalBottomSheet() {
-    Box(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .height(
-                    WindowInsets.navigationBars
-                        .asPaddingValues()
-                        .calculateBottomPadding()
-                        .value
-                        .toInt()
-                        .dp + 8.dp,
-                ),
-    ) {}
 }
 
 sealed class DevLogInType {
@@ -4050,10 +2666,12 @@ sealed class DevLogInType {
 
     data object Discord : DevLogInType()
 
-    suspend fun getTitle(): String =
-        when (this) {
-            is Spotify -> getString(Res.string.your_sp_dc_param_of_spotify_cookie)
-            is YouTube -> getString(Res.string.your_youtube_cookie)
-            is Discord -> getString(Res.string.your_discord_token)
-        }
+    val titleRes: StringResource
+        get() =
+            when (this) {
+                is Spotify -> Res.string.your_sp_dc_param_of_spotify_cookie
+                is YouTube -> Res.string.your_youtube_cookie
+                is Discord -> Res.string.your_discord_token
+            }
+
 }

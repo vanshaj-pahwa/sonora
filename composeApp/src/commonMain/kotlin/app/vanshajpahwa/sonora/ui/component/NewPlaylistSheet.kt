@@ -1,42 +1,28 @@
 package app.vanshajpahwa.sonora.ui.component
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -44,10 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -80,16 +63,15 @@ import app.vanshajpahwa.sonora.resources.save_queue_whole
 import app.vanshajpahwa.sonora.ui.icon.Close
 import app.vanshajpahwa.sonora.ui.icon.QueueMusic
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import app.vanshajpahwa.sonora.ui.theme.typo
 import app.vanshajpahwa.sonora.viewModel.NewPlaylistSource
 import app.vanshajpahwa.sonora.viewModel.NewPlaylistSources
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
-private val SheetSidePadding = 24.dp
 private const val COLLAGE_COVERS = 4
 
 /**
@@ -143,7 +125,7 @@ fun NewPlaylistSheet(
                 Modifier
                     .padding(top = 8.dp)
                     .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = SheetSidePadding),
+                    .padding(horizontal = SheetPadding),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             listOf(
@@ -169,12 +151,12 @@ fun NewPlaylistSheet(
                 }
             }
         if (choices.size > 1) {
-            SheetSectionLabel(stringResource(Res.string.new_playlist_start_with))
+            SheetLabel(stringResource(Res.string.new_playlist_start_with))
             SwitchBar(
                 choices = choices,
                 selected = source,
                 onSelect = { chosenSource = it },
-                modifier = Modifier.padding(horizontal = SheetSidePadding),
+                modifier = Modifier.padding(horizontal = SheetPadding),
             )
         }
     }
@@ -241,7 +223,7 @@ fun SaveQueueSheet(
         onSecondary = { onAddToExisting?.invoke(tracks) },
     ) {
         if (upNext.isNotEmpty()) {
-            SheetSectionLabel(stringResource(Res.string.save_queue_songs_to_save))
+            SheetLabel(stringResource(Res.string.save_queue_songs_to_save))
             SwitchBar(
                 choices =
                     listOf(
@@ -250,22 +232,19 @@ fun SaveQueueSheet(
                     ),
                 selected = part,
                 onSelect = { chosenPart = it },
-                modifier = Modifier.padding(horizontal = SheetSidePadding),
+                modifier = Modifier.padding(horizontal = SheetPadding),
             )
         }
     }
 }
 
 /**
- * What both playlist sheets share: handle, title, cover beside the name field, and one solid
- * button. The keyboard comes up with the sheet. Back and a swipe down cancel.
- *
- * The content scrolls, so the button stays reachable above the keyboard at the largest font sizes.
+ * What both playlist sheets share: the cover beside the name field, and the buttons at the foot.
+ * The keyboard comes up with the sheet. Back and a swipe down cancel.
  *
  * @param onConfirm runs once the sheet has closed, and so does [onSecondary].
  * @param secondaryLabel a Quiet button under the Main one; null leaves it out.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PlaylistSheetShell(
     title: String,
@@ -282,29 +261,8 @@ private fun PlaylistSheetShell(
     onSecondary: () -> Unit = {},
     options: @Composable ColumnScope.() -> Unit,
 ) {
-    val coroutineScope = rememberCoroutineScope()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val focusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
-    var closing by remember { mutableStateOf(false) }
-
-    val close: (then: () -> Unit) -> Unit = { then ->
-        if (!closing) {
-            closing = true
-            keyboard?.hide()
-            coroutineScope.launch {
-                try {
-                    sheetState.hide()
-                } finally {
-                    onDismiss()
-                    then()
-                }
-            }
-        }
-    }
-    val confirm: () -> Unit = {
-        if (buttonEnabled) close(onConfirm)
-    }
 
     LaunchedEffect(Unit) {
         // The sheet opens in its own window, and the keyboard only comes up for a window that has
@@ -314,170 +272,71 @@ private fun PlaylistSheetShell(
         keyboard?.show()
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = Color.Transparent,
-        contentColor = Color.Transparent,
-        dragHandle = null,
-        scrimColor = Color.Black.copy(alpha = .5f),
-    ) {
-        GlassSheetCard(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .wrapContentHeight(),
-            shape = SonoraShapes.SheetTop,
-            solidColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+    SonoraSheet(
+        onDismiss = onDismiss,
+        title = title,
+        mainButton = SheetButton(text = buttonLabel, enabled = buttonEnabled, onClick = onConfirm),
+        quietButton = secondaryLabel?.let { SheetButton(text = it, enabled = secondaryEnabled, onClick = onSecondary) },
+    ) { sheet ->
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = SheetPadding),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(
+            Box(
                 modifier =
                     Modifier
-                        .navigationBarsPadding()
-                        .imePadding()
-                        .verticalScroll(rememberScrollState()),
+                        .size(76.dp)
+                        .clip(SonoraShapes.Container),
             ) {
-                Spacer(modifier = Modifier.height(10.dp))
-                Card(
-                    modifier =
-                        Modifier
-                            .align(Alignment.CenterHorizontally)
-                            .width(36.dp)
-                            .height(4.dp),
-                    colors =
-                        CardDefaults.cardColors().copy(
-                            containerColor = MaterialTheme.colorScheme.outline,
-                        ),
-                    shape = SonoraShapes.Capsule,
-                ) {}
-                Text(
-                    text = title,
-                    style = typo().titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier =
-                        Modifier.padding(
-                            start = SheetSidePadding,
-                            end = SheetSidePadding,
-                            top = 16.dp,
-                            bottom = 16.dp,
-                        ),
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = SheetSidePadding),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(
-                        modifier =
-                            Modifier
-                                .size(76.dp)
-                                .clip(SonoraShapes.Container),
-                    ) {
-                        cover()
-                    }
-                    Spacer(modifier = Modifier.width(14.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = nameLabel,
-                            style = typo().bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            BasicTextField(
-                                value = name,
-                                onValueChange = onNameChange,
-                                singleLine = true,
-                                textStyle = typo().titleMedium.copy(color = MaterialTheme.colorScheme.onSurface),
-                                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                                keyboardOptions =
-                                    KeyboardOptions(
-                                        capitalization = KeyboardCapitalization.Sentences,
-                                        imeAction = ImeAction.Done,
-                                    ),
-                                keyboardActions = KeyboardActions(onDone = { confirm() }),
-                                modifier =
-                                    Modifier
-                                        .weight(1f)
-                                        .padding(top = 4.dp, bottom = 6.dp)
-                                        .focusRequester(focusRequester),
-                            )
-                            if (name.text.isNotEmpty()) {
-                                Box(
-                                    modifier =
-                                        Modifier
-                                            .size(48.dp)
-                                            .clip(SonoraShapes.Capsule)
-                                            .clickable(
-                                                role = Role.Button,
-                                                onClickLabel = stringResource(Res.string.clear),
-                                            ) {
-                                                onNameChange(TextFieldValue(""))
-                                                runCatching { focusRequester.requestFocus() }
-                                            },
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(
-                                        imageVector = SonoraIcons.Close,
-                                        contentDescription = stringResource(Res.string.clear),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                }
-                            }
-                        }
-                        Box(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .height(2.dp)
-                                    .background(MaterialTheme.colorScheme.primary),
-                        )
-                    }
-                }
-                options()
-                MainButton(
-                    text = buttonLabel,
-                    onClick = confirm,
-                    modifier =
-                        Modifier
-                            .padding(
-                                start = SheetSidePadding,
-                                end = SheetSidePadding,
-                                top = 20.dp,
-                                bottom = if (secondaryLabel == null) 16.dp else SonoraButtonGap,
-                            ).fillMaxWidth(),
-                    enabled = buttonEnabled,
-                )
-                if (secondaryLabel != null) {
-                    QuietButton(
-                        text = secondaryLabel,
-                        onClick = { close(onSecondary) },
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = SheetSidePadding),
-                        enabled = secondaryEnabled,
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                }
+                cover()
             }
+            Spacer(modifier = Modifier.width(14.dp))
+            val clearLabel = stringResource(Res.string.clear)
+            val clearButton: (@Composable () -> Unit)? =
+                if (name.text.isNotEmpty()) {
+                    {
+                        PlainIconButton(
+                            onClick = {
+                                onNameChange(TextFieldValue(""))
+                                runCatching { focusRequester.requestFocus() }
+                            },
+                            contentDescription = clearLabel,
+                        ) {
+                            Icon(
+                                imageVector = SonoraIcons.Close,
+                                contentDescription = null,
+                                tint = rememberSurfaceDarkColors().subtitle,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                } else {
+                    null
+                }
+            SonoraTextField(
+                value = name,
+                onValueChange = onNameChange,
+                modifier = Modifier.weight(1f).focusRequester(focusRequester),
+                label = nameLabel,
+                keyboardOptions =
+                    KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Sentences,
+                        imeAction = ImeAction.Done,
+                    ),
+                keyboardActions =
+                    KeyboardActions(
+                        onDone = {
+                            if (buttonEnabled) {
+                                keyboard?.hide()
+                                sheet.close(onConfirm)
+                            }
+                        },
+                    ),
+                trailing = clearButton,
+            )
         }
+        options()
     }
-}
-
-@Composable
-private fun SheetSectionLabel(text: String) {
-    Text(
-        text = text,
-        style = typo().bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier =
-            Modifier.padding(
-                start = SheetSidePadding,
-                end = SheetSidePadding,
-                top = 16.dp,
-                bottom = 8.dp,
-            ),
-    )
 }
 
 /**
@@ -510,7 +369,7 @@ private fun LetterCover(name: String) {
             Text(
                 text = name.take(1).uppercase(),
                 style = typo().titleLarge,
-                color = Color.White,
+                color = SonoraColors.OnArtwork,
             )
         }
     }

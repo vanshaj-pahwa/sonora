@@ -983,4 +983,6 @@ Read this to learn how to log in on desktop:
     <string name="account_sign_out_all">Sign out of all accounts</string>
     <string name="account_sign_out_all_title">Sign out of all accounts?</string>
     <string name="account_sign_out_all_text">You will need to sign in again to use any of them.</string>
+    <string name="unsync_playlist">Unsync playlist</string>
+    <string name="sleep_timer_remove">Remove timer</string>
 </resources>

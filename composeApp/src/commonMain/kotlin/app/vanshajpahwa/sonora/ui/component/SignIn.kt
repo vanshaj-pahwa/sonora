@@ -5,35 +5,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
@@ -52,7 +33,6 @@ import app.vanshajpahwa.sonora.ui.theme.typo
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -99,136 +79,30 @@ fun SignInIntroHost(navController: NavController) {
     }
 }
 
-private val SheetSidePadding = 24.dp
-
 /**
  * Says what signing in gives and where the password is typed, before anything from Google loads.
- * The content scrolls, so both buttons stay reachable at the largest font sizes.
  *
  * @param onContinue runs once the sheet has closed.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SignInIntroSheet(
     onDismiss: () -> Unit,
     onContinue: () -> Unit,
 ) {
-    val coroutineScope = rememberCoroutineScope()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var closing by remember { mutableStateOf(false) }
-
-    val close: (then: () -> Unit) -> Unit = { then ->
-        if (!closing) {
-            closing = true
-            coroutineScope.launch {
-                try {
-                    sheetState.hide()
-                } finally {
-                    onDismiss()
-                    then()
-                }
-            }
-        }
-    }
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = Color.Transparent,
-        contentColor = Color.Transparent,
-        dragHandle = null,
-        scrimColor = Color.Black.copy(alpha = .5f),
+    SonoraSheet(
+        onDismiss = onDismiss,
+        title = stringResource(Res.string.sign_in_intro_title),
+        mainButton = SheetButton(stringResource(Res.string.sign_in_continue), onClick = onContinue),
+        quietButton = SheetButton(stringResource(Res.string.update_not_now)) {},
     ) {
-        GlassSheetCard(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .wrapContentHeight(),
-            shape = SonoraShapes.SheetTop,
-            solidColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        ) {
-            Column(
-                modifier =
-                    Modifier
-                        .navigationBarsPadding()
-                        .verticalScroll(rememberScrollState()),
-            ) {
-                Spacer(modifier = Modifier.height(10.dp))
-                Card(
-                    modifier =
-                        Modifier
-                            .align(Alignment.CenterHorizontally)
-                            .width(36.dp)
-                            .height(4.dp),
-                    colors =
-                        CardDefaults.cardColors().copy(
-                            containerColor = MaterialTheme.colorScheme.outline,
-                        ),
-                    shape = SonoraShapes.Capsule,
-                ) {}
-                Text(
-                    text = stringResource(Res.string.sign_in_intro_title),
-                    style = typo().titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier =
-                        Modifier.padding(
-                            start = SheetSidePadding,
-                            end = SheetSidePadding,
-                            top = 16.dp,
-                            bottom = 16.dp,
-                        ),
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = SheetSidePadding),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        imageVector = SonoraIcons.PlaylistPlay,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(24.dp),
-                    )
-                    Spacer(modifier = Modifier.width(14.dp))
-                    Text(
-                        text = stringResource(Res.string.sign_in_intro_library),
-                        style = typo().bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                Text(
-                    text = stringResource(Res.string.sign_in_intro_note),
-                    style = typo().bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier =
-                        Modifier.padding(
-                            start = SheetSidePadding,
-                            end = SheetSidePadding,
-                            top = 16.dp,
-                        ),
-                )
-                MainButton(
-                    text = stringResource(Res.string.sign_in_continue),
-                    onClick = { close(onContinue) },
-                    modifier =
-                        Modifier
-                            .padding(start = SheetSidePadding, end = SheetSidePadding, top = 20.dp)
-                            .fillMaxWidth(),
-                )
-                QuietButton(
-                    text = stringResource(Res.string.update_not_now),
-                    onClick = { close {} },
-                    modifier =
-                        Modifier
-                            .padding(
-                                start = SheetSidePadding,
-                                end = SheetSidePadding,
-                                top = SonoraButtonGap,
-                                bottom = 16.dp,
-                            ).fillMaxWidth(),
-                )
-            }
-        }
+        SheetRow(
+            title = stringResource(Res.string.sign_in_intro_library),
+            onClick = null,
+            icon = SonoraIcons.PlaylistPlay,
+            iconTint = MaterialTheme.colorScheme.primary,
+            titleMaxLines = Int.MAX_VALUE,
+        )
+        SheetText(stringResource(Res.string.sign_in_intro_note))
     }
 }
 

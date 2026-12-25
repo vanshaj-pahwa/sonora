@@ -13,25 +13,19 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -113,7 +107,6 @@ private fun OutputDevice.title(): String =
     }
 
 /** Where the sound is going, and its volume. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OutputSheet(
     onDismiss: () -> Unit,
@@ -124,87 +117,48 @@ fun OutputSheet(
     val controlState by mediaPlayerHandler.controlState.collectAsStateWithLifecycle()
     val colors = rememberSurfaceDarkColors()
     val accent = MaterialTheme.colorScheme.primary
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = Color.Transparent,
-        contentColor = Color.Transparent,
-        dragHandle = null,
-        scrimColor = Color.Black.copy(alpha = .5f),
-        contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
-    ) {
-        GlassSheetCard(
-            modifier = Modifier.fillMaxWidth().wrapContentHeight(),
-            shape = SonoraShapes.SheetTop,
-            solidColor = colors.container,
+    SonoraSheet(onDismiss = onDismiss, title = stringResource(Res.string.output_playing_on)) {
+        Column(
+            modifier =
+                Modifier
+                    .padding(horizontal = SheetPadding)
+                    .fillMaxWidth()
+                    .clip(SonoraShapes.Container)
+                    .background(colors.content.copy(alpha = 0.06f))
+                    .padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 4.dp),
         ) {
-            Column(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .padding(horizontal = 20.dp)
-                        .padding(bottom = 12.dp),
-            ) {
-                Spacer(Modifier.height(5.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
-                    Modifier
-                        .align(Alignment.CenterHorizontally)
-                        .width(60.dp)
-                        .height(4.dp)
-                        .clip(SonoraShapes.Capsule)
-                        .background(colors.handle),
-                )
-                Spacer(Modifier.height(18.dp))
-                Text(
-                    text = stringResource(Res.string.output_playing_on),
-                    style = typo().titleMedium,
-                    color = colors.content,
-                )
-                Spacer(Modifier.height(14.dp))
-                Column(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(SonoraShapes.Container)
-                            .background(colors.content.copy(alpha = 0.06f))
-                            .padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 4.dp),
+                    modifier = Modifier.size(44.dp).clip(CircleShape).background(accent.copy(alpha = 0.16f)),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier.size(44.dp).clip(CircleShape).background(accent.copy(alpha = 0.16f)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(device.kind.icon(), contentDescription = null, tint = accent, modifier = Modifier.size(22.dp))
-                        }
-                        Spacer(Modifier.width(14.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = device.title(),
-                                style = typo().labelMedium,
-                                color = colors.content,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            if (device.kind == OutputKind.Phone || device.name.isNotBlank()) {
-                                Text(text = device.kind.label(), style = typo().bodyMedium, color = colors.subtitle, maxLines = 1)
-                            }
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        LevelBars(playing = controlState.isPlaying, color = accent)
-                    }
-                    Spacer(Modifier.height(2.dp))
-                    VolumeRow(
-                        fraction = volume.fraction,
-                        onChange = volume.set,
-                        tint = colors.subtitle,
-                        accent = accent,
-                        track = colors.handle,
-                        thumb = colors.content,
-                    )
+                    Icon(device.kind.icon(), contentDescription = null, tint = accent, modifier = Modifier.size(22.dp))
                 }
+                Spacer(Modifier.width(14.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = device.title(),
+                        style = typo().labelMedium,
+                        color = colors.content,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (device.kind == OutputKind.Phone || device.name.isNotBlank()) {
+                        Text(text = device.kind.label(), style = typo().bodyMedium, color = colors.subtitle, maxLines = 1)
+                    }
+                }
+                Spacer(Modifier.width(12.dp))
+                LevelBars(playing = controlState.isPlaying, color = accent)
             }
+            Spacer(Modifier.height(2.dp))
+            VolumeRow(
+                fraction = volume.fraction,
+                onChange = volume.set,
+                tint = colors.subtitle,
+                accent = accent,
+                track = colors.handle,
+                thumb = colors.content,
+            )
         }
     }
 }
@@ -239,14 +193,15 @@ private fun VolumeRow(
             modifier = Modifier.size(22.dp),
         )
         Spacer(Modifier.width(10.dp))
-        Slider(
+        SonoraSlider(
             value = shown,
             onValueChange = {
                 dragged = it
                 onChange(it)
             },
-            onValueChangeFinished = { dragged = null },
             modifier = Modifier.weight(1f).semantics { contentDescription = label },
+            onValueChangeFinished = { dragged = null },
+            colors = sliderColors,
             track = { sliderState ->
                 SliderDefaults.Track(
                     modifier = Modifier.height(4.dp),

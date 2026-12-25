@@ -6,10 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -18,7 +15,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.vanshajpahwa.sonora.resources.Res
@@ -27,7 +23,6 @@ import app.vanshajpahwa.sonora.ui.icon.GridView
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
 import app.vanshajpahwa.sonora.ui.icon.SwapVert
 import app.vanshajpahwa.sonora.ui.icon.ViewList
-import app.vanshajpahwa.sonora.ui.theme.typo
 import org.jetbrains.compose.resources.stringResource
 
 /** How a library list is ordered. [Default] is whatever order the page itself means. */
@@ -90,7 +85,7 @@ fun ListControlsRow(
 }
 
 /**
- * A capsule naming the current sort, opening a menu of the others. Shared by the library lists
+ * A capsule naming the current sort, opening a sheet with all of them. Shared by the library lists
  * and the playlist pages so every sort control looks and behaves the same.
  *
  * The touch target is at least 48dp tall even when the visible capsule is shorter.
@@ -116,35 +111,14 @@ fun <T> SortCapsule(
             onClick = { menuOpen = true },
             modifier = Modifier.semantics { onClick(label = sortLabel, action = null) },
         )
-        DropdownMenu(
-            expanded = menuOpen,
-            onDismissRequest = { menuOpen = false },
-        ) {
-            options.forEach { (option, label) ->
-                val isCurrent = option == selected
-                DropdownMenuItem(
-                    // The accent alone marks the current option, which a screen reader cannot see.
-                    modifier = Modifier.semantics { this.selected = isCurrent },
-                    text = {
-                        Text(
-                            text = label,
-                            style = typo().bodyMedium,
-                            // The active option takes the accent rather than a tick, which
-                            // keeps the row heights uniform and matches the now-playing cue.
-                            color =
-                                if (option == selected) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface
-                                },
-                        )
-                    },
-                    onClick = {
-                        onSelect(option)
-                        menuOpen = false
-                    },
-                )
-            }
-        }
+    }
+    if (menuOpen) {
+        PickerSheet(
+            title = sortLabel,
+            options = options.map { (option, label) -> PickerOption(option, label) },
+            selected = selected,
+            onSelect = onSelect,
+            onDismiss = { menuOpen = false },
+        )
     }
 }
