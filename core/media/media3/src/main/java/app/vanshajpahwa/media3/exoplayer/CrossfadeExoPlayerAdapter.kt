@@ -16,6 +16,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.audio.SilenceSkippingAudioProcessor
@@ -30,6 +31,7 @@ import app.vanshajpahwa.domain.mediaservice.player.MediaPlayerInterface
 import app.vanshajpahwa.domain.mediaservice.player.MediaPlayerListener
 import app.vanshajpahwa.domain.repository.StreamRepository
 import app.vanshajpahwa.logger.Logger
+import app.vanshajpahwa.logger.SpeedLog
 import app.vanshajpahwa.media3.audio.BiquadFilter
 import app.vanshajpahwa.media3.audio.CrossfadeFilterAudioProcessor
 import app.vanshajpahwa.media3.exoplayer.CrossfadeExoPlayerAdapter.Companion.SPEED_PITCH_STEP
@@ -524,6 +526,8 @@ internal class CrossfadeExoPlayerAdapter(
                 .setRenderersFactory(perPlayerRenderers)
                 .build()
 
+        if (SpeedLog.enabled) player.addAnalyticsListener(SpeedAnalytics(player))
+
         return PlayerWithFilter(player, crossfadeFilter)
     }
 
@@ -920,8 +924,11 @@ internal class CrossfadeExoPlayerAdapter(
             localCurrentMediaItemIndex = -1
             clearShuffleOrder()
             notifyTimelineChanged("TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED")
+            val speedStart = SpeedLog.now()
+            val speedPlayers = if (SpeedLog.enabled) precachedPlayers.size + (if (currentPlayer != null) 1 else 0) else 0
             cleanupCurrentPlayerInternal()
             clearAllPrecacheInternal()
+            if (speedPlayers > 0) SpeedLog.mark("teardown", null) { "ms=${SpeedLog.now() - speedStart} players=$speedPlayers" }
         }
     }
 
@@ -1351,6 +1358,7 @@ internal class CrossfadeExoPlayerAdapter(
         currentLoadJob =
             coroutineScope.launch {
                 try {
+                    SpeedLog.mark("load_start", videoId) { "idx=$index" }
                     // Mask the swap from the MediaSession for its whole duration. Raised before any
                     // player is built and cleared in the finally below, so every exit path drops it:
                     // success, error, and cancellation when a second skip lands on top of this one.
@@ -1367,6 +1375,7 @@ internal class CrossfadeExoPlayerAdapter(
                     }
 
                     // Use precached player if available
+                    val speedBuildStart = SpeedLog.now()
                     val cachedPlayerEntry = precachedPlayers.remove(videoId)
                     val player: ExoPlayer
                     val playerFilter: CrossfadeFilterAudioProcessor?
@@ -1381,6 +1390,9 @@ internal class CrossfadeExoPlayerAdapter(
                         playerFilter = pwf.filter
                         player.setMediaItem(mediaItem.toMedia3MediaItem())
                         player.prepare()
+                    }
+                    SpeedLog.mark("prepare", videoId) {
+                        "precached=${if (cachedPlayerEntry?.player != null) 1 else 0} build_ms=${SpeedLog.now() - speedBuildStart}"
                     }
 
                     // === CAREFUL ORDER for ForwardingPlayer integration ===
@@ -1441,6 +1453,7 @@ internal class CrossfadeExoPlayerAdapter(
                     if (shouldPlay) {
                         requestAudioFocusInternal()
                         player.play()
+                        SpeedLog.mark("play_called", videoId)
                         transitionToState(InternalState.PLAYING)
                     } else {
                         player.pause()
@@ -2729,6 +2742,7 @@ internal class CrossfadeExoPlayerAdapter(
                             val pwf = createExoPlayerInstance()
                             pwf.player.setMediaItem(mediaItem.toMedia3MediaItem())
                             pwf.player.prepare()
+                            SpeedLog.mark("precache", mediaItem.mediaId) { "idx=$idx" }
                             precachedPlayers[mediaItem.mediaId] = PrecachedPlayer(pwf.player, mediaItem, pwf.filter)
                             Logger.d(TAG, "Precached player for index $idx")
                         } catch (e: Exception) {
@@ -2856,5 +2870,66 @@ internal class CrossfadeExoPlayerAdapter(
     private fun notifyTimelineChanged(reason: String) {
         val list = getShuffledMediaItemList()
         listeners.forEach { it.onTimelineChanged(list, reason) }
+    }
+}
+
+/**
+ * Reports what one real ExoPlayer does, for the tap to sound timing log.
+ *
+ * The adapter tells its own listeners "ready" and "playing" as soon as play() has been called,
+ * which is before the stream has been looked up, so those callbacks cannot time anything. Sound
+ * is taken from the audio position starting to advance: being ready and allowed to play still
+ * comes before the first sample leaves the audio track.
+ */
+@SuppressLint("UnsafeOptInUsageError")
+@OptIn(UnstableApi::class)
+private class SpeedAnalytics(
+    private val player: ExoPlayer,
+) : AnalyticsListener {
+    private val mediaId: String?
+        get() = player.currentMediaItem?.mediaId
+
+    override fun onPlaybackStateChanged(
+        eventTime: AnalyticsListener.EventTime,
+        state: Int,
+    ) {
+        val event =
+            when (state) {
+                Player.STATE_BUFFERING -> "state_buffering"
+                Player.STATE_READY -> "state_ready"
+                Player.STATE_ENDED -> "state_ended"
+                else -> "state_idle"
+            }
+        SpeedLog.mark(event, mediaId)
+    }
+
+    override fun onIsPlayingChanged(
+        eventTime: AnalyticsListener.EventTime,
+        isPlaying: Boolean,
+    ) {
+        if (isPlaying) SpeedLog.mark("is_playing", mediaId)
+    }
+
+    override fun onAudioDecoderInitialized(
+        eventTime: AnalyticsListener.EventTime,
+        decoderName: String,
+        initializedTimestampMs: Long,
+        initializationDurationMs: Long,
+    ) {
+        SpeedLog.mark("decoder", mediaId) { "name=$decoderName init_ms=$initializationDurationMs" }
+    }
+
+    override fun onPlayerError(
+        eventTime: AnalyticsListener.EventTime,
+        error: PlaybackException,
+    ) {
+        SpeedLog.mark("error", mediaId) { "code=${error.errorCodeName}" }
+    }
+
+    override fun onAudioPositionAdvancing(
+        eventTime: AnalyticsListener.EventTime,
+        playoutStartSystemTimeMs: Long,
+    ) {
+        SpeedLog.sound(mediaId, System.currentTimeMillis() - playoutStartSystemTimeMs)
     }
 }

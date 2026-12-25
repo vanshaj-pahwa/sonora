@@ -79,6 +79,7 @@ import app.vanshajpahwa.kotlinytmusicscraper.parser.getReloadParams
 import app.vanshajpahwa.kotlinytmusicscraper.parser.getSuggestionSongItems
 import app.vanshajpahwa.kotlinytmusicscraper.parser.hasReloadParams
 import app.vanshajpahwa.logger.Logger
+import app.vanshajpahwa.logger.SpeedLog
 import com.mohamedrejeb.ksoup.html.parser.KsoupHtmlHandler
 import com.mohamedrejeb.ksoup.html.parser.KsoupHtmlParser
 import io.ktor.client.call.body
@@ -1235,7 +1236,9 @@ class YouTube {
         } else {
             sigResponse = tempRes
         }
+        val speedExtractStart = SpeedLog.now()
         val streamsList = ytMusic.getNewPipePlayer(videoId)
+        SpeedLog.mark("extract", videoId) { "ms=${SpeedLog.now() - speedExtractStart} urls=${streamsList.size}" }
         if (streamsList.isEmpty()) return null
 
         decodedSigResponse =
@@ -1315,10 +1318,13 @@ class YouTube {
             Logger.d(TAG, "YouTube NewPipe URL $it")
         }
         val randomUrl = listUrlSig.randomOrNull() ?: return null
+        val speedProbeStart = SpeedLog.now()
         if (listUrlSig.isNotEmpty() && !is403Url(randomUrl)) {
+            SpeedLog.mark("url_probe", videoId) { "ms=${SpeedLog.now() - speedProbeStart} ok=1" }
             Logger.d(TAG, "YouTube NewPipe Found URL $randomUrl")
             return decodedSigResponse
         } else {
+            SpeedLog.mark("url_probe", videoId) { "ms=${SpeedLog.now() - speedProbeStart} ok=0" }
             Logger.d(TAG, "YouTube NewPipe No URL Found")
             return null
         }
@@ -1345,6 +1351,7 @@ class YouTube {
                     }.joinToString("")
 
             var decodedSigResponse: PlayerResponse? = null
+            val speedStart = SpeedLog.now()
             val tempRes =
                 ytMusic
                     .player(
@@ -1415,6 +1422,9 @@ class YouTube {
                                 ),
                         )
                     }
+            SpeedLog.mark("yt_player_api", videoId) {
+                "ms=${SpeedLog.now() - speedStart} status=${tempRes.playabilityStatus.status}"
+            }
 
             val response = newPipePlayer(videoId, tempRes)
             if (response != null) {

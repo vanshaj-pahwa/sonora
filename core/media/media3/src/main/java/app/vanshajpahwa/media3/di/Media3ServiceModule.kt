@@ -20,6 +20,7 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.ResolvingDataSource
+import androidx.media3.datasource.TransferListener
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.NoOpCacheEvictor
@@ -60,6 +61,7 @@ import app.vanshajpahwa.domain.repository.SearchRepository
 import app.vanshajpahwa.domain.repository.SongRepository
 import app.vanshajpahwa.domain.repository.StreamRepository
 import app.vanshajpahwa.logger.Logger
+import app.vanshajpahwa.logger.SpeedLog
 import app.vanshajpahwa.media3.cast.CastHandoffManager
 import app.vanshajpahwa.media3.cast.CastStreamResolver
 import app.vanshajpahwa.media3.exoplayer.CrossfadeExoPlayerAdapter
@@ -269,6 +271,7 @@ private fun provideResolvingDataSourceFactory(
                 }
             }
             Logger.w("Stream", "Downloaded $mediaId")
+            SpeedLog.mark("lookup_end", mediaId) { "src=download_cache pos=${dataSpec.position}" }
             return@Factory dataSpec.subrange(dataSpec.uriPositionOffset, chunkLength)
         }
         if (playerCache.isFullyCached(mediaId, dataSpec.position)) {
@@ -299,23 +302,36 @@ private fun provideResolvingDataSourceFactory(
             // "clear cache" tap mid-song and playback dies with no way back.
             // Capping to chunkLength forces a re-check at every chunk boundary, so a
             // cache that shrinks under us falls back to resolving a real URL.
+            SpeedLog.mark("lookup_end", mediaId) { "src=player_cache pos=${dataSpec.position}" }
             return@Factory dataSpec.subrange(dataSpec.uriPositionOffset, chunkLength)
         }
         var dataSpecReturn: DataSpec = dataSpec
         var resolved = false
+        val speedStart = SpeedLog.now()
+        SpeedLog.mark("lookup_start", mediaId) { "pos=${dataSpec.position}" }
         runBlocking(Dispatchers.IO) {
             if (mediaId.contains(MERGING_DATA_TYPE.VIDEO)) {
                 val id = mediaId.removePrefix(MERGING_DATA_TYPE.VIDEO)
-                streamRepository.getNewFormat(id).lastOrNull()?.let {
+                streamRepository.getNewFormat(id).lastOrNull().also { stored ->
+                    SpeedLog.mark("lookup_db", mediaId) {
+                        "ms=${SpeedLog.now() - speedStart} stored=${if (stored?.videoUrl != null) 1 else 0} " +
+                            "valid=${if (stored != null && stored.expiredTime > now()) 1 else 0}"
+                    }
+                }?.let {
                     val videoUrl = it.videoUrl
                     if (videoUrl != null && it.expiredTime > now()) {
                         Logger.d("Stream", videoUrl)
                         Logger.w("Stream", "Video from format")
+                        val speedProbeStart = SpeedLog.now()
                         val is403Url = streamRepository.is403Url(videoUrl).firstOrNull() != false
+                        SpeedLog.mark("lookup_probe", mediaId) { "ms=${SpeedLog.now() - speedProbeStart} ok=${if (is403Url) 0 else 1}" }
                         Logger.d("Stream", "is 403 $is403Url")
                         if (!is403Url) {
                             dataSpecReturn = dataSpec.withUri(videoUrl.toUri()).subrange(dataSpec.uriPositionOffset, chunkLength)
                             resolved = true
+                            SpeedLog.mark("lookup_end", mediaId) {
+                                "src=stored_url ms=${SpeedLog.now() - speedStart} pos=${dataSpec.position}"
+                            }
                             return@runBlocking
                         }
                     }
@@ -332,18 +348,29 @@ private fun provideResolvingDataSourceFactory(
                         Logger.w("Stream", "Video")
                         dataSpecReturn = dataSpec.withUri(it.toUri()).subrange(dataSpec.uriPositionOffset, chunkLength)
                         resolved = true
+                        SpeedLog.mark("lookup_end", mediaId) { "src=fresh ms=${SpeedLog.now() - speedStart} pos=${dataSpec.position}" }
                     }
             } else {
-                streamRepository.getNewFormat(mediaId).lastOrNull()?.let {
+                streamRepository.getNewFormat(mediaId).lastOrNull().also { stored ->
+                    SpeedLog.mark("lookup_db", mediaId) {
+                        "ms=${SpeedLog.now() - speedStart} stored=${if (stored?.audioUrl != null) 1 else 0} " +
+                            "valid=${if (stored != null && stored.expiredTime > now()) 1 else 0}"
+                    }
+                }?.let {
                     val audioUrl = it.audioUrl
                     if (audioUrl != null && it.expiredTime > now()) {
                         Logger.d("Stream", audioUrl)
                         Logger.w("Stream", "Audio from format")
+                        val speedProbeStart = SpeedLog.now()
                         val is403Url = streamRepository.is403Url(audioUrl).firstOrNull() != false
+                        SpeedLog.mark("lookup_probe", mediaId) { "ms=${SpeedLog.now() - speedProbeStart} ok=${if (is403Url) 0 else 1}" }
                         Logger.d("Stream", "is 403 $is403Url")
                         if (!is403Url) {
                             dataSpecReturn = dataSpec.withUri(audioUrl.toUri()).subrange(dataSpec.uriPositionOffset, chunkLength)
                             resolved = true
+                            SpeedLog.mark("lookup_end", mediaId) {
+                                "src=stored_url ms=${SpeedLog.now() - speedStart} pos=${dataSpec.position}"
+                            }
                             return@runBlocking
                         }
                     }
@@ -360,10 +387,12 @@ private fun provideResolvingDataSourceFactory(
                         Logger.w("Stream", "Audio")
                         dataSpecReturn = dataSpec.withUri(it.toUri()).subrange(dataSpec.uriPositionOffset, chunkLength)
                         resolved = true
+                        SpeedLog.mark("lookup_end", mediaId) { "src=fresh ms=${SpeedLog.now() - speedStart} pos=${dataSpec.position}" }
                     }
             }
         }
         if (!resolved) {
+            SpeedLog.mark("lookup_end", mediaId) { "src=fail ms=${SpeedLog.now() - speedStart} pos=${dataSpec.position}" }
             Logger.e("Stream", "Failed to resolve stream URL for $mediaId")
             throw java.io.IOException("Failed to resolve stream URL for $mediaId")
         }
@@ -504,11 +533,47 @@ private fun provideCacheDataSource(
                                                 level = HttpLoggingInterceptor.Level.HEADERS
                                             },
                                     ).build(),
-                            ),
+                            ).apply { if (SpeedLog.enabled) setTransferListener(SpeedTransferListener) },
                         ),
                 ),
         ).setCacheWriteDataSinkFactory(null)
         .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+
+/**
+ * Marks when the media request is sent and when its response arrives, for the tap to sound timing
+ * log. Silent per read on purpose: bytes arrive in a loop that runs for the whole song.
+ */
+@UnstableApi
+private object SpeedTransferListener : TransferListener {
+    override fun onTransferInitializing(
+        source: DataSource,
+        dataSpec: DataSpec,
+        isNetwork: Boolean,
+    ) {
+        SpeedLog.mark("net_open", dataSpec.key) { "pos=${dataSpec.position}" }
+    }
+
+    override fun onTransferStart(
+        source: DataSource,
+        dataSpec: DataSpec,
+        isNetwork: Boolean,
+    ) {
+        SpeedLog.mark("net_first_byte", dataSpec.key) { "pos=${dataSpec.position}" }
+    }
+
+    override fun onBytesTransferred(
+        source: DataSource,
+        dataSpec: DataSpec,
+        isNetwork: Boolean,
+        bytesTransferred: Int,
+    ) = Unit
+
+    override fun onTransferEnd(
+        source: DataSource,
+        dataSpec: DataSpec,
+        isNetwork: Boolean,
+    ) = Unit
+}
 
 @UnstableApi
 private fun provideLoadControl(): LoadControl =

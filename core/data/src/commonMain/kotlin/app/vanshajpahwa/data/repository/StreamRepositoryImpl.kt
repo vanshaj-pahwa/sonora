@@ -19,6 +19,7 @@ import app.vanshajpahwa.kotlinytmusicscraper.YouTube
 import app.vanshajpahwa.kotlinytmusicscraper.models.MediaType
 import app.vanshajpahwa.kotlinytmusicscraper.models.response.PlayerResponse
 import app.vanshajpahwa.logger.Logger
+import app.vanshajpahwa.logger.SpeedLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.Flow
@@ -183,6 +184,7 @@ internal class StreamRepositoryImpl(
                         dataStoreManager.crossfadeEnabled.first() == DataStoreManager.TRUE &&
                             dataStoreManager.crossfadeDjMode.first() == DataStoreManager.TRUE
                     if (beatMatchEnabled && !isVideo && durationSecond != null && data.third == MediaType.Song) {
+                        val speedTidalStart = SpeedLog.now()
                         val title = response.videoDetails?.title ?: ""
                         val author = response.videoDetails?.author ?: ""
                         val q =
@@ -208,7 +210,9 @@ internal class StreamRepositoryImpl(
                             }.onFailure {
                                 Logger.e("Stream", "Tidal metadata error: ${it.message}", it)
                             }
+                        SpeedLog.mark("tidal", videoId) { "ms=${SpeedLog.now() - speedTidalStart}" }
                     }
+                    val speedSaveStart = SpeedLog.now()
                     insertNewFormat(
                         NewFormatEntity(
                             videoId = if (VIDEO_QUALITY.itags.contains(format?.itag)) "${MERGING_DATA_TYPE.VIDEO}$videoId" else videoId,
@@ -258,6 +262,7 @@ internal class StreamRepositoryImpl(
                             keyScale = tidalKeyScale,
                         ),
                     )
+                    SpeedLog.mark("format_saved", videoId) { "ms=${SpeedLog.now() - speedSaveStart}" }
                     if (data.first != null) {
                         emit(
                             if (muxed) {

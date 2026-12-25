@@ -67,6 +67,7 @@ import app.vanshajpahwa.domain.utils.toListName
 import app.vanshajpahwa.domain.utils.toSongEntity
 import app.vanshajpahwa.domain.utils.toTrack
 import app.vanshajpahwa.logger.Logger
+import app.vanshajpahwa.logger.SpeedLog
 import com.my.kizzy.DiscordRPC
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -1166,6 +1167,7 @@ internal class MediaServiceHandlerImpl(
         mediaItem: GenericMediaItem,
         playWhenReady: Boolean,
     ) {
+        SpeedLog.mark("handoff", mediaItem.mediaId)
         player.clearMediaItems()
         clearUserQueue()
         player.setMediaItem(mediaItem)
@@ -1186,6 +1188,7 @@ internal class MediaServiceHandlerImpl(
 
     override fun playMediaItemInMediaSource(index: Int) {
         val i = if (player.shuffleModeEnabled) player.getUnshuffledIndex(index) else index
+        if (SpeedLog.enabled) player.getMediaItemAt(i)?.mediaId?.let { SpeedLog.tap(it, "QUEUE_ITEM") }
         player.seekTo(i, 0)
         player.prepare()
         player.playWhenReady = true
@@ -1641,7 +1644,9 @@ internal class MediaServiceHandlerImpl(
         downloaded: Int,
         index: Int?,
     ) {
+        if (SpeedLog.enabled) SpeedLog.mark("queue_start", player.currentMediaItem?.mediaId)
         updateCatalog(downloaded, index).let {
+            if (SpeedLog.enabled) SpeedLog.mark("queue_end", player.currentMediaItem?.mediaId) { "n=${player.mediaItemCount}" }
             if (index != 0 && index != null) {
                 moveMediaItem(0, index)
             }
@@ -2277,6 +2282,7 @@ internal class MediaServiceHandlerImpl(
                 is SongEntity -> anyTrack.toTrack()
                 else -> return
             }
+        SpeedLog.tap(track.videoId, type)
         if (track.isExplicit && dataStoreManager.explicitContentEnabled.first() == FALSE) {
             showToast(ToastType.ExplicitContent)
             return
@@ -2623,6 +2629,7 @@ internal class MediaServiceHandlerImpl(
     override fun onIsPlayingChanged(isPlaying: Boolean) {
         _controlState.value = _controlState.value.copy(isPlaying = isPlaying)
         if (isPlaying) {
+            if (SpeedLog.enabled) SpeedLog.mark("ui_playing", player.currentMediaItem?.mediaId)
             startProgressUpdate()
             nowPlayingState.value.songEntity?.let { updateDiscordRpc(it) }
         } else {
@@ -2652,6 +2659,7 @@ internal class MediaServiceHandlerImpl(
         mediaItem: GenericMediaItem?,
         reason: Int,
     ) {
+        val speedStart = SpeedLog.now()
         Logger.w(TAG, "Checking current state before transition ${simpleMediaState.value}")
         val lastPlayed = nowPlayingState.value.songEntity
         val currentState = simpleMediaState.value
@@ -2719,6 +2727,7 @@ internal class MediaServiceHandlerImpl(
             resetCrossfade()
         }
         mayBeSaveRecentSong()
+        SpeedLog.mark("transition", mediaItem?.mediaId) { "ms=${SpeedLog.now() - speedStart}" }
     }
 
     /**

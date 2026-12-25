@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import app.vanshajpahwa.logger.SpeedLog
 
 /**
  * Tap to play, press and hold to open the song menu, with a haptic tick on the hold.
@@ -30,7 +31,10 @@ fun Modifier.songClickable(
     return combinedClickable(
         interactionSource = interactionSource,
         indication = indication,
-        onClick = onClick,
+        onClick = {
+            SpeedLog.touch()
+            onClick()
+        },
         onLongClick =
             onLongClick?.let { action ->
                 {
