@@ -35,9 +35,14 @@ fun radioName(name: String): String {
     return "${plain.replace(RADIO_AT_END, "")} $RADIO"
 }
 
-/** This queue with its name cleaned by [queueName]. */
-fun QueueData.Data.withPlainName(): QueueData.Data =
-    copy(playlistName = playlistName?.let { queueName(it, isRadio = playlistType == PlaylistType.RADIO) })
+/**
+ * This queue with its name cleaned by [queueName]. A list such as Speed dial also has the radio
+ * type, so that it goes on when it ends, but only the id of a YouTube radio starts with RD.
+ */
+fun QueueData.Data.withPlainName(): QueueData.Data {
+    val isRadio = playlistType == PlaylistType.RADIO && playlistId?.startsWith("RD") == true
+    return copy(playlistName = playlistName?.let { queueName(it, isRadio) })
+}
 
 /**
  * What the queue is called while [playingId] plays: its own name, or that name as a radio once the

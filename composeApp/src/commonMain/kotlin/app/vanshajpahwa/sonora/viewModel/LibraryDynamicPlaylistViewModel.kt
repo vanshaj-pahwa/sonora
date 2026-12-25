@@ -29,7 +29,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import app.vanshajpahwa.sonora.resources.Res
-import app.vanshajpahwa.sonora.resources.playlist
 
 class LibraryDynamicPlaylistViewModel(
     private val songRepository: SongRepository,
@@ -156,11 +155,7 @@ class LibraryDynamicPlaylistViewModel(
                 listTracks = targetList.toArrayListTrack(),
                 firstPlayedTrack = playTrack.toTrack(),
                 playlistId = null,
-                playlistName = "${
-                    getString(
-                        Res.string.playlist,
-                    )
-                } ${getString(type.name())}",
+                playlistName = getString(type.name()),
                 playlistType = PlaylistType.RADIO,
                 continuation = null,
             ),
@@ -188,7 +183,7 @@ class LibraryDynamicPlaylistViewModel(
                 listTracks = targetList.toArrayListTrack(),
                 firstPlayedTrack = firstTrack.toTrack(),
                 playlistId = null,
-                playlistName = "${getString(Res.string.playlist)} ${getString(type.name())}",
+                playlistName = getString(type.name()),
                 playlistType = PlaylistType.RADIO,
                 continuation = null,
             ),
@@ -210,7 +205,7 @@ class LibraryDynamicPlaylistViewModel(
                 listTracks = shuffledList.toArrayListTrack(),
                 firstPlayedTrack = firstTrack.toTrack(),
                 playlistId = null,
-                playlistName = "${getString(Res.string.playlist)} ${getString(type.name())}",
+                playlistName = getString(type.name()),
                 playlistType = PlaylistType.RADIO,
                 continuation = null,
             ),

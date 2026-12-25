@@ -73,7 +73,6 @@ import app.vanshajpahwa.sonora.resources.error
 import app.vanshajpahwa.sonora.resources.playlist
 import app.vanshajpahwa.sonora.resources.playlist_is_empty
 import app.vanshajpahwa.sonora.resources.removed_from_YouTube_playlist
-import app.vanshajpahwa.sonora.resources.suggest
 import app.vanshajpahwa.sonora.resources.synced
 import app.vanshajpahwa.sonora.resources.syncing
 import app.vanshajpahwa.sonora.resources.unsynced
@@ -921,13 +920,7 @@ class LocalPlaylistViewModel(
                         listTracks = suggestionsList.toCollection(ArrayList()),
                         firstPlayedTrack = clickedSong,
                         playlistId = "RDAMVM${clickedSong.videoId}",
-                        playlistName = "${
-                            getString(
-                                Res.string.playlist,
-                            )
-                        } \"${uiState.value.title}\" ${
-                            getString(Res.string.suggest)
-                        }",
+                        playlistName = uiState.value.title,
                         playlistType = PlaylistType.RADIO,
                         continuation = null,
                     ),

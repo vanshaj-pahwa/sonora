@@ -2,7 +2,6 @@ package app.vanshajpahwa.sonora.ui.screen.library
 
 import app.vanshajpahwa.sonora.resources.shuffle
 import app.vanshajpahwa.sonora.resources.close
-import app.vanshajpahwa.sonora.resources.playlist
 import app.vanshajpahwa.sonora.viewModel.UIEvent
 import kotlinx.coroutines.flow.map
 import androidx.compose.runtime.derivedStateOf
@@ -286,13 +285,13 @@ fun LibraryDynamicPlaylistScreen(
         if (pageType == LibraryDynamicPlaylistType.TopTracks) {
             stringResource(Res.string.your_top_tracks)
         } else {
-            "${stringResource(Res.string.playlist)} ${stringResource(pageType.name())}"
+            stringResource(pageType.name())
         }
     val queueData by sharedViewModel.getQueueDataState().collectAsStateWithLifecycle()
     val isPlayerPlaying by remember(sharedViewModel) {
         sharedViewModel.controllerState.map { it.isPlaying }
     }.collectAsState(initial = false)
-    val isThisQueue = queueData?.data?.playlistName == pageQueueName
+    val isThisQueue = queueData?.data?.playlistName == pageQueueName && queueData?.data?.playlistId == null
     val showPause = isThisQueue && isPlayerPlaying
     val playTopTracks: (Boolean) -> Unit = { shuffled ->
         val data = analyticsUIState.topTracks.data

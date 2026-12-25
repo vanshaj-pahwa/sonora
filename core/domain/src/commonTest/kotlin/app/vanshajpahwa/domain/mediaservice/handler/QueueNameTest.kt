@@ -43,6 +43,13 @@ class QueueNameTest {
     }
 
     @Test
+    fun onlyAYouTubeRadioIsCalledOne() {
+        val list = QueueData.Data(playlistName = "Speed dial", playlistType = PlaylistType.RADIO)
+        assertEquals("Speed dial", list.withPlainName().playlistName)
+        assertEquals("Speed dial radio", list.copy(playlistId = "RDAMVMabc").withPlainName().playlistName)
+    }
+
+    @Test
     fun emptyName() {
         assertEquals("", queueName(""))
         assertEquals("", queueName("  ", isRadio = true))

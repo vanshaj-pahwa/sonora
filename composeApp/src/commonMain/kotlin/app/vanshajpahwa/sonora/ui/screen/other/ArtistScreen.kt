@@ -892,7 +892,7 @@ private fun ArtistSections(
                                         listTracks = arrayListOf(firstQueue),
                                         firstPlayedTrack = firstQueue,
                                         playlistId = "RDAMVM${video.videoId}",
-                                        playlistName = (state.data.title ?: "") + " " + getStringBlocking(Res.string.videos),
+                                        playlistName = "\"${state.data.title.orEmpty()}\" ${getStringBlocking(Res.string.videos)}",
                                         playlistType = PlaylistType.RADIO,
                                         continuation = null,
                                     ),
