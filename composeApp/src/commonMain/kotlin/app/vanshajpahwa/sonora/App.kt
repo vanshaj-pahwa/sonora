@@ -106,6 +106,7 @@ import app.vanshajpahwa.sonora.ui.theme.GlassStrength
 import app.vanshajpahwa.sonora.ui.theme.LocalGlassStrength
 import app.vanshajpahwa.sonora.ui.theme.LocalReduceMotion
 import app.vanshajpahwa.sonora.expect.systemAnimationsRemoved
+import app.vanshajpahwa.sonora.ui.component.LocalCoveredByPlayer
 import app.vanshajpahwa.sonora.ui.theme.parseThemeColorHex
 import app.vanshajpahwa.sonora.ui.theme.fontFamily
 import app.vanshajpahwa.sonora.utils.VersionManager
@@ -414,6 +415,7 @@ fun App(
         LocalUpdateInstaller provides updateInstaller,
         LocalGlassStrength provides glassStrength,
         LocalReduceMotion provides systemAnimationsRemoved(),
+        LocalCoveredByPlayer provides (isShowNowPlaylistScreen && !isTabletLandscape),
     ) {
     AppTheme(
         themeMode = themeMode,
@@ -649,11 +651,13 @@ fun App(
                 }
 
                 if (isShowNowPlaylistScreen && !isTabletLandscape) {
-                    ForceDarkContent {
-                        NowPlayingScreen(
-                            navController = navController,
-                        ) {
-                            viewModel.setNowPlayingOpen(false)
+                    CompositionLocalProvider(LocalCoveredByPlayer provides false) {
+                        ForceDarkContent {
+                            NowPlayingScreen(
+                                navController = navController,
+                            ) {
+                                viewModel.setNowPlayingOpen(false)
+                            }
                         }
                     }
                 }

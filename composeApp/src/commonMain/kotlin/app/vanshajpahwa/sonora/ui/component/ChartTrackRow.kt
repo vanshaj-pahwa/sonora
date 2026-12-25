@@ -57,14 +57,13 @@ fun ChartTrackRow(
         ThumbnailSlot(
             url = thumbnail?.url,
             shape = if (wide) ThumbnailShape.Video else ThumbnailShape.Square,
-            isPlaying = isPlaying,
         )
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = track.title,
                 style = typo().titleSmall,
-                color = if (isPlaying) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground,
+                color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -76,6 +75,7 @@ fun ChartTrackRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        if (isPlaying) NowPlayingSign(Modifier.padding(horizontal = 8.dp))
         RippleIconButton(
             imageVector = SonoraIcons.MoreVert,
             tint = MaterialTheme.colorScheme.onSurface,

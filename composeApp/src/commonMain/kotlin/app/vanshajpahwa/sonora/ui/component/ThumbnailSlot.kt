@@ -24,7 +24,6 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import coil3.request.crossfade
-import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 
 /** The shape says what a row is: a circle is an artist, a square a song or album, a wide frame a video. */
 enum class ThumbnailShape {
@@ -56,14 +55,13 @@ private val ThumbnailArtSize = 40.dp
 
 /**
  * Row artwork in a fixed slot. Circles and squares are centred in it; a video fills its width at
- * 16:9. [isPlaying] lays the now playing bars over the art.
+ * 16:9.
  */
 @Composable
 fun ThumbnailSlot(
     url: String?,
     shape: ThumbnailShape,
     modifier: Modifier = Modifier,
-    isPlaying: Boolean = false,
 ) {
     Box(
         modifier = modifier.width(ThumbnailSlotWidth).height(ThumbnailArtSize),
@@ -91,18 +89,6 @@ fun ThumbnailSlot(
             contentScale = ContentScale.Crop,
             modifier = artModifier,
         )
-        if (isPlaying) NowPlayingArtOverlay(artModifier)
-    }
-}
-
-/** The now playing bars over a dimmed copy of the art's own shape; [modifier] carries the size and clip. */
-@Composable
-internal fun NowPlayingArtOverlay(modifier: Modifier) {
-    Box(
-        modifier = modifier.background(SonoraColors.Shade.copy(alpha = 0.5f)),
-        contentAlignment = Alignment.Center,
-    ) {
-        NowPlayingIndicator(modifier = Modifier.size(24.dp))
     }
 }
 

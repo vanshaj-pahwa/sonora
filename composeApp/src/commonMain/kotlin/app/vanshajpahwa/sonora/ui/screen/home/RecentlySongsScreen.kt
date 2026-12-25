@@ -215,7 +215,7 @@ fun RecentlySongsScreen(
                                     chosenSong = item
                                     showBottomSheet = true
                                 },
-                                isPlaying = playingTrack?.videoId == item.videoId && isPlaying,
+                                isPlaying = playingTrack?.videoId == item.videoId,
                                 onClickListener = { videoId ->
                                     val firstQueue = item.toTrack()
                                     viewModel.setQueueData(

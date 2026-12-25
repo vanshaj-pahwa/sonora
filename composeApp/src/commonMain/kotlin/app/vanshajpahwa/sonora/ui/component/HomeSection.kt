@@ -224,23 +224,7 @@ fun HomeTrackCard(
                 error = rememberHolderPainter(),
                 modifier = Modifier.fillMaxSize(),
             )
-            // Scrim only under the badge rather than over the whole card: the art is the reason the
-            // card works as a target, so darkening all of it to float one control costs more than it
-            // buys. This keeps contrast where the glyph actually sits.
-            //
-            // The badge doubles as the now playing indicator. A play triangle on the track that is
-            // already playing is a lie about what tapping does, and the bars are the same signal the
-            // list rows elsewhere in the app already use, so it needs no explaining.
-            // Only the track that is playing carries a badge. Every other card in the feed shows
-            // artwork alone, and a play triangle on all of them said nothing tapping did not.
-            if (isPlaying) {
-                NowPlayingIndicator(
-                    modifier =
-                        Modifier
-                            .align(Alignment.Center)
-                            .size(48.dp),
-                )
-            }
+            if (isPlaying) NowPlayingBadge()
         }
         Spacer(Modifier.height(7.dp))
         Text(
@@ -536,14 +520,7 @@ fun SpeedDialTile(
                         ),
                     ),
         )
-        if (isPlaying) {
-            NowPlayingIndicator(
-                modifier =
-                    Modifier
-                        .align(Alignment.Center)
-                        .size(40.dp),
-            )
-        }
+        if (isPlaying) NowPlayingBadge()
         Text(
             text = title,
             style = typo().bodyMedium.copy(fontWeight = FontWeight.Medium),

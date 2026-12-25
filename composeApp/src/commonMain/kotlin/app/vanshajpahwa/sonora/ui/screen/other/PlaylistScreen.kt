@@ -804,51 +804,27 @@ fun PlaylistScreen(
                             val item = filteredTrack.getOrNull(index)
                             if (item != null) {
                                 Column(modifier = Modifier.animateItem()) {
-                                    if (playingTrack?.videoId == item.videoId && isPlaying) {
-                                        SongFullWidthItems(
-                                            forceDark = true,
-                                            isPlaying = true,
-                                            track = item,
-                                            showDuration = true,
-                                            thumbnailSlot = item.thumbnailShape(),
-                                            onMoreClickListener = { onItemMoreClick(it) },
-                                            onClickListener = {
-                                                Logger.w("PlaylistScreen", "index: $index")
-                                                onPlaylistItemClick(it)
-                                            },
-                                            onAddToQueue = {
-                                                sharedViewModel.addListToQueue(
-                                                    arrayListOf(item),
-                                                )
-                                            },
-                                            selectionActive = selection.isActive,
-                                            selected = selection.isSelected(item.videoId),
-                                            onLongClick = { selection.toggle(it) },
-                                            modifier = Modifier,
-                                        )
-                                    } else {
-                                        SongFullWidthItems(
-                                            forceDark = true,
-                                            isPlaying = false,
-                                            track = item,
-                                            showDuration = true,
-                                            thumbnailSlot = item.thumbnailShape(),
-                                            onMoreClickListener = { onItemMoreClick(it) },
-                                            onClickListener = {
-                                                Logger.w("PlaylistScreen", "index: $index")
-                                                onPlaylistItemClick(it)
-                                            },
-                                            onAddToQueue = {
-                                                sharedViewModel.addListToQueue(
-                                                    arrayListOf(item),
-                                                )
-                                            },
-                                            selectionActive = selection.isActive,
-                                            selected = selection.isSelected(item.videoId),
-                                            onLongClick = { selection.toggle(it) },
-                                            modifier = Modifier,
-                                        )
-                                    }
+                                    SongFullWidthItems(
+                                        forceDark = true,
+                                        isPlaying = playingTrack?.videoId == item.videoId,
+                                        track = item,
+                                        showDuration = true,
+                                        thumbnailSlot = item.thumbnailShape(),
+                                        onMoreClickListener = { onItemMoreClick(it) },
+                                        onClickListener = {
+                                            Logger.w("PlaylistScreen", "index: $index")
+                                            onPlaylistItemClick(it)
+                                        },
+                                        onAddToQueue = {
+                                            sharedViewModel.addListToQueue(
+                                                arrayListOf(item),
+                                            )
+                                        },
+                                        selectionActive = selection.isActive,
+                                        selected = selection.isSelected(item.videoId),
+                                        onLongClick = { selection.toggle(it) },
+                                        modifier = Modifier,
+                                    )
                                     if (isMobilePortrait && index < filteredTrack.size - 1) {
                                         HorizontalDivider(
                                             modifier = Modifier.padding(start = 72.dp, end = 16.dp),

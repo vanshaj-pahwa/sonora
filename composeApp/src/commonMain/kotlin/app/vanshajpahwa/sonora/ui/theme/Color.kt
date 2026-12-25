@@ -83,6 +83,10 @@ object SonoraColors {
     val Positive = Color(0xFF1E7B3A)
     val SpotifyGreen = Color(0xFF40D96A)
 
+    /** The bars of the logo where they mark the current song: while it plays, and paused. */
+    val Logo = Color(0xFF00A4FF)
+    val LogoPaused = Color(0xFFC4CAD1)
+
     /** Red text of an action that deletes, readable on the dark and the light card. */
     val DangerOnDark = Color(0xFFFFB4AB)
     val DangerOnLight = Color(0xFFB3261E)

@@ -155,10 +155,8 @@ fun SongFullWidthItems(
 ) {
     val contentColor = if (forceDark) SonoraColors.OnArtwork else MaterialTheme.colorScheme.onSurface
     val subtitleColor = if (forceDark) SonoraColors.OnArtworkMuted else MaterialTheme.colorScheme.onSurfaceVariant
-    // The current track needs to be findable in a list of hundreds. The equalizer bars alone sit
-    // over the artwork and are easy to miss while scrolling, so the title takes the brand accent and
-    // the row takes a wash of it. 8% keeps the row legible on both themes and never fights the text.
-    val titleColor = if (isPlaying) MaterialTheme.colorScheme.primary else contentColor
+    // The current song needs to be findable in a list of hundreds, and the small bars alone are easy
+    // to miss while scrolling, so its row takes a wash of the accent.
     // A selected row outranks the now playing wash. You can only be looking at one of these at a
     // time, and while picking tracks the thing you need to see is what you have picked. 16% rather
     // than the 8% used for now playing so the two are never mistaken for each other.
@@ -346,11 +344,8 @@ fun SongFullWidthItems(
                         ThumbnailSlot(
                             url = track?.thumbnails?.lastOrNull()?.url ?: songEntity?.thumbnails,
                             shape = thumbnailSlot,
-                            isPlaying = isPlaying,
                         )
                     } else if (index == null) {
-                        // The playing row keeps its artwork, so a song stays recognisable while it
-                        // plays; the bars sit over it.
                         val thumb = track?.thumbnails?.lastOrNull()?.url ?: songEntity?.thumbnails
                         AsyncImage(
                             model =
@@ -370,23 +365,13 @@ fun SongFullWidthItems(
                                     .fillMaxSize()
                                     .clip(SonoraShapes.Media),
                         )
-                        if (isPlaying) {
-                            NowPlayingArtOverlay(Modifier.fillMaxSize().clip(SonoraShapes.Media))
-                        }
                     } else {
-                        // No artwork on a numbered row, so the bars take the number's place.
-                        Crossfade(isPlaying) { playing ->
-                            if (playing) {
-                                NowPlayingIndicator()
-                            } else {
-                                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    Text(
-                                        text = (index + 1).toString(),
-                                        color = subtitleColor,
-                                        style = typo().titleSmall,
-                                    )
-                                }
-                            }
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text(
+                                text = (index + 1).toString(),
+                                color = subtitleColor,
+                                style = typo().titleSmall,
+                            )
                         }
                     }
                 }
@@ -402,7 +387,7 @@ fun SongFullWidthItems(
                         style = typo().titleSmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        color = titleColor,
+                        color = contentColor,
                         modifier =
                             Modifier
                                 .fillMaxWidth()
@@ -464,7 +449,10 @@ fun SongFullWidthItems(
                         modifier = Modifier.size(14.dp),
                     )
                 }
-                if (showDuration) {
+                if (isPlaying) {
+                    // In the place of the running time, on every row whether it shows one or not.
+                    NowPlayingSign(Modifier.padding(horizontal = 8.dp))
+                } else if (showDuration) {
                     // YouTube usually sends a display string; durationSeconds covers the rows that
                     // arrive without one.
                     // Only trust the display string when it actually looks like one. Radio and
@@ -558,32 +546,26 @@ fun SuggestItems(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(modifier = Modifier.size(40.dp)) {
-                Crossfade(isPlaying) {
-                    if (it) {
-                        NowPlayingIndicator()
-                    } else {
-                        val thumb = track.thumbnails?.lastOrNull()?.url
-                        AsyncImage(
-                            model =
-                                ImageRequest
-                                    .Builder(LocalPlatformContext.current)
-                                    .data(thumb)
-                                    .diskCachePolicy(CachePolicy.ENABLED)
-                                    .diskCacheKey(thumb)
-                                    .crossfade(true)
-                                    .build(),
-                            placeholder = rememberHolderPainter(),
-                            error = rememberHolderPainter(),
-                            contentDescription = null,
-                            contentScale = ContentScale.FillWidth,
-                            modifier =
-                                Modifier
-                                    .wrapContentHeight()
-                                    .fillMaxWidth()
-                                    .clip(SonoraShapes.Media),
-                        )
-                    }
-                }
+                val thumb = track.thumbnails?.lastOrNull()?.url
+                AsyncImage(
+                    model =
+                        ImageRequest
+                            .Builder(LocalPlatformContext.current)
+                            .data(thumb)
+                            .diskCachePolicy(CachePolicy.ENABLED)
+                            .diskCacheKey(thumb)
+                            .crossfade(true)
+                            .build(),
+                    placeholder = rememberHolderPainter(),
+                    error = rememberHolderPainter(),
+                    contentDescription = null,
+                    contentScale = ContentScale.FillWidth,
+                    modifier =
+                        Modifier
+                            .wrapContentHeight()
+                            .fillMaxWidth()
+                            .clip(SonoraShapes.Media),
+                )
             }
             Column(
                 Modifier
@@ -617,6 +599,7 @@ fun SuggestItems(
                             .wrapContentHeight(align = Alignment.CenterVertically),
                 )
             }
+            if (isPlaying) NowPlayingSign(Modifier.padding(horizontal = 8.dp))
             RippleIconButton(
                 imageVector = SonoraIcons.Add,
                 fillMaxSize = false,

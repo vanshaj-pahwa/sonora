@@ -1010,49 +1010,26 @@ fun LocalPlaylistScreen(
                     // Through toTrack, so a song gets the shape here that it gets in the queue.
                     val rowShape = remember(item.thumbnails) { item.toTrack().thumbnailShape() }
                     val content = @Composable { mod: Modifier ->
-                        if (playingTrack?.videoId == item.videoId && isPlaying) {
-                            SongFullWidthItems(
-                                forceDark = true,
-                                isPlaying = true,
-                                showDuration = true,
-                                shouldShowDragHandle = reordering,
-                                longPressOpensMenu = !reordering,
-                                songEntity = item,
-                                thumbnailSlot = rowShape,
-                                onMoreClickListener = { onItemMoreClick(it) },
-                                onClickListener = {
-                                    Logger.w("PlaylistScreen", "index: $index")
-                                    onPlaylistItemClick(it)
-                                },
-                                onAddToQueue = {
-                                    sharedViewModel.addListToQueue(
-                                        arrayListOf(item.toTrack()),
-                                    )
-                                },
-                                modifier = mod,
-                            )
-                        } else {
-                            SongFullWidthItems(
-                                forceDark = true,
-                                isPlaying = false,
-                                showDuration = true,
-                                shouldShowDragHandle = reordering,
-                                longPressOpensMenu = !reordering,
-                                songEntity = item,
-                                thumbnailSlot = rowShape,
-                                onMoreClickListener = { onItemMoreClick(it) },
-                                onClickListener = {
-                                    Logger.w("PlaylistScreen", "index: $index")
-                                    onPlaylistItemClick(it)
-                                },
-                                onAddToQueue = {
-                                    sharedViewModel.addListToQueue(
-                                        arrayListOf(item.toTrack()),
-                                    )
-                                },
-                                modifier = mod,
-                            )
-                        }
+                        SongFullWidthItems(
+                            forceDark = true,
+                            isPlaying = playingTrack?.videoId == item.videoId,
+                            showDuration = true,
+                            shouldShowDragHandle = reordering,
+                            longPressOpensMenu = !reordering,
+                            songEntity = item,
+                            thumbnailSlot = rowShape,
+                            onMoreClickListener = { onItemMoreClick(it) },
+                            onClickListener = {
+                                Logger.w("PlaylistScreen", "index: $index")
+                                onPlaylistItemClick(it)
+                            },
+                            onAddToQueue = {
+                                sharedViewModel.addListToQueue(
+                                    arrayListOf(item.toTrack()),
+                                )
+                            },
+                            modifier = mod,
+                        )
                     }
                     if (shownOrder != null) {
                         ReorderableRow(state = reorderState, row = index + 1) { isLifted ->

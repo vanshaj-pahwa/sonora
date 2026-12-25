@@ -610,6 +610,8 @@
     <string name="look_classic_title">You're using the classic theme</string>
     <string name="look_classic_text">Want to try our new liquid glass look?</string>
     <string name="look_classic_action">Switch to liquid glass</string>
+    <string name="now_playing_sign_playing">Playing</string>
+    <string name="now_playing_sign_paused">Paused</string>
     <string name="enable_liquid_glass_effect_description">Glass-like translucency on some surfaces (Android 13+)</string>
     <string name="your_library">Your library</string>
     <string name="play_explicit_content">Play explicit content</string>
