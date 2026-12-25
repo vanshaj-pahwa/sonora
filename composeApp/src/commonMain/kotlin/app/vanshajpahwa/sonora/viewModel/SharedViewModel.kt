@@ -1123,6 +1123,18 @@ class SharedViewModel(
                 ((launches?.toIntOrNull() ?: 0) < GLASS_PROMO_MAX_LAUNCHES || countedThisLaunch)
         }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
+    /**
+     * The same offer on the What's new page. It has no launch limit, because that page is only seen
+     * when it is opened, and goes once glass has been tried or the offer dismissed in either place.
+     */
+    val glassPromoOnWhatsNew: StateFlow<Boolean> =
+        combine(
+            dataStoreManager.enableLiquidGlass,
+            dataStoreManager.getString(GLASS_PROMO_DONE_KEY),
+        ) { glass, done ->
+            isLiquidGlassSupported() && glass != DataStoreManager.TRUE && done != "true"
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
     init {
         // Turning glass on from anywhere, Settings included, means the strip has nothing to offer.
         viewModelScope.launch {

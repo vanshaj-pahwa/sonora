@@ -1,6 +1,11 @@
 package app.vanshajpahwa.sonora.ui.screen.home
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -54,9 +59,12 @@ import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.album
 import app.vanshajpahwa.sonora.resources.artist_following
 import app.vanshajpahwa.sonora.resources.follow
+import app.vanshajpahwa.sonora.resources.glass_promo_on
+import app.vanshajpahwa.sonora.resources.glass_promo_title
 import app.vanshajpahwa.sonora.resources.release_alerts_blocked
 import app.vanshajpahwa.sonora.resources.release_alerts_description
 import app.vanshajpahwa.sonora.resources.release_alerts_title
+import app.vanshajpahwa.sonora.resources.undo
 import app.vanshajpahwa.sonora.resources.whats_new_empty
 import app.vanshajpahwa.sonora.resources.whats_new_find_artists
 import app.vanshajpahwa.sonora.resources.whats_new_subtitle
@@ -65,10 +73,13 @@ import app.vanshajpahwa.sonora.resources.whats_new_today
 import app.vanshajpahwa.sonora.resources.whats_new_type_single
 import app.vanshajpahwa.sonora.resources.whats_new_yesterday
 import app.vanshajpahwa.sonora.resources.your_top_artists
+import app.vanshajpahwa.sonora.ui.component.AppSnackbar
+import app.vanshajpahwa.sonora.ui.component.AppSnackbarMessage
 import app.vanshajpahwa.sonora.ui.component.ArtworkGlow
 import app.vanshajpahwa.sonora.ui.component.ArtworkGlowBackground
 import app.vanshajpahwa.sonora.ui.component.CenterLoadingBox
 import app.vanshajpahwa.sonora.ui.component.EndOfPage
+import app.vanshajpahwa.sonora.ui.component.GlassPromoStrip
 import app.vanshajpahwa.sonora.ui.component.HomeArtistBubble
 import app.vanshajpahwa.sonora.ui.component.HomeGutter
 import app.vanshajpahwa.sonora.ui.component.HomeSectionHeader
@@ -85,6 +96,7 @@ import app.vanshajpahwa.sonora.ui.navigation.destination.search.SearchDestinatio
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import app.vanshajpahwa.sonora.ui.theme.typo
 import app.vanshajpahwa.sonora.viewModel.NotificationViewModel
+import app.vanshajpahwa.sonora.viewModel.SharedViewModel
 import app.vanshajpahwa.sonora.viewModel.WhatsNewBlogPost
 import app.vanshajpahwa.sonora.viewModel.WhatsNewRelease
 import coil3.compose.AsyncImage
@@ -100,6 +112,7 @@ import kotlinx.datetime.format.Padding
 import kotlinx.datetime.format.char
 import kotlinx.datetime.minus
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
@@ -114,6 +127,7 @@ import org.koin.compose.viewmodel.koinViewModel
 fun NotificationScreen(
     navController: NavController,
     viewModel: NotificationViewModel = koinViewModel(),
+    sharedViewModel: SharedViewModel = koinInject(),
 ) {
     val days by viewModel.days.collectAsStateWithLifecycle()
     val followsNobody by viewModel.followsNobody.collectAsStateWithLifecycle()
@@ -196,6 +210,7 @@ fun NotificationScreen(
                 } else {
                     val list = loaded.orEmpty()
                     LazyColumn(modifier = Modifier.fillMaxSize()) {
+                        item(key = "glass") { WhatsNewGlassOffer(sharedViewModel) }
                         item(key = "alerts") {
                             ReleaseAlertsCard(
                                 glass = glassTheme,
@@ -266,6 +281,29 @@ fun NotificationScreen(
                 }
             }
         }
+    }
+}
+
+/** The liquid glass offer, with the same wording and Undo as the one on Home. */
+@Composable
+private fun WhatsNewGlassOffer(sharedViewModel: SharedViewModel) {
+    val visible by sharedViewModel.glassPromoOnWhatsNew.collectAsStateWithLifecycle()
+    val onMessage = stringResource(Res.string.glass_promo_on)
+    val undoLabel = stringResource(Res.string.undo)
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(),
+        exit = fadeOut(tween(200)) + shrinkVertically(tween(250)),
+    ) {
+        GlassPromoStrip(
+            title = stringResource(Res.string.glass_promo_title),
+            onTry = {
+                sharedViewModel.tryLiquidGlass()
+                AppSnackbar.show(AppSnackbarMessage(onMessage, undoLabel) { sharedViewModel.undoLiquidGlass() })
+            },
+            onDismiss = { sharedViewModel.dismissGlassPromo() },
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        )
     }
 }
 
