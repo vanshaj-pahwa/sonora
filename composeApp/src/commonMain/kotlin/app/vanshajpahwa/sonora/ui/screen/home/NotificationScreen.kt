@@ -1,11 +1,14 @@
 package app.vanshajpahwa.sonora.ui.screen.home
 
-import androidx.compose.animation.AnimatedVisibility
+import app.vanshajpahwa.sonora.resources.look_classic_action
+import app.vanshajpahwa.sonora.resources.look_classic_text
+import app.vanshajpahwa.sonora.resources.look_classic_title
+import app.vanshajpahwa.sonora.resources.look_glass_action
+import app.vanshajpahwa.sonora.resources.look_glass_text
+import app.vanshajpahwa.sonora.resources.look_glass_title
+import app.vanshajpahwa.sonora.resources.glass_back_off
+import app.vanshajpahwa.sonora.utils.LookOffer
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -56,7 +59,6 @@ import app.vanshajpahwa.sonora.resources.album
 import app.vanshajpahwa.sonora.resources.artist_following
 import app.vanshajpahwa.sonora.resources.follow
 import app.vanshajpahwa.sonora.resources.glass_promo_on
-import app.vanshajpahwa.sonora.resources.glass_promo_title
 import app.vanshajpahwa.sonora.resources.go_to_log_in_page
 import app.vanshajpahwa.sonora.resources.hide
 import app.vanshajpahwa.sonora.resources.release_alerts_blocked
@@ -79,7 +81,6 @@ import app.vanshajpahwa.sonora.ui.component.ArtworkGlow
 import app.vanshajpahwa.sonora.ui.component.ArtworkGlowBackground
 import app.vanshajpahwa.sonora.ui.component.CenterLoadingBox
 import app.vanshajpahwa.sonora.ui.component.EndOfPage
-import app.vanshajpahwa.sonora.ui.component.GlassPromoStrip
 import app.vanshajpahwa.sonora.ui.component.HomeArtistBubble
 import app.vanshajpahwa.sonora.ui.component.HomeGutter
 import app.vanshajpahwa.sonora.ui.component.HomeSectionHeader
@@ -204,7 +205,7 @@ fun NotificationScreen(
                 } else {
                     val list = loaded.orEmpty()
                     LazyColumn(modifier = Modifier.fillMaxSize()) {
-                        item(key = "glass") { WhatsNewGlassOffer(sharedViewModel) }
+                        item(key = "look") { LookOfferCard(sharedViewModel, glassTheme) }
                         item(key = "alerts") {
                             ReleaseAlertsCard(
                                 glass = glassTheme,
@@ -292,27 +293,36 @@ fun NotificationScreen(
     }
 }
 
-/** The liquid glass offer, with the same wording and Undo as the one on Home. */
+/** Says which look is on and offers the other one. Hidden, it stays away until the look changes. */
 @Composable
-private fun WhatsNewGlassOffer(sharedViewModel: SharedViewModel) {
-    val visible by sharedViewModel.glassPromoOnWhatsNew.collectAsStateWithLifecycle()
-    val onMessage = stringResource(Res.string.glass_promo_on)
+private fun LookOfferCard(
+    sharedViewModel: SharedViewModel,
+    glass: Boolean,
+) {
+    val offer by sharedViewModel.lookOffer.collectAsStateWithLifecycle()
+    val shown = offer ?: return
+    val toClassic = shown == LookOffer.CLASSIC
+    val message = stringResource(if (toClassic) Res.string.glass_back_off else Res.string.glass_promo_on)
     val undoLabel = stringResource(Res.string.undo)
-    AnimatedVisibility(
-        visible = visible,
-        enter = fadeIn(),
-        exit = fadeOut(tween(200)) + shrinkVertically(tween(250)),
-    ) {
-        GlassPromoStrip(
-            title = stringResource(Res.string.glass_promo_title),
-            onTry = {
-                sharedViewModel.tryLiquidGlass()
-                AppSnackbar.show(AppSnackbarMessage(onMessage, undoLabel) { sharedViewModel.undoLiquidGlass() })
-            },
-            onDismiss = { sharedViewModel.dismissGlassPromo() },
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        )
-    }
+    SignInCard(
+        title = stringResource(if (toClassic) Res.string.look_glass_title else Res.string.look_classic_title),
+        text = stringResource(if (toClassic) Res.string.look_glass_text else Res.string.look_classic_text),
+        actionLabel = stringResource(if (toClassic) Res.string.look_glass_action else Res.string.look_classic_action),
+        onAction = {
+            sharedViewModel.switchLook(shown)
+            AppSnackbar.show(
+                AppSnackbarMessage(message, undoLabel) {
+                    sharedViewModel.switchLook(if (toClassic) LookOffer.GLASS else LookOffer.CLASSIC)
+                },
+            )
+        },
+        glass = glass,
+        hideLabel = stringResource(Res.string.hide),
+        onHide = { sharedViewModel.hideLookOffer(shown) },
+        // Glass is the look the app is made for, so leaving it is offered quietly.
+        mainAction = !toClassic,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+    )
 }
 
 private val whatsNewDateFormat =

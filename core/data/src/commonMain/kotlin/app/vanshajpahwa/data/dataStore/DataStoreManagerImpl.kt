@@ -1465,7 +1465,7 @@ internal class DataStoreManagerImpl(
     override val enableLiquidGlass: Flow<String>
         get() =
             settingsDataStore.data.map { preferences ->
-                preferences[LIQUID_GLASS] ?: FALSE
+                preferences[LIQUID_GLASS] ?: if (liquidGlassByDefault()) TRUE else FALSE
             }
 
     override suspend fun setEnableLiquidGlass(enable: Boolean) {
@@ -1848,5 +1848,8 @@ internal class DataStoreManagerImpl(
  * than any single hardcoded market.
  */
 expect fun defaultRegionCode(): String
+
+/** Whether liquid glass is on until the user picks a look: yes wherever the device can draw it. */
+expect fun liquidGlassByDefault(): Boolean
 
 expect fun createDataStoreInstance(): DataStore<Preferences>

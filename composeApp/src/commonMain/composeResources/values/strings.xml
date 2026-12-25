@@ -601,11 +601,15 @@
     <string name="settings_section_privacy_preferences">Privacy</string>
     <string name="settings_section_network">Network</string>
     <string name="enable_liquid_glass_effect">Liquid glass</string>
-    <string name="glass_promo_title">Try the new liquid glass look</string>
     <string name="glass_promo_on">Liquid glass is on</string>
     <string name="glass_promo_dismiss">Dismiss</string>
-    <string name="glass_back_title">Switch back to the classic look</string>
     <string name="glass_back_off">Liquid glass is off</string>
+    <string name="look_glass_title">You're using our new liquid glass look</string>
+    <string name="look_glass_text">Not for you? You can switch to the classic theme.</string>
+    <string name="look_glass_action">Switch to classic</string>
+    <string name="look_classic_title">You're using the classic theme</string>
+    <string name="look_classic_text">Want to try our new liquid glass look?</string>
+    <string name="look_classic_action">Switch to liquid glass</string>
     <string name="enable_liquid_glass_effect_description">Glass-like translucency on some surfaces (Android 13+)</string>
     <string name="your_library">Your library</string>
     <string name="play_explicit_content">Play explicit content</string>

@@ -107,10 +107,11 @@ private fun SignInIntroSheet(
 }
 
 /**
- * A card about the account with one main action: the offer to sign in, or the notice that a
- * sign-in has expired. [onHide] adds the quiet button that puts the card away.
+ * A card with one action: the offer to sign in, the notice that a sign-in has expired, or the offer
+ * of the other look. [onHide] adds the quiet button that puts the card away.
  *
  * @param glass whether the page under the card is drawn in the glass theme.
+ * @param mainAction false draws the action as a quiet button, for an offer that should not stand out.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -123,6 +124,7 @@ fun SignInCard(
     glass: Boolean = rememberGlassTheme(),
     hideLabel: String? = null,
     onHide: (() -> Unit)? = null,
+    mainAction: Boolean = true,
 ) {
     Column(
         modifier =
@@ -151,11 +153,11 @@ fun SignInCard(
             horizontalArrangement = Arrangement.spacedBy(SonoraButtonGap),
             verticalArrangement = Arrangement.spacedBy(SonoraButtonGap),
         ) {
-            MainButton(
-                text = actionLabel,
-                onClick = onAction,
-                size = SonoraButtonSize.Card,
-            )
+            if (mainAction) {
+                MainButton(text = actionLabel, onClick = onAction, size = SonoraButtonSize.Card)
+            } else {
+                QuietButton(text = actionLabel, onClick = onAction, size = SonoraButtonSize.Card)
+            }
             if (hideLabel != null && onHide != null) {
                 QuietButton(
                     text = hideLabel,

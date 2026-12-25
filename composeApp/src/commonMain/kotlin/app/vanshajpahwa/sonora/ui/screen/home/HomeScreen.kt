@@ -7,14 +7,6 @@ import app.vanshajpahwa.sonora.ui.component.ArtworkColors
 import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.produceState
 import app.vanshajpahwa.sonora.expect.ui.PlatformBackdrop
-import app.vanshajpahwa.sonora.resources.glass_back_off
-import app.vanshajpahwa.sonora.resources.glass_back_title
-import app.vanshajpahwa.sonora.resources.glass_promo_title
-import app.vanshajpahwa.sonora.resources.undo
-import app.vanshajpahwa.sonora.resources.glass_promo_on
-import app.vanshajpahwa.sonora.ui.component.AppSnackbarMessage
-import app.vanshajpahwa.sonora.ui.component.AppSnackbar
-import app.vanshajpahwa.sonora.ui.component.GlassPromoStrip
 import app.vanshajpahwa.sonora.ui.component.ConnectionBanner
 import app.vanshajpahwa.sonora.viewModel.RemoteFeedHealth
 import app.vanshajpahwa.sonora.viewModel.ConnectionStatus
@@ -700,7 +692,6 @@ fun HomeScreen(
                                     val signInShown = shouldShowLogInAlert && !logInNoteDismissed
                                     val anotherMain = signInShown || (homeData.isEmpty() && !loading)
                                     HomeUpdateSlot(sharedViewModel, glassBackdrop, quiet = anotherMain)
-                                    HomeGlassSlot(sharedViewModel, glassBackdrop)
                                     HomeConnectionSlot(
                                         glass = useGlass,
                                         quiet = anotherMain,
@@ -1635,57 +1626,6 @@ private fun topChartTitle(region: String): String {
     }
 }
 
-/**
- * The liquid glass offer. Gives way to the update prompt, so Home never shows both strips.
- */
-@Composable
-private fun HomeGlassSlot(
-    sharedViewModel: SharedViewModel,
-    backdrop: PlatformBackdrop?,
-) {
-    val offerGlass by sharedViewModel.glassPromoVisible.collectAsStateWithLifecycle()
-    val offerClassic by sharedViewModel.glassBackVisible.collectAsStateWithLifecycle()
-    val update by sharedViewModel.availableUpdate.collectAsStateWithLifecycle()
-    val prompt by sharedViewModel.homeUpdatePrompt.collectAsStateWithLifecycle()
-    val updateShowing = update != null && prompt != null
-    val showGlass = offerGlass && !updateShowing
-    val showClassic = offerClassic && !updateShowing && !showGlass
-    LaunchedEffect(showGlass) { if (showGlass) sharedViewModel.noteGlassPromoShown() }
-    LaunchedEffect(showClassic) { if (showClassic) sharedViewModel.noteGlassBackShown() }
-    val glassOnMessage = stringResource(Res.string.glass_promo_on)
-    val glassOffMessage = stringResource(Res.string.glass_back_off)
-    val undoLabel = stringResource(Res.string.undo)
-    val exit = fadeOut(tween(200)) + shrinkVertically(tween(250))
-    AnimatedVisibility(visible = showGlass, enter = fadeIn(), exit = exit) {
-        Column {
-            GlassPromoStrip(
-                title = stringResource(Res.string.glass_promo_title),
-                onTry = {
-                    sharedViewModel.tryLiquidGlass()
-                    AppSnackbar.show(AppSnackbarMessage(glassOnMessage, undoLabel) { sharedViewModel.undoLiquidGlass() })
-                },
-                onDismiss = { sharedViewModel.dismissGlassPromo() },
-                modifier = Modifier.padding(horizontal = HomeGutter),
-            )
-            Spacer(Modifier.height(16.dp))
-        }
-    }
-    AnimatedVisibility(visible = showClassic, enter = fadeIn(), exit = exit) {
-        Column {
-            GlassPromoStrip(
-                title = stringResource(Res.string.glass_back_title),
-                onTry = {
-                    sharedViewModel.switchToClassicLook()
-                    AppSnackbar.show(AppSnackbarMessage(glassOffMessage, undoLabel) { sharedViewModel.undoClassicLook() })
-                },
-                onDismiss = { sharedViewModel.dismissGlassBack() },
-                modifier = Modifier.padding(horizontal = HomeGutter),
-                backdrop = backdrop,
-            )
-            Spacer(Modifier.height(16.dp))
-        }
-    }
-}
 
 /**
  * The offline card while there is no connection, then the back online strip for a moment once it

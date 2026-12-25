@@ -24,3 +24,5 @@ actual fun defaultRegionCode(): String {
         )
     return candidates.firstOrNull { it?.length == 2 } ?: "US"
 }
+
+actual fun liquidGlassByDefault(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
