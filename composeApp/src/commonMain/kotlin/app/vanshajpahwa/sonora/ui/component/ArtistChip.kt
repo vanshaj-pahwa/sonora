@@ -14,6 +14,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.vanshajpahwa.sonora.ui.theme.typo
 import coil3.compose.AsyncImage
@@ -48,6 +49,7 @@ fun ArtistChip(
                 model = url,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
+                error = rememberHolderPainter(),
                 modifier =
                     Modifier
                         .size(24.dp)
@@ -59,6 +61,8 @@ fun ArtistChip(
             style = typo().titleSmall,
             color = textColor,
             textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }

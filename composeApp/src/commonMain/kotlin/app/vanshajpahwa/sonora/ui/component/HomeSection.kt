@@ -49,6 +49,9 @@ import app.vanshajpahwa.sonora.expect.ui.PlatformBackdrop
 import app.vanshajpahwa.sonora.expect.ui.isLiquidGlassSupported
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -233,6 +236,10 @@ fun HomeTrackCard(
     onLongClick: (() -> Unit)? = null,
 ) {
     val artSource = remember { MutableInteractionSource() }
+    // The artwork is the control and holds no text, so it speaks the card's words. The lines under
+    // it are then left out for a screen reader, unless the title is a control of its own.
+    val spoken = if (subtitle.isNullOrBlank()) title else "$title, $subtitle"
+    val captionModifier = if (onOpen == null) Modifier.clearAndSetSemantics { } else Modifier
     Column(modifier = modifier) {
         Box(
             modifier =
@@ -246,7 +253,7 @@ fun HomeTrackCard(
                         onLongClick = onLongClick,
                         interactionSource = artSource,
                         indication = ripple(),
-                    ),
+                    ).semantics { contentDescription = spoken },
         ) {
             AsyncImage(
                 model = thumbnail,
@@ -285,7 +292,7 @@ fun HomeTrackCard(
                 if (onOpen != null) {
                     Modifier.clickable(onClick = onOpen)
                 } else {
-                    Modifier
+                    captionModifier
                 },
         )
         if (subtitle != null) {
@@ -295,6 +302,7 @@ fun HomeTrackCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = captionModifier,
             )
         }
     }

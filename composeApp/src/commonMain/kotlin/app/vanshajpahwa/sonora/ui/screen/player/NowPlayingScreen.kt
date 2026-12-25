@@ -120,6 +120,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -213,6 +215,9 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import app.vanshajpahwa.sonora.resources.Res
+import app.vanshajpahwa.sonora.resources.close
+import app.vanshajpahwa.sonora.resources.more
+import app.vanshajpahwa.sonora.resources.seek_bar_style
 import app.vanshajpahwa.sonora.resources.artists
 import app.vanshajpahwa.sonora.resources.crossfading
 import app.vanshajpahwa.sonora.resources.description
@@ -1257,7 +1262,7 @@ fun NowPlayingScreenContent(
                                                     .diskCacheKey(screenDataState.thumbnailURL + "BIGGER")
                                                     .crossfade(550)
                                                     .build(),
-                                            contentDescription = "",
+                                            contentDescription = null,
                                             onSuccess = {
                                                 sharedViewModel.setBitmap(
                                                     it.result.image.toImageBitmap(),
@@ -1327,7 +1332,7 @@ fun NowPlayingScreenContent(
                                             ) {
                                                 Icon(
                                                     imageVector = SonoraIcons.Fullscreen,
-                                                    contentDescription = "Watch in landscape",
+                                                    contentDescription = stringResource(Res.string.lyrics_full_screen),
                                                     tint = Color.White,
                                                     modifier = Modifier.size(20.dp),
                                                 )
@@ -1467,6 +1472,7 @@ fun NowPlayingScreenContent(
                                 backdrop = playerBackdrop,
                                 imageVector = dismissIcon,
                                 modifier = Modifier.padding(start = 16.dp).size(40.dp),
+                                contentDescription = stringResource(Res.string.close),
                                 onClick = { onDismiss() },
                             )
                         } else {
@@ -1475,7 +1481,7 @@ fun NowPlayingScreenContent(
                             }) {
                                 Icon(
                                     imageVector = dismissIcon,
-                                    contentDescription = "",
+                                    contentDescription = stringResource(Res.string.close),
                                     tint = Color.White,
                                 )
                             }
@@ -1495,7 +1501,7 @@ fun NowPlayingScreenContent(
                             }) {
                                 Icon(
                                     imageVector = SonoraIcons.MoreVert,
-                                    contentDescription = "",
+                                    contentDescription = stringResource(Res.string.more),
                                     tint = Color.White,
                                 )
                             }
@@ -1686,6 +1692,7 @@ fun NowPlayingScreenContent(
                                                 text = screenDataState.nowPlayingTitle,
                                                 style = typo().titleMedium,
                                                 maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
                                                 color = Color.White,
                                                 modifier =
                                                     Modifier
@@ -1717,6 +1724,7 @@ fun NowPlayingScreenContent(
                                                         text = screenDataState.artistName,
                                                         style = typo().bodyMedium,
                                                         maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
                                                         modifier =
                                                             Modifier
                                                                 .fillMaxWidth()
@@ -1763,7 +1771,7 @@ fun NowPlayingScreenContent(
                                                 Modifier
                                                     .fillMaxWidth()
                                                     .padding(start = 16.dp, end = 16.dp, top = 8.dp)
-                                                    .height(20.dp),
+                                                    .heightIn(min = 20.dp),
                                             contentAlignment = Alignment.CenterStart,
                                         ) {
                                             Crossfade(
@@ -1790,6 +1798,7 @@ fun NowPlayingScreenContent(
                                                             // reads correctly on every script.
                                                             color = Color.White.copy(alpha = 0.7f),
                                                             maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis,
                                                             modifier =
                                                                 Modifier
                                                                     .weight(1f)
@@ -1820,6 +1829,7 @@ fun NowPlayingScreenContent(
                                                 text = formatDuration((timelineState.total * (sliderValue / 100f)).roundToLong()),
                                                 style = typo().bodySmall,
                                             )
+                                            val seekBarLabel = stringResource(Res.string.seek_bar_style)
                                             CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
                                                 Slider(
                                                     value = sliderValue / 100f,
@@ -1831,7 +1841,11 @@ fun NowPlayingScreenContent(
                                                         isSliding = true
                                                         sliderValue = it * 100f
                                                     },
-                                                    modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
+                                                    modifier =
+                                                        Modifier
+                                                            .weight(1f)
+                                                            .padding(horizontal = 10.dp)
+                                                            .semantics { contentDescription = seekBarLabel },
                                                     track = { sliderState ->
                                                         if (useLineSeekBar) {
                                                             SliderDefaults.Track(
@@ -2003,6 +2017,7 @@ fun NowPlayingScreenContent(
                                                             style = typo().bodyMedium,
                                                             color = Color.White,
                                                             maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis,
                                                         )
                                                         val translatedLineText =
                                                             screenDataState.lyricsData
@@ -2027,6 +2042,7 @@ fun NowPlayingScreenContent(
                                                                 style = typo().bodyMedium,
                                                                 color = Color.Yellow,
                                                                 maxLines = 1,
+                                                                overflow = TextOverflow.Ellipsis,
                                                             )
                                                         }
                                                     }
@@ -2069,6 +2085,7 @@ fun NowPlayingScreenContent(
                                                         text = screenDataState.nowPlayingTitle,
                                                         style = typo().titleMedium,
                                                         maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
                                                         color = Color.White,
                                                         modifier =
                                                             Modifier
@@ -2100,6 +2117,7 @@ fun NowPlayingScreenContent(
                                                                 text = screenDataState.artistName,
                                                                 style = typo().bodyMedium,
                                                                 maxLines = 1,
+                                                                overflow = TextOverflow.Ellipsis,
                                                                 modifier =
                                                                     Modifier
                                                                         .fillMaxWidth()
@@ -2205,7 +2223,7 @@ fun NowPlayingScreenContent(
                                                 contentPadding = PaddingValues(0.dp),
                                                 modifier =
                                                     Modifier
-                                                        .height(20.dp)
+                                                        .heightIn(min = 20.dp)
                                                         .wrapContentWidth(),
                                             ) {
                                                 Text(text = stringResource(Res.string.lyrics_full_screen), color = Color.White)
@@ -2553,6 +2571,7 @@ fun NowPlayingScreenContent(
                                     style = typo().bodyMedium,
                                     color = Color.White,
                                     maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                     modifier =
                                         Modifier
                                             .fillMaxWidth()
@@ -2582,6 +2601,7 @@ fun NowPlayingScreenContent(
                                             text = screenDataState.artistName,
                                             style = typo().bodySmall,
                                             maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
                                             modifier =
                                                 Modifier
                                                     .fillMaxWidth()

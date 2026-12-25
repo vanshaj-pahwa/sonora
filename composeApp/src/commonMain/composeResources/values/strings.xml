@@ -845,4 +845,18 @@ Read this to learn how to log in on desktop:
     <string name="home_picks_start">Start with your picks</string>
     <string name="home_picks_mix">%1$s mix</string>
     <string name="home_picks_because">Because you picked %1$s</string>
+    <string name="search_voice">Voice search</string>
+    <string name="search_edit_suggestion">Edit search</string>
+    <string name="analytics">Analytics</string>
+    <string name="player_rewind_five_seconds">Rewind 5 seconds</string>
+    <string name="player_forward_five_seconds">Forward 5 seconds</string>
+    <string name="player_show_subtitles">Show subtitles</string>
+    <string name="player_hide_subtitles">Hide subtitles</string>
+    <string name="player_exit_full_screen">Exit full screen</string>
+    <string name="lyrics_song_info">Song info</string>
+    <string name="playback_speed_decrease">Decrease speed</string>
+    <string name="playback_speed_increase">Increase speed</string>
+    <string name="playback_pitch_decrease">Decrease pitch</string>
+    <string name="playback_pitch_increase">Increase pitch</string>
+    <string name="dev_cookie_copy">Copy</string>
 </resources>

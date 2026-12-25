@@ -35,6 +35,7 @@ fun FiveImagesComponent(
     if (images.isEmpty()) {
         return
     }
+    val holder = rememberHolderPainter()
     Column(modifier) {
         Box(
             Modifier
@@ -53,6 +54,8 @@ fun FiveImagesComponent(
                         .diskCacheKey(images.first().imageUrl)
                         .crossfade(550)
                         .build(),
+                placeholder = holder,
+                error = holder,
                 contentDescription = "",
                 contentScale = ContentScale.Crop,
                 modifier =
@@ -131,6 +134,8 @@ fun FiveImagesComponent(
                                 .diskCacheKey(image.imageUrl)
                                 .crossfade(550)
                                 .build(),
+                        placeholder = holder,
+                        error = holder,
                         contentDescription = "",
                         contentScale = ContentScale.Crop,
                         modifier =
@@ -211,6 +216,8 @@ fun FiveImagesComponent(
                                 .diskCacheKey(image.imageUrl)
                                 .crossfade(550)
                                 .build(),
+                        placeholder = holder,
+                        error = holder,
                         contentDescription = "",
                         contentScale = ContentScale.Crop,
                         modifier =

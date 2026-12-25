@@ -92,6 +92,7 @@ import app.vanshajpahwa.sonora.ui.component.SkeletonArtist
 import app.vanshajpahwa.sonora.ui.component.TextButton
 import app.vanshajpahwa.sonora.ui.component.glassPageCardFill
 import app.vanshajpahwa.sonora.ui.component.glassSearchFieldBackground
+import app.vanshajpahwa.sonora.ui.component.rememberHolderPainter
 import app.vanshajpahwa.sonora.ui.component.rememberGlassTheme
 import app.vanshajpahwa.sonora.ui.icon.Check
 import app.vanshajpahwa.sonora.ui.icon.Close
@@ -397,6 +398,7 @@ private fun FirstRunArtistCell(
                 model = artist.thumbnail,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
+                error = rememberHolderPainter(),
                 modifier =
                     Modifier
                         .fillMaxSize()

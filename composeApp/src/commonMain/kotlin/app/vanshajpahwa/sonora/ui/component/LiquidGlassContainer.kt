@@ -107,6 +107,8 @@ fun LiquidGlassIconButton(
     shape: Shape = CircleShape,
     tint: Color = Color.White,
     interactive: Boolean = true,
+    // Null keeps the label RippleIconButton knows for a stock icon.
+    contentDescription: String? = null,
     onClick: () -> Unit,
 ) {
     LiquidGlassContainer(
@@ -115,10 +117,19 @@ fun LiquidGlassIconButton(
         shape = shape,
         interactive = interactive,
     ) {
-        RippleIconButton(
-            imageVector = imageVector,
-            tint = tint,
-            onClick = onClick,
-        )
+        if (contentDescription != null) {
+            RippleIconButton(
+                imageVector = imageVector,
+                tint = tint,
+                contentDescription = contentDescription,
+                onClick = onClick,
+            )
+        } else {
+            RippleIconButton(
+                imageVector = imageVector,
+                tint = tint,
+                onClick = onClick,
+            )
+        }
     }
 }

@@ -77,7 +77,9 @@ import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
 import app.vanshajpahwa.sonora.resources.Res
+import app.vanshajpahwa.sonora.resources.navigate_back
 
 private val paddingMedium = 0.dp
 
@@ -214,7 +216,7 @@ fun CollapsingToolbarParallaxEffect(
                                 ),
                         ),
                 ) {
-                    Icon(SonoraIcons.ArrowBackIosNew, "Back")
+                    Icon(SonoraIcons.ArrowBackIosNew, stringResource(Res.string.navigate_back))
                 }
             }
         }
@@ -362,7 +364,7 @@ private fun Toolbar(
                 ) {
                     Icon(
                         imageVector = SonoraIcons.ArrowBackIosNew,
-                        contentDescription = null,
+                        contentDescription = stringResource(Res.string.navigate_back),
                         tint = Color.White,
                     )
                 }

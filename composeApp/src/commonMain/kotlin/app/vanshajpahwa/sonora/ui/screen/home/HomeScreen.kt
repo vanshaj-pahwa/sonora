@@ -76,6 +76,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
@@ -1102,7 +1105,16 @@ fun HomeScreen(
                 }
             }
         }
-        Box(modifier = Modifier.align(Alignment.TopCenter)) {
+        // Drawn over the list, so it is composed after it. A screen reader still starts here.
+        Box(
+            modifier =
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .semantics {
+                        isTraversalGroup = true
+                        traversalIndex = -1f
+                    },
+        ) {
             // The blur belongs to the collapsed bar only. At the top of the page the header sits
             // clear over the artwork wash.
             AnimatedVisibility(

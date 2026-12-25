@@ -82,7 +82,7 @@ fun CreditScreen(
         // App icon
         Image(
             painter = painterResource(Res.drawable.app_icon),
-            contentDescription = "App Icon",
+            contentDescription = null,
             modifier =
                 Modifier
                     .size(150.dp)

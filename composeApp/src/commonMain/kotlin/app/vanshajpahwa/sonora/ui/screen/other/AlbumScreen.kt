@@ -71,6 +71,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
@@ -89,7 +90,14 @@ import app.vanshajpahwa.sonora.extension.toImmersiveBackground
 import app.vanshajpahwa.sonora.getPlatform
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.album
+import app.vanshajpahwa.sonora.resources.close
+import app.vanshajpahwa.sonora.resources.download
 import app.vanshajpahwa.sonora.resources.downloaded
+import app.vanshajpahwa.sonora.resources.more
+import app.vanshajpahwa.sonora.resources.navigate_back
+import app.vanshajpahwa.sonora.resources.pause
+import app.vanshajpahwa.sonora.resources.play
+import app.vanshajpahwa.sonora.resources.shuffle
 import app.vanshajpahwa.sonora.resources.downloading
 import app.vanshajpahwa.sonora.resources.n_song
 import app.vanshajpahwa.sonora.resources.search
@@ -418,6 +426,7 @@ fun AlbumScreen(
                                                             style = typo().titleLarge,
                                                             color = Color.White,
                                                             maxLines = 2,
+                                                            overflow = TextOverflow.Ellipsis,
                                                             textAlign = TextAlign.Center,
                                                         )
                                                         Spacer(modifier = Modifier.height(4.dp))
@@ -476,7 +485,7 @@ fun AlbumScreen(
                                                         ) {
                                                             Icon(
                                                                 imageVector = SonoraIcons.ArrowBackIosNew,
-                                                                contentDescription = "Back",
+                                                                contentDescription = stringResource(Res.string.navigate_back),
                                                                 tint = Color.White,
                                                                 modifier = Modifier.size(20.dp),
                                                             )
@@ -507,12 +516,12 @@ fun AlbumScreen(
                                                             )
                                                         }
                                                         IconButton(onClick = { showSearchBar = !showSearchBar }) {
-                                                            Icon(SonoraIcons.Search, null, tint = Color.White)
+                                                            Icon(SonoraIcons.Search, stringResource(Res.string.search), tint = Color.White)
                                                         }
                                                         IconButton(onClick = { albumBottomSheetShow = true }) {
                                                             Icon(
                                                                 imageVector = SonoraIcons.MoreVert,
-                                                                contentDescription = "More",
+                                                                contentDescription = stringResource(Res.string.more),
                                                                 tint = Color.White,
                                                             )
                                                         }
@@ -528,7 +537,7 @@ fun AlbumScreen(
                                                 DetailActionRow(
                                                     modifier = Modifier.onGloballyPositioned { actionsTopPx = it.boundsInWindow().top },
                                                     isPlaying = isThisPlaying,
-                                                    playLabel = if (isThisPlaying) "Pause" else "Play",
+                                                    playLabel = stringResource(if (isThisPlaying) Res.string.pause else Res.string.play),
                                                     onPlayPause = {
                                                         if (isThisPlaying) {
                                                             sharedViewModel.onUIEvent(UIEvent.PlayPause)
@@ -541,7 +550,7 @@ fun AlbumScreen(
                                                     leading = {
                                                         DetailCircleButton(
                                                             icon = SonoraIcons.Shuffle,
-                                                            contentDescription = "Shuffle",
+                                                            contentDescription = stringResource(Res.string.shuffle),
                                                             onClick = { viewModel.shuffle() },
                                                         )
                                                     },
@@ -573,7 +582,7 @@ fun AlbumScreen(
                                                                             Icon(
                                                                                 imageVector = SonoraIcons.Download,
                                                                                 tint = MaterialTheme.colorScheme.primary,
-                                                                                contentDescription = "",
+                                                                                contentDescription = stringResource(Res.string.downloaded),
                                                                                 modifier = Modifier.size(22.dp),
                                                                             )
                                                                         }
@@ -599,7 +608,7 @@ fun AlbumScreen(
                                                                                         composition = composition,
                                                                                         iterations = Compottie.IterateForever,
                                                                                     ),
-                                                                                contentDescription = "Lottie animation",
+                                                                                contentDescription = stringResource(Res.string.downloading),
                                                                                 modifier = Modifier.size(28.dp),
                                                                             )
                                                                         }
@@ -616,7 +625,7 @@ fun AlbumScreen(
                                                                             Icon(
                                                                                 imageVector = SonoraIcons.Download,
                                                                                 tint = Color.White,
-                                                                                contentDescription = "Download",
+                                                                                contentDescription = stringResource(Res.string.download),
                                                                                 modifier = Modifier.size(22.dp),
                                                                             )
                                                                         }
@@ -677,7 +686,7 @@ fun AlbumScreen(
                                                                     Icon(
                                                                         imageVector = SonoraIcons.Download,
                                                                         tint = MaterialTheme.colorScheme.primary,
-                                                                        contentDescription = "",
+                                                                        contentDescription = stringResource(Res.string.downloaded),
                                                                         modifier =
                                                                             Modifier
                                                                                 .size(36.dp)
@@ -707,7 +716,7 @@ fun AlbumScreen(
                                                                                 composition = composition,
                                                                                 iterations = Compottie.IterateForever,
                                                                             ),
-                                                                        contentDescription = "Lottie animation",
+                                                                        contentDescription = stringResource(Res.string.downloading),
                                                                         modifier = Modifier.fillMaxSize(),
                                                                     )
                                                                 }
@@ -717,7 +726,7 @@ fun AlbumScreen(
                                                                 RippleIconButton(
                                                                     fillMaxSize = true,
                                                                     imageVector = SonoraIcons.Download,
-                                                                    contentDescription = "Download",
+                                                                    contentDescription = stringResource(Res.string.download),
                                                                     modifier = Modifier.size(36.dp),
                                                                 ) {
                                                                     viewModel.downloadFullAlbum()
@@ -991,7 +1000,7 @@ fun AlbumScreen(
                                     query = ""
                                 },
                             ) {
-                                Icon(SonoraIcons.Close, null, tint = Color.White)
+                                Icon(SonoraIcons.Close, stringResource(Res.string.close), tint = Color.White)
                             }
                         }
                     }

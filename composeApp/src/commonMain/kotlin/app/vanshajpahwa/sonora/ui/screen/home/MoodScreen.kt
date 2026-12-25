@@ -27,6 +27,7 @@ import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
 import app.vanshajpahwa.sonora.ui.theme.typo
 import app.vanshajpahwa.sonora.viewModel.MoodViewModel
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import app.vanshajpahwa.sonora.resources.*
 
@@ -62,7 +63,7 @@ fun MoodScreen(
                     IconButton(onClick = { navController.navigateUp() }) {
                         Icon(
                             SonoraIcons.ArrowBackIosNew,
-                            contentDescription = "Back",
+                            contentDescription = stringResource(Res.string.navigate_back),
                         )
                     }
                 },

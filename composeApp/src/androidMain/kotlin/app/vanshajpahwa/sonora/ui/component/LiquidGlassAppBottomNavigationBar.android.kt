@@ -28,6 +28,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.layoutId
@@ -270,6 +273,8 @@ actual fun LiquidGlassAppBottomNavigationBar(
                 val isSearch = isInSearchDestination
                 val collapsedScreen =
                     if (isSearch) BottomNavScreen.Home else BottomNavScreen.Search
+                // The button is an icon alone, so the tab's name is given to a screen reader here.
+                val collapsedLabel = stringResource(collapsedScreen.title)
                 Box(
                     modifier =
                         Modifier
@@ -285,7 +290,8 @@ actual fun LiquidGlassAppBottomNavigationBar(
                             // Goes where the icon says it goes. The bar still re-expands on its own
                             // when the content scrolls back to the top, so nothing is lost by this
                             // button navigating instead of unfolding the bar.
-                            ).clickable { selectTab(collapsedScreen.ordinal) },
+                            ).clickable { selectTab(collapsedScreen.ordinal) }
+                            .semantics { contentDescription = collapsedLabel },
                     contentAlignment = Alignment.Center,
                 ) {
                     collapsedScreen.icon(false)

@@ -76,6 +76,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -162,10 +163,14 @@ import app.vanshajpahwa.sonora.resources.description
 import app.vanshajpahwa.sonora.resources.error
 import app.vanshajpahwa.sonora.resources.featured_inArtist
 import app.vanshajpahwa.sonora.resources.follow
+import app.vanshajpahwa.sonora.resources.navigate_back
+import app.vanshajpahwa.sonora.resources.pause
+import app.vanshajpahwa.sonora.resources.play
 import app.vanshajpahwa.sonora.resources.popular
 import app.vanshajpahwa.sonora.resources.see_all
 import app.vanshajpahwa.sonora.resources.related_artists
 import app.vanshajpahwa.sonora.resources.singles
+import app.vanshajpahwa.sonora.resources.shuffle
 import app.vanshajpahwa.sonora.resources.start_radio
 import app.vanshajpahwa.sonora.resources.unknown
 import app.vanshajpahwa.sonora.resources.videos
@@ -390,13 +395,17 @@ fun ArtistScreen(
                                                     horizontalAlignment = Alignment.CenterHorizontally,
                                                 ) {
                                                     val logo = artistLogo
-                                                    if (logo != null) {
+                                                    // A logo that does not load would leave the header with no
+                                                    // name at all, so the text title stands in for it.
+                                                    var logoFailed by remember(logo?.logoUrl) { mutableStateOf(false) }
+                                                    if (logo != null && !logoFailed) {
                                                         // Artist name rendered as a logo image (hidden catalog),
                                                         // in place of the plain-text title.
                                                         AsyncImage(
                                                             model = logo.logoUrl,
                                                             contentDescription = state.data.title,
                                                             contentScale = ContentScale.Fit,
+                                                            onError = { logoFailed = true },
                                                             modifier =
                                                                 Modifier
                                                                     .fillMaxWidth(0.7f)
@@ -408,6 +417,7 @@ fun ArtistScreen(
                                                             style = typo().titleLarge,
                                                             color = Color.White,
                                                             maxLines = 2,
+                                                            overflow = TextOverflow.Ellipsis,
                                                             textAlign = TextAlign.Center,
                                                         )
                                                     }
@@ -451,7 +461,7 @@ fun ArtistScreen(
                                                 ) {
                                                     Icon(
                                                         imageVector = SonoraIcons.ArrowBackIosNew,
-                                                        contentDescription = "Back",
+                                                        contentDescription = stringResource(Res.string.navigate_back),
                                                         tint = Color.White,
                                                         modifier = Modifier.size(20.dp),
                                                     )
@@ -472,7 +482,7 @@ fun ArtistScreen(
                                         val showPause = isThisArtist && isPlayerPlaying
                                         DetailActionRow(
                                             isPlaying = showPause,
-                                            playLabel = if (showPause) "Pause" else "Play",
+                                            playLabel = stringResource(if (showPause) Res.string.pause else Res.string.play),
                                             onPlayPause = {
                                                 if (isThisArtist) {
                                                     sharedViewModel.onUIEvent(UIEvent.PlayPause)
@@ -483,7 +493,7 @@ fun ArtistScreen(
                                             leading = {
                                                 DetailCircleButton(
                                                     icon = SonoraIcons.Sensors,
-                                                    contentDescription = "Radio",
+                                                    contentDescription = stringResource(Res.string.start_radio),
                                                     onClick = {
                                                         state.data.radioParam?.let { viewModel.onRadioClick(it) }
                                                     },
@@ -550,7 +560,7 @@ fun ArtistScreen(
                                         ) {
                                             Icon(
                                                 imageVector = SonoraIcons.ArrowBackIosNew,
-                                                contentDescription = "Back",
+                                                contentDescription = stringResource(Res.string.navigate_back),
                                                 tint = Color.White,
                                                 modifier = Modifier.size(20.dp),
                                             )
@@ -571,7 +581,7 @@ fun ArtistScreen(
                                     ) {
                                         Icon(
                                             imageVector = SonoraIcons.Shuffle,
-                                            contentDescription = "Shuffle",
+                                            contentDescription = stringResource(Res.string.shuffle),
                                             tint = MaterialTheme.colorScheme.primary,
                                         )
                                     }
@@ -727,7 +737,7 @@ fun ArtistScreen(
                                             }
                                         },
                                     ) {
-                                        Icon(SonoraIcons.Shuffle, "Shuffle")
+                                        Icon(SonoraIcons.Shuffle, stringResource(Res.string.shuffle))
                                     }
                                     Spacer(Modifier.weight(1f))
                                     TextButton(
@@ -748,7 +758,7 @@ fun ArtistScreen(
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
                                         ) {
-                                            Icon(SonoraIcons.Sensors, "")
+                                            Icon(SonoraIcons.Sensors, if (canvasUrl == null) null else stringResource(Res.string.start_radio))
                                             if (canvasUrl == null) {
                                                 Spacer(Modifier.width(6.dp))
                                                 Text(text = stringResource(Res.string.start_radio))

@@ -57,6 +57,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -95,6 +96,15 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.five_seconds
+import app.vanshajpahwa.sonora.resources.pause
+import app.vanshajpahwa.sonora.resources.play
+import app.vanshajpahwa.sonora.resources.player_exit_full_screen
+import app.vanshajpahwa.sonora.resources.player_forward_five_seconds
+import app.vanshajpahwa.sonora.resources.player_hide_subtitles
+import app.vanshajpahwa.sonora.resources.player_rewind_five_seconds
+import app.vanshajpahwa.sonora.resources.player_show_subtitles
+import app.vanshajpahwa.sonora.resources.skip_next
+import app.vanshajpahwa.sonora.resources.skip_previous
 import kotlin.math.roundToLong
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -346,6 +356,7 @@ fun FullscreenPlayer(
                                     text = nowPlayingState.nowPlayingTitle,
                                     style = typo().titleMedium,
                                     maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                     modifier =
                                         Modifier
                                             .fillMaxWidth()
@@ -408,7 +419,7 @@ fun FullscreenPlayer(
                                 Icon(
                                     imageVector = SonoraIcons.SkipPrevious,
                                     tint = if (controllerState.isPreviousAvailable) Color.White else Color.DarkGray,
-                                    contentDescription = "",
+                                    contentDescription = stringResource(Res.string.skip_previous),
                                     modifier =
                                         Modifier
                                             .size(36.dp),
@@ -433,7 +444,7 @@ fun FullscreenPlayer(
                                 Icon(
                                     imageVector = SonoraIcons.Replay5,
                                     tint = Color.White,
-                                    contentDescription = "",
+                                    contentDescription = stringResource(Res.string.player_rewind_five_seconds),
                                     modifier =
                                         Modifier
                                             .size(36.dp),
@@ -460,7 +471,7 @@ fun FullscreenPlayer(
                                         Icon(
                                             imageVector = SonoraIcons.Pause,
                                             tint = Color.White,
-                                            contentDescription = "",
+                                            contentDescription = stringResource(Res.string.pause),
                                             modifier =
                                                 Modifier
                                                     .size(48.dp),
@@ -469,7 +480,7 @@ fun FullscreenPlayer(
                                         Icon(
                                             imageVector = SonoraIcons.PlayArrow,
                                             tint = Color.White,
-                                            contentDescription = "",
+                                            contentDescription = stringResource(Res.string.play),
                                             modifier =
                                                 Modifier
                                                     .size(48.dp),
@@ -496,7 +507,7 @@ fun FullscreenPlayer(
                                 Icon(
                                     imageVector = SonoraIcons.Forward5,
                                     tint = Color.White,
-                                    contentDescription = "",
+                                    contentDescription = stringResource(Res.string.player_forward_five_seconds),
                                     modifier =
                                         Modifier
                                             .size(36.dp),
@@ -522,7 +533,7 @@ fun FullscreenPlayer(
                                 Icon(
                                     imageVector = SonoraIcons.SkipNext,
                                     tint = if (controllerState.isNextAvailable) Color.White else Color.DarkGray,
-                                    contentDescription = "",
+                                    contentDescription = stringResource(Res.string.skip_next),
                                     modifier =
                                         Modifier
                                             .size(36.dp),
@@ -710,7 +721,7 @@ fun FullscreenPlayer(
                                                 Icon(
                                                     imageVector = SonoraIcons.SubtitlesOff,
                                                     tint = Color.White,
-                                                    contentDescription = "",
+                                                    contentDescription = stringResource(Res.string.player_hide_subtitles),
                                                     modifier =
                                                         Modifier
                                                             .size(24.dp),
@@ -719,7 +730,7 @@ fun FullscreenPlayer(
                                                 Icon(
                                                     imageVector = SonoraIcons.Subtitles,
                                                     tint = Color.White,
-                                                    contentDescription = "",
+                                                    contentDescription = stringResource(Res.string.player_show_subtitles),
                                                     modifier =
                                                         Modifier
                                                             .size(24.dp),
@@ -747,7 +758,7 @@ fun FullscreenPlayer(
                                         Icon(
                                             imageVector = SonoraIcons.FullscreenExit,
                                             tint = Color.White,
-                                            contentDescription = "",
+                                            contentDescription = stringResource(Res.string.player_exit_full_screen),
                                             modifier =
                                                 Modifier
                                                     .size(24.dp),

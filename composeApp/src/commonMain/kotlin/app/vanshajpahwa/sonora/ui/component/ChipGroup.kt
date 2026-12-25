@@ -68,7 +68,7 @@ fun Chip(
                         if (it) {
                             Icon(
                                 imageVector = SonoraIcons.Done,
-                                contentDescription = "Done icon",
+                                contentDescription = null,
                                 modifier = Modifier.size(FilterChipDefaults.IconSize),
                             )
                         }

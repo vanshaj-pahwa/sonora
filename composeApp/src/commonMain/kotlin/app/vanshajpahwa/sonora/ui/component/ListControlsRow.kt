@@ -27,12 +27,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import app.vanshajpahwa.sonora.resources.Res
+import app.vanshajpahwa.sonora.resources.sort
 import app.vanshajpahwa.sonora.ui.icon.GridView
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
 import app.vanshajpahwa.sonora.ui.icon.SwapVert
 import app.vanshajpahwa.sonora.ui.icon.ViewList
 import app.vanshajpahwa.sonora.ui.theme.typo
+import org.jetbrains.compose.resources.stringResource
 
 /** How a library list is ordered. [Default] is whatever order the page itself means. */
 enum class ListSort {
@@ -116,7 +122,8 @@ fun <T> SortCapsule(
             modifier
                 .heightIn(min = 48.dp)
                 .clip(SonoraShapes.Capsule)
-                .clickable { menuOpen = true },
+                // The capsule shows only the current choice, so the action is named for a screen reader.
+                .clickable(onClickLabel = stringResource(Res.string.sort), role = Role.Button) { menuOpen = true },
         contentAlignment = Alignment.Center,
     ) {
         Row(
@@ -145,7 +152,10 @@ fun <T> SortCapsule(
             onDismissRequest = { menuOpen = false },
         ) {
             options.forEach { (option, label) ->
+                val isCurrent = option == selected
                 DropdownMenuItem(
+                    // The accent alone marks the current option, which a screen reader cannot see.
+                    modifier = Modifier.semantics { this.selected = isCurrent },
                     text = {
                         Text(
                             text = label,

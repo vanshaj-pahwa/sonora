@@ -41,6 +41,8 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -180,6 +182,8 @@ fun AppBottomNavigationBar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val collapsedSource = remember { MutableInteractionSource() }
+            // The button is an icon alone, so the tab's name is given to a screen reader here.
+            val collapsedLabel = stringResource(collapsedScreen.title)
             Box(
                 modifier =
                     Modifier
@@ -208,7 +212,7 @@ fun AppBottomNavigationBar(
                             role = Role.Tab,
                             interactionSource = collapsedSource,
                             indication = null,
-                        ),
+                        ).semantics { contentDescription = collapsedLabel },
                 contentAlignment = Alignment.Center,
             ) {
                 CompositionLocalProvider(

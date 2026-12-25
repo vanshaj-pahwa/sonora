@@ -510,7 +510,8 @@ private fun PlayButton(
                 ImageProvider(
                     if (isPlaying) R.drawable.ic_ph_pause_fill else R.drawable.ic_ph_play_fill,
                 ),
-            contentDescription = if (isPlaying) "Pause" else "Play",
+            contentDescription =
+                LocalContext.current.getString(if (isPlaying) R.string.widget_pause else R.string.widget_play),
             colorFilter = ColorFilter.tint(ColorProvider(PLAY_GLYPH)),
             modifier = GlanceModifier.size(size * 0.5f),
         )
@@ -526,7 +527,7 @@ private fun PreviousButton(
     val available = content.control.isPreviousAvailable
     WidgetIconButton(
         icon = R.drawable.ic_ph_skip_back,
-        description = "Previous",
+        description = LocalContext.current.getString(R.string.widget_previous),
         tint = if (available) Color.White else content.iconDisabled,
         size = size,
     ) {
@@ -543,7 +544,7 @@ private fun NextButton(
     val available = content.control.isNextAvailable
     WidgetIconButton(
         icon = R.drawable.ic_ph_skip_forward,
-        description = "Next",
+        description = LocalContext.current.getString(R.string.widget_next),
         tint = if (available) Color.White else content.iconDisabled,
         size = size,
     ) {
@@ -559,7 +560,10 @@ private fun ShuffleButton(
 ) {
     WidgetIconButton(
         icon = R.drawable.ic_ph_shuffle,
-        description = "Shuffle",
+        description =
+            LocalContext.current.getString(
+                if (content.control.isShuffle) R.string.widget_shuffle_on else R.string.widget_shuffle_off,
+            ),
         tint = if (content.control.isShuffle) seed else content.iconIdle,
         size = size,
     ) {
@@ -576,7 +580,7 @@ private fun LikeButton(
     val liked = content.control.isLiked
     WidgetIconButton(
         icon = if (liked) R.drawable.ic_ph_heart_fill else R.drawable.ic_ph_heart,
-        description = "Like",
+        description = LocalContext.current.getString(if (liked) R.string.widget_liked else R.string.widget_like),
         tint = if (liked) seed else Color.White,
         size = size,
     ) {

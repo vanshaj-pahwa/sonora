@@ -75,6 +75,7 @@ import app.vanshajpahwa.sonora.viewModel.CatalogViewModel
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import app.vanshajpahwa.sonora.resources.Res
+import app.vanshajpahwa.sonora.resources.navigate_back
 import app.vanshajpahwa.sonora.resources.albums
 import app.vanshajpahwa.sonora.resources.favorite
 import app.vanshajpahwa.sonora.resources.recently_added
@@ -109,7 +110,8 @@ fun CatalogScreen(
     var menuFor by remember { mutableStateOf<Content?>(null) }
     val videos =
         remember(videoShelf, mostViewed) {
-            val listed = videoShelf?.contents.orEmpty().filterNotNull()
+            // One row per key: a shelf that repeats an entry would crash the list.
+            val listed = videoShelf?.contents.orEmpty().filterNotNull().distinctBy { it.videoId ?: it.title }
             // Videos with no count keep YouTube's order at the end of the list.
             if (mostViewed) listed.sortedByDescending { viewCountOf(it.views) ?: -1L } else listed
         }
@@ -157,7 +159,7 @@ fun CatalogScreen(
                 ) {
                     Icon(
                         imageVector = SonoraIcons.ArrowBackIosNew,
-                        contentDescription = null,
+                        contentDescription = stringResource(Res.string.navigate_back),
                         tint = MaterialTheme.colorScheme.onBackground,
                     )
                 }
@@ -200,7 +202,10 @@ fun CatalogScreen(
                 // browse shelf AND no local albums yet. Once there is anything local to show, rows win,
                 // because then the page has real sections rather than one carousel and empty space.
                 shelves.size <= 1 && videos.isEmpty() && (!showLocal || (savedAlbums.isEmpty() && recentAlbums.isEmpty())) -> {
-                    val albums = shelves.flatMap { it.contents.filterNotNull() }
+                    val albums =
+                        shelves
+                            .flatMap { it.contents.filterNotNull() }
+                            .distinctBy { it.browseId ?: it.playlistId ?: it.title }
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(2),
                         modifier = Modifier.fillMaxSize(),

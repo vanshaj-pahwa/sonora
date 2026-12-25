@@ -51,8 +51,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -89,6 +91,7 @@ import app.vanshajpahwa.sonora.ui.icon.Check
 import app.vanshajpahwa.sonora.ui.theme.LocalForceDarkText
 import app.vanshajpahwa.sonora.ui.theme.typo
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.painterResource
@@ -98,6 +101,7 @@ import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.add_to_queue
 import app.vanshajpahwa.sonora.resources.album
 import app.vanshajpahwa.sonora.resources.artist
+import app.vanshajpahwa.sonora.resources.downloaded
 import app.vanshajpahwa.sonora.resources.playlist
 import app.vanshajpahwa.sonora.resources.podcasts
 import app.vanshajpahwa.sonora.resources.liked
@@ -178,11 +182,17 @@ fun SongFullWidthItems(
     //
     // distinctUntilChanged because download state changes far more rarely than the row recomposes,
     // and an unchanged value should not cost a frame.
-    val downloadState by remember(rowVideoId) {
-        songRepository
-            .getSongAsFlow(rowVideoId)
-            .mapNotNull { it?.downloadState }
-            .distinctUntilChanged()
+    //
+    // Only the badge reads this, so a row that hides the badge opens no query at all.
+    val downloadState by remember(rowVideoId, showDownloadBadge) {
+        if (showDownloadBadge) {
+            songRepository
+                .getSongAsFlow(rowVideoId)
+                .mapNotNull { it?.downloadState }
+                .distinctUntilChanged()
+        } else {
+            emptyFlow<Int>()
+        }
     }.collectAsState(initial = DownloadState.STATE_NOT_DOWNLOADED)
     val offsetX = remember { Animatable(initialValue = 0f) }
     var heightDp by remember { mutableStateOf(0.dp) }
@@ -241,7 +251,8 @@ fun SongFullWidthItems(
                                 }
                                 else -> null
                             },
-                    ).animateContentSize()
+                    ).semantics { if (selectionActive) this.selected = selected }
+                    .animateContentSize()
                     .pointerInput(selectionActive) {
                         // Swipe to queue stands down during selection. A horizontal drag and a drag
                         // to extend a selection are the same gesture to a thumb, and the row is
@@ -270,10 +281,9 @@ fun SongFullWidthItems(
                                 },
                             )
                         }
-                    }.onGloballyPositioned { coordinates ->
-                        with(density) {
-                            heightDp = coordinates.size.height.toDp()
-                        }
+                    }.onSizeChanged { size ->
+                        // Reported when the height changes, not on every frame of a scroll.
+                        heightDp = with(density) { size.height.toDp() }
                     },
         ) {
             Row(
@@ -410,7 +420,7 @@ fun SongFullWidthItems(
                                 Icon(
                                     imageVector = SonoraIcons.DownloadForOffline,
                                     tint = contentColor,
-                                    contentDescription = "",
+                                    contentDescription = stringResource(Res.string.downloaded),
                                     modifier = Modifier.size(16.dp).padding(2.dp),
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))

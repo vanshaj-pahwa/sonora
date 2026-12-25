@@ -113,7 +113,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
@@ -216,7 +219,13 @@ import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.n_song
 import app.vanshajpahwa.sonora.resources.cancel
 import app.vanshajpahwa.sonora.resources.created_at
+import app.vanshajpahwa.sonora.resources.download
 import app.vanshajpahwa.sonora.resources.downloaded
+import app.vanshajpahwa.sonora.resources.more
+import app.vanshajpahwa.sonora.resources.navigate_back
+import app.vanshajpahwa.sonora.resources.pause
+import app.vanshajpahwa.sonora.resources.play
+import app.vanshajpahwa.sonora.resources.shuffle
 import app.vanshajpahwa.sonora.resources.downloading
 import app.vanshajpahwa.sonora.resources.reload
 import app.vanshajpahwa.sonora.resources.sort_by
@@ -264,17 +273,6 @@ fun LocalPlaylistScreen(
             ),
         label = "shimmer",
     )
-    val infiniteTransition = rememberInfiniteTransition(label = "rotation")
-    val angle by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec =
-            infiniteRepeatable(
-                animation = tween(5000, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart,
-            ),
-        label = "rotation",
-    )
 
     val lazyState = rememberLazyListState()
     // The header counts as visible only while the title above its action row is still clear of
@@ -286,7 +284,9 @@ fun LocalPlaylistScreen(
     val firstItemVisible by remember(topBarPx) {
         derivedStateOf { lazyState.firstVisibleItemIndex == 0 && actionsTopPx > topBarPx }
     }
-    val downloadState by viewModel.uiState.map { it.downloadState }.collectAsState(
+    // The mapped flows are remembered: this page recomposes on every uiState change, and an
+    // unremembered flow would be collected afresh each time.
+    val downloadState by remember(viewModel) { viewModel.uiState.map { it.downloadState } }.collectAsState(
         initial = DownloadState.STATE_NOT_DOWNLOADED,
     )
     var shouldHideTopBar by rememberSaveable { mutableStateOf(false) }
@@ -297,11 +297,12 @@ fun LocalPlaylistScreen(
     // keep the artwork backdrop: they sit inside this source and may not sample it.
     val pageBackdrop = rememberBackdrop(Color.Black)
 
-    val playingTrack by sharedViewModel.nowPlayingState
-        .mapLatest {
-            it?.songEntity
-        }.collectAsState(initial = null)
-    val isPlaying by sharedViewModel.controllerState.map { it.isPlaying }.collectAsState(initial = false)
+    val playingTrack by remember(sharedViewModel) {
+        sharedViewModel.nowPlayingState.mapLatest { it?.songEntity }
+    }.collectAsState(initial = null)
+    val isPlaying by remember(sharedViewModel) {
+        sharedViewModel.controllerState.map { it.isPlaying }
+    }.collectAsState(initial = false)
 
     val queueData by sharedViewModel.getQueueDataState().collectAsStateWithLifecycle()
     val playingPlaylistId by remember {
@@ -310,7 +311,10 @@ fun LocalPlaylistScreen(
         }
     }
 
-    val suggestedTracks by viewModel.uiState.map { it.suggestions?.songs ?: emptyList() }.collectAsState(initial = emptyList())
+    val suggestedTracks by remember(viewModel) {
+        viewModel.uiState.map { it.suggestions?.songs ?: emptyList() }
+    }.collectAsState(initial = emptyList())
+    val suggestLabel = stringResource(Res.string.suggest)
     val suggestionsLoading by viewModel.loading.collectAsStateWithLifecycle()
     var showSyncAlertDialog by rememberSaveable { mutableStateOf(false) }
     var showUnsyncAlertDialog by rememberSaveable { mutableStateOf(false) }
@@ -654,6 +658,7 @@ fun LocalPlaylistScreen(
                                                 style = typo().titleLarge,
                                                 color = Color.White,
                                                 maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis,
                                                 textAlign = TextAlign.Center,
                                             )
                                             Spacer(modifier = Modifier.height(4.dp))
@@ -697,7 +702,7 @@ fun LocalPlaylistScreen(
                                             ) {
                                                 Icon(
                                                     imageVector = SonoraIcons.ArrowBackIosNew,
-                                                    contentDescription = "Back",
+                                                    contentDescription = stringResource(Res.string.navigate_back),
                                                     tint = Color.White,
                                                     modifier = Modifier.size(20.dp),
                                                 )
@@ -723,6 +728,7 @@ fun LocalPlaylistScreen(
                                                     onClick = {
                                                         shouldShowSuggestions = !shouldShowSuggestions
                                                     },
+                                                    modifier = Modifier.semantics { contentDescription = suggestLabel },
                                                 ) {
                                                     Box(
                                                         modifier =
@@ -764,7 +770,7 @@ fun LocalPlaylistScreen(
                                             ) {
                                                 Icon(
                                                     imageVector = SonoraIcons.MoreVert,
-                                                    contentDescription = "More",
+                                                    contentDescription = stringResource(Res.string.more),
                                                     tint = Color.White,
                                                 )
                                             }
@@ -855,7 +861,7 @@ fun LocalPlaylistScreen(
                                         DetailActionRow(
                                             modifier = Modifier.onGloballyPositioned { actionsTopPx = it.boundsInWindow().top },
                                             isPlaying = isThisPlaying,
-                                            playLabel = if (isThisPlaying) "Pause" else "Play",
+                                            playLabel = stringResource(if (isThisPlaying) Res.string.pause else Res.string.play),
                                             onPlayPause = {
                                                 if (isThisPlaying) {
                                                     sharedViewModel.onUIEvent(UIEvent.PlayPause)
@@ -866,7 +872,7 @@ fun LocalPlaylistScreen(
                                             leading = {
                                                 DetailCircleButton(
                                                     icon = SonoraIcons.Shuffle,
-                                                    contentDescription = "Shuffle",
+                                                    contentDescription = stringResource(Res.string.shuffle),
                                                     onClick = { viewModel.onUIEvent(LocalPlaylistUIEvent.ShuffleClick) },
                                                 )
                                             },
@@ -896,7 +902,7 @@ fun LocalPlaylistScreen(
                                                                 Icon(
                                                                     imageVector = SonoraIcons.Download,
                                                                     tint = MaterialTheme.colorScheme.primary,
-                                                                    contentDescription = "",
+                                                                    contentDescription = stringResource(Res.string.downloaded),
                                                                     modifier = Modifier.size(22.dp),
                                                                 )
                                                             }
@@ -920,7 +926,7 @@ fun LocalPlaylistScreen(
                                                                             composition = composition,
                                                                             iterations = Compottie.IterateForever,
                                                                         ),
-                                                                    contentDescription = "Lottie animation",
+                                                                    contentDescription = stringResource(Res.string.downloading),
                                                                     modifier = Modifier.size(28.dp),
                                                                 )
                                                             }
@@ -940,7 +946,7 @@ fun LocalPlaylistScreen(
                                                                 Icon(
                                                                     imageVector = SonoraIcons.Download,
                                                                     tint = Color.White,
-                                                                    contentDescription = "Download",
+                                                                    contentDescription = stringResource(Res.string.download),
                                                                     modifier = Modifier.size(22.dp),
                                                                 )
                                                             }
@@ -995,7 +1001,7 @@ fun LocalPlaylistScreen(
                                                             Icon(
                                                                 imageVector = SonoraIcons.Download,
                                                                 tint = MaterialTheme.colorScheme.primary,
-                                                                contentDescription = "",
+                                                                contentDescription = stringResource(Res.string.downloaded),
                                                                 modifier =
                                                                     Modifier
                                                                         .size(36.dp)
@@ -1021,7 +1027,7 @@ fun LocalPlaylistScreen(
                                                                         composition = composition,
                                                                         iterations = Compottie.IterateForever,
                                                                     ),
-                                                                contentDescription = "Lottie animation",
+                                                                contentDescription = stringResource(Res.string.downloading),
                                                                 modifier = Modifier.fillMaxSize(),
                                                             )
                                                         }
@@ -1031,7 +1037,7 @@ fun LocalPlaylistScreen(
                                                         RippleIconButton(
                                                             fillMaxSize = true,
                                                             imageVector = SonoraIcons.Download,
-                                                            contentDescription = "Download",
+                                                            contentDescription = stringResource(Res.string.download),
                                                             modifier = Modifier.size(36.dp),
                                                         ) {
                                                             Logger.w("PlaylistScreen", "downloadState: $downloadState")
@@ -1050,7 +1056,8 @@ fun LocalPlaylistScreen(
                                                             .clip(CircleShape)
                                                             .clickable {
                                                                 shouldShowSuggestions = !shouldShowSuggestions
-                                                            }.graphicsLayer {
+                                                            }.semantics { contentDescription = suggestLabel }
+                                                            .graphicsLayer {
                                                                 compositingStrategy =
                                                                     CompositingStrategy.Offscreen
                                                             }.drawWithContent {
@@ -1228,7 +1235,7 @@ fun LocalPlaylistScreen(
                                                 ) {
                                                     Icon(
                                                         imageVector = SonoraIcons.Sort,
-                                                        contentDescription = "Sort playlist",
+                                                        contentDescription = null,
                                                         tint = Color.White,
                                                         modifier = Modifier.size(20.dp),
                                                     )
@@ -1256,7 +1263,7 @@ fun LocalPlaylistScreen(
                                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                                         Icon(
                                                             imageVector = SonoraIcons.Sort,
-                                                            contentDescription = "Sort playlist",
+                                                            contentDescription = null,
                                                             tint = Color.White,
                                                             modifier = Modifier.size(24.dp),
                                                         )
@@ -1306,9 +1313,11 @@ fun LocalPlaylistScreen(
                 }
             }
             items(count = trackPagingItems.itemCount, key = { index ->
-                val item = trackPagingItems[index]
+                // peek, not get: the list asks for keys well beyond the rows on screen, and get
+                // would tell paging each of those rows had been reached.
+                val item = trackPagingItems.peek(index)
                 (item?.first?.videoId ?: "") + "item_$index" + item?.second?.inPlaylist + item?.second?.position
-            }) { index ->
+            }, contentType = { "song" }) { index ->
                 val item = trackPagingItems[index]?.first
                 if (item != null) {
                     // Through toTrack, so a song gets the shape here that it gets in the queue.
@@ -1662,6 +1671,7 @@ private fun EmptyPlaylistHeader(
             style = typo().titleLarge,
             color = Color.White,
             maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(4.dp))

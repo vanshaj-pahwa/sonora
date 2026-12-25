@@ -88,12 +88,13 @@ fun RecentlySongsScreen(
     val listState = rememberLazyListState()
 
     val recentlyItems = viewModel.recentlySongs.collectAsLazyPagingItems()
-    val playingTrack by sharedViewModel.nowPlayingState.map { it?.songEntity }.collectAsState(initial = null)
+    // Remembered, so a recomposition of the page keeps the two collectors it already has.
+    val playingTrack by remember(sharedViewModel) { sharedViewModel.nowPlayingState.map { it?.songEntity } }.collectAsState(initial = null)
     // The rows had no kebab because this screen had no sheet to open. Recently added is a list of
     // songs like any other, so it gets the same actions the album and playlist lists have.
     var showBottomSheet by rememberSaveable { mutableStateOf(false) }
     var chosenSong: SongEntity? by remember { mutableStateOf(null) }
-    val isPlaying by sharedViewModel.controllerState.map { it.isPlaying }.collectAsState(initial = false)
+    val isPlaying by remember(sharedViewModel) { sharedViewModel.controllerState.map { it.isPlaying } }.collectAsState(initial = false)
 
     Box(modifier = Modifier.fillMaxSize()) {
         GlassPageBody(glassTheme, pageBackdrop, Modifier.fillMaxSize()) {
@@ -127,7 +128,9 @@ fun RecentlySongsScreen(
                 items(
                     count = recentlyItems.itemCount,
                     key = { index ->
-                        val item = recentlyItems[index]
+                        // peek, not get: the list asks for keys well beyond the rows on screen, and
+                        // get would tell paging each of those rows had been reached.
+                        val item = recentlyItems.peek(index)
                         when (item) {
                             is SongEntity -> "song_${item.videoId}_$index"
                             is AlbumEntity -> "album_${item.browseId}_$index"

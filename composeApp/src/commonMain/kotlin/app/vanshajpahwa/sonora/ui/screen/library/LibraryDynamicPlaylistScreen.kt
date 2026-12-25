@@ -583,7 +583,10 @@ fun LibraryDynamicPlaylistScreen(
                 } else {
                 items(
                     sorted,
-                    key = { it.hashCode() },
+                    // The song's own id: a hash of the row changes with its play count, which
+                    // would rebuild the row, and two rows can share a hash.
+                    key = { it.videoId },
+                    contentType = { "song" },
                 ) { song ->
                     SongFullWidthItems(
                         songEntity = song,

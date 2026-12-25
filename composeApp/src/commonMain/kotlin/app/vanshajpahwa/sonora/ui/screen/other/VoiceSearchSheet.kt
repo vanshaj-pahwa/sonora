@@ -29,6 +29,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.vanshajpahwa.sonora.expect.ui.VoiceSearchController
 import app.vanshajpahwa.sonora.resources.Res
+import app.vanshajpahwa.sonora.resources.search_voice
 import app.vanshajpahwa.sonora.resources.voice_search_failed
 import app.vanshajpahwa.sonora.resources.voice_search_listening
 import app.vanshajpahwa.sonora.resources.voice_search_retry
@@ -116,7 +117,7 @@ fun VoiceSearchSheet(
                 ) {
                     Icon(
                         imageVector = SonoraIcons.Mic,
-                        contentDescription = null,
+                        contentDescription = stringResource(Res.string.search_voice),
                         tint = MaterialTheme.colorScheme.onPrimary,
                         modifier = Modifier.size(40.dp),
                     )

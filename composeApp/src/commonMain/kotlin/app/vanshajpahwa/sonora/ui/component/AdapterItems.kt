@@ -98,7 +98,7 @@ import org.koin.compose.viewmodel.koinViewModel
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.album
 import app.vanshajpahwa.sonora.resources.app_name
-import app.vanshajpahwa.sonora.resources.description
+import app.vanshajpahwa.sonora.resources.more
 import app.vanshajpahwa.sonora.resources.playlist
 import app.vanshajpahwa.sonora.resources.subscribers
 import app.vanshajpahwa.sonora.resources.you
@@ -201,7 +201,7 @@ fun HomeItem(
                             .diskCacheKey(data.thumbnail?.lastOrNull()?.url)
                             .crossfade(550)
                             .build(),
-                    contentDescription = "",
+                    contentDescription = null,
                     placeholder = rememberHolderPainter(),
                     error = rememberHolderPainter(),
                     modifier =
@@ -228,6 +228,7 @@ fun HomeItem(
                     style = typo().headlineMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -698,7 +699,8 @@ fun QuickPicksItem(
                         .diskCachePolicy(CachePolicy.ENABLED)
                         .build(),
                 placeholder = rememberHolderPainter(),
-                contentDescription = stringResource(Res.string.description),
+                error = rememberHolderPainter(),
+                contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier =
                     Modifier
@@ -1502,6 +1504,7 @@ private fun DailyDiscoverPager(
                     style = typo().bodyMedium,
                     color = Color.White.copy(alpha = 0.75f),
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             item.description?.takeIf { it.isNotBlank() }?.let { context ->
@@ -1510,6 +1513,7 @@ private fun DailyDiscoverPager(
                     style = typo().bodySmall,
                     color = Color.White.copy(alpha = 0.85f),
                     maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                     modifier =
                         Modifier
                             .align(Alignment.BottomStart)
@@ -1573,6 +1577,7 @@ private fun TrendingSongColumns(
                                 style = typo().titleSmall,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                             Text(
                                 text =
@@ -1580,12 +1585,13 @@ private fun TrendingSongColumns(
                                         ?: item.artists?.joinToString(", ") { it.name }.orEmpty(),
                                 style = typo().bodySmall,
                                 maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                         IconButton(onClick = { onMore(item) }) {
                             Icon(
                                 imageVector = SonoraIcons.MoreVert,
-                                contentDescription = null,
+                                contentDescription = stringResource(Res.string.more),
                                 tint = MaterialTheme.colorScheme.onSurface,
                             )
                         }

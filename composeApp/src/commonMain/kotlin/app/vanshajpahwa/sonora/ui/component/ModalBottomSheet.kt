@@ -35,6 +35,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.MarqueeAnimationMode
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -51,6 +53,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -125,6 +128,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboard
@@ -243,6 +248,8 @@ import app.vanshajpahwa.sonora.resources.bitrate
 import app.vanshajpahwa.sonora.resources.bpm
 import app.vanshajpahwa.sonora.resources.can_not_be_empty
 import app.vanshajpahwa.sonora.resources.cancel
+import app.vanshajpahwa.sonora.resources.close
+import app.vanshajpahwa.sonora.resources.dev_cookie_copy
 import app.vanshajpahwa.sonora.resources.codec
 import app.vanshajpahwa.sonora.resources.copied_to_clipboard
 import app.vanshajpahwa.sonora.resources.delete
@@ -279,7 +286,11 @@ import app.vanshajpahwa.sonora.resources.now_playing_upper
 import app.vanshajpahwa.sonora.resources.ok
 import app.vanshajpahwa.sonora.resources.pitch
 import app.vanshajpahwa.sonora.resources.play_next
+import app.vanshajpahwa.sonora.resources.playback_pitch_decrease
+import app.vanshajpahwa.sonora.resources.playback_pitch_increase
 import app.vanshajpahwa.sonora.resources.playback_speed
+import app.vanshajpahwa.sonora.resources.playback_speed_decrease
+import app.vanshajpahwa.sonora.resources.playback_speed_increase
 import app.vanshajpahwa.sonora.resources.playback_speed_pitch
 import app.vanshajpahwa.sonora.resources.playback_speed_pitch_disabled
 import app.vanshajpahwa.sonora.resources.playlist_name_cannot_be_empty
@@ -531,6 +542,7 @@ fun InfoPlayerBottomSheet(
                                 color = rememberSurfaceDarkColors().content,
                                 textAlign = TextAlign.Center,
                                 maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                                 modifier =
                                     Modifier
                                         .fillMaxWidth()
@@ -551,7 +563,7 @@ fun InfoPlayerBottomSheet(
                         }) {
                             Icon(
                                 imageVector = SonoraIcons.KeyboardArrowDown,
-                                contentDescription = "",
+                                contentDescription = stringResource(Res.string.close),
                                 tint = rememberSurfaceDarkColors().content,
                             )
                         }
@@ -588,6 +600,7 @@ fun InfoPlayerBottomSheet(
                             .padding(horizontal = 10.dp),
                     style = typo().bodyMedium,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
                 )
                 Text(
@@ -613,6 +626,7 @@ fun InfoPlayerBottomSheet(
                             .padding(horizontal = 10.dp),
                     style = typo().bodyMedium,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
                 )
                 Text(
@@ -638,6 +652,7 @@ fun InfoPlayerBottomSheet(
                             .padding(horizontal = 10.dp),
                     style = typo().bodyMedium,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
                 )
                 Text(
@@ -663,6 +678,7 @@ fun InfoPlayerBottomSheet(
                             .padding(horizontal = 10.dp),
                     style = typo().bodyMedium,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
                 )
                 Text(
@@ -688,6 +704,7 @@ fun InfoPlayerBottomSheet(
                             .padding(horizontal = 10.dp),
                     style = typo().bodyMedium,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
                 )
                 Text(
@@ -713,6 +730,7 @@ fun InfoPlayerBottomSheet(
                             .padding(horizontal = 10.dp),
                     style = typo().bodyMedium,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
                 )
                 Text(
@@ -738,6 +756,7 @@ fun InfoPlayerBottomSheet(
                             .padding(horizontal = 10.dp),
                     style = typo().bodyMedium,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
                 )
                 Text(
@@ -763,6 +782,7 @@ fun InfoPlayerBottomSheet(
                             .padding(horizontal = 10.dp),
                     style = typo().bodyMedium,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
                 )
                 Text(
@@ -788,6 +808,7 @@ fun InfoPlayerBottomSheet(
                             .padding(horizontal = 10.dp),
                     style = typo().bodyMedium,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
                 )
                 Text(
@@ -813,6 +834,7 @@ fun InfoPlayerBottomSheet(
                             .padding(horizontal = 10.dp),
                     style = typo().bodyMedium,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
                 )
 
@@ -839,6 +861,7 @@ fun InfoPlayerBottomSheet(
                             .padding(horizontal = 10.dp),
                     style = typo().bodyMedium,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
                 )
                 Text(
@@ -1234,7 +1257,7 @@ fun QueueBottomSheet(
     }
 
     LaunchedEffect(queue) {
-        Logger.w("QueueBottomSheet", "queue: $queue")
+        Logger.w("QueueBottomSheet", "queue: ${queue.size} tracks")
     }
 
     DisposableEffect(Unit) {
@@ -1392,6 +1415,7 @@ fun QueueBottomSheet(
                                     style = typo().titleMedium,
                                     color = rememberSurfaceDarkColors().content,
                                     maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                     modifier =
                                         Modifier
                                             .fillMaxWidth()
@@ -1412,7 +1436,7 @@ fun QueueBottomSheet(
                             }) {
                                 Icon(
                                     imageVector = SonoraIcons.KeyboardArrowDown,
-                                    contentDescription = "",
+                                    contentDescription = stringResource(Res.string.close),
                                     tint = rememberSurfaceDarkColors().content,
                                 )
                             }
@@ -1547,6 +1571,7 @@ fun QueueBottomSheet(
                         key = { _, trackIndex ->
                             if (trackIndex >= 0) trackIndex.toString() + queue.getOrNull(trackIndex)?.videoId else "section$trackIndex"
                         },
+                        contentType = { _, trackIndex -> if (trackIndex >= 0) 0 else trackIndex },
                     ) { rowIndex, trackIndex ->
                         val track = queue.getOrNull(trackIndex)
                         if (trackIndex == QUEUE_ROW_NOW_PLAYING) {
@@ -1639,7 +1664,7 @@ fun QueueBottomSheet(
                                         ) {
                                             Icon(
                                                 imageVector = SonoraIcons.Delete,
-                                                contentDescription = stringResource(Res.string.delete),
+                                                contentDescription = null,
                                                 tint = MaterialTheme.colorScheme.onErrorContainer,
                                             )
                                         }
@@ -1860,7 +1885,7 @@ fun QueueItemBottomSheet(
                             modifier =
                                 Modifier
                                     .fillMaxWidth()
-                                    .height(65.dp)
+                                    .heightIn(min = 65.dp)
                                     .padding(10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -1881,7 +1906,7 @@ fun QueueItemBottomSheet(
                                 modifier =
                                     Modifier
                                         .clip(SonoraShapes.Media)
-                                        .size(60.dp),
+                                        .size(width = 60.dp, height = 45.dp),
                             )
                             Spacer(modifier = Modifier.width(20.dp))
                             Column(
@@ -1893,6 +1918,7 @@ fun QueueItemBottomSheet(
                                     style = typo().labelMedium,
                                     color = rememberSurfaceDarkColors().content,
                                     maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.titleMarquee(animationMode = MarqueeAnimationMode.Immediately),
                                 )
                                 Text(
@@ -1900,6 +1926,7 @@ fun QueueItemBottomSheet(
                                     style = typo().bodyMedium,
                                     color = rememberSurfaceDarkColors().subtitle,
                                     maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.titleMarquee(animationMode = MarqueeAnimationMode.Immediately),
                                 )
                             }
@@ -2398,7 +2425,7 @@ fun NowPlayingBottomSheet(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
-                                .height(65.dp)
+                                .heightIn(min = 65.dp)
                                 .padding(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -2420,7 +2447,7 @@ fun NowPlayingBottomSheet(
                                 Modifier
                                     .align(Alignment.CenterVertically)
                                     .clip(SonoraShapes.Media)
-                                    .size(60.dp),
+                                    .size(width = 60.dp, height = 45.dp),
                         )
                         Spacer(modifier = Modifier.width(20.dp))
                         Column(verticalArrangement = Arrangement.Center) {
@@ -2432,6 +2459,7 @@ fun NowPlayingBottomSheet(
                                 // to the ActionButton rows below, which take their colour from here.
                                 color = rememberSurfaceDarkColors().content,
                                 maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                                 modifier =
                                     Modifier
                                         .wrapContentHeight(Alignment.CenterVertically)
@@ -2446,6 +2474,7 @@ fun NowPlayingBottomSheet(
                                 style = typo().bodyMedium,
                                 color = rememberSurfaceDarkColors().subtitle,
                                 maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                                 modifier =
                                     Modifier
                                         .wrapContentHeight(Alignment.CenterVertically)
@@ -2665,7 +2694,7 @@ fun ActionButton(
         ) {
             Image(
                 imageVector = icon,
-                contentDescription = if (text != null) stringResource(text) else textString ?: "",
+                contentDescription = null,
                 modifier =
                     Modifier
                         .wrapContentSize(Alignment.Center)
@@ -2758,9 +2787,9 @@ fun CheckBoxActionButton(
                 } else {
                     Crossfade(stateChecked) {
                         if (it) {
-                            Icon(SonoraIcons.CheckCircle, "")
+                            Icon(SonoraIcons.CheckCircle, null)
                         } else {
-                            Icon(SonoraIcons.AddCircleOutline, "")
+                            Icon(SonoraIcons.AddCircleOutline, null)
                         }
                     }
                 }
@@ -2792,27 +2821,36 @@ fun HeartCheckBox(
     tint: Color = rememberSurfaceDarkColors().content,
     onStateChange: (() -> Unit)? = null,
 ) {
+    val label = stringResource(Res.string.like)
     Box(
         modifier =
             Modifier
                 .size(size.dp)
                 .clip(CircleShape)
-                .clickable {
-                    onStateChange?.invoke()
-                },
+                .then(
+                    // With no callback the heart is a picture inside a row that carries the label
+                    // and takes the tap, so it is not a control of its own.
+                    if (onStateChange != null) {
+                        Modifier
+                            .toggleable(value = checked, role = Role.Switch) { onStateChange() }
+                            .semantics { contentDescription = label }
+                    } else {
+                        Modifier
+                    },
+                ),
     ) {
         Crossfade(targetState = checked, modifier = Modifier.fillMaxSize()) {
             if (it) {
                 Image(
                     imageVector = SonoraIcons.Favorite,
-                    contentDescription = "Favorite checked",
+                    contentDescription = null,
                     modifier = Modifier.fillMaxSize().padding(4.dp),
                     colorFilter = ColorFilter.tint(Color(0xFFD10000)),
                 )
             } else {
                 Image(
                     imageVector = SonoraIcons.FavoriteBorder,
-                    contentDescription = "Favorite unchecked",
+                    contentDescription = null,
                     modifier = Modifier.fillMaxSize().padding(4.dp),
                     colorFilter = ColorFilter.tint(tint),
                 )
@@ -2877,7 +2915,7 @@ fun PlaybackSpeedPitchBottomSheet(
                     ) {
                         Icon(
                             SonoraIcons.Remove,
-                            contentDescription = "Decrease speed",
+                            contentDescription = stringResource(Res.string.playback_speed_decrease),
                             tint = rememberSurfaceDarkColors().subtitle,
                         )
                     }
@@ -2899,7 +2937,7 @@ fun PlaybackSpeedPitchBottomSheet(
                     ) {
                         Icon(
                             SonoraIcons.Add,
-                            contentDescription = "Increase speed",
+                            contentDescription = stringResource(Res.string.playback_speed_increase),
                             tint = rememberSurfaceDarkColors().subtitle,
                         )
                     }
@@ -2926,7 +2964,7 @@ fun PlaybackSpeedPitchBottomSheet(
                         ) {
                             Icon(
                                 SonoraIcons.Remove,
-                                contentDescription = "Decrease pitch",
+                                contentDescription = stringResource(Res.string.playback_pitch_decrease),
                                 tint = rememberSurfaceDarkColors().subtitle,
                             )
                         }
@@ -2945,7 +2983,7 @@ fun PlaybackSpeedPitchBottomSheet(
                         ) {
                             Icon(
                                 SonoraIcons.Add,
-                                contentDescription = "Increase pitch",
+                                contentDescription = stringResource(Res.string.playback_pitch_increase),
                                 tint = rememberSurfaceDarkColors().subtitle,
                             )
                         }
@@ -3564,7 +3602,7 @@ fun ArtistModalBottomSheet(
                                 ) {
                                     Icon(
                                         imageVector = SonoraIcons.PeopleAlt,
-                                        contentDescription = "",
+                                        contentDescription = null,
                                         tint = rememberSurfaceDarkColors().content,
                                     )
                                     Spacer(modifier = Modifier.width(10.dp))
@@ -3950,7 +3988,7 @@ fun SortPlaylistBottomSheet(
                         Row(
                             Modifier
                                 .padding(vertical = 4.dp)
-                                .clickable {
+                                .selectable(selected = isSelected, role = Role.RadioButton) {
                                     onSortChanged(filterOption)
                                     onDismiss()
                                 }.fillMaxWidth(),
@@ -3966,7 +4004,7 @@ fun SortPlaylistBottomSheet(
                             if (isSelected) {
                                 Image(
                                     imageVector = SonoraIcons.Done,
-                                    contentDescription = "Selected",
+                                    contentDescription = null,
                                     colorFilter = ColorFilter.tint(seed),
                                     modifier = Modifier.size(32.dp),
                                 )
@@ -4098,7 +4136,7 @@ fun DevCookieLogInBottomSheet(
                             copyToClipboard(cookie.first, cookie.second ?: "")
                             showToast(copied, ToastGravity.Bottom)
                         }) {
-                            Icon(imageVector = SonoraIcons.ContentCopy, contentDescription = "Copy")
+                            Icon(imageVector = SonoraIcons.ContentCopy, contentDescription = stringResource(Res.string.dev_cookie_copy))
                         }
                     }
                 }

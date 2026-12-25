@@ -79,6 +79,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -176,7 +177,18 @@ import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.n_song
+import app.vanshajpahwa.sonora.resources.cancel
+import app.vanshajpahwa.sonora.resources.close
+import app.vanshajpahwa.sonora.resources.download
 import app.vanshajpahwa.sonora.resources.downloaded
+import app.vanshajpahwa.sonora.resources.like
+import app.vanshajpahwa.sonora.resources.more
+import app.vanshajpahwa.sonora.resources.n_selected
+import app.vanshajpahwa.sonora.resources.navigate_back
+import app.vanshajpahwa.sonora.resources.pause
+import app.vanshajpahwa.sonora.resources.play
+import app.vanshajpahwa.sonora.resources.select_all
+import app.vanshajpahwa.sonora.resources.shuffle
 import app.vanshajpahwa.sonora.resources.downloading
 import app.vanshajpahwa.sonora.resources.error
 import app.vanshajpahwa.sonora.resources.playlist
@@ -299,11 +311,13 @@ fun PlaylistScreen(
         }
     }
 
-    val playingTrack by sharedViewModel.nowPlayingState
-        .mapLatest {
-            it?.songEntity
-        }.collectAsState(initial = null)
-    val isPlaying by sharedViewModel.controllerState.map { it.isPlaying }.collectAsState(initial = false)
+    // Remembered, so a recomposition of the page keeps the two collectors it already has.
+    val playingTrack by remember(sharedViewModel) {
+        sharedViewModel.nowPlayingState.mapLatest { it?.songEntity }
+    }.collectAsState(initial = null)
+    val isPlaying by remember(sharedViewModel) {
+        sharedViewModel.controllerState.map { it.isPlaying }
+    }.collectAsState(initial = false)
 
     var currentItem by remember {
         mutableStateOf<Track?>(null)
@@ -486,7 +500,7 @@ fun PlaylistScreen(
                                                         showSearchBar = !showSearchBar
                                                     },
                                                 ) {
-                                                    Icon(SonoraIcons.Search, null, tint = Color.White)
+                                                    Icon(SonoraIcons.Search, stringResource(Res.string.search), tint = Color.White)
                                                 }
                                             }
                                         }
@@ -557,6 +571,7 @@ fun PlaylistScreen(
                                                                 style = typo().titleLarge,
                                                                 color = Color.White,
                                                                 maxLines = 2,
+                                                                overflow = TextOverflow.Ellipsis,
                                                                 textAlign = TextAlign.Center,
                                                             )
                                                             Spacer(modifier = Modifier.height(4.dp))
@@ -612,7 +627,7 @@ fun PlaylistScreen(
                                                             ) {
                                                                 Icon(
                                                                     imageVector = SonoraIcons.ArrowBackIosNew,
-                                                                    contentDescription = "Back",
+                                                                    contentDescription = stringResource(Res.string.navigate_back),
                                                                     tint = Color.White,
                                                                     modifier = Modifier.size(20.dp),
                                                                 )
@@ -659,14 +674,14 @@ fun PlaylistScreen(
                                                                     showSearchBar = !showSearchBar
                                                                 },
                                                             ) {
-                                                                Icon(SonoraIcons.Search, null, tint = Color.White)
+                                                                Icon(SonoraIcons.Search, stringResource(Res.string.search), tint = Color.White)
                                                             }
                                                             IconButton(
                                                                 onClick = onPlaylistMoreClick,
                                                             ) {
                                                                 Icon(
                                                                     imageVector = SonoraIcons.MoreVert,
-                                                                    contentDescription = "More",
+                                                                    contentDescription = stringResource(Res.string.more),
                                                                     tint = Color.White,
                                                                 )
                                                             }
@@ -712,6 +727,7 @@ fun PlaylistScreen(
                                                             style = typo().titleMedium,
                                                             color = Color.White,
                                                             maxLines = 2,
+                                                            overflow = TextOverflow.Ellipsis,
                                                         )
                                                         Column(
                                                             modifier = Modifier.padding(vertical = 4.dp),
@@ -743,7 +759,7 @@ fun PlaylistScreen(
                                                         DetailActionRow(
                                                             modifier = Modifier.onGloballyPositioned { actionsTopPx = it.boundsInWindow().top },
                                                             isPlaying = isThisPlaying,
-                                                            playLabel = if (isThisPlaying) "Pause" else "Play",
+                                                            playLabel = stringResource(if (isThisPlaying) Res.string.pause else Res.string.play),
                                                             onPlayPause = {
                                                                 if (isThisPlaying) {
                                                                     sharedViewModel.onUIEvent(UIEvent.PlayPause)
@@ -759,7 +775,7 @@ fun PlaylistScreen(
                                                                     {
                                                                         DetailCircleButton(
                                                                             icon = SonoraIcons.Shuffle,
-                                                                            contentDescription = "Shuffle",
+                                                                            contentDescription = stringResource(Res.string.shuffle),
                                                                             onClick = { viewModel.onUIEvent(PlaylistUIEvent.Shuffle) },
                                                                         )
                                                                     }
@@ -791,7 +807,7 @@ fun PlaylistScreen(
                                                                                         Icon(
                                                                                             imageVector = SonoraIcons.Download,
                                                                                             tint = MaterialTheme.colorScheme.primary,
-                                                                                            contentDescription = "",
+                                                                                            contentDescription = stringResource(Res.string.downloaded),
                                                                                             modifier = Modifier.size(22.dp),
                                                                                         )
                                                                                     }
@@ -815,7 +831,7 @@ fun PlaylistScreen(
                                                                                                     composition = composition,
                                                                                                     iterations = Compottie.IterateForever,
                                                                                                 ),
-                                                                                            contentDescription = "Lottie animation",
+                                                                                            contentDescription = stringResource(Res.string.downloading),
                                                                                             modifier = Modifier.size(28.dp),
                                                                                         )
                                                                                     }
@@ -838,7 +854,7 @@ fun PlaylistScreen(
                                                                                         Icon(
                                                                                             imageVector = SonoraIcons.Download,
                                                                                             tint = Color.White,
-                                                                                            contentDescription = "Download",
+                                                                                            contentDescription = stringResource(Res.string.download),
                                                                                             modifier = Modifier.size(22.dp),
                                                                                         )
                                                                                     }
@@ -900,7 +916,7 @@ fun PlaylistScreen(
                                                                                 Icon(
                                                                                     imageVector = SonoraIcons.Download,
                                                                                     tint = MaterialTheme.colorScheme.primary,
-                                                                                    contentDescription = "",
+                                                                                    contentDescription = stringResource(Res.string.downloaded),
                                                                                     modifier =
                                                                                         Modifier
                                                                                             .size(36.dp)
@@ -926,7 +942,7 @@ fun PlaylistScreen(
                                                                                             composition = composition,
                                                                                             iterations = Compottie.IterateForever,
                                                                                         ),
-                                                                                    contentDescription = "Lottie animation",
+                                                                                    contentDescription = stringResource(Res.string.downloading),
                                                                                     modifier = Modifier.fillMaxSize(),
                                                                                 )
                                                                             }
@@ -936,7 +952,7 @@ fun PlaylistScreen(
                                                                             RippleIconButton(
                                                                                 fillMaxSize = true,
                                                                                 imageVector = SonoraIcons.Download,
-                                                                                contentDescription = "Download",
+                                                                                contentDescription = stringResource(Res.string.download),
                                                                                 modifier = Modifier.size(36.dp),
                                                                             ) {
                                                                                 Logger.w("PlaylistScreen", "downloadState: $downloadState")
@@ -1015,7 +1031,7 @@ fun PlaylistScreen(
                         items(count = filteredTrack.size, key = { index ->
                             val item = filteredTrack.getOrNull(index)
                             (item?.videoId ?: "") + "item_$index"
-                        }) { index ->
+                        }, contentType = { "song" }) { index ->
                             val item = filteredTrack.getOrNull(index)
                             if (item != null) {
                                 Column(modifier = Modifier.animateItem()) {
@@ -1203,7 +1219,7 @@ fun PlaylistScreen(
                                     showSearchBar = !showSearchBar
                                 },
                             ) {
-                                Icon(SonoraIcons.Close, null, tint = Color.White)
+                                Icon(SonoraIcons.Close, stringResource(Res.string.close), tint = Color.White)
                             }
                         }
                     }
@@ -1295,7 +1311,7 @@ fun PlaylistScreen(
                                         showSearchBar = !showSearchBar
                                     },
                                 ) {
-                                    Icon(SonoraIcons.Search, null, tint = Color.White)
+                                    Icon(SonoraIcons.Search, stringResource(Res.string.search), tint = Color.White)
                                 }
                                 // The primary action pins into the collapsed bar, so a long track list
                                 // never puts the control the page exists for out of reach.
@@ -1346,7 +1362,7 @@ fun PlaylistScreen(
                     TopAppBar(
                         title = {
                             Text(
-                                text = "${selection.count} selected",
+                                text = stringResource(Res.string.n_selected, selection.count),
                                 style = typo().titleMedium,
                                 maxLines = 1,
                             )
@@ -1355,7 +1371,7 @@ fun PlaylistScreen(
                             IconButton(onClick = { selection.clear() }) {
                                 Icon(
                                     imageVector = SonoraIcons.Close,
-                                    contentDescription = "Cancel selection",
+                                    contentDescription = stringResource(Res.string.cancel),
                                     tint = Color.White,
                                 )
                             }
@@ -1366,7 +1382,7 @@ fun PlaylistScreen(
                             ) {
                                 Icon(
                                     imageVector = SonoraIcons.Check,
-                                    contentDescription = "Select all",
+                                    contentDescription = stringResource(Res.string.select_all),
                                     tint = Color.White,
                                 )
                             }
@@ -1380,7 +1396,7 @@ fun PlaylistScreen(
                             ) {
                                 Icon(
                                     imageVector = SonoraIcons.DownloadForOffline,
-                                    contentDescription = "Download selected",
+                                    contentDescription = stringResource(Res.string.download),
                                     tint = Color.White,
                                 )
                             }
@@ -1394,7 +1410,7 @@ fun PlaylistScreen(
                             ) {
                                 Icon(
                                     imageVector = SonoraIcons.Favorite,
-                                    contentDescription = "Like selected",
+                                    contentDescription = stringResource(Res.string.like),
                                     tint = Color.White,
                                 )
                             }

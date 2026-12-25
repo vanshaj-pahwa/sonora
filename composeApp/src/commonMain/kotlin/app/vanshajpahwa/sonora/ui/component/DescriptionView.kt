@@ -23,6 +23,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import app.vanshajpahwa.logger.Logger
@@ -135,6 +136,7 @@ fun DescriptionView(
                         }
                     },
             maxLines = maxLineAnimated,
+            overflow = TextOverflow.Ellipsis,
             onTextLayout = { layoutResult = it },
             style = typo().bodyMedium,
         )

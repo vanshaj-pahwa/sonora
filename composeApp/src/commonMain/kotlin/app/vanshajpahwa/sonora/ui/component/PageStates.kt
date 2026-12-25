@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.vanshajpahwa.sonora.resources.Res
+import app.vanshajpahwa.sonora.resources.navigate_back
 import app.vanshajpahwa.sonora.resources.downloaded
 import app.vanshajpahwa.sonora.resources.state_error_body
 import app.vanshajpahwa.sonora.resources.state_error_retry
@@ -292,7 +293,7 @@ fun DetailPageStateBox(
         ) {
             Icon(
                 imageVector = SonoraIcons.ArrowBackIosNew,
-                contentDescription = "Back",
+                contentDescription = stringResource(Res.string.navigate_back),
                 tint = Color.White,
                 modifier = Modifier.size(20.dp),
             )

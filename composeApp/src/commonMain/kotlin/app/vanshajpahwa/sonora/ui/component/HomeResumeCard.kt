@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -119,6 +120,7 @@ fun HomeResumeCard(
                 
                 color = MaterialTheme.colorScheme.primary,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
             Spacer(Modifier.height(3.dp))
             Text(
@@ -336,7 +338,8 @@ fun HomeJumpTile(
     Row(
         modifier =
             modifier
-                .height(JumpTileHeight)
+                // A floor, so the two lines are not cut at a large system font size.
+                .heightIn(min = JumpTileHeight)
                 .clip(JumpTileShape)
                 .then(
                     if (glass) {
@@ -441,7 +444,7 @@ fun HomeArtistBubble(
             if (!thumbnail.isNullOrBlank()) {
                 AsyncImage(
                     model = thumbnail,
-                    contentDescription = name,
+                    contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
                 )

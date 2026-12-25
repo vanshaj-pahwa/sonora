@@ -50,6 +50,7 @@ import app.vanshajpahwa.sonora.viewModel.LocalFilesViewModel
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import app.vanshajpahwa.sonora.resources.Res
+import app.vanshajpahwa.sonora.resources.navigate_back
 import app.vanshajpahwa.sonora.resources.allow_access
 import app.vanshajpahwa.sonora.resources.local_files
 import app.vanshajpahwa.sonora.resources.local_files_empty
@@ -106,7 +107,7 @@ fun LocalFilesScreen(
                 ) {
                     Icon(
                         imageVector = SonoraIcons.ArrowBackIosNew,
-                        contentDescription = null,
+                        contentDescription = stringResource(Res.string.navigate_back),
                         tint = MaterialTheme.colorScheme.onBackground,
                     )
                 }

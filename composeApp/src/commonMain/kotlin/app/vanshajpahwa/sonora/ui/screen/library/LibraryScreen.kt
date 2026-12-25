@@ -88,6 +88,7 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import app.vanshajpahwa.sonora.resources.Res
+import app.vanshajpahwa.sonora.resources.analytics
 import app.vanshajpahwa.sonora.resources.chart
 import app.vanshajpahwa.sonora.resources.downloaded_playlists
 import app.vanshajpahwa.sonora.resources.favorite_playlists
@@ -459,7 +460,7 @@ fun LibraryScreen(
                             // the one distance this app is designed for. A label nobody can read is not
                             // a label. Analytics is also no longer new, so the tag went rather than
                             // growing to a legible size and permanently crowding the icon.
-                            Icon(SonoraIcons.AutoGraph, "Analytics", tint = MaterialTheme.colorScheme.onBackground)
+                            Icon(SonoraIcons.AutoGraph, stringResource(Res.string.analytics), tint = MaterialTheme.colorScheme.onBackground)
                         }
                     }
                     // Rightmost, the same slot it occupies on Home and Search, so reaching Settings

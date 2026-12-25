@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -191,7 +192,7 @@ private fun LibraryPrimaryCard(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .height(68.dp)
+                .heightIn(min = 68.dp)
                 .clip(CardShape)
                 .then(
                     if (glass) Modifier.glassPageCardBackground(interactionSource) else Modifier.background(fill),
@@ -218,6 +219,8 @@ private fun LibraryPrimaryCard(
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    // Shrinks before the count does, so the badge is never pushed off the card.
+                    modifier = Modifier.weight(1f, fill = false),
                 )
                 if (showCount && songs.isNotEmpty()) {
                     Spacer(Modifier.width(7.dp))

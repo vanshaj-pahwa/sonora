@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -61,6 +62,7 @@ import app.vanshajpahwa.sonora.ui.component.GlassPinnedBar
 import app.vanshajpahwa.sonora.ui.component.HomeItemContentPlaylist
 import app.vanshajpahwa.sonora.ui.component.NowPlayingBottomSheet
 import app.vanshajpahwa.sonora.ui.component.PlayAllCapsule
+import app.vanshajpahwa.sonora.ui.component.rememberHolderPainter
 import app.vanshajpahwa.sonora.ui.component.RippleIconButton
 import app.vanshajpahwa.sonora.ui.component.SkeletonRow
 import app.vanshajpahwa.sonora.ui.component.rememberGlassTheme
@@ -365,7 +367,9 @@ private fun ArtistRankRow(
             text = artist.rank,
             style = typo().titleMedium.copy(fontWeight = FontWeight.Bold),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.width(32.dp),
+            maxLines = 1,
+            // A floor, so a two digit rank stays on one line at a large system font size.
+            modifier = Modifier.widthIn(min = 32.dp),
         )
         Portrait(artist, 48)
         Spacer(Modifier.width(14.dp))
@@ -398,6 +402,7 @@ private fun Portrait(
         model = artist.thumbnails.lastOrNull()?.url,
         contentDescription = null,
         contentScale = ContentScale.Crop,
+        error = rememberHolderPainter(),
         modifier =
             Modifier
                 .size(sizeDp.dp)

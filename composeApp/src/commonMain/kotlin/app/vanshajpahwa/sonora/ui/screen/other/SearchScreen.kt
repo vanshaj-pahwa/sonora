@@ -196,6 +196,10 @@ import app.vanshajpahwa.sonora.resources.recently_played
 import app.vanshajpahwa.sonora.resources.songs
 import app.vanshajpahwa.sonora.resources.podcasts
 import app.vanshajpahwa.sonora.resources.search_for
+import app.vanshajpahwa.sonora.resources.navigate_back
+import app.vanshajpahwa.sonora.resources.search_edit_suggestion
+import app.vanshajpahwa.sonora.resources.search_voice
+import app.vanshajpahwa.sonora.resources.settings
 import app.vanshajpahwa.sonora.resources.song
 import app.vanshajpahwa.sonora.resources.album
 import app.vanshajpahwa.sonora.resources.artist
@@ -1467,13 +1471,13 @@ fun SearchScreen(
                             ) {
                                 Icon(
                                     imageVector = SonoraIcons.ArrowBackIosNew,
-                                    contentDescription = "Back",
+                                    contentDescription = stringResource(Res.string.navigate_back),
                                 )
                             }
                         } else {
                             Icon(
                                 imageVector = SonoraIcons.Search,
-                                contentDescription = "Search",
+                                contentDescription = null,
                             )
                         }
                     },
@@ -1490,7 +1494,7 @@ fun SearchScreen(
                             ) {
                                 Icon(
                                     imageVector = SonoraIcons.Close,
-                                    contentDescription = "Clear search",
+                                    contentDescription = stringResource(Res.string.clear),
                                 )
                             }
                         } else {
@@ -1502,7 +1506,7 @@ fun SearchScreen(
                                     ) {
                                         Icon(
                                             imageVector = SonoraIcons.Mic,
-                                            contentDescription = "Voice search",
+                                            contentDescription = stringResource(Res.string.search_voice),
                                         )
                                     }
                                 }
@@ -1512,7 +1516,7 @@ fun SearchScreen(
                                 ) {
                                     Icon(
                                         imageVector = SonoraIcons.Settings,
-                                        contentDescription = "Settings",
+                                        contentDescription = stringResource(Res.string.settings),
                                     )
                                 }
                             }
@@ -1710,15 +1714,17 @@ private fun SearchHistoryRow(
     ) {
         Icon(
             imageVector = SonoraIcons.History,
-            contentDescription = "Search history",
+            contentDescription = null,
             modifier = Modifier.size(24.dp),
         )
         Spacer(modifier = Modifier.padding(horizontal = 12.dp))
         Text(
             text = text,
             style = typo().bodyMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
         )
-        Spacer(modifier = Modifier.weight(1f))
         IconButton(onClick = onRemove) {
             Icon(
                 imageVector = SonoraIcons.Close,
@@ -1771,7 +1777,7 @@ private fun SuggestQueryRow(
         IconButton(onClick = onFill) {
             Icon(
                 imageVector = SonoraIcons.ArrowUpLeft,
-                contentDescription = "Search suggestion",
+                contentDescription = stringResource(Res.string.search_edit_suggestion),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(20.dp),
             )

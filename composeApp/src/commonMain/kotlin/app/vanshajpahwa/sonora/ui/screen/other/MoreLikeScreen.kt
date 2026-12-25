@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,6 +46,7 @@ import app.vanshajpahwa.sonora.viewModel.MoreLikeViewModel
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import app.vanshajpahwa.sonora.resources.Res
+import app.vanshajpahwa.sonora.resources.navigate_back
 import app.vanshajpahwa.sonora.resources.more_like
 
 /**
@@ -63,6 +65,8 @@ fun MoreLikeScreen(
     viewModel: MoreLikeViewModel = koinViewModel(),
 ) {
     val tracks by viewModel.tracks.collectAsStateWithLifecycle()
+    // The row key is the video id, and a list holding one id twice would crash the LazyColumn.
+    val rows = remember(tracks) { tracks.distinctBy { it.videoId } }
     val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
     val nowPlayingVideoId by viewModel.nowPlayingVideoId.collectAsStateWithLifecycle()
 
@@ -94,7 +98,7 @@ fun MoreLikeScreen(
                 ) {
                     Icon(
                         imageVector = SonoraIcons.ArrowBackIosNew,
-                        contentDescription = null,
+                        contentDescription = stringResource(Res.string.navigate_back),
                         tint = MaterialTheme.colorScheme.onBackground,
                     )
                 }
@@ -112,7 +116,7 @@ fun MoreLikeScreen(
                 CenterLoadingBox(modifier = Modifier.fillMaxSize())
             } else {
                 LazyColumn(modifier = Modifier.fillMaxSize()) {
-                    items(tracks, key = { it.videoId }) { track ->
+                    items(rows, key = { it.videoId }) { track ->
                         Row(
                             modifier =
                                 Modifier

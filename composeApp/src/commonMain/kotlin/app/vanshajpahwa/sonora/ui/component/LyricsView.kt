@@ -119,6 +119,9 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.close
+import app.vanshajpahwa.sonora.resources.lyrics_song_info
+import app.vanshajpahwa.sonora.resources.more
+import app.vanshajpahwa.sonora.resources.queue
 import app.vanshajpahwa.sonora.resources.crossfading
 import app.vanshajpahwa.sonora.resources.lyrics_provider_betterlyrics
 import app.vanshajpahwa.sonora.resources.lyrics_provider_lrc
@@ -854,6 +857,8 @@ fun FullscreenLyricsSheet(
                                 .diskCachePolicy(CachePolicy.ENABLED)
                                 .diskCacheKey(screenDataState.thumbnailURL)
                                 .build(),
+                        placeholder = rememberHolderPainter(),
+                        error = rememberHolderPainter(),
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         modifier =
@@ -874,6 +879,7 @@ fun FullscreenLyricsSheet(
                             style = typo().labelSmall,
                             color = Color.White,
                             maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             modifier =
                                 Modifier
                                     .titleMarquee(
@@ -919,6 +925,7 @@ fun FullscreenLyricsSheet(
                                 style = typo().bodySmall,
                                 color = Color.White.copy(alpha = 0.7f),
                                 maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                                 modifier =
                                     Modifier
                                         .titleMarquee(
@@ -947,7 +954,7 @@ fun FullscreenLyricsSheet(
                     ) {
                         Icon(
                             imageVector = SonoraIcons.MoreVert,
-                            contentDescription = "",
+                            contentDescription = stringResource(Res.string.more),
                             tint = Color.White,
                         )
                     }
@@ -1222,7 +1229,7 @@ fun FullscreenLyricsSheet(
                                             showControlButtons = true
                                         },
                                     ) {
-                                        Icon(imageVector = SonoraIcons.Info, tint = Color.White, contentDescription = "")
+                                        Icon(imageVector = SonoraIcons.Info, tint = Color.White, contentDescription = stringResource(Res.string.lyrics_song_info))
                                     }
                                     val lyricsSource =
                                         when (screenDataState.lyricsData?.lyricsProvider) {
@@ -1269,7 +1276,7 @@ fun FullscreenLyricsSheet(
                                             Icon(
                                                 imageVector = SonoraIcons.QueueMusic,
                                                 tint = Color.White,
-                                                contentDescription = "",
+                                                contentDescription = stringResource(Res.string.queue),
                                             )
                                         }
                                     }

@@ -40,6 +40,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -86,6 +88,7 @@ import app.vanshajpahwa.sonora.ui.component.FiveImagesComponent
 import app.vanshajpahwa.sonora.ui.component.ImageData
 import app.vanshajpahwa.sonora.ui.component.NowPlayingBottomSheet
 import app.vanshajpahwa.sonora.ui.component.SongFullWidthItems
+import app.vanshajpahwa.sonora.ui.component.rememberHolderPainter
 import app.vanshajpahwa.sonora.ui.icon.ArrowBackIosNew
 import app.vanshajpahwa.sonora.ui.icon.CalendarToday
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
@@ -113,6 +116,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import app.vanshajpahwa.sonora.resources.Res
+import app.vanshajpahwa.sonora.resources.navigate_back
 import app.vanshajpahwa.sonora.resources.artists
 import app.vanshajpahwa.sonora.resources.date_range
 import app.vanshajpahwa.sonora.resources.last_30_days
@@ -233,6 +237,7 @@ fun AnalyticsScreen(
                                             .diskCacheKey(topTrack.second.thumbnails)
                                             .crossfade(550)
                                             .build(),
+                                    error = rememberHolderPainter(),
                                     contentDescription = "",
                                     contentScale = ContentScale.Crop,
                                     modifier =
@@ -940,7 +945,7 @@ fun AnalyticsScreen(
                                         ),
                                 ),
                         ) {
-                            Icon(SonoraIcons.ArrowBackIosNew, "Back")
+                            Icon(SonoraIcons.ArrowBackIosNew, stringResource(Res.string.navigate_back))
                         }
                     }
                 }
@@ -1038,6 +1043,7 @@ private fun DayRangeChips(
                                 )
                             },
                         ).clickable { onSelect(range) }
+                        .semantics { this.selected = isSelected }
                         .padding(vertical = 8.dp),
                 contentAlignment = Alignment.Center,
             ) {

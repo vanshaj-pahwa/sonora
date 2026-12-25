@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -384,7 +385,8 @@ private fun RecentRow(
                 // The remove button brings 12dp of its own around the glyph, which lands the
                 // glyph on the gutter.
                 .padding(start = HomeGutter, end = if (onRemove != null) 4.dp else HomeGutter)
-                .height(56.dp),
+                // A floor, so the two lines are not cut at a large system font size.
+                .heightIn(min = 56.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         art()
