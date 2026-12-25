@@ -49,20 +49,20 @@ import app.vanshajpahwa.sonora.expect.ui.rememberBackdrop
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.chart
 import app.vanshajpahwa.sonora.resources.charts_see_all_count
-import app.vanshajpahwa.sonora.resources.error
 import app.vanshajpahwa.sonora.resources.global
 import app.vanshajpahwa.sonora.resources.play_all
 import app.vanshajpahwa.sonora.resources.see_all
 import app.vanshajpahwa.sonora.resources.top_artists
-import app.vanshajpahwa.sonora.ui.component.CenterLoadingBox
 import app.vanshajpahwa.sonora.ui.component.ChartTrackRow
 import app.vanshajpahwa.sonora.ui.component.EndOfPage
+import app.vanshajpahwa.sonora.ui.component.ErrorState
 import app.vanshajpahwa.sonora.ui.component.GlassPageBody
 import app.vanshajpahwa.sonora.ui.component.GlassPinnedBar
 import app.vanshajpahwa.sonora.ui.component.HomeItemContentPlaylist
 import app.vanshajpahwa.sonora.ui.component.NowPlayingBottomSheet
 import app.vanshajpahwa.sonora.ui.component.PlayAllCapsule
 import app.vanshajpahwa.sonora.ui.component.RippleIconButton
+import app.vanshajpahwa.sonora.ui.component.SkeletonRow
 import app.vanshajpahwa.sonora.ui.component.rememberGlassTheme
 import app.vanshajpahwa.sonora.ui.icon.ArrowBackIosNew
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
@@ -150,15 +150,10 @@ fun ChartsScreen(
                 }
                 val data = chart
                 when {
-                    loading -> item(key = "loading") { CenterLoadingBox(Modifier.fillMaxWidth().height(320.dp)) }
+                    loading -> item(key = "loading") { Column { repeat(8) { SkeletonRow() } } }
                     data == null ->
                         item(key = "error") {
-                            Text(
-                                text = stringResource(Res.string.error),
-                                style = typo().bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 16.dp),
-                            )
+                            ErrorState(onRetry = { selected?.let { viewModel.select(it) } })
                         }
                     else -> {
                         val top = topTracks

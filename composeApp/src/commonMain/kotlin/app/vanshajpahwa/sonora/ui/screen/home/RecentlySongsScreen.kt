@@ -35,9 +35,11 @@ import app.vanshajpahwa.domain.mediaservice.handler.PlaylistType
 import app.vanshajpahwa.domain.mediaservice.handler.QueueData
 import app.vanshajpahwa.domain.utils.toTrack
 import app.vanshajpahwa.sonora.expect.ui.rememberBackdrop
+import app.vanshajpahwa.logger.Logger
 import app.vanshajpahwa.sonora.ui.component.ArtistFullWidthItems
 import app.vanshajpahwa.sonora.ui.component.CenterLoadingBox
 import app.vanshajpahwa.sonora.ui.component.EndOfPage
+import app.vanshajpahwa.sonora.ui.component.ErrorState
 import app.vanshajpahwa.sonora.ui.component.GlassPageBody
 import app.vanshajpahwa.sonora.ui.component.GlassPinnedBar
 import app.vanshajpahwa.sonora.ui.component.rememberGlassTheme
@@ -239,8 +241,9 @@ fun RecentlySongsScreen(
                                         ?: (loadState.append as? LoadState.Error)?.error?.message
                                         ?: stringResource(Res.string.error)
                                 LaunchedEffect(error) {
-                                    viewModel.makeToast(error)
+                                    Logger.w("RecentlySongsScreen", "Recently played failed to load: $error")
                                 }
+                                ErrorState(onRetry = { recentlyItems.retry() })
                             }
                         }
                     }

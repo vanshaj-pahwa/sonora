@@ -57,12 +57,12 @@ import coil3.compose.AsyncImage
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import app.vanshajpahwa.sonora.ui.component.CenterLoadingBox
 import app.vanshajpahwa.sonora.ui.component.EndOfPage
+import app.vanshajpahwa.sonora.ui.component.ErrorState
 import app.vanshajpahwa.sonora.ui.component.HomeItemContentPlaylist
 import app.vanshajpahwa.sonora.ui.component.HomeItem
 import app.vanshajpahwa.sonora.ui.icon.ArrowBackIosNew
@@ -76,7 +76,6 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.albums
-import app.vanshajpahwa.sonora.resources.error_occurred
 import app.vanshajpahwa.sonora.resources.favorite
 import app.vanshajpahwa.sonora.resources.recently_added
 import app.vanshajpahwa.sonora.resources.music_video
@@ -100,7 +99,6 @@ fun CatalogScreen(
 ) {
     val shelves by viewModel.shelves.collectAsStateWithLifecycle()
     val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
-    val errorMessage by viewModel.errorMessage.collectAsStateWithLifecycle()
     val savedAlbums by viewModel.savedAlbums.collectAsStateWithLifecycle()
     val recentAlbums by viewModel.recentAlbums.collectAsStateWithLifecycle()
     val videoShelf by viewModel.videos.collectAsStateWithLifecycle()
@@ -181,11 +179,8 @@ fun CatalogScreen(
 
                 shelves.isEmpty() && videos.isEmpty() ->
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text(
-                            text = errorMessage ?: stringResource(Res.string.error_occurred),
-                            style = typo().bodyMedium,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(horizontal = 32.dp),
+                        ErrorState(
+                            onRetry = { viewModel.load(type, viewString, songString, newReleaseString, musicVideoString) },
                         )
                     }
 

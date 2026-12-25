@@ -40,6 +40,7 @@ import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.popular
 import app.vanshajpahwa.sonora.resources.radio
 import app.vanshajpahwa.sonora.resources.shuffle
+import app.vanshajpahwa.sonora.resources.state_error_title
 
 class ArtistViewModel(
     private val artistRepository: ArtistRepository,
@@ -111,8 +112,10 @@ class ArtistViewModel(
                         }
                     }
 
-                    is Resource.Error ->
+                    is Resource.Error -> {
+                        log("Artist failed to load: ${browse.message}")
                         _artistScreenState.value = Error(browse.message ?: "Error")
+                    }
 
                     else -> {
                         _artistScreenState.value = Error("Error")
@@ -231,7 +234,8 @@ class ArtistViewModel(
                     }
 
                     else -> {
-                        makeToast(res.message)
+                        log("Artist radio failed: ${res.message}")
+                        makeToast(getString(Res.string.state_error_title))
                     }
                 }
             }
@@ -288,7 +292,8 @@ class ArtistViewModel(
                     }
 
                     else -> {
-                        makeToast(res.message)
+                        log("Artist shuffle failed: ${res.message}")
+                        makeToast(getString(Res.string.state_error_title))
                     }
                 }
             }

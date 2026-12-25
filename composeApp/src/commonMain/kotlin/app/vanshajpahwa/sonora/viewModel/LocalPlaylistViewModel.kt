@@ -303,7 +303,7 @@ class LocalPlaylistViewModel(
                     loading.value = false
                 },
                 onError = { e ->
-                    makeToast(e)
+                    log("Suggestions failed to load: $e")
                     loading.value = false
                     _uiState.update {
                         it.copy(
@@ -531,7 +531,8 @@ class LocalPlaylistViewModel(
                         hideLoadingDialog()
                     },
                     onError = {
-                        makeToast(it)
+                        log("Playlist action failed: $it")
+                        makeToast(getString(Res.string.error))
                         hideLoadingDialog()
                     },
                 )
@@ -550,7 +551,8 @@ class LocalPlaylistViewModel(
                         hideLoadingDialog()
                     },
                     onError = {
-                        makeToast(it)
+                        log("Playlist action failed: $it")
+                        makeToast(getString(Res.string.error))
                         hideLoadingDialog()
                     },
                 )
@@ -572,7 +574,8 @@ class LocalPlaylistViewModel(
                         hideLoadingDialog()
                     },
                     onError = {
-                        makeToast(it)
+                        log("Playlist action failed: $it")
+                        makeToast(getString(Res.string.error))
                         hideLoadingDialog()
                     },
                 )
@@ -599,7 +602,8 @@ class LocalPlaylistViewModel(
                         updatePlaylistState(id)
                     },
                     onError = {
-                        makeToast(it)
+                        log("Playlist action failed: $it")
+                        makeToast(getString(Res.string.error))
                     },
                 )
         }
@@ -669,7 +673,8 @@ class LocalPlaylistViewModel(
                         hideLoadingDialog()
                     },
                     onError = {
-                        makeToast(it)
+                        log("Playlist action failed: $it")
+                        makeToast(getString(Res.string.error))
                         updateLocalPlaylistSyncState(id, LocalPlaylistEntity.YouTubeSyncState.NotSynced)
                         hideLoadingDialog()
                     },
@@ -728,7 +733,8 @@ class LocalPlaylistViewModel(
                         hideLoadingDialog()
                     },
                     onError = {
-                        makeToast(it)
+                        log("Playlist action failed: $it")
+                        makeToast(getString(Res.string.error))
                         hideLoadingDialog()
                     },
                 )
@@ -767,7 +773,8 @@ class LocalPlaylistViewModel(
                         hideLoadingDialog()
                     },
                     onError = {
-                        makeToast(it)
+                        log("Playlist action failed: $it")
+                        makeToast(getString(Res.string.error))
                         hideLoadingDialog()
                     },
                 )
@@ -829,7 +836,8 @@ class LocalPlaylistViewModel(
                             }
                         },
                         onError = {
-                            makeToast(it)
+                            log("Playlist action failed: $it")
+                            makeToast(getString(Res.string.error))
                         },
                     )
             }
@@ -1136,7 +1144,7 @@ class LocalPlaylistViewModel(
                     },
                     onError = { message ->
                         log("changeLocalPlaylistItemPosition (synced): error $message")
-                        makeToast(message ?: getString(Res.string.error))
+                        makeToast(getString(Res.string.error))
                         hideLoadingDialog()
                     },
                 )

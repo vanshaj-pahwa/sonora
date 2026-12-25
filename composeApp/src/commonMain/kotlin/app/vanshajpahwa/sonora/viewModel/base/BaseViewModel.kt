@@ -19,6 +19,7 @@ import org.jetbrains.compose.resources.StringResource
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import app.vanshajpahwa.sonora.resources.Res
+import app.vanshajpahwa.sonora.resources.error
 import app.vanshajpahwa.sonora.resources.loading
 
 abstract class BaseViewModel :
@@ -68,7 +69,7 @@ abstract class BaseViewModel :
 
     fun makeToast(message: String?) {
         showToast(
-            message = message ?: "NO MESSAGE",
+            message = message ?: getString(Res.string.error),
             duration = ToastDuration.Short,
             gravity = ToastGravity.Bottom,
         )

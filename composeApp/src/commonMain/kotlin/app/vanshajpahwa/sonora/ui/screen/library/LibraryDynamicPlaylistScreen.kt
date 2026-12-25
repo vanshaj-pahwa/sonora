@@ -5,7 +5,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.material3.IconButton
+import app.vanshajpahwa.sonora.ui.component.IconButton
 import app.vanshajpahwa.sonora.resources.cancel
 import app.vanshajpahwa.sonora.resources.n_selected
 import app.vanshajpahwa.sonora.resources.remove_download
@@ -17,19 +17,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.width
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.Role
 import app.vanshajpahwa.sonora.resources.duration_hours_minutes
 import app.vanshajpahwa.sonora.resources.duration_minutes
 import app.vanshajpahwa.sonora.resources.library_find_more_songs
 import app.vanshajpahwa.sonora.ui.navigation.destination.search.SearchDestination
-import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import app.vanshajpahwa.sonora.ui.component.ListControlsRow
 import app.vanshajpahwa.sonora.ui.component.ListSort
 import app.vanshajpahwa.sonora.ui.component.SongGridItem
@@ -122,7 +115,10 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import app.vanshajpahwa.sonora.resources.Res
-import app.vanshajpahwa.sonora.ui.component.LibraryEmptyState
+import app.vanshajpahwa.sonora.ui.component.EmptyListState
+import app.vanshajpahwa.sonora.ui.component.FindCapsuleButton
+import app.vanshajpahwa.sonora.resources.empty_list_find_artists
+import app.vanshajpahwa.sonora.resources.empty_list_find_songs
 import app.vanshajpahwa.sonora.resources.albums_and_playlists
 import app.vanshajpahwa.sonora.resources.empty_favorite
 import app.vanshajpahwa.sonora.resources.empty_followed
@@ -263,13 +259,33 @@ fun LibraryDynamicPlaylistScreen(
                     }
             if (isEmpty || isSearchingWithNoHits) {
                 item {
-                    LibraryEmptyState(
+                    val searching = isSearchingWithNoHits && !isEmpty
+                    // The lists the user fills by hand get the way to fill them. The rest fill
+                    // from listening, so there is nothing to send the user off to do.
+                    val findLabel =
+                        when (type) {
+                            LibraryDynamicPlaylistType.Favorite,
+                            LibraryDynamicPlaylistType.Downloaded,
+                            -> Res.string.empty_list_find_songs
+                            LibraryDynamicPlaylistType.Followed -> Res.string.empty_list_find_artists
+                            else -> null
+                        }
+                    EmptyListState(
                         message =
-                            if (isSearchingWithNoHits && !isEmpty) {
+                            if (searching) {
                                 stringResource(Res.string.no_results_found)
                             } else {
                                 stringResource(type.emptyMessage())
                             },
+                        actionLabel = if (searching) null else findLabel?.let { stringResource(it) },
+                        glass = glassTheme,
+                        onAction = {
+                            navController.navigate(SearchDestination) {
+                                popUpTo(navController.graph.startDestinationId) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        },
                     )
                 }
             } else if (type == LibraryDynamicPlaylistType.Followed) {
@@ -998,34 +1014,10 @@ private fun FindMoreSongsButton(
             )
             Spacer(Modifier.height(12.dp))
         }
-        Row(
-            modifier =
-                Modifier
-                    .clip(SonoraShapes.Capsule)
-                    .then(
-                        // With glass on nothing on the page carries an outline, so a soft fill
-                        // marks the button.
-                        if (glassTheme) {
-                            Modifier.background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
-                        } else {
-                            Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, SonoraShapes.Capsule)
-                        },
-                    ).clickable(role = Role.Button, onClick = onClick)
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = SonoraIcons.Search,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.size(18.dp),
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = stringResource(Res.string.library_find_more_songs),
-                style = typo().labelLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-        }
+        FindCapsuleButton(
+            label = stringResource(Res.string.library_find_more_songs),
+            glass = glassTheme,
+            onClick = onClick,
+        )
     }
 }

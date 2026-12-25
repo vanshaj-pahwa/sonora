@@ -79,6 +79,7 @@ import app.vanshajpahwa.domain.utils.toPlaylistEntity
 import app.vanshajpahwa.domain.utils.toSongEntity
 import app.vanshajpahwa.sonora.resources.album
 import app.vanshajpahwa.sonora.resources.error
+import app.vanshajpahwa.sonora.resources.state_error_title
 import app.vanshajpahwa.sonora.resources.playing_next
 import app.vanshajpahwa.sonora.resources.playlist
 import app.vanshajpahwa.sonora.resources.playlist_is_empty
@@ -913,7 +914,10 @@ class SearchViewModel(
                         loadMediaItem(data.first.first(), Config.PLAYLIST_CLICK, 0)
                     }
 
-                    else -> makeToast(res.message)
+                    else -> {
+                        Logger.w(tag, "Radio from endpoint failed: ${res.message}")
+                        makeToast(getString(Res.string.state_error_title))
+                    }
                 }
             }
         }

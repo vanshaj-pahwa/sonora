@@ -34,7 +34,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import app.vanshajpahwa.sonora.ui.component.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -76,7 +76,9 @@ import app.vanshajpahwa.sonora.extension.artworkScrimBrush
 import app.vanshajpahwa.sonora.extension.getColorFromPalette
 import app.vanshajpahwa.sonora.ui.component.CenterLoadingBox
 import app.vanshajpahwa.sonora.ui.component.DescriptionView
+import app.vanshajpahwa.sonora.ui.component.DetailPageStateBox
 import app.vanshajpahwa.sonora.ui.component.EndOfPage
+import app.vanshajpahwa.sonora.ui.component.ErrorState
 import app.vanshajpahwa.sonora.ui.component.GlassPageBody
 import app.vanshajpahwa.sonora.ui.component.glassPanelBackground
 import app.vanshajpahwa.sonora.ui.component.rememberGlassTheme
@@ -504,8 +506,12 @@ fun PodcastScreen(
             }
 
             is PodcastUIState.Error -> {
-                viewModel.makeToast("Error: ${state.message}")
-                navController.navigateUp()
+                DetailPageStateBox(glass = glassTheme, onBack = { navController.navigateUp() }) {
+                    ErrorState(
+                        onRetry = { viewModel.getPodcastBrowse(podcastId) },
+                        modifier = Modifier.align(Alignment.Center),
+                    )
+                }
             }
         }
     }

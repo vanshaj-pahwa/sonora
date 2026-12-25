@@ -76,6 +76,7 @@ import app.vanshajpahwa.sonora.ui.component.ChartTrackRow
 import app.vanshajpahwa.sonora.ui.component.Chip
 import app.vanshajpahwa.sonora.ui.component.EndOfPage
 import app.vanshajpahwa.sonora.ui.component.HomeGutter
+import app.vanshajpahwa.sonora.ui.component.OfflineCard
 import app.vanshajpahwa.sonora.ui.component.PlayAllCapsule
 import app.vanshajpahwa.sonora.ui.component.RippleIconButton
 import app.vanshajpahwa.sonora.ui.component.rememberHolderPainter
@@ -124,6 +125,10 @@ fun SearchExplore(
     onMoreTrending: (Track) -> Unit,
     // The search view model is a single instance, so this is the one the screen itself holds.
     searchViewModel: SearchViewModel = koinInject(),
+    // While true the offline card leads the page; [glass] picks its fill.
+    offline: Boolean = false,
+    glass: Boolean = false,
+    onOpenDownloaded: () -> Unit = {},
 ) {
     val moods = remember(mood) { moodsForHour(mood, now().time.hour) }
     // Opened items lead, but one row is held back for a typed search when there is one, so the
@@ -144,6 +149,15 @@ fun SearchExplore(
             modifier = Modifier.fillMaxSize().widthIn(max = 720.dp),
             contentPadding = PaddingValues(top = topPadding + 12.dp, bottom = 24.dp),
         ) {
+            if (offline) {
+                item {
+                    OfflineCard(
+                        onOpenDownloaded = onOpenDownloaded,
+                        modifier = Modifier.padding(horizontal = HomeGutter).padding(bottom = 18.dp),
+                        glass = glass,
+                    )
+                }
+            }
             if (opened.isNotEmpty() || queries.isNotEmpty()) {
                 item {
                     LandingHeader(

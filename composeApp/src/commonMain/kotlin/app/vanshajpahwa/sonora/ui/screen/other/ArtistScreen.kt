@@ -15,6 +15,7 @@ import app.vanshajpahwa.sonora.ui.component.titleMarquee
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,12 +46,13 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import app.vanshajpahwa.sonora.ui.component.IconButton
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import app.vanshajpahwa.sonora.ui.component.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.ripple
+import app.vanshajpahwa.sonora.ui.component.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -105,10 +107,13 @@ import app.vanshajpahwa.sonora.extension.toShortViewCount
 import app.vanshajpahwa.sonora.extension.toImmersiveBackground
 import app.vanshajpahwa.sonora.extension.toSquareThumbnailUrl
 import app.vanshajpahwa.sonora.getPlatform
-import app.vanshajpahwa.sonora.ui.component.CenterLoadingBox
 import app.vanshajpahwa.sonora.ui.component.CollapsingToolbarParallaxEffect
 import app.vanshajpahwa.sonora.ui.component.DetailCircleButton
+import app.vanshajpahwa.sonora.ui.component.pressScale
 import app.vanshajpahwa.sonora.ui.component.DetailActionRow
+import app.vanshajpahwa.sonora.ui.component.DetailPageStateBox
+import app.vanshajpahwa.sonora.ui.component.ErrorState
+import app.vanshajpahwa.sonora.ui.component.SkeletonDetailPage
 import app.vanshajpahwa.sonora.ui.component.artworkControlScrim
 import app.vanshajpahwa.sonora.ui.component.rememberHolderPainter
 import app.vanshajpahwa.sonora.ui.component.DescriptionView
@@ -249,10 +254,16 @@ fun ArtistScreen(
     Crossfade(artistScreenState) { state ->
         when (state) {
             is ArtistScreenState.Loading -> {
-                Box(Modifier.fillMaxSize()) {
-                    CenterLoadingBox(
-                        Modifier
-                            .align(Alignment.Center),
+                DetailPageStateBox(glass = glassOn, onBack = { navController.navigateUp() }) {
+                    SkeletonDetailPage(
+                        artModifier =
+                            if (isMobilePortrait) {
+                                Modifier.fillMaxWidth().aspectRatio(1f)
+                            } else {
+                                Modifier.fillMaxWidth().height((screenInfo.hDP / 2).dp)
+                            },
+                        // The artist page's action row rides up over the foot of the artwork.
+                        actionsOverlap = 36.dp,
                     )
                 }
             }
@@ -776,8 +787,12 @@ fun ArtistScreen(
             }
 
             is ArtistScreenState.Error -> {
-                viewModel.makeToast(state.message ?: stringResource(Res.string.error))
-                navController.navigateUp()
+                DetailPageStateBox(glass = glassOn, onBack = { navController.navigateUp() }) {
+                    ErrorState(
+                        onRetry = { viewModel.browseArtist(channelId) },
+                        modifier = Modifier.align(Alignment.Center),
+                    )
+                }
             }
         }
     }
@@ -794,13 +809,15 @@ private fun FollowCapsule(
     onClick: () -> Unit,
 ) {
     val contentColor = if (isFollowed) Color.Black else Color.White
+    val source = remember { MutableInteractionSource() }
     Row(
         modifier =
             Modifier
+                .pressScale(source)
                 .height(48.dp)
                 .clip(SonoraShapes.Capsule)
                 .background(if (isFollowed) accent else Color.White.copy(alpha = 0.12f))
-                .clickable(onClick = onClick)
+                .clickable(interactionSource = source, indication = ripple(), onClick = onClick)
                 .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

@@ -45,15 +45,14 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import app.vanshajpahwa.sonora.ui.component.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SearchBar
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import app.vanshajpahwa.sonora.ui.component.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -86,8 +85,8 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
@@ -117,6 +116,10 @@ import app.vanshajpahwa.sonora.extension.getStringBlocking
 import app.vanshajpahwa.sonora.ui.component.ArtistFullWidthItems
 import app.vanshajpahwa.sonora.ui.component.Chip
 import app.vanshajpahwa.sonora.ui.component.EndOfPage
+import app.vanshajpahwa.sonora.ui.component.ErrorState
+import app.vanshajpahwa.sonora.ui.component.NoResultsState
+import app.vanshajpahwa.sonora.ui.component.OfflineCard
+import app.vanshajpahwa.sonora.ui.component.rememberIsOffline
 import app.vanshajpahwa.sonora.ui.component.GlassPageBody
 import app.vanshajpahwa.sonora.ui.component.glassPageCardFill
 import app.vanshajpahwa.sonora.ui.component.glassPanelBackground
@@ -145,6 +148,8 @@ import app.vanshajpahwa.sonora.ui.icon.Search
 import app.vanshajpahwa.sonora.ui.icon.Settings
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
 import app.vanshajpahwa.sonora.ui.navigation.destination.home.SettingsDestination
+import app.vanshajpahwa.sonora.ui.navigation.destination.library.LibraryDynamicPlaylistDestination
+import app.vanshajpahwa.sonora.ui.screen.library.LibraryDynamicPlaylistType
 import app.vanshajpahwa.sonora.ui.navigation.destination.home.MoodDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.AlbumDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.ArtistDestination
@@ -177,7 +182,6 @@ import app.vanshajpahwa.sonora.resources.artists
 import app.vanshajpahwa.sonora.resources.clear
 import app.vanshajpahwa.sonora.resources.clear_search_history
 import app.vanshajpahwa.sonora.resources.recent_searches
-import app.vanshajpahwa.sonora.resources.search_failed
 import app.vanshajpahwa.sonora.resources.did_you_mean
 import app.vanshajpahwa.sonora.resources.search_placeholder
 import app.vanshajpahwa.sonora.ui.navigation.destination.home.ChartsDestination
@@ -185,14 +189,12 @@ import app.vanshajpahwa.sonora.ui.navigation.destination.home.MoodsGenresDestina
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.CatalogDestination
 import app.vanshajpahwa.sonora.resources.in_search
 import app.vanshajpahwa.sonora.resources.in_your_library
-import app.vanshajpahwa.sonora.resources.no_results_found
 import app.vanshajpahwa.sonora.resources.playlists
 import app.vanshajpahwa.sonora.resources.recently
 import app.vanshajpahwa.sonora.resources.hide
 import app.vanshajpahwa.sonora.resources.recently_played
 import app.vanshajpahwa.sonora.resources.songs
 import app.vanshajpahwa.sonora.resources.podcasts
-import app.vanshajpahwa.sonora.resources.retry
 import app.vanshajpahwa.sonora.resources.search_for
 import app.vanshajpahwa.sonora.resources.song
 import app.vanshajpahwa.sonora.resources.album
@@ -371,6 +373,25 @@ fun SearchScreen(
             }
             else -> Unit
         }
+    }
+
+    // Runs a search from a row that names a past query, as if it had been typed and submitted.
+    val runQuery: (String) -> Unit = { query ->
+        searchText = query
+        focusManager.clearFocus()
+        isSearchSubmitted = true
+        searchViewModel.insertSearchHistory(query)
+        searchByType(searchScreenState.searchType, query)
+    }
+
+    val isOffline = rememberIsOffline()
+    val openDownloaded: () -> Unit = {
+        focusManager.clearFocus()
+        navController.navigate(
+            LibraryDynamicPlaylistDestination(
+                type = LibraryDynamicPlaylistType.Downloaded.toStringParams(),
+            ),
+        )
     }
 
     LaunchedEffect(searchText) {
@@ -624,47 +645,11 @@ fun SearchScreen(
                                     }
                                 }
                                 items(searchHistory) { historyItem ->
-                                    Row(
-                                        modifier =
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .clickable {
-                                                    searchText = historyItem
-                                                    focusManager.clearFocus()
-                                                    isSearchSubmitted = true
-                                                    searchViewModel.insertSearchHistory(historyItem)
-                                                    searchByType(searchScreenState.searchType, historyItem)
-                                                }.padding(horizontal = 12.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Icon(
-                                            imageVector = SonoraIcons.History,
-                                            contentDescription = "Search history",
-                                            modifier = Modifier.size(24.dp),
-                                        )
-                                        Spacer(modifier = Modifier.padding(horizontal = 12.dp))
-                                        Text(
-                                            text = historyItem,
-                                            style = typo().bodyMedium,
-                                        )
-                                        Spacer(modifier = Modifier.weight(1f))
-                                        // Removes this one query rather than filling it into the field.
-                                        //
-                                        // The arrow here used to copy the text up into the input, which
-                                        // duplicated what tapping the row already does: the row runs the
-                                        // search, so the only thing missing from this list was a way to
-                                        // prune it. Clearing everything was the sole option before, and
-                                        // that is far too blunt for removing one mistyped query.
-                                        IconButton(
-                                            onClick = { searchViewModel.deleteSearchHistoryItem(historyItem) },
-                                        ) {
-                                            Icon(
-                                                imageVector = SonoraIcons.Close,
-                                                contentDescription = stringResource(Res.string.hide),
-                                                modifier = Modifier.size(20.dp),
-                                            )
-                                        }
-                                    }
+                                    SearchHistoryRow(
+                                        text = historyItem,
+                                        onClick = { runQuery(historyItem) },
+                                        onRemove = { searchViewModel.deleteSearchHistoryItem(historyItem) },
+                                    )
                                 }
                                 // Below the typed searches, not above them. Focusing a search box is
                                 // a signal that the user wants to search, so what they typed has to come
@@ -783,6 +768,9 @@ fun SearchScreen(
                             onOpenMood = { navController.navigate(MoodDestination(it.params)) },
                             onPlayTrending = searchViewModel::playTrending,
                             onMoreTrending = { onMoreClick(it.toSongEntity()) },
+                            offline = isOffline,
+                            glass = useGlass,
+                            onOpenDownloaded = openDownloaded,
                         )
                     }
 
@@ -858,6 +846,55 @@ fun SearchScreen(
                                             )
                                         }
                                     }
+                                    // The offline card leads whichever list this branch shows. The inset is what
+                                    // that list still needs to bring the card to the 16dp page gutter.
+                                    val offlineSection: LazyListScope.(Dp) -> Unit = { inset ->
+                                        if (isOffline) {
+                                            item(key = "offline_card") {
+                                                OfflineCard(
+                                                    onOpenDownloaded = openDownloaded,
+                                                    modifier = Modifier.padding(horizontal = inset, vertical = 8.dp),
+                                                    glass = useGlass,
+                                                )
+                                            }
+                                        }
+                                    }
+                                    // Nothing matched: the two lines that say so, then the past searches,
+                                    // each one tap from running again. The query that just failed is left
+                                    // out of them, since it is the one row that cannot help.
+                                    val noResults: @Composable () -> Unit = {
+                                        val query = searchText.trim()
+                                        val earlier = searchHistory.filterNot { it.equals(query, ignoreCase = true) }
+                                        LazyColumn(
+                                            modifier = Modifier.fillMaxSize(),
+                                            contentPadding = PaddingValues(top = searchBarHeight, bottom = 150.dp),
+                                        ) {
+                                            offlineSection(16.dp)
+                                            item(key = "no_results") {
+                                                NoResultsState(query = query, modifier = Modifier.padding(top = 24.dp))
+                                            }
+                                            if (earlier.isNotEmpty()) {
+                                                item(key = "no_results_history_header") {
+                                                    Text(
+                                                        text = stringResource(Res.string.recent_searches),
+                                                        style = typo().titleMedium.copy(fontWeight = FontWeight.Bold),
+                                                        color = MaterialTheme.colorScheme.onBackground,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                        modifier = Modifier.padding(start = 28.dp, end = 28.dp, top = 8.dp, bottom = 4.dp),
+                                                    )
+                                                }
+                                                items(earlier) { historyItem ->
+                                                    SearchHistoryRow(
+                                                        text = historyItem,
+                                                        onClick = { runQuery(historyItem) },
+                                                        onRemove = { searchViewModel.deleteSearchHistoryItem(historyItem) },
+                                                        modifier = Modifier.padding(horizontal = 16.dp),
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
                                     when (uiState) {
                                         is SearchScreenUIState.Loading -> {
                                             // Loading state — same top inset as the results list, or
@@ -869,6 +906,7 @@ fun SearchScreen(
                                                         bottom = 10.dp,
                                                     ),
                                             ) {
+                                                offlineSection(16.dp)
                                                 items(10) {
                                                     ShimmerSearchItem()
                                                 }
@@ -1128,6 +1166,7 @@ fun SearchScreen(
                                                                 ),
                                                             state = resultsState,
                                                         ) {
+                                                            offlineSection(12.dp)
                                                             val corrected = correction
                                                             if (searchScreenState.searchType == SearchType.ALL && corrected != null) {
                                                                 item(key = "did_you_mean") {
@@ -1283,17 +1322,7 @@ fun SearchScreen(
                                                             item { Spacer(modifier = Modifier.height(150.dp)) }
                                                         }
                                                     } else {
-                                                        Box(
-                                                            modifier = Modifier.fillMaxSize(),
-                                                            contentAlignment = Alignment.Center,
-                                                        ) {
-                                                            Text(
-                                                                text = stringResource(Res.string.no_results_found),
-                                                                style = typo().titleMedium,
-                                                                textAlign = TextAlign.Center,
-                                                                modifier = Modifier.fillMaxWidth(),
-                                                            )
-                                                        }
+                                                        noResults()
                                                     }
                                                 }
                                             }
@@ -1303,47 +1332,25 @@ fun SearchScreen(
                                             // Below the floating search bar, with any matches on the device under it.
                                             LazyColumn(
                                                 modifier = Modifier.fillMaxSize(),
-                                                contentPadding = PaddingValues(start = 4.dp, end = 4.dp, top = searchBarHeight + 24.dp, bottom = 150.dp),
+                                                contentPadding = PaddingValues(start = 4.dp, end = 4.dp, top = searchBarHeight, bottom = 150.dp),
                                             ) {
+                                                offlineSection(12.dp)
                                                 item(key = "search_failed") {
-                                                    Column(
-                                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
-                                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                                    ) {
-                                                        Text(
-                                                            text = stringResource(Res.string.search_failed),
-                                                            style = typo().titleMedium,
-                                                            fontWeight = FontWeight.Bold,
-                                                            textAlign = TextAlign.Center,
-                                                            modifier = Modifier.fillMaxWidth(),
-                                                        )
-                                                        Spacer(modifier = Modifier.height(12.dp))
-                                                        Button(onClick = {
+                                                    ErrorState(
+                                                        onRetry = {
                                                             if (searchText.isNotEmpty()) {
                                                                 searchByType(searchScreenState.searchType, searchText)
                                                             }
-                                                        }) {
-                                                            Text(text = stringResource(Res.string.retry), color = MaterialTheme.colorScheme.onPrimary)
-                                                        }
-                                                    }
+                                                        },
+                                                        modifier = Modifier.padding(top = 24.dp),
+                                                    )
                                                 }
                                                 if (localResults.isNotEmpty()) localSection()
                                             }
                                         }
 
                                         SearchScreenUIState.Empty -> {
-                                            // Empty state
-                                            Box(
-                                                modifier = Modifier.fillMaxSize(),
-                                                contentAlignment = Alignment.Center,
-                                            ) {
-                                                Text(
-                                                    text = stringResource(Res.string.no_results_found),
-                                                    style = typo().titleMedium,
-                                                    textAlign = TextAlign.Center,
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                )
-                                            }
+                                            // No search has finished yet, so there is nothing to report.
                                         }
                                     }
                                 }
@@ -1681,6 +1688,46 @@ internal fun typeLine(
     type: String,
     detail: String?,
 ): String = if (detail.isNullOrBlank()) type else "$type, $detail"
+
+/**
+ * One past search. Tapping the row runs it again, and the button at its end removes that one
+ * query, which clearing the whole history is too blunt for.
+ */
+@Composable
+private fun SearchHistoryRow(
+    text: String,
+    onClick: () -> Unit,
+    onRemove: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = SonoraIcons.History,
+            contentDescription = "Search history",
+            modifier = Modifier.size(24.dp),
+        )
+        Spacer(modifier = Modifier.padding(horizontal = 12.dp))
+        Text(
+            text = text,
+            style = typo().bodyMedium,
+        )
+        Spacer(modifier = Modifier.weight(1f))
+        IconButton(onClick = onRemove) {
+            Icon(
+                imageVector = SonoraIcons.Close,
+                contentDescription = stringResource(Res.string.hide),
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    }
+}
 
 @Composable
 private fun SuggestQueryRow(

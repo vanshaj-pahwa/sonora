@@ -31,7 +31,6 @@ import org.koin.core.component.inject
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.album
 import app.vanshajpahwa.sonora.resources.downloaded
-import app.vanshajpahwa.sonora.resources.error
 import app.vanshajpahwa.sonora.resources.playlist_is_empty
 import app.vanshajpahwa.domain.repository.ArtistRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -77,7 +76,19 @@ class AlbumViewModel(
 
     fun updateBrowseId(browseId: String) {
         viewModelScope.launch {
-            _uiState.update { it.copy(browseId = browseId) }
+            _uiState.update {
+                it.copy(
+                    browseId = browseId,
+                    // A retry after a failed load shows the page loading again. A page that has
+                    // loaded keeps what it shows while it refreshes.
+                    loadState =
+                        if (it.loadState == LocalPlaylistState.PlaylistLoadState.Error) {
+                            LocalPlaylistState.PlaylistLoadState.Loading
+                        } else {
+                            it.loadState
+                        },
+                )
+            }
             albumRepository.getAlbumData(browseId).collectLatest { res ->
                 when (res) {
                     is Resource.Success -> {
@@ -130,7 +141,7 @@ class AlbumViewModel(
                             }
                             getAlbumFlow(browseId)
                         } else {
-                            makeToast(getString(Res.string.error) + ": Null data")
+                            log("Album $browseId loaded with no data", LogLevel.ERROR)
                             _uiState.update {
                                 it.copy(
                                     loadState = LocalPlaylistState.PlaylistLoadState.Error,
@@ -167,7 +178,6 @@ class AlbumViewModel(
                                 }
                             } else {
                                 log("Error: ${res.message}", LogLevel.ERROR)
-                                makeToast(getString(Res.string.error) + ": ${res.message}")
                                 _uiState.update {
                                     it.copy(
                                         loadState = LocalPlaylistState.PlaylistLoadState.Error,

@@ -42,7 +42,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import app.vanshajpahwa.sonora.ui.component.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.LocalTextStyle
@@ -94,13 +94,15 @@ import app.vanshajpahwa.sonora.resources.downloading
 import app.vanshajpahwa.sonora.resources.n_song
 import app.vanshajpahwa.sonora.resources.search
 import app.vanshajpahwa.sonora.resources.you_might_also_like
-import app.vanshajpahwa.sonora.ui.component.CenterLoadingBox
 import app.vanshajpahwa.sonora.ui.component.ArtistChip
 import app.vanshajpahwa.sonora.ui.component.DescriptionView
 import app.vanshajpahwa.sonora.ui.component.DetailActionRow
 import app.vanshajpahwa.sonora.ui.component.DetailCircleButton
+import app.vanshajpahwa.sonora.ui.component.DetailPageStateBox
 import app.vanshajpahwa.sonora.ui.component.artworkControlScrim
 import app.vanshajpahwa.sonora.ui.component.EndOfPage
+import app.vanshajpahwa.sonora.ui.component.ErrorState
+import app.vanshajpahwa.sonora.ui.component.SkeletonDetailPage
 import app.vanshajpahwa.sonora.ui.component.HeartCheckBox
 import app.vanshajpahwa.sonora.ui.component.HomeItemContentPlaylist
 import app.vanshajpahwa.sonora.ui.component.GlassPageBody
@@ -1021,13 +1023,18 @@ fun AlbumScreen(
             }
 
             LocalPlaylistState.PlaylistLoadState.Error -> {
-                navController.navigateUp()
+                DetailPageStateBox(glass = glassOn, onBack = { navController.navigateUp() }) {
+                    ErrorState(
+                        onRetry = { viewModel.updateBrowseId(browseId) },
+                        modifier = Modifier.align(Alignment.Center),
+                    )
+                }
             }
 
             LocalPlaylistState.PlaylistLoadState.Loading -> {
-                CenterLoadingBox(
-                    modifier = Modifier.fillMaxSize(),
-                )
+                DetailPageStateBox(glass = glassOn, onBack = { navController.navigateUp() }) {
+                    SkeletonDetailPage(artModifier = Modifier.fillMaxWidth().height((screenInfo.hDP / 2).dp))
+                }
             }
         }
     }

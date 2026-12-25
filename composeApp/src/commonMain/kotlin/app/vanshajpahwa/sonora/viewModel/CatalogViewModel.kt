@@ -104,8 +104,11 @@ class CatalogViewModel(
                         }
                     }
             if (shelves.isEmpty() && videoShelf == null) {
+                log("Catalog $type failed to load: ${result?.message}")
                 _errorMessage.value = result?.message
                 _shelves.value = emptyList()
+                // Forget the type, so asking for it again loads it instead of returning early.
+                loadedType = null
             } else {
                 _shelves.value = shelves
             }

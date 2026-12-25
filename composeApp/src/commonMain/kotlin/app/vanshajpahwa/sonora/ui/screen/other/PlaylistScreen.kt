@@ -46,14 +46,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import app.vanshajpahwa.sonora.ui.component.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.SearchBar
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import app.vanshajpahwa.sonora.ui.component.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -111,6 +111,9 @@ import app.vanshajpahwa.sonora.ui.component.ArtistChip
 import app.vanshajpahwa.sonora.ui.component.DescriptionView
 import app.vanshajpahwa.sonora.ui.component.DetailActionRow
 import app.vanshajpahwa.sonora.ui.component.DetailCircleButton
+import app.vanshajpahwa.sonora.ui.component.DetailPageStateBox
+import app.vanshajpahwa.sonora.ui.component.ErrorState
+import app.vanshajpahwa.sonora.ui.component.SkeletonDetailPage
 import app.vanshajpahwa.sonora.ui.component.artworkControlScrim
 import app.vanshajpahwa.sonora.ui.component.EndOfPage
 import app.vanshajpahwa.sonora.ui.component.HeartCheckBox
@@ -135,9 +138,8 @@ import app.vanshajpahwa.sonora.ui.icon.Check
 import app.vanshajpahwa.sonora.ui.icon.Download
 import app.vanshajpahwa.sonora.ui.icon.DownloadForOffline
 import app.vanshajpahwa.sonora.ui.icon.MoreVert
-import app.vanshajpahwa.sonora.ui.icon.Pause
+import app.vanshajpahwa.sonora.ui.component.PlayPauseIcon
 import app.vanshajpahwa.sonora.ui.icon.PauseCircle
-import app.vanshajpahwa.sonora.ui.icon.PlayArrow
 import app.vanshajpahwa.sonora.ui.icon.PlayCircle
 import app.vanshajpahwa.sonora.ui.icon.Search
 import app.vanshajpahwa.sonora.ui.icon.Sensors
@@ -1306,14 +1308,8 @@ fun PlaylistScreen(
                                         }
                                     },
                                 ) {
-                                    Icon(
-                                        imageVector =
-                                            if (isPlaying && playingPlaylistId == data.id) {
-                                                SonoraIcons.Pause
-                                            } else {
-                                                SonoraIcons.PlayArrow
-                                            },
-                                        contentDescription = "Play",
+                                    PlayPauseIcon(
+                                        isPlaying = isPlaying && playingPlaylistId == data.id,
                                         tint = MaterialTheme.colorScheme.primary,
                                     )
                                 }
@@ -1412,19 +1408,18 @@ fun PlaylistScreen(
             }
 
             is PlaylistUIState.Loading -> {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    CenterLoadingBox(
-                        modifier = Modifier.size(80.dp),
-                    )
+                DetailPageStateBox(glass = glassOn, onBack = { navController.navigateUp() }) {
+                    SkeletonDetailPage(artModifier = Modifier.fillMaxWidth().height((screenInfo.hDP / 2).dp))
                 }
             }
 
             is PlaylistUIState.Error -> {
-                viewModel.makeToast("Error: ${state.message}")
-                navController.navigateUp()
+                DetailPageStateBox(glass = glassOn, onBack = { navController.navigateUp() }) {
+                    ErrorState(
+                        onRetry = { viewModel.getData(id) },
+                        modifier = Modifier.align(Alignment.Center),
+                    )
+                }
             }
         }
     }
