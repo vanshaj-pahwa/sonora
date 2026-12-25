@@ -101,6 +101,15 @@ private fun ColorScheme.withNeutralLightSurfaces(): ColorScheme =
         inverseOnSurface = Color(0xFFF1F1F1),
     )
 
+/** The fill of a Main button and a selected chip when glass is off, and the text on it. */
+@Immutable
+data class AccentFill(
+    val fill: Color,
+    val text: Color,
+)
+
+val LocalAccentFill = staticCompositionLocalOf { AccentFill(SonoraColors.Accent, SonoraColors.OnAccent) }
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AppTheme(
@@ -155,6 +164,14 @@ fun AppTheme(
                 style = PaletteStyle.TonalSpot,
             )
         }
+    // The same light tone in both themes, since the buttons also sit on pages that stay dark.
+    val accentFill =
+        when {
+            wallpaperScheme != null && isDark -> AccentFill(wallpaperScheme.primary, wallpaperScheme.onPrimary)
+            wallpaperScheme != null -> AccentFill(wallpaperScheme.primaryContainer, wallpaperScheme.onPrimaryContainer)
+            seedColor == seed -> AccentFill(SonoraColors.Accent, SonoraColors.OnAccent)
+            else -> AccentFill(forcedDarkScheme.primary, forcedDarkScheme.onPrimary)
+        }
     SystemBarAppearanceEffect(isDark)
     MaterialExpressiveTheme(
         colorScheme = colorScheme,
@@ -164,6 +181,7 @@ fun AppTheme(
                 LocalAppColors provides if (isDark) DarkAppColors else LightAppColors,
                 LocalIsDarkTheme provides isDark,
                 LocalForcedDarkColorScheme provides forcedDarkScheme,
+                LocalAccentFill provides accentFill,
                 LocalFontChoice provides fontChoice,
                 LocalTitleScrollingEnabled provides titleScrolling,
                 // Inside the Material theme, which provides its plain ripple here and would

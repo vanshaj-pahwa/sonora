@@ -64,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import app.vanshajpahwa.sonora.expect.ui.PlatformBackdrop
 import app.vanshajpahwa.sonora.ui.icon.Close
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
+import app.vanshajpahwa.sonora.ui.theme.LocalAccentFill
 import app.vanshajpahwa.sonora.ui.theme.LocalGlassStrength
 import app.vanshajpahwa.sonora.ui.theme.LocalIsDarkTheme
 import app.vanshajpahwa.sonora.ui.theme.LocalReduceMotion
@@ -83,9 +84,6 @@ data class Choice<T>(
     val label: String,
     val icon: ImageVector? = null,
 )
-
-private val SelectedFill = SonoraColors.Accent
-private val SelectedText = SonoraColors.OnAccent
 
 private val ChipHeight = 34.dp
 private val ChipPadding = 13.dp
@@ -118,13 +116,14 @@ private fun choiceColors(): ChoiceColors {
     val dark = LocalIsDarkTheme.current
     val onSurface = MaterialTheme.colorScheme.onSurface
     if (!rememberGlassTheme()) {
+        val accent = LocalAccentFill.current
         val fill = if (dark) SonoraColors.GlassLight.copy(alpha = 0.08f) else SonoraColors.GlassShade.copy(alpha = 0.06f)
         return ChoiceColors(
             idleFill = fill,
             idleText = if (dark) SonoraColors.GlassLight else onSurface,
-            selectedTop = SelectedFill,
-            selectedBottom = SelectedFill,
-            selectedText = SelectedText,
+            selectedTop = accent.fill,
+            selectedBottom = accent.fill,
+            selectedText = accent.text,
             barFill = fill,
             edge = Color.Transparent,
             shade = 0f,

@@ -63,7 +63,7 @@ object SonoraColors {
     val GlassLight = Color.White
     val GlassShade = Color.Black
 
-    /** The one accent fill, for the Main button and a selected chip, and the text on it. */
+    /** The accent fill of the default accent, and the text on it. See [LocalAccentFill]. */
     val Accent = Color(0xFFA6D0FB)
     val OnAccent = Color(0xFF06263F)
     val Ink = Color(0xFF0B0D10)

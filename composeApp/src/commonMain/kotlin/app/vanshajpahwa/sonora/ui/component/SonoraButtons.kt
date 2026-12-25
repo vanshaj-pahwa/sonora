@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.vanshajpahwa.sonora.expect.ui.PlatformBackdrop
 import app.vanshajpahwa.sonora.expect.ui.isLiquidGlassSupported
+import app.vanshajpahwa.sonora.ui.theme.LocalAccentFill
 import app.vanshajpahwa.sonora.ui.theme.LocalIsDarkTheme
 import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
@@ -63,8 +64,6 @@ val SonoraButtonGap = 10.dp
 
 private const val DISABLED_ALPHA = 0.4f
 
-private val MainFill = SonoraColors.Accent
-private val MainText = SonoraColors.OnAccent
 private val GlassInk = SonoraColors.Ink
 
 /** Fill and content colour of a Main button in the current theme. */
@@ -72,8 +71,9 @@ private val GlassInk = SonoraColors.Ink
 fun mainButtonColors(): Pair<Color, Color> {
     val glass = rememberGlassTheme()
     val dark = LocalIsDarkTheme.current
+    val accent = LocalAccentFill.current
     return when {
-        !glass -> MainFill to MainText
+        !glass -> accent.fill to accent.text
         dark -> SonoraColors.GlassLight to GlassInk
         else -> GlassInk to SonoraColors.GlassLight
     }

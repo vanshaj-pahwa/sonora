@@ -15,8 +15,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.unit.dp
+import app.vanshajpahwa.sonora.ui.theme.LocalAccentFill
 import app.vanshajpahwa.sonora.ui.theme.LocalForceDarkText
-import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import app.vanshajpahwa.sonora.ui.theme.typo
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -92,7 +92,7 @@ fun AppSnackbarHost(modifier: Modifier = Modifier) {
                 TextLink(
                     text = label,
                     onClick = { data.performAction() },
-                    color = if (forcedDark) SonoraColors.Accent else MaterialTheme.colorScheme.primary,
+                    color = if (forcedDark) LocalAccentFill.current.fill else MaterialTheme.colorScheme.primary,
                 )
             }
         }
