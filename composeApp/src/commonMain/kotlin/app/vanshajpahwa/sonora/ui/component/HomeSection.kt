@@ -467,7 +467,7 @@ fun SpeedDialDiceTile(
         Text(
             text = label,
             style = typo().bodyMedium.copy(fontWeight = FontWeight.Medium),
-            color = SonoraColors.OnArtwork,
+            color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             modifier =
                 Modifier
