@@ -40,6 +40,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.vanshajpahwa.domain.manager.DataStoreManager
@@ -78,6 +79,7 @@ import org.jetbrains.compose.resources.stringResource
 private val AppBarHeight = 64.dp
 private val PreviewArtworkSize = 56.dp
 private val PreviewGlassShape = RoundedCornerShape(12.dp)
+private val PlayerPreviewArtworkSize = 152.dp
 
 /** Where the ring and the seek bar stand when no position is known. */
 private const val IDLE_PROGRESS = 0.45f
@@ -159,23 +161,8 @@ internal fun SettingsAppearancePreview(
         artwork?.let { paletteState.generate(it) }
     }
 
-    val isDark = LocalIsDarkTheme.current
     val cardColor = if (translucentCards) glassPageCardFill() else MaterialTheme.colorScheme.surfaceContainer
-    val scrimColor = MaterialTheme.colorScheme.surfaceContainer
     val picked = if (artwork != null) paletteState.palette?.getColorFromPalette() else null
-    // The wash is laid over the card, strong on the dark theme and light on the light one, so the
-    // text keeps the theme's own colours. A pale pick is darkened first on the dark theme.
-    val wash by animateColorAsState(
-        targetValue =
-            if (picked == null) {
-                scrimColor.copy(alpha = 0f)
-            } else if (isDark) {
-                (if (picked.luminance() > 0.35f) lerp(picked, Color.Black, 0.5f) else picked).copy(alpha = 0.8f)
-            } else {
-                picked.copy(alpha = 0.3f)
-            },
-        label = "appearancePreviewWash",
-    )
 
     val glassSupported = remember { getPlatform() == Platform.Android && isLiquidGlassSupported() }
     val backdrop = rememberBackdrop(MaterialTheme.colorScheme.background)
@@ -202,23 +189,7 @@ internal fun SettingsAppearancePreview(
                         .then(if (liquidGlass && glassSupported) Modifier.layerBackdrop(backdrop) else Modifier)
                         .background(cardColor),
             ) {
-                val art = artwork
-                if (blurredBackdrop && art != null) {
-                    Image(
-                        bitmap = art,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize().blur(24.dp),
-                    )
-                    // Keeps the text readable over any artwork, and where blur is not available.
-                    Box(Modifier.fillMaxSize().background(scrimColor.copy(alpha = 0.6f)))
-                } else {
-                    Box(
-                        Modifier
-                            .fillMaxSize()
-                            .background(Brush.linearGradient(listOf(wash, wash.copy(alpha = 0f)))),
-                    )
-                }
+                PreviewBackground(artwork = artwork, blurred = blurredBackdrop, picked = picked)
             }
             if (liquidGlass) {
                 Box(
@@ -282,6 +253,98 @@ internal fun SettingsAppearancePreview(
     }
 }
 
+/** What is behind the preview: the artwork out of focus, or a wash of its colour. */
+@Composable
+private fun PreviewBackground(
+    artwork: ImageBitmap?,
+    blurred: Boolean,
+    picked: Color?,
+) {
+    val scrimColor = MaterialTheme.colorScheme.surfaceContainer
+    // The wash is laid over the card, strong on the dark theme and light on the light one, so the
+    // text keeps the theme's own colours. A pale pick is darkened first on the dark theme.
+    val wash by animateColorAsState(
+        targetValue =
+            if (picked == null) {
+                scrimColor.copy(alpha = 0f)
+            } else if (LocalIsDarkTheme.current) {
+                (if (picked.luminance() > 0.35f) lerp(picked, Color.Black, 0.5f) else picked).copy(alpha = 0.8f)
+            } else {
+                picked.copy(alpha = 0.3f)
+            },
+        label = "appearancePreviewWash",
+    )
+    if (blurred && artwork != null) {
+        Image(
+            bitmap = artwork,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize().blur(24.dp),
+        )
+        // Keeps the text readable over any artwork, and where blur is not available.
+        Box(Modifier.fillMaxSize().background(scrimColor.copy(alpha = 0.6f)))
+    } else {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Brush.linearGradient(listOf(wash, wash.copy(alpha = 0f)))),
+        )
+    }
+}
+
+/**
+ * The artwork and the seek bar at a size where the shape, the ring, the spin and the backdrop can be
+ * judged, above the rows that choose them. Drawn from the stored settings, and only for looking at.
+ */
+@Composable
+internal fun SettingsPlayerPreview(
+    sharedViewModel: SharedViewModel,
+    artworkStyle: String,
+    spinArtwork: Boolean,
+    seekBarStyle: String,
+    blurredBackdrop: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val screenData by sharedViewModel.nowPlayingScreenData.collectAsStateWithLifecycle()
+    val artworkUrl = screenData.thumbnailURL?.takeIf { it.isNotBlank() }
+    var artwork by remember(artworkUrl) { mutableStateOf<ImageBitmap?>(null) }
+    val paletteState = rememberPaletteState()
+    LaunchedEffect(artwork) {
+        artwork?.let { paletteState.generate(it) }
+    }
+    val useRing = artworkStyle == DataStoreManager.ARTWORK_STYLE_RING
+    Box(modifier = modifier.fillMaxWidth().clearAndSetSemantics { }) {
+        Box(Modifier.matchParentSize()) {
+            PreviewBackground(
+                artwork = artwork,
+                blurred = blurredBackdrop,
+                picked = if (artwork != null) paletteState.palette?.getColorFromPalette() else null,
+            )
+        }
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            PreviewArtwork(
+                sharedViewModel = sharedViewModel,
+                url = artworkUrl,
+                useRing = useRing,
+                spinning = spinArtwork && useRing && !LocalReduceMotion.current && !isMotionReduced(),
+                onLoaded = { artwork = it },
+                size = PlayerPreviewArtworkSize,
+            )
+            Spacer(Modifier.height(16.dp))
+            PreviewSeekBar(
+                sharedViewModel = sharedViewModel,
+                waves = seekBarStyle != DataStoreManager.SEEK_BAR_LINE,
+                maxWidth = 240.dp,
+                height = 28.dp,
+                barCount = 44,
+            )
+        }
+    }
+}
+
 /** How far the current song has played, 0 to 1, or a fixed sample position when that is unknown. */
 @Composable
 private fun previewProgress(sharedViewModel: SharedViewModel): Float {
@@ -300,16 +363,17 @@ private fun PreviewArtwork(
     useRing: Boolean,
     spinning: Boolean,
     onLoaded: (ImageBitmap) -> Unit,
+    size: Dp = PreviewArtworkSize,
 ) {
     if (useRing) {
         val accent = MaterialTheme.colorScheme.primary
         CircularSeekArtwork(
             progress = previewProgress(sharedViewModel),
-            modifier = Modifier.size(PreviewArtworkSize),
+            modifier = Modifier.size(size),
             activeColor = accent,
             trackColor = accent.copy(alpha = 0.26f),
-            ringWidth = 2.5.dp,
-            ringInset = 5.dp,
+            ringWidth = if (size > PreviewArtworkSize) 4.dp else 2.5.dp,
+            ringInset = if (size > PreviewArtworkSize) 10.dp else 5.dp,
             spinning = spinning,
         ) {
             PreviewArtworkImage(url = url, onLoaded = onLoaded, modifier = Modifier.fillMaxSize())
@@ -318,7 +382,7 @@ private fun PreviewArtwork(
         PreviewArtworkImage(
             url = url,
             onLoaded = onLoaded,
-            modifier = Modifier.size(PreviewArtworkSize).clip(SonoraShapes.Media),
+            modifier = Modifier.size(size).clip(SonoraShapes.Media),
         )
     }
 }
@@ -366,6 +430,9 @@ private fun PreviewArtworkImage(
 private fun PreviewSeekBar(
     sharedViewModel: SharedViewModel,
     waves: Boolean,
+    maxWidth: Dp = 140.dp,
+    height: Dp = 18.dp,
+    barCount: Int = 26,
 ) {
     val timeline by sharedViewModel.timeline.collectAsStateWithLifecycle()
     val progress = previewProgress(sharedViewModel)
@@ -375,15 +442,15 @@ private fun PreviewSeekBar(
             progress = progress,
             // The player seeds the bars with the track length, so these are the same bars.
             seed = timeline.total.takeIf { it > 0L } ?: IDLE_SEED,
-            modifier = Modifier.widthIn(max = 140.dp).fillMaxWidth().height(18.dp),
+            modifier = Modifier.widthIn(max = maxWidth).fillMaxWidth().height(height),
             playedColor = accent,
             unplayedColor = accent.copy(alpha = 0.26f),
-            barCount = 26,
+            barCount = barCount,
             barWidth = 2.dp,
         )
     } else {
         Box(
-            modifier = Modifier.widthIn(max = 140.dp).fillMaxWidth().height(18.dp),
+            modifier = Modifier.widthIn(max = maxWidth).fillMaxWidth().height(height),
             contentAlignment = Alignment.CenterStart,
         ) {
             Box(

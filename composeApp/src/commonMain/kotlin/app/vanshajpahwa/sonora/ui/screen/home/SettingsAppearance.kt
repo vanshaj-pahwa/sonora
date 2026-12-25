@@ -89,6 +89,7 @@ import app.vanshajpahwa.sonora.resources.translucent_mini_player
 import app.vanshajpahwa.sonora.resources.translucent_mini_player_description
 import app.vanshajpahwa.sonora.resources.you_can_see_the_content_below_the_bottom_bar
 import app.vanshajpahwa.sonora.ui.component.GlassStrengthSetting
+import app.vanshajpahwa.sonora.ui.component.LocalSettingsSearchQuery
 import app.vanshajpahwa.sonora.ui.component.SettingChoice
 import app.vanshajpahwa.sonora.ui.component.SettingChoiceRow
 import app.vanshajpahwa.sonora.ui.component.WaveformTrack
@@ -180,6 +181,16 @@ internal fun SettingsAppearanceSection(
         }
 
         SettingsGroup(title = stringResource(Res.string.appearance_group_player), translucentCards = translucentCards) {
+            if (LocalSettingsSearchQuery.current.isBlank()) {
+                SettingsPlayerPreview(
+                    sharedViewModel = sharedViewModel,
+                    artworkStyle = artworkStyle,
+                    spinArtwork = enableSpinArtwork,
+                    seekBarStyle = seekBarStyle,
+                    blurredBackdrop = blurredBackdrop,
+                    modifier = Modifier.withoutDivider(),
+                )
+            }
             SettingChoiceSheetRow(
                 title = stringResource(Res.string.appearance_artwork),
                 choices = artworkChoices(),
