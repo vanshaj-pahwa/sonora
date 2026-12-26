@@ -87,28 +87,15 @@
             android:textColor="#B3FFFFFF"
             android:textSize="12sp" />
 
-        <LinearLayout
+        <ImageView
             android:layout_width="0dp"
-            android:layout_height="3dp"
+            android:layout_height="26dp"
             android:layout_marginStart="10dp"
             android:layout_marginEnd="10dp"
             android:layout_weight="1"
-            android:orientation="horizontal">
-
-            <ImageView
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="14"
-                android:background="#FFFFFFFF"
-                android:importantForAccessibility="no" />
-
-            <ImageView
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="86"
-                android:background="#33FFFFFF"
-                android:importantForAccessibility="no" />
-        </LinearLayout>
+            android:importantForAccessibility="no"
+            android:scaleType="fitXY"
+            android:src="@drawable/widget_preview_wave" />
 
         <TextView
             android:layout_width="wrap_content"

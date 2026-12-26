@@ -53,6 +53,14 @@
                 android:text="@string/widget_preview_artist"
                 android:textColor="#B3FFFFFF"
                 android:textSize="12sp" />
+
+            <ImageView
+                android:layout_width="match_parent"
+                android:layout_height="14dp"
+                android:layout_marginTop="2dp"
+                android:importantForAccessibility="no"
+                android:scaleType="fitXY"
+                android:src="@drawable/widget_preview_wave" />
         </LinearLayout>
 
         <FrameLayout

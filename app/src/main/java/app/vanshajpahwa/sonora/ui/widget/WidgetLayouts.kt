@@ -3,6 +3,9 @@ package app.vanshajpahwa.sonora.ui.widget
 import android.graphics.Bitmap
 import android.widget.RemoteViews
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.Dp
@@ -34,22 +37,14 @@ import androidx.glance.layout.size
 import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
+import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import app.vanshajpahwa.domain.mediaservice.handler.ControlState
 import app.vanshajpahwa.sonora.R
+import app.vanshajpahwa.sonora.ui.component.WAVEFORM_BARS
 import app.vanshajpahwa.sonora.ui.theme.seed
 import app.vanshajpahwa.sonora.viewModel.UIEvent
-
-/** Where playback stood at one moment. [readAt] is on the SystemClock.elapsedRealtime clock. */
-internal class Playhead(
-    val positionMs: Long,
-    val totalMs: Long,
-    val readAt: Long,
-) {
-    val fraction: Float
-        get() = if (totalMs > 0L) (positionMs.toFloat() / totalMs).coerceIn(0f, 1f) else 0f
-}
 
 /** A queued song on the 4x4 widget. [index] is its place in the queue's track list. */
 internal class UpNextItem(
@@ -67,8 +62,7 @@ internal class WidgetContent(
     val cover: Bitmap,
     val surface: Color,
     val glass: Boolean,
-    val playhead: Playhead,
-    val progressLine: Bitmap,
+    val waves: Boolean,
     val control: ControlState,
     val upNext: List<UpNextItem>,
 ) {
@@ -79,15 +73,35 @@ internal class WidgetContent(
     val iconDisabled: Color = lerp(surface, WidgetLook.Text, 0.3f)
 }
 
-/** 4x1: a capsule with a round cover, the titles, play and next. */
+// Shorter than this the bars are too squat to read as a waveform, and a line is drawn instead.
+private val MinWaveHeight = 12.dp
+private val MaxWaveHeight = 28.dp
+private const val MAX_WAVE_PX = 1_200
+private val MaxStackedCover = 200.dp
+private const val HOUR_MS = 3_600_000L
+
+// Closer together than this the bars run into one another, so a narrow waveform has fewer of them.
+private val MinBarStep = 4.5.dp
+
+/** 4x1: a capsule with a round cover, the titles over the progress, play and next. */
 @Composable
 internal fun StripLayout(
     content: WidgetContent,
     onEvent: (UIEvent) -> Unit,
 ) {
+    val size = LocalSize.current
     // A launcher cell is often taller than the strip should be, so the capsule keeps its own
     // height and sits in the middle of the cell.
-    val height = LocalSize.current.height.coerceIn(52.dp, 72.dp)
+    val height = size.height.coerceIn(52.dp, 72.dp)
+    val narrow = size.width < 300.dp
+    val coverSize = if (narrow) (height - 16.dp).coerceAtMost(48.dp) else height - 16.dp
+    val playSize = if (narrow) 40.dp else 44.dp
+    val nextSize = if (narrow) 36.dp else 40.dp
+    val gap = if (narrow) 8.dp else 12.dp
+    val titlesWidth = size.width - 20.dp - coverSize - gap * 2 - playSize - 4.dp - nextSize
+    val playhead by WidgetUpdater.playhead.collectAsState()
+    val fontScale = LocalContext.current.resources.configuration.fontScale
+    val waveHeight = (height - 12.dp - 36.dp * fontScale).coerceAtMost(18.dp)
     WidgetSurface(
         content = content,
         capsule = true,
@@ -97,21 +111,33 @@ internal fun StripLayout(
             modifier = GlanceModifier.fillMaxSize().padding(start = 8.dp, end = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            WidgetCover(content.cover, height - 16.dp)
-            Titles(
-                content = content,
-                modifier = GlanceModifier.defaultWeight().padding(horizontal = 12.dp),
-                titleSize = 14.sp,
-                artistSize = 12.sp,
-            )
-            PlayButton(content.control.isPlaying, 44.dp, onEvent)
+            WidgetCover(content.cover, coverSize)
+            Column(modifier = GlanceModifier.defaultWeight().padding(horizontal = gap)) {
+                Titles(
+                    content = content,
+                    modifier = GlanceModifier.fillMaxWidth(),
+                    titleSize = 14.sp,
+                    artistSize = 12.sp,
+                )
+                // A strip without the height for it keeps to the titles.
+                if (waveHeight >= MinWaveHeight) {
+                    Progress(
+                        playhead = playhead,
+                        waves = content.waves,
+                        width = titlesWidth,
+                        height = waveHeight,
+                        modifier = GlanceModifier.fillMaxWidth().padding(top = 2.dp),
+                    )
+                }
+            }
+            PlayButton(content.control.isPlaying, playSize, onEvent)
             Spacer(GlanceModifier.width(4.dp))
-            NextButton(content, 40.dp, onEvent)
+            NextButton(content, nextSize, onEvent)
         }
     }
 }
 
-/** 4x2: the cover on the left; mark, like, titles, the progress line and three controls beside it. */
+/** 4x2: the cover on the left; mark, like, titles, the progress and three controls beside it. */
 @Composable
 internal fun CardLayout(
     content: WidgetContent,
@@ -121,7 +147,20 @@ internal fun CardLayout(
     // Two cells are short on a dense grid. Below this the mark gives up its row, and like moves
     // beside the titles, so the controls keep a usable size.
     val roomy = size.height >= 156.dp
-    val coverSize = (size.height - 24.dp).coerceAtMost(size.width * 0.42f).coerceAtLeast(72.dp)
+    val playSize = if (roomy) 44.dp else 38.dp
+    // The cover leaves the controls the width they need, or the outer two would be cut off.
+    val coverSize =
+        (size.height - 24.dp)
+            .coerceAtMost(size.width * 0.42f)
+            .coerceAtMost(size.width - 36.dp - playSize - 84.dp)
+            .coerceAtLeast(72.dp)
+    val bodyWidth = size.width - 36.dp - coverSize
+    val controlGap = ((bodyWidth - playSize - 72.dp) / 2).coerceIn(0.dp, 14.dp)
+    val playhead by WidgetUpdater.playhead.collectAsState()
+    // What is left once the padding, the two lines of text and the controls have their height.
+    val fontScale = LocalContext.current.resources.configuration.fontScale
+    val taken = if (roomy) 24.dp + 32.dp + 8.dp + 44.dp else 24.dp + 4.dp + 38.dp
+    val waveHeight = (size.height - taken - 40.dp * fontScale).coerceIn(3.dp, MaxWaveHeight)
     WidgetSurface(
         content = content,
         capsule = false,
@@ -164,7 +203,13 @@ internal fun CardLayout(
                     }
                 }
                 Spacer(GlanceModifier.defaultWeight())
-                ProgressLine(content.progressLine, GlanceModifier.fillMaxWidth())
+                Progress(
+                    playhead = playhead,
+                    waves = content.waves,
+                    width = bodyWidth,
+                    height = waveHeight,
+                    modifier = GlanceModifier.fillMaxWidth(),
+                )
                 Spacer(GlanceModifier.height(if (roomy) 8.dp else 4.dp))
                 Row(
                     modifier = GlanceModifier.fillMaxWidth(),
@@ -172,9 +217,9 @@ internal fun CardLayout(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     PreviousButton(content, 36.dp, onEvent)
-                    Spacer(GlanceModifier.width(14.dp))
-                    PlayButton(content.control.isPlaying, if (roomy) 44.dp else 38.dp, onEvent)
-                    Spacer(GlanceModifier.width(14.dp))
+                    Spacer(GlanceModifier.width(controlGap))
+                    PlayButton(content.control.isPlaying, playSize, onEvent)
+                    Spacer(GlanceModifier.width(controlGap))
                     NextButton(content, 36.dp, onEvent)
                 }
             }
@@ -183,7 +228,7 @@ internal fun CardLayout(
 }
 
 /**
- * 4x4: cover with the mark, titles and where playback came from; the progress line between elapsed
+ * 4x4: cover with the mark, titles and where playback came from; the progress between elapsed
  * and total time; five controls; then the next songs in the queue.
  */
 @Composable
@@ -193,7 +238,8 @@ internal fun PanelLayout(
     onPlayQueued: (UpNextItem) -> Unit,
 ) {
     val height = LocalSize.current.height
-    // Everything above the queue needs about 215dp and each queued song about 46dp more. A song
+    val playhead by WidgetUpdater.playhead.collectAsState()
+    // Everything above the queue needs about 225dp and each queued song about 46dp more. A song
     // is shown only when the widget is tall enough to fit it without squeezing the controls.
     val rows =
         when {
@@ -201,6 +247,19 @@ internal fun PanelLayout(
             height >= 306.dp -> 1
             else -> 0
         }.coerceAtMost(content.upNext.size)
+    // Height beyond what the queue needs goes to the cover and the waveform.
+    val spare = (height - 370.dp).coerceIn(0.dp, 60.dp)
+    val coverSize = if (height >= 260.dp) 104.dp + spare / 4 else 72.dp
+    val waveHeight = 26.dp + spare / 3
+    val fontScale = LocalContext.current.resources.configuration.fontScale
+    // With nothing up next, a tall widget puts a larger cover above the titles.
+    val stackedCoverSize =
+        (height - 144.dp - waveHeight - 76.dp * fontScale)
+            .coerceAtMost(LocalSize.current.width - 32.dp)
+            .coerceAtMost(MaxStackedCover)
+    val stacked = rows == 0 && stackedCoverSize > coverSize
+    // Room for the longest time of this song, the same on both sides of the waveform.
+    val timeWidth = (if (playhead.totalMs >= HOUR_MS) 54.dp else 40.dp) * fontScale
     WidgetSurface(
         content = content,
         capsule = false,
@@ -209,12 +268,20 @@ internal fun PanelLayout(
         // The queue is a column of its own, which keeps both columns under the ten children a
         // RemoteViews container is given.
         Column(modifier = GlanceModifier.fillMaxSize().padding(16.dp)) {
+            if (stacked) {
+                Box(modifier = GlanceModifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    WidgetCover(content.cover, stackedCoverSize)
+                }
+                Spacer(GlanceModifier.defaultWeight())
+            }
             Row(
                 modifier = GlanceModifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                WidgetCover(content.cover, if (height >= 260.dp) 104.dp else 72.dp)
-                Spacer(GlanceModifier.width(14.dp))
+                if (!stacked) {
+                    WidgetCover(content.cover, coverSize)
+                    Spacer(GlanceModifier.width(14.dp))
+                }
                 Column(modifier = GlanceModifier.defaultWeight()) {
                     SonoraMark(22.dp)
                     Spacer(GlanceModifier.height(6.dp))
@@ -232,12 +299,20 @@ internal fun PanelLayout(
                 modifier = GlanceModifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                ElapsedTime(content.playhead, content.control.isPlaying)
-                ProgressLine(
-                    line = content.progressLine,
-                    modifier = GlanceModifier.defaultWeight().padding(horizontal = 10.dp),
+                // A nested RemoteViews takes the whole row unless it is given a width.
+                ElapsedTime(playhead, GlanceModifier.width(timeWidth))
+                Progress(
+                    playhead = playhead,
+                    waves = content.waves,
+                    width = LocalSize.current.width - 44.dp - timeWidth * 2,
+                    height = waveHeight,
+                    modifier = GlanceModifier.defaultWeight().padding(horizontal = 6.dp),
                 )
-                TimeText(if (content.playhead.totalMs > 0L) clockText(content.playhead.totalMs) else "--:--")
+                TimeText(
+                    text = if (playhead.totalMs > 0L) clockText(playhead.totalMs) else "--:--",
+                    modifier = GlanceModifier.width(timeWidth),
+                    align = TextAlign.End,
+                )
             }
             Spacer(GlanceModifier.height(8.dp))
             Row(
@@ -373,11 +448,21 @@ private fun Line(
 }
 
 @Composable
-private fun TimeText(text: String) {
+private fun TimeText(
+    text: String,
+    modifier: GlanceModifier,
+    align: TextAlign = TextAlign.Start,
+) {
     Text(
         text = text,
-        style = TextStyle(color = ColorProvider(WidgetLook.TextSecondary), fontSize = WidgetLook.SmallText),
+        style =
+            TextStyle(
+                color = ColorProvider(WidgetLook.TextSecondary),
+                fontSize = WidgetLook.SmallText,
+                textAlign = align,
+            ),
         maxLines = 1,
+        modifier = modifier,
     )
 }
 
@@ -389,14 +474,14 @@ private fun TimeText(text: String) {
 @Composable
 private fun ElapsedTime(
     playhead: Playhead,
-    isPlaying: Boolean,
+    modifier: GlanceModifier,
 ) {
-    if (isPlaying) {
+    if (playhead.isPlaying) {
         val views = RemoteViews(LocalContext.current.packageName, R.layout.widget_elapsed)
         views.setChronometer(R.id.widget_elapsed, playhead.readAt - playhead.positionMs, null, true)
-        AndroidRemoteViews(remoteViews = views)
+        AndroidRemoteViews(remoteViews = views, modifier = modifier)
     } else {
-        TimeText(clockText(playhead.positionMs))
+        TimeText(clockText(playhead.positionMs), modifier)
     }
 }
 
@@ -446,17 +531,42 @@ private fun SonoraMark(size: Dp) {
     )
 }
 
+/** How far the song is, as the player's waveform or as a thin line, by the seek bar setting. */
 @Composable
-private fun ProgressLine(
-    line: Bitmap,
+private fun Progress(
+    playhead: Playhead,
+    waves: Boolean,
+    width: Dp,
+    height: Dp,
     modifier: GlanceModifier,
 ) {
-    Box(modifier = modifier) {
+    val asWaves = waves && height >= MinWaveHeight
+    val density = LocalContext.current.resources.displayMetrics.density
+    val image =
+        remember(playhead, asWaves, width, height, density) {
+            if (asWaves) {
+                waveformBitmap(
+                    playhead = playhead,
+                    widthPx = (width.value * density).toInt().coerceIn(1, MAX_WAVE_PX),
+                    heightPx = (height.value * density).toInt().coerceAtLeast(1),
+                    barPx = 2.5f * density,
+                    bars = (width / MinBarStep).toInt().coerceIn(1, WAVEFORM_BARS),
+                )
+            } else {
+                progressLineBitmap(playhead.fraction)
+            }
+        }
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
         Image(
-            provider = ImageProvider(line),
+            provider = ImageProvider(image),
             contentDescription = null,
             contentScale = ContentScale.FillBounds,
-            modifier = GlanceModifier.fillMaxWidth().height(3.dp).cornerRadius(2.dp),
+            modifier =
+                if (asWaves) {
+                    GlanceModifier.fillMaxWidth().height(height)
+                } else {
+                    GlanceModifier.fillMaxWidth().height(3.dp).cornerRadius(2.dp)
+                },
         )
     }
 }
