@@ -4,7 +4,8 @@
 
 <br>
 
-Sonora is a free, open source music player for Android. No ads, and signing in is optional.
+**Press play. That is the whole setup.**<br>
+No ads, no account, no subscription. Just YouTube Music, on Android, free and open source.
 
 <a href="https://github.com/vanshaj-pahwa/sonora/releases/latest"><img src="docs/readme/download-button.png" alt="Download APK" width="240"></a>
 
@@ -19,27 +20,113 @@ Sonora is a free, open source music player for Android. No ads, and signing in i
 <p align="center">
 <img src="docs/readme/panel-home.jpg" alt="Home with mixes and songs from the artists you picked." width="32%">
 <img src="docs/readme/panel-player.jpg" alt="The player, with the current lyric line and the next song." width="32%">
-<img src="docs/readme/panel-artist.jpg" alt="An artist page with a list of popular songs." width="32%">
+<img src="docs/readme/panel-downloads.jpg" alt="A list of songs downloaded to the phone." width="32%">
 </p>
+
+</div>
+
+## Why you'll like it
+
+**The music doesn't stop.** Your queue runs out, and Sonora keeps going with songs like it.
+
+**No awkward silence.** Crossfade between songs, or let them blend like a DJ set.
+
+**Every word, on time.** Lyrics follow the song, often word by word. Tap a line to jump to it.
+
+**Works on a plane.** Tap Get ready for a flight, pick your lists, and Sonora saves the songs with
+their covers and lyrics before you lose signal.
+
+**Straight to the song.** SponsorBlock can skip the talking, the intros and the sponsors.
+
+**It dresses like your music.** The player takes its colours from the cover. Pick liquid glass or
+classic, light or dark.
+
+<div align="center">
 
 <p align="center">
 <img src="docs/readme/panel-lyrics.jpg" alt="Full screen synced lyrics with the current line highlighted." width="32%">
-<img src="docs/readme/panel-downloads.jpg" alt="A list of songs downloaded to the phone." width="32%">
+<img src="docs/readme/panel-artist.jpg" alt="An artist page with a list of popular songs." width="32%">
+<img src="docs/readme/panel-library.jpg" alt="The Library, with downloads, most played songs, favourites and followed artists." width="32%">
+</p>
+
+<p align="center">
+<img src="docs/readme/panel-widgets.jpg" alt="Sonora widgets on a home screen, showing the song that is playing." width="32%">
+<img src="docs/readme/panel-look.jpg" alt="The Appearance page, with the theme, accent colour and player styles." width="32%">
 <img src="docs/readme/panel-glass.jpg" alt="Home in the liquid glass look and in the classic look, side by side." width="32%">
 </p>
 
 </div>
 
-## Features
+<details>
+<summary><b>Everything it does</b></summary>
 
-- **No ads.** Play any song, album or video from YouTube Music, also in the background.
-- **Offline.** Download songs, and play music files already on your phone.
-- **Lyrics.** Synced lyrics, word by word, from several sources.
-- **Endless queue.** When a playlist ends, Sonora picks what comes next from what you played.
-- **Playback tools.** Crossfade, a sleep timer, and SponsorBlock to skip non-music parts.
-- **No account needed.** Sign in only if you want your YouTube playlists and library.
-- **Backups.** Back up and restore your library. Listening stats stay on your phone.
-- **More ways to play.** Android Auto, a home screen widget, and an optional liquid glass look.
+<br>
+
+**Listen**
+
+- Play any song, album, playlist, video or podcast from YouTube Music, with no ads.
+- Music keeps playing in the background and with the screen off.
+- Switch a song between audio and video without losing your place.
+- When a queue ends, similar songs keep playing. You can switch that off.
+- Reorder the queue by dragging, or save it as a playlist.
+- Your song, place and queue are still there when you reopen the app.
+
+**Sound**
+
+- Crossfade between songs, with an optional DJ style blend.
+- Change speed and pitch, even out the volume, or skip silence.
+- Use your phone's equalizer.
+- Skip sponsors and other non-music parts with SponsorBlock.
+- Set a sleep timer, by minutes or until the song ends.
+- See which device is playing, and switch to another one.
+
+**Lyrics**
+
+- Synced lyrics, full screen or inside the player, word by word where available.
+- Several sources: Sonora Lyrics, LRCLIB, BetterLyrics, YouTube, and Spotify if you log in.
+- Translate lyrics with your own OpenAI or Gemini key.
+
+**Find music**
+
+- Pick a few artists on first start, and Home fills with their music.
+- Search by typing or by voice, with songs from your own library included.
+- Browse charts, new releases, moods and genres.
+- Follow artists and get one alert a day when they release something new.
+
+**Your library**
+
+- Download songs, albums and playlists, and play them without internet.
+- Get ready for a flight: pick several lists at once, see how much space they need, and download
+  them together. It carries on if you close the app or restart the phone.
+- Songs you have played in full are kept too, and play offline without downloading them.
+- With no internet, Home shows only the music you can play.
+- Downloads wait for Wi-Fi unless you allow mobile data.
+- Play music files that are already on your phone.
+- Make your own playlists, or import them from Spotify and other apps with a converted file.
+- See your most played songs, artists and albums, and your listening time.
+- Back up and restore everything, by hand or automatically.
+
+**Make it yours**
+
+- Liquid glass or the classic look, in light or dark.
+- Your own accent colour, or one from your wallpaper.
+- Choose the artwork shape and the seek bar style in the player.
+- Three home screen widgets, and app shortcuts.
+
+**In the car and beyond**
+
+- Android Auto, with Home, Favourites, Playlists and Downloaded.
+- Show what you are playing on Discord, once you log in to it.
+- With a Spotify login, see Canvas, the short looping videos, behind the player.
+- Use a proxy if music is blocked where you are.
+
+**Private by default**
+
+- No account needed. Sign in only if you want your YouTube playlists and library.
+- Listening stats and history stay on your phone, unless you turn on sending history to YouTube.
+- Free and open source, so anyone can read the code.
+
+</details>
 
 ## Install
 
@@ -76,7 +163,7 @@ and the README images are covered in [docs/RELEASING.md](docs/RELEASING.md).
 | Music and audio | Playing music files already on your phone |
 | Microphone | Voice search, asked for only when you tap it |
 | Install apps | Installing an update you choose to download from inside Sonora |
-| Run at startup | Keeping scheduled tasks, such as auto backup, running after a reboot |
+| Run at startup | Finishing downloads and keeping scheduled tasks, such as auto backup, running after a reboot |
 
 </details>
 

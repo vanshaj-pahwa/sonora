@@ -39,7 +39,7 @@ To release, merge to `main`, then push a tag such as `v1.2.7`.
 
 ## README images
 
-The banner, the six panels and the download button are HTML pages in `docs/readme/source`, exported
+The banner, the nine panels and the download button are HTML pages in `docs/readme/source`, exported
 with headless Chrome.
 
 1. Replace a screenshot in `docs/readme/source/shots/`. Use a real capture from the latest build,
