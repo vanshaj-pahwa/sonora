@@ -1,7 +1,6 @@
 package app.vanshajpahwa.data.repository
 
 import app.vanshajpahwa.data.db.datasource.LocalDataSource
-import app.vanshajpahwa.data.extension.getFullDataFromDB
 import app.vanshajpahwa.data.parser.parseArtistData
 import app.vanshajpahwa.domain.data.entities.ArtistEntity
 import app.vanshajpahwa.domain.data.model.browse.artist.ArtistBrowse
@@ -12,6 +11,7 @@ import app.vanshajpahwa.logger.Logger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
@@ -73,13 +73,7 @@ internal class ArtistRepositoryImpl(
     ) { localDataSource.updateFollowed(followedStatus, channelId) }
 
     override fun getFollowedArtists(): Flow<List<ArtistEntity>> =
-        flow {
-            emit(
-                getFullDataFromDB { limit, offset ->
-                    localDataSource.getFollowedArtists(limit, offset)
-                },
-            )
-        }.flowOn(Dispatchers.IO)
+        localDataSource.getFollowedArtists().distinctUntilChanged().flowOn(Dispatchers.IO)
 
     override suspend fun updateArtistInLibrary(
         inLibrary: LocalDateTime,

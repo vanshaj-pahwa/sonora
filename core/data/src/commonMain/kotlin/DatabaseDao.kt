@@ -481,11 +481,8 @@ interface DatabaseDao {
         videoId: String,
     )
 
-    @Query("SELECT * FROM song WHERE downloadState = 3 LIMIT :limit OFFSET :offset")
-    suspend fun getDownloadedSongs(
-        limit: Int,
-        offset: Int,
-    ): List<SongEntity>
+    @Query("SELECT * FROM song WHERE downloadState = 3")
+    fun getDownloadedSongs(): Flow<List<SongEntity>>
 
     @Query("SELECT * FROM song WHERE downloadState = 1 OR downloadState = 2 LIMIT :limit OFFSET :offset")
     suspend fun getDownloadingSongs(
@@ -525,11 +522,8 @@ interface DatabaseDao {
     @Query("SELECT * FROM artist WHERE name = :name LIMIT 1")
     suspend fun getArtistByName(name: String): ArtistEntity?
 
-    @Query("SELECT * FROM artist WHERE followed = 1 ORDER BY followedAt DESC LIMIT :limit OFFSET :offset")
-    suspend fun getFollowedArtists(
-        limit: Int,
-        offset: Int,
-    ): List<ArtistEntity>
+    @Query("SELECT * FROM artist WHERE followed = 1 ORDER BY followedAt DESC")
+    fun getFollowedArtists(): Flow<List<ArtistEntity>>
 
     @Insert(onConflict = OnConflictStrategy.Companion.IGNORE)
     suspend fun insertArtist(artist: ArtistEntity)
