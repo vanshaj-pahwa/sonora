@@ -40,7 +40,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextAlign
@@ -117,6 +116,12 @@ import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import app.vanshajpahwa.sonora.ui.component.SonoraTopBar
 import app.vanshajpahwa.sonora.ui.component.BackButton
+import androidx.compose.foundation.layout.widthIn
+import app.vanshajpahwa.sonora.ui.component.MainButton
+import app.vanshajpahwa.sonora.ui.component.QuietButton
+import app.vanshajpahwa.sonora.ui.component.SonoraButtonSize
+import app.vanshajpahwa.sonora.ui.icon.Check
+import app.vanshajpahwa.sonora.ui.icon.PersonAdd
 import app.vanshajpahwa.sonora.ui.component.SonoraProgressBar
 import app.vanshajpahwa.sonora.ui.component.SonoraSwitch
 
@@ -430,8 +435,10 @@ private fun WhatsNewEmpty(
                         Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState())
-                            .padding(horizontal = HomeGutter),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            // The portrait is centred in a wider column, so the row starts further out
+                            // to keep the first portrait on the page margin.
+                            .padding(horizontal = HomeGutter - (SuggestedArtistWidth - SuggestedArtistSize) / 2),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     suggestions.forEach { artist ->
                         val isFollowed = artist.channelId in followedIds
@@ -446,24 +453,18 @@ private fun WhatsNewEmpty(
                 Spacer(Modifier.height(12.dp))
             }
             Spacer(Modifier.height(16.dp))
-            // typo() styles carry the on-background text colour, so the label states its own:
-            // inside a stock Button it would be light text on the light accent fill.
-            Text(
+            MainButton(
                 text = stringResource(Res.string.whats_new_find_artists),
-                style = typo().bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = MaterialTheme.colorScheme.onPrimary,
-                modifier =
-                    Modifier
-                        .clip(SonoraShapes.Capsule)
-                        .background(MaterialTheme.colorScheme.primary)
-                        .clickable(onClick = onFindArtists)
-                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                onClick = onFindArtists,
             )
         }
     }
 }
 
 private val SuggestedArtistSize = 96.dp
+
+// Wide enough for Following, so the row does not move when an artist is followed.
+private val SuggestedArtistWidth = 120.dp
 
 /** One suggested artist: the portrait and name open their page, the capsule under them follows. */
 @Composable
@@ -473,7 +474,10 @@ private fun SuggestedArtist(
     onOpen: () -> Unit,
     onToggleFollow: () -> Unit,
 ) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(
+        modifier = Modifier.widthIn(min = SuggestedArtistWidth),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         HomeArtistBubble(
             name = artist.name,
             thumbnail = artist.thumbnails,
@@ -481,25 +485,11 @@ private fun SuggestedArtist(
             onClick = onOpen,
         )
         Spacer(Modifier.height(8.dp))
-        // Filled with the accent once followed, as on the artist page. The label states its own
-        // colour on both fills, since typo() carries the on-background colour.
-        Text(
+        QuietButton(
             text = stringResource(if (isFollowed) Res.string.artist_following else Res.string.follow),
-            style = typo().bodySmall.copy(fontWeight = FontWeight.SemiBold),
-            color =
-                if (isFollowed) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            modifier =
-                Modifier
-                    .clip(SonoraShapes.Capsule)
-                    .background(
-                        if (isFollowed) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
-                        },
-                    ).clickable(onClick = onToggleFollow)
-                    .padding(horizontal = 14.dp, vertical = 7.dp),
+            icon = if (isFollowed) SonoraIcons.Check else SonoraIcons.PersonAdd,
+            size = SonoraButtonSize.Card,
+            onClick = onToggleFollow,
         )
     }
 }
