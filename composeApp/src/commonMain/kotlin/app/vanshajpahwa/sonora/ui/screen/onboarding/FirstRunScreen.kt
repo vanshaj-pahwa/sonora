@@ -1,5 +1,7 @@
 package app.vanshajpahwa.sonora.ui.screen.onboarding
 
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.ime
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -284,7 +286,8 @@ private fun FirstRunScreen(viewModel: FirstRunViewModel = koinViewModel()) {
                 onDone = { viewModel.done() },
                 modifier =
                     Modifier
-                        .windowInsetsPadding(WindowInsets.navigationBars)
+                        // Above the keyboard while a name is typed.
+                        .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
                         .padding(horizontal = PageGutter, vertical = 12.dp),
             )
         }
