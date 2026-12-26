@@ -136,6 +136,23 @@ internal class DownloadUtils(
         }
     }
 
+    /**
+     * Runs for every finished download whenever any download changes. A state that is already
+     * stored is not written again, because the write also sets the date it was downloaded.
+     *
+     * A search suggestion carries no length, so a song downloaded from one is stored with zero.
+     * The stream it was downloaded from does report it, and is already saved here.
+     */
+    private suspend fun markDownloaded(videoId: String) {
+        val song = songRepository.getSongById(videoId).firstOrNull()
+        if (song?.downloadState != DownloadState.STATE_DOWNLOADED) {
+            songRepository.updateDownloadState(videoId, DownloadState.STATE_DOWNLOADED)
+        }
+        if (song == null || song.durationSeconds > 0) return
+        val seconds = streamRepository.getNewFormat(videoId).firstOrNull()?.lengthSeconds ?: return
+        if (seconds > 0) songRepository.updateDurationSeconds(seconds, videoId)
+    }
+
     override fun removeDownload(videoId: String) {
         DownloadService.sendRemoveDownload(
             context,
@@ -191,7 +208,7 @@ internal class DownloadUtils(
                                     remove(videoId)
                                 }
                             }
-                            songRepository.updateDownloadState(videoId, DownloadState.STATE_DOWNLOADED)
+                            markDownloaded(videoId)
                         }
                         DownloadState.STATE_DOWNLOADING -> {
                             songRepository.updateDownloadState(videoId, DownloadState.STATE_DOWNLOADING)
