@@ -1,5 +1,7 @@
 package app.vanshajpahwa.sonora.ui.screen.home
 
+import app.vanshajpahwa.sonora.ui.component.rememberIsOffline
+import androidx.compose.foundation.layout.BoxScope
 import app.vanshajpahwa.sonora.ui.component.pinnedBarBackground
 import app.vanshajpahwa.sonora.ui.component.MainButton
 import app.vanshajpahwa.sonora.ui.component.SonoraButtonSize
@@ -141,7 +143,6 @@ import app.vanshajpahwa.sonora.ui.component.EndOfPage
 import app.vanshajpahwa.sonora.ui.component.HomeItem
 import app.vanshajpahwa.sonora.ui.component.HomeShimmer
 import app.vanshajpahwa.sonora.ui.component.ErrorState
-import app.vanshajpahwa.sonora.ui.component.OfflineCard
 import app.vanshajpahwa.sonora.ui.component.SkeletonShelf
 import app.vanshajpahwa.sonora.ui.component.NowPlayingBottomSheet
 import app.vanshajpahwa.sonora.ui.component.QuickPicksItem
@@ -568,11 +569,12 @@ fun HomeScreen(
             }
         }
 
-    LaunchedEffect(key1 = shouldStartPaginate.value) {
+    val offline = rememberIsOffline()
+    LaunchedEffect(shouldStartPaginate.value, offline) {
         Logger.d("HomeScreen", "shouldStartPaginate: ${shouldStartPaginate.value}")
         Logger.d("HomeScreen", "homeListState: $homeListState")
         Logger.d("HomeScreen", "Continuation: $continuation")
-        if (shouldStartPaginate.value && homeListState == ListState.IDLE) {
+        if (shouldStartPaginate.value && !offline && homeListState == ListState.IDLE) {
             viewModel.getContinueHomeItem(
                 continuation,
             )
@@ -634,7 +636,7 @@ fun HomeScreen(
             // content that was ready to draw. The full screen shimmer now only wins when there is
             // genuinely nothing local to show, so the page paints immediately and the YouTube
             // shelves slot in underneath as they arrive.
-            val showFullScreenShimmer = loading && !hasLocalContent
+            val showFullScreenShimmer = loading && !hasLocalContent && !offline
             Crossfade(targetState = showFullScreenShimmer, label = "Home Shimmer") { shimmering ->
                 if (!shimmering) {
                     LazyColumn(
@@ -648,6 +650,31 @@ fun HomeScreen(
                         // once you scroll to the end.
                         contentPadding = PaddingValues(bottom = 160.dp),
                     ) {
+                        if (offline) {
+                            item(key = "home_offline") {
+                                Box {
+                                    if (!useGlass) HomeWash(animatedColor, backgroundColor)
+                                    Column {
+                                        Spacer(Modifier.height(headerHeight))
+                                        Spacer(Modifier.height(8.dp))
+                                        HomeUpdateSlot(sharedViewModel, glassBackdrop, quiet = true)
+                                        HomeOffline(
+                                            navController = navController,
+                                            glass = useGlass,
+                                            speedDial = speedDial,
+                                            nowPlayingVideoId = nowPlayingVideoId,
+                                            onPlaySpeedDial = {
+                                                viewModel.playLocal(it.videoId, HomeLocalSection.SpeedDial)
+                                            },
+                                            onSongMenu = { menuSong = it },
+                                            onTryAgain = onRefresh,
+                                        )
+                                    }
+                                }
+                            }
+                            item(key = "home_offline_end") { EndOfPage(height = 72.dp) }
+                            return@LazyColumn
+                        }
                         // Everything above Discover comes from the local database, so it paints on the
                         // first frame and keeps working with no network.
                         item(key = "home_local") {
@@ -659,31 +686,7 @@ fun HomeScreen(
                                 // instead of sizing it, and clipToBounds trims the wash when the
                                 // Column is shorter. With glass on the glow behind the list is the
                                 // page's one wash, so this one is not drawn.
-                                if (!useGlass) {
-                                    Box(
-                                        modifier =
-                                            Modifier
-                                                .matchParentSize()
-                                                .clipToBounds(),
-                                    ) {
-                                        Box(
-                                            modifier =
-                                                Modifier
-                                                    .fillMaxWidth()
-                                                    .height(300.dp)
-                                                    .angledGradientBackground(listOf(animatedColor, backgroundColor), 25f),
-                                        ) {
-                                            Box(
-                                                modifier =
-                                                    Modifier
-                                                        .fillMaxWidth()
-                                                        .height(180.dp)
-                                                        .align(Alignment.BottomCenter)
-                                                        .background(artworkScrimBrush(backgroundColor)),
-                                            )
-                                        }
-                                    }
-                                }
+                                if (!useGlass) HomeWash(animatedColor, backgroundColor)
                                 Column {
                                     Spacer(Modifier.height(headerHeight))
                                     Spacer(Modifier.height(8.dp))
@@ -692,17 +695,7 @@ fun HomeScreen(
                                     val signInShown = shouldShowLogInAlert && !logInNoteDismissed
                                     val anotherMain = signInShown || (homeData.isEmpty() && !loading)
                                     HomeUpdateSlot(sharedViewModel, glassBackdrop, quiet = anotherMain)
-                                    HomeConnectionSlot(
-                                        glass = useGlass,
-                                        quiet = anotherMain,
-                                        onOpenDownloaded = {
-                                            navController.navigate(
-                                                LibraryDynamicPlaylistDestination(
-                                                    type = LibraryDynamicPlaylistType.Downloaded.toStringParams(),
-                                                ),
-                                            )
-                                        },
-                                    )
+                                    HomeConnectionSlot()
                                     if (shouldShowLogInAlert && !logInNoteDismissed) {
                                         Box(Modifier.padding(horizontal = HomeGutter)) {
                                             LogInRequiredNote(
@@ -1627,43 +1620,43 @@ private fun topChartTitle(region: String): String {
 }
 
 
+/** The wash of the artwork colour at the top of the page, for the theme without a glow behind it. */
+@Composable
+private fun BoxScope.HomeWash(
+    color: Color,
+    background: Color,
+) {
+    Box(Modifier.matchParentSize().clipToBounds()) {
+        Box(Modifier.fillMaxWidth().height(300.dp).angledGradientBackground(listOf(color, background), 25f)) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(180.dp)
+                    .align(Alignment.BottomCenter)
+                    .background(artworkScrimBrush(background)),
+            )
+        }
+    }
+}
+
 /**
- * The offline card while there is no connection, then the back online strip for a moment once it
- * returns. Both scroll with the page rather than floating at the bottom, where a strip stacked a
- * third bar on the mini player and the navigation bar.
+ * The back online strip, for a moment once the connection returns. It scrolls with the page rather
+ * than floating at the bottom, where it stacked a third bar on the mini player and the navigation bar.
  */
 @Composable
-private fun HomeConnectionSlot(
-    glass: Boolean,
-    quiet: Boolean,
-    onOpenDownloaded: () -> Unit,
-    remoteFeedHealth: RemoteFeedHealth = koinInject(),
-) {
+private fun HomeConnectionSlot(remoteFeedHealth: RemoteFeedHealth = koinInject()) {
     val status by remoteFeedHealth.status.collectAsStateWithLifecycle()
-    // What the slot last showed, kept while it animates out, so a leaving "Back online" strip is
-    // not repainted as the offline card for the length of the exit animation.
-    var shown by remember { mutableStateOf(ConnectionStatus.Offline) }
-    if (status != ConnectionStatus.Online) shown = status
     AnimatedVisibility(
-        visible = status != ConnectionStatus.Online,
+        visible = status == ConnectionStatus.BackOnline,
         enter = expandVertically() + fadeIn(),
         exit = shrinkVertically() + fadeOut(),
     ) {
         Column {
-            if (shown == ConnectionStatus.BackOnline) {
-                ConnectionBanner(
-                    backOnline = true,
-                    onRetry = { remoteFeedHealth.requestRetry() },
-                    modifier = Modifier.padding(horizontal = HomeGutter),
-                )
-            } else {
-                OfflineCard(
-                    onOpenDownloaded = onOpenDownloaded,
-                    modifier = Modifier.padding(horizontal = HomeGutter),
-                    glass = glass,
-                    quiet = quiet,
-                )
-            }
+            ConnectionBanner(
+                backOnline = true,
+                onRetry = { remoteFeedHealth.requestRetry() },
+                modifier = Modifier.padding(horizontal = HomeGutter),
+            )
             Spacer(Modifier.height(16.dp))
         }
     }

@@ -7,6 +7,7 @@ import path from "node:path";
 // SonoraIcons name -> Phosphor icon, optionally "name:fill". Regular weight unless marked.
 const ICONS = {
   AccessAlarm: "alarm", Add: "plus", AddCircleOutline: "plus-circle", AddPhotoAlternate: "image",
+  Airplane: "airplane-tilt",
   Album: "vinyl-record", ArrowBackIosNew: "caret-left", ArrowForwardIos: "caret-right",
   ArrowOutward: "arrow-up-right", ArrowUpLeft: "arrow-up-left", AutoGraph: "chart-line-up",
   Barbell: "barbell", Bluetooth: "bluetooth", CalendarToday: "calendar-blank", Cast: "screencast", Check: "check",
@@ -17,7 +18,7 @@ const ICONS = {
   DownloadForOfflineOutlined: "download-simple", Downloading: "cloud-arrow-down",
   DragHandle: "dots-six-vertical", Edit: "pencil-simple", Error: "warning-circle",
   Favorite: "heart:fill", FavoriteBorder: "heart", Folder: "folder", Fullscreen: "corners-out",
-  FullscreenExit: "corners-in", GridView: "squares-four", Headphones: "headphones",
+  FullscreenExit: "corners-in", GridView: "squares-four", HardDrive: "hard-drive", Headphones: "headphones",
   History: "clock-counter-clockwise", Home: "house", HomeFilled: "house:fill", Info: "info",
   Insights: "chart-bar", KeyboardArrowDown: "caret-down", KeyboardDoubleArrowDown: "caret-double-down",
   KeyboardDoubleArrowLeft: "caret-double-left", KeyboardDoubleArrowRight: "caret-double-right",
@@ -40,6 +41,7 @@ const ICONS = {
   Tune: "sliders-horizontal", UnfoldLess: "arrows-in-line-vertical",
   UnfoldMore: "arrows-out-line-vertical", Update: "clock-clockwise", ViewList: "list-bullets",
   VolumeOff: "speaker-slash", VolumeUp: "speaker-high", WaterDrop: "drop",
+  Wifi: "wifi-high", WifiOff: "wifi-slash",
 };
 
 // Glyphs that point along the reading direction and must flip in RTL.

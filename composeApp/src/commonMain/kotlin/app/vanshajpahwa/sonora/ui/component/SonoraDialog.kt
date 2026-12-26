@@ -46,6 +46,8 @@ fun ConfirmDialog(
     onDismiss: () -> Unit,
     danger: Boolean = false,
     dismissText: String = stringResource(Res.string.cancel),
+    // For a second button that does something. Closing the dialog another way is still [onDismiss].
+    onDismissButton: () -> Unit = onDismiss,
 ) {
     DialogCard(onDismiss = onDismiss) {
         DialogTitle(title)
@@ -56,7 +58,7 @@ fun ConfirmDialog(
         Spacer(Modifier.height(20.dp))
         ButtonPair(
             quietText = dismissText,
-            onQuiet = onDismiss,
+            onQuiet = onDismissButton,
             mainText = confirmText,
             onMain = onConfirm,
             danger = danger,

@@ -1,5 +1,9 @@
 package app.vanshajpahwa.sonora.viewModel.base
 
+import app.vanshajpahwa.sonora.resources.offline_song_not_saved
+import app.vanshajpahwa.domain.mediaservice.handler.OfflineMusic
+import app.vanshajpahwa.domain.mediaservice.handler.NetworkKind
+import app.vanshajpahwa.domain.data.model.browse.album.Track
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.vanshajpahwa.domain.mediaservice.handler.MediaPlayerHandler
@@ -92,12 +96,33 @@ abstract class BaseViewModel :
         }
     }
 
+    private val offlineMusic: OfflineMusic by inject()
+
+    /** Set when nothing in the queue asked for can play, so the music that plays goes on. */
+    private var queueRefused = false
+
+    /** The song a queue starts with when the one asked for cannot play. */
+    private var startsWith: IndexedValue<Track>? = null
+
     /**
      * Communicate with SimpleMediaServiceHandler to load media item
      */
     fun setQueueData(queueData: QueueData.Data) {
+        val first = queueData.firstPlayedTrack
+        startsWith = null
+        queueRefused = false
+        if (first != null && offlineMusic.network.value == NetworkKind.None && !offlineMusic.canPlay(first.videoId)) {
+            val tracks = queueData.listTracks.withIndex().toList()
+            val from = tracks.indexOfFirst { it.value.videoId == first.videoId }.coerceAtLeast(0)
+            startsWith = (tracks.drop(from) + tracks.take(from)).firstOrNull { offlineMusic.canPlay(it.value.videoId) }
+            if (startsWith == null) {
+                queueRefused = true
+                makeToast(getString(Res.string.offline_song_not_saved))
+                return
+            }
+        }
         mediaPlayerHandler.reset()
-        mediaPlayerHandler.setQueueData(queueData)
+        mediaPlayerHandler.setQueueData(queueData.copy(firstPlayedTrack = startsWith?.value ?: first))
     }
 
     fun <T> loadMediaItem(
@@ -105,16 +130,18 @@ abstract class BaseViewModel :
         type: String,
         index: Int? = null,
     ) {
+        if (queueRefused) return
+        val other = startsWith
         viewModelScope.launch {
-            mediaPlayerHandler.loadMediaItem(
-                anyTrack = anyTrack,
-                type = type,
-                index = index,
-            )
+            if (other != null) {
+                mediaPlayerHandler.loadMediaItem(anyTrack = other.value, type = type, index = other.index)
+            } else {
+                mediaPlayerHandler.loadMediaItem(anyTrack = anyTrack, type = type, index = index)
+            }
         }
     }
 
     fun shufflePlaylist(firstPlayIndex: Int = 0) {
-        mediaPlayerHandler.shufflePlaylist(firstPlayIndex)
+        if (!queueRefused) mediaPlayerHandler.shufflePlaylist(firstPlayIndex)
     }
 }

@@ -1,5 +1,6 @@
 package app.vanshajpahwa.sonora.viewModel
 
+import app.vanshajpahwa.domain.mediaservice.handler.OfflineMusic
 import androidx.lifecycle.viewModelScope
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
@@ -403,6 +404,19 @@ class SettingsViewModel(
             getDownloadQuality()
         }
     }
+
+    val downloadWifiOnly: StateFlow<Boolean> =
+        dataStoreManager.downloadWifiOnly.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+
+    fun setDownloadWifiOnly(wifiOnly: Boolean) {
+        viewModelScope.launch { dataStoreManager.setDownloadWifiOnly(wifiOnly) }
+    }
+
+    /** How many songs only play offline because they were kept after playing: the ones Home lists. */
+    val playedOfflineSongs: StateFlow<Int> =
+        combine(songRepository.getRecentSongsAsFlow(5_000), inject<OfflineMusic>().value.ids) { songs, ids ->
+            songs.count { it.videoId in ids.played }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
     private fun getVideoDownloadQuality() {
         viewModelScope.launch {

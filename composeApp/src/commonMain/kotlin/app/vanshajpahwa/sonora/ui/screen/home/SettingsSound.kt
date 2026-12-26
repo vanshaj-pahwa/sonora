@@ -1,5 +1,8 @@
 package app.vanshajpahwa.sonora.ui.screen.home
 
+import app.vanshajpahwa.sonora.resources.flight_tile_text
+import app.vanshajpahwa.sonora.resources.flight_title
+import app.vanshajpahwa.sonora.resources.download_wifi_only
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -21,7 +24,9 @@ import app.vanshajpahwa.sonora.ui.component.PickerOption
 internal fun SettingsStreamingSection(
     viewModel: SettingsViewModel,
     translucentCards: Boolean,
+    onOpenFlight: () -> Unit,
 ) {
+    val wifiOnly by viewModel.downloadWifiOnly.collectAsStateWithLifecycle()
     val quality by viewModel.quality.collectAsStateWithLifecycle()
     val downloadQuality by viewModel.downloadQuality.collectAsStateWithLifecycle()
     val videoDownloadQuality by viewModel.videoDownloadQuality.collectAsStateWithLifecycle()
@@ -66,6 +71,17 @@ internal fun SettingsStreamingSection(
                 selected = videoDownloadQuality.orEmpty(),
                 onSelect = { viewModel.setVideoDownloadQuality(it) },
                 showTitle = true,
+            )
+            SettingRow(
+                title = stringResource(Res.string.download_wifi_only),
+                checked = wifiOnly,
+                onCheckedChange = viewModel::setDownloadWifiOnly,
+            )
+            SettingRow(
+                title = stringResource(Res.string.flight_title),
+                description = stringResource(Res.string.flight_tile_text),
+                onClick = onOpenFlight,
+                showArrow = true,
             )
         }
     }

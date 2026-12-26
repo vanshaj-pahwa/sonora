@@ -1,5 +1,7 @@
 package app.vanshajpahwa.sonora.ui.navigation.graph
 
+import app.vanshajpahwa.sonora.ui.screen.flight.FlightScreen
+import app.vanshajpahwa.sonora.ui.navigation.destination.library.FlightDestination
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.navigation.NavController
@@ -21,5 +23,8 @@ fun NavGraphBuilder.libraryScreenGraph(
             navController = navController,
             type = data.type,
         )
+    }
+    composable<FlightDestination> {
+        FlightScreen(navController = navController)
     }
 }

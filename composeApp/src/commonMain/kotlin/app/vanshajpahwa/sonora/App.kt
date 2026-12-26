@@ -1,5 +1,12 @@
 package app.vanshajpahwa.sonora
 
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import app.vanshajpahwa.sonora.ui.component.rememberOfflineIds
+import app.vanshajpahwa.sonora.ui.component.LocalOfflineIds
+import app.vanshajpahwa.sonora.resources.download_waits_for_wifi
+import app.vanshajpahwa.sonora.ui.component.AppSnackbarMessage
+import app.vanshajpahwa.domain.mediaservice.handler.DownloadHandler
+import app.vanshajpahwa.sonora.ui.navigation.destination.library.FlightDestination
 import app.vanshajpahwa.sonora.expect.ui.rememberUpdateInstaller
 import androidx.compose.animation.AnimatedVisibility
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
@@ -174,6 +181,10 @@ fun App(
 ) {
     val connectionStatus by remoteFeedHealth.status.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { AppSnackbar.collect() }
+    val downloads: DownloadHandler = koinInject()
+    LaunchedEffect(downloads) {
+        downloads.waitsForWifi.collect { AppSnackbar.show(AppSnackbarMessage(getString(Res.string.download_waits_for_wifi))) }
+    }
     ObserveNetwork(
         onAvailable = { remoteFeedHealth.onNetworkAvailable() },
         onLost = { remoteFeedHealth.onNetworkLost() },
@@ -309,6 +320,12 @@ fun App(
                         }
                     }
 
+                    // The notification of a flight that is being prepared.
+                    "flight" -> {
+                        viewModel.setNowPlayingOpen(false)
+                        navController.navigate(FlightDestination) { launchSingleTop = true }
+                    }
+
                     "album" -> {
                         data.getQueryParameter("id")?.let { albumId ->
                             navController.navigate(AlbumDestination(browseId = albumId))
@@ -391,6 +408,8 @@ fun App(
     }
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
+    // The flight pages have buttons of their own where the bar and the mini player would be.
+    val isOnFlightPage = navBackStackEntry?.destination?.hasRoute(FlightDestination::class) == true
     // Turning the phone rebuilds the activity and with it the view model, which would close the
     // player, and the full screen video turns the phone both on the way in and on the way out.
     var wasPlayerOpen by rememberSaveable { mutableStateOf(false) }
@@ -427,6 +446,7 @@ fun App(
 
     CompositionLocalProvider(
         LocalUpdateInstaller provides updateInstaller,
+        LocalOfflineIds provides rememberOfflineIds(),
         LocalGlassStrength provides glassStrength,
         LocalReduceMotion provides systemAnimationsRemoved(),
         LocalCoveredByPlayer provides (isShowNowPlaylistScreen && !isTabletLandscape),
@@ -444,6 +464,7 @@ fun App(
             rememberBackdrop(
                 if (MaterialTheme.colorScheme.background.luminance() > 0.5f) SonoraColors.GlassLight else SonoraColors.GlassShade,
             )
+        val barState = rememberSaveableStateHolder()
         SignInIntroHost(navController)
         FirstRunFrame(gate = firstRunGate) {
         Scaffold(
@@ -451,64 +472,67 @@ fun App(
             bottomBar = {
                 if (!isTablet) {
                     AnimatedVisibility(
-                        isNavBarVisible,
+                        isNavBarVisible && !isOnFlightPage,
                         enter = fadeIn() + slideInHorizontally(),
                         exit = fadeOut(),
                     ) {
-                        Column {
-                            if (isLiquidGlassEnabled == TRUE) {
-                                LiquidGlassAppBottomNavigationBar(
-                                    navController = navController,
-                                    backdrop = backdrop,
-                                    viewModel = viewModel,
-                                    onOpenNowPlaying = { viewModel.setNowPlayingOpen(true) },
-                                    isScrolledToTop = isScrolledToTop,
-                                ) { klass ->
-                                    viewModel.reloadDestination(klass)
+                        // Keeps the chosen tab while a page without the bar is open.
+                        barState.SaveableStateProvider("bar") {
+                            Column {
+                                if (isLiquidGlassEnabled == TRUE) {
+                                    LiquidGlassAppBottomNavigationBar(
+                                        navController = navController,
+                                        backdrop = backdrop,
+                                        viewModel = viewModel,
+                                        onOpenNowPlaying = { viewModel.setNowPlayingOpen(true) },
+                                        isScrolledToTop = isScrolledToTop,
+                                    ) { klass ->
+                                        viewModel.reloadDestination(klass)
+                                    }
+                                } else {
+                                    AppBottomNavigationBar(
+                                        navController = navController,
+                                        isTranslucentBackground = isTranslucentBottomBar == TRUE,
+                                        // Same signal the glass variant already receives, so both bars
+                                        // collapse and expand on the same triggers.
+                                        isScrolledToTop = isScrolledToTop,
+                                        // Handed to the bar so it can place the player relative to its
+                                        // own collapse state. The glass variant already owns both for
+                                        // the same reason.
+                                        miniPlayer =
+                                            if (isShowMiniPlayer) {
+                                                { widthModifier ->
+                                                    MiniPlayer(
+                                                        widthModifier
+                                                            .height(56.dp)
+                                                            .padding(bottom = 4.dp),
+                                                        backdrop = backdrop,
+                                                        navController = navController,
+                                                        onClick = {
+                                                            viewModel.setNowPlayingOpen(true)
+                                                        },
+                                                        onLongClick = { showMiniPlayerMenu = true },
+                                                        onClose = {
+                                                            viewModel.stopPlayer()
+                                                            viewModel.isServiceRunning = false
+                                                        },
+                                                    )
+                                                }
+                                            } else {
+                                                null
+                                            },
+                                    ) { klass ->
+                                        viewModel.reloadDestination(klass)
+                                    }
                                 }
-                            } else {
-                                AppBottomNavigationBar(
-                                    navController = navController,
-                                    isTranslucentBackground = isTranslucentBottomBar == TRUE,
-                                    // Same signal the glass variant already receives, so both bars
-                                    // collapse and expand on the same triggers.
-                                    isScrolledToTop = isScrolledToTop,
-                                    // Handed to the bar so it can place the player relative to its
-                                    // own collapse state. The glass variant already owns both for
-                                    // the same reason.
-                                    miniPlayer =
-                                        if (isShowMiniPlayer) {
-                                            { widthModifier ->
-                                                MiniPlayer(
-                                                    widthModifier
-                                                        .height(56.dp)
-                                                        .padding(bottom = 4.dp),
-                                                    backdrop = backdrop,
-                                                    navController = navController,
-                                                    onClick = {
-                                                        viewModel.setNowPlayingOpen(true)
-                                                    },
-                                                    onLongClick = { showMiniPlayerMenu = true },
-                                                    onClose = {
-                                                        viewModel.stopPlayer()
-                                                        viewModel.isServiceRunning = false
-                                                    },
-                                                )
-                                            }
-                                        } else {
-                                            null
-                                        },
-                                ) { klass ->
-                                    viewModel.reloadDestination(klass)
+                                // A null song makes the sheet act on whatever is playing.
+                                if (showMiniPlayerMenu) {
+                                    NowPlayingBottomSheet(
+                                        onDismiss = { showMiniPlayerMenu = false },
+                                        navController = navController,
+                                        song = null,
+                                    )
                                 }
-                            }
-                            // A null song makes the sheet act on whatever is playing.
-                            if (showMiniPlayerMenu) {
-                                NowPlayingBottomSheet(
-                                    onDismiss = { showMiniPlayerMenu = false },
-                                    navController = navController,
-                                    song = null,
-                                )
                             }
                         }
                     }
@@ -574,7 +598,7 @@ fun App(
                                     Modifier
                                         .padding(innerPadding)
                                         .align(Alignment.BottomCenter),
-                                visible = isShowMiniPlayer && isTablet && !isInFullscreen,
+                                visible = isShowMiniPlayer && isTablet && !isInFullscreen && !isOnFlightPage,
                                 // Rises from below rather than sliding in from the side. The bar
                                 // lives at the bottom of the screen, so entering from off-screen
                                 // bottom is the motion its position implies; a horizontal slide

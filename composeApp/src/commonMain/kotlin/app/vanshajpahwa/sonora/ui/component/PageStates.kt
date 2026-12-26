@@ -1,5 +1,9 @@
 package app.vanshajpahwa.sonora.ui.component
 
+import app.vanshajpahwa.domain.mediaservice.handler.OfflineMusic
+import app.vanshajpahwa.domain.mediaservice.handler.NetworkKind
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -46,11 +50,15 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 
-/** True while the app has no connection, by the same signal the rest of the app reports it with. */
+/** True while the phone has no connection, or has one and every request over it fails. */
 @Composable
-fun rememberIsOffline(remoteFeedHealth: RemoteFeedHealth = koinInject()): Boolean {
+fun rememberIsOffline(
+    remoteFeedHealth: RemoteFeedHealth = koinInject(),
+    offlineMusic: OfflineMusic = koinInject(),
+): Boolean {
     val status by remoteFeedHealth.status.collectAsStateWithLifecycle()
-    return status == ConnectionStatus.Offline
+    val network by offlineMusic.network.collectAsStateWithLifecycle()
+    return status == ConnectionStatus.Offline || network == NetworkKind.None
 }
 
 /**
@@ -69,6 +77,26 @@ fun OfflineCard(
     glass: Boolean = false,
     quiet: Boolean = false,
 ) {
+    OfflineNotice(text = stringResource(Res.string.state_offline_body), modifier = modifier, glass = glass) {
+        val label = stringResource(Res.string.downloaded)
+        if (quiet) {
+            QuietButton(text = label, onClick = onOpenDownloaded, size = SonoraButtonSize.Card)
+        } else {
+            MainButton(text = label, onClick = onOpenDownloaded, size = SonoraButtonSize.Card)
+        }
+    }
+}
+
+/** The card behind [OfflineCard], for a page with its own line of text or its own [button]. */
+@Composable
+fun OfflineNotice(
+    text: String,
+    modifier: Modifier = Modifier,
+    icon: ImageVector = SonoraIcons.CloudOff,
+    glass: Boolean = false,
+    onClick: (() -> Unit)? = null,
+    button: (@Composable () -> Unit)? = null,
+) {
     Row(
         modifier =
             modifier
@@ -80,11 +108,12 @@ fun OfflineCard(
                     } else {
                         MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
                     },
-                ).padding(start = 14.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
+                ).then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+                .padding(start = 14.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            imageVector = SonoraIcons.CloudOff,
+            imageVector = icon,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(20.dp),
@@ -99,19 +128,16 @@ fun OfflineCard(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = stringResource(Res.string.state_offline_body),
+                text = text,
                 style = typo().bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Spacer(Modifier.width(10.dp))
-        val label = stringResource(Res.string.downloaded)
-        if (quiet) {
-            QuietButton(text = label, onClick = onOpenDownloaded, size = SonoraButtonSize.Card)
-        } else {
-            MainButton(text = label, onClick = onOpenDownloaded, size = SonoraButtonSize.Card)
+        if (button != null) {
+            Spacer(Modifier.width(10.dp))
+            button()
         }
     }
 }

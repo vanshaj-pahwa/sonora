@@ -149,8 +149,9 @@ fun SonoraSwitch(
 fun CheckMark(
     checked: Boolean,
     modifier: Modifier = Modifier,
+    fill: Color = mainButtonColors().first,
+    tick: Color = mainButtonColors().second,
 ) {
-    val (fill, content) = mainButtonColors()
     val line = rememberSurfaceDarkColors().subtitle
     Box(
         modifier
@@ -159,7 +160,7 @@ fun CheckMark(
             .then(if (checked) Modifier.background(fill) else Modifier.border(1.5.dp, line, CircleShape)),
         contentAlignment = Alignment.Center,
     ) {
-        if (checked) Icon(SonoraIcons.Check, contentDescription = null, tint = content, modifier = Modifier.size(16.dp))
+        if (checked) Icon(SonoraIcons.Check, contentDescription = null, tint = tick, modifier = Modifier.size(16.dp))
     }
 }
 

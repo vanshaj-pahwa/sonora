@@ -1,5 +1,7 @@
 package app.vanshajpahwa.sonora.di
 
+import app.vanshajpahwa.sonora.viewModel.OfflineHomeViewModel
+import app.vanshajpahwa.sonora.viewModel.FlightViewModel
 import app.vanshajpahwa.sonora.viewModel.AlbumViewModel
 import app.vanshajpahwa.sonora.viewModel.AnalyticsViewModel
 import app.vanshajpahwa.sonora.viewModel.ArtistViewModel
@@ -92,6 +94,19 @@ val viewModelModule =
         }
         viewModel {
             LibraryDynamicPlaylistViewModel(
+                get(),
+                get(),
+                get(),
+                get(),
+                get(),
+            )
+        }
+        viewModel { OfflineHomeViewModel(get(), get(), get(), get(), get()) }
+        viewModel {
+            FlightViewModel(
+                get(),
+                get(),
+                get(),
                 get(),
                 get(),
                 get(),

@@ -1,5 +1,8 @@
 package app.vanshajpahwa.sonora.ui.screen.home
 
+import app.vanshajpahwa.sonora.resources.storage_played_songs_offline
+import app.vanshajpahwa.sonora.resources.storage_clear_played_songs_offline
+import org.jetbrains.compose.resources.pluralStringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -117,6 +120,7 @@ internal fun SettingsStorageSection(
     val limit by viewModel.playerCacheLimit.collectAsStateWithLifecycle()
     val limitHint by viewModel.playerCacheLimitHint.collectAsStateWithLifecycle()
     val fraction by viewModel.fraction.collectAsStateWithLifecycle()
+    val offlineSongs by viewModel.playedOfflineSongs.collectAsStateWithLifecycle()
 
     val played = playerCache ?: 0L
     val pictures = thumbnailCache ?: 0L
@@ -212,10 +216,16 @@ internal fun SettingsStorageSection(
 
         SettingsGroup(title = null, translucentCards = translucentCards) {
             val clearPlayedTitle = stringResource(Res.string.storage_clear_played_songs_title)
-            val clearPlayedMessage = stringResource(Res.string.storage_clear_played_songs_message, playedSize)
+            val clearPlayedMessage =
+                listOfNotNull(
+                    stringResource(Res.string.storage_clear_played_songs_message, playedSize),
+                    offlineSongs.takeIf { it > 0 }?.let { pluralStringResource(Res.plurals.storage_clear_played_songs_offline, it, it) },
+                ).joinToString(" ")
             StorageRow(
                 title = stringResource(Res.string.storage_played_songs),
-                sizeText = stringResource(Res.string.storage_played_songs_size, playedSize),
+                sizeText =
+                    stringResource(Res.string.storage_played_songs_size, playedSize) + "\n" +
+                        stringResource(Res.string.storage_played_songs_offline),
                 dotColor = if (played > 0L) playedColor else restColor,
                 searchTerms = stringResource(Res.string.player_cache),
                 clearLabel = clearLabel,

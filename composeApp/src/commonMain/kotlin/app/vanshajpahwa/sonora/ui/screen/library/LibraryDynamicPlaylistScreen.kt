@@ -1,5 +1,10 @@
 package app.vanshajpahwa.sonora.ui.screen.library
 
+import app.vanshajpahwa.sonora.resources.offline_nothing_saved
+import app.vanshajpahwa.sonora.resources.flight_played_songs
+import app.vanshajpahwa.sonora.resources.recently_played
+import app.vanshajpahwa.sonora.ui.screen.flight.FlightTile
+import app.vanshajpahwa.sonora.ui.navigation.destination.library.FlightDestination
 import app.vanshajpahwa.sonora.resources.shuffle
 import app.vanshajpahwa.sonora.resources.close
 import app.vanshajpahwa.sonora.viewModel.UIEvent
@@ -227,6 +232,9 @@ fun LibraryDynamicPlaylistScreen(
         Logger.w("LibraryDynamicPlaylistScreen", "Check tempTopAlbums: $tempTopAlbums")
     }
 
+    val played by viewModel.playedSongs.collectAsStateWithLifecycle()
+    val tempPlayed = remember(played, query) { played.filter { it.title.contains(query, ignoreCase = true) } }
+
     val pageType = LibraryDynamicPlaylistType.toType(type)
     val isSongType =
         pageType != LibraryDynamicPlaylistType.Followed &&
@@ -240,6 +248,7 @@ fun LibraryDynamicPlaylistScreen(
             LibraryDynamicPlaylistType.Favorite -> favorite.isNotEmpty()
             LibraryDynamicPlaylistType.MostPlayed -> mostPlayed.isNotEmpty()
             LibraryDynamicPlaylistType.Downloaded -> downloaded.isNotEmpty()
+            LibraryDynamicPlaylistType.Played -> played.isNotEmpty()
             LibraryDynamicPlaylistType.TopTracks -> !analyticsUIState.topTracks.data.isNullOrEmpty()
             else -> false
         }
@@ -264,6 +273,11 @@ fun LibraryDynamicPlaylistScreen(
                 listOfNotNull(
                     pluralStringResource(Res.plurals.n_song, mostPlayed.size, mostPlayed.size),
                     totalDurationLabel(mostPlayed),
+                ).joinToString(" · ")
+            LibraryDynamicPlaylistType.Played ->
+                listOfNotNull(
+                    pluralStringResource(Res.plurals.n_song, played.size, played.size),
+                    totalDurationLabel(played),
                 ).joinToString(" · ")
             LibraryDynamicPlaylistType.Downloaded ->
                 listOfNotNull(
@@ -357,6 +371,13 @@ fun LibraryDynamicPlaylistScreen(
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
                             )
                         }
+                        if (pageType == LibraryDynamicPlaylistType.Downloaded) {
+                            FlightTile(
+                                glass = glassTheme,
+                                onClick = { navController.navigate(FlightDestination) { launchSingleTop = true } },
+                                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
+                            )
+                        }
                         // No download here: Downloaded is already on the device, and the other
                         // lists have no download of their own.
                         DetailActionRow(
@@ -391,6 +412,7 @@ fun LibraryDynamicPlaylistScreen(
                     LibraryDynamicPlaylistType.Followed -> followed.isEmpty()
                     LibraryDynamicPlaylistType.MostPlayed -> mostPlayed.isEmpty()
                     LibraryDynamicPlaylistType.Downloaded -> downloaded.isEmpty()
+                    LibraryDynamicPlaylistType.Played -> played.isEmpty()
                     LibraryDynamicPlaylistType.TopTracks -> analyticsUIState.topTracks.data.isNullOrEmpty()
                     LibraryDynamicPlaylistType.TopArtists -> analyticsUIState.topArtists.data.isNullOrEmpty()
                     LibraryDynamicPlaylistType.TopAlbums -> analyticsUIState.topAlbums.data.isNullOrEmpty()
@@ -402,6 +424,7 @@ fun LibraryDynamicPlaylistScreen(
                         LibraryDynamicPlaylistType.Followed -> tempFollowed.isEmpty()
                         LibraryDynamicPlaylistType.MostPlayed -> tempMostPlayed.isEmpty()
                         LibraryDynamicPlaylistType.Downloaded -> tempDownloaded.isEmpty()
+                        LibraryDynamicPlaylistType.Played -> tempPlayed.isEmpty()
                         LibraryDynamicPlaylistType.TopTracks -> tempTopTracks.isEmpty()
                         LibraryDynamicPlaylistType.TopArtists -> tempTopArtists.isEmpty()
                         LibraryDynamicPlaylistType.TopAlbums -> tempTopAlbums.isEmpty()
@@ -606,6 +629,14 @@ fun LibraryDynamicPlaylistScreen(
                             }
                         }
 
+                        LibraryDynamicPlaylistType.Played -> {
+                            if (query.isNotEmpty() && showSearchBar) {
+                                tempPlayed
+                            } else {
+                                played
+                            }
+                        }
+
                         LibraryDynamicPlaylistType.Favorite -> {
                             if (query.isNotEmpty() && showSearchBar) {
                                 tempFavorite
@@ -692,6 +723,7 @@ fun LibraryDynamicPlaylistScreen(
                                         LibraryDynamicPlaylistType.TopTracks,
                                         -> Res.string.sort_play_count
                                         LibraryDynamicPlaylistType.Favorite -> Res.string.sort_date_liked
+                                        LibraryDynamicPlaylistType.Played -> Res.string.recently_played
                                         else -> Res.string.sort_date_added
                                     },
                                 ),
@@ -974,6 +1006,9 @@ sealed class LibraryDynamicPlaylistType {
 
     data object Downloaded : LibraryDynamicPlaylistType()
 
+    /** Songs kept in full from playing them. */
+    data object Played : LibraryDynamicPlaylistType()
+
     data object TopTracks : LibraryDynamicPlaylistType()
 
     data object TopArtists : LibraryDynamicPlaylistType()
@@ -986,6 +1021,7 @@ sealed class LibraryDynamicPlaylistType {
             Followed -> Res.string.followed
             MostPlayed -> Res.string.most_played
             Downloaded -> Res.string.downloaded
+            Played -> Res.string.flight_played_songs
             TopAlbums -> Res.string.your_top_albums
             TopArtists -> Res.string.your_top_artists
             TopTracks -> Res.string.your_top_tracks
@@ -998,6 +1034,7 @@ sealed class LibraryDynamicPlaylistType {
             Followed -> Res.string.empty_followed
             MostPlayed -> Res.string.empty_most_played
             Downloaded -> Res.string.empty_downloaded
+            Played -> Res.string.offline_nothing_saved
             TopAlbums -> Res.string.empty_top_albums
             TopArtists -> Res.string.empty_top_artists
             TopTracks -> Res.string.empty_top_tracks
@@ -1010,6 +1047,7 @@ sealed class LibraryDynamicPlaylistType {
             Followed -> "followed"
             MostPlayed -> "most_played"
             Downloaded -> "downloaded"
+            Played -> "played"
             TopAlbums -> "top_albums"
             TopArtists -> "top_artists"
             TopTracks -> "top_tracks"
@@ -1022,6 +1060,7 @@ sealed class LibraryDynamicPlaylistType {
                 "followed" -> Followed
                 "most_played" -> MostPlayed
                 "downloaded" -> Downloaded
+                "played" -> Played
                 "top_albums" -> TopAlbums
                 "top_artists" -> TopArtists
                 "top_tracks" -> TopTracks

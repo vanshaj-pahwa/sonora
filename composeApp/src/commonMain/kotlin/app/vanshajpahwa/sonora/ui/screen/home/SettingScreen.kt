@@ -1,5 +1,6 @@
 package app.vanshajpahwa.sonora.ui.screen.home
 
+import app.vanshajpahwa.sonora.ui.navigation.destination.library.FlightDestination
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -370,6 +371,7 @@ fun SettingScreen(
                 SettingsStreamingSection(
                     viewModel = viewModel,
                     translucentCards = settingsGlass,
+                    onOpenFlight = { navController.navigate(FlightDestination) { launchSingleTop = true } },
                 )
             }
         }

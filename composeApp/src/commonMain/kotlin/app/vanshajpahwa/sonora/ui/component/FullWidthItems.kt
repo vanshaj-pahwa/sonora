@@ -1,5 +1,6 @@
 package app.vanshajpahwa.sonora.ui.component
 
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.ui.text.style.TextOverflow
 import app.vanshajpahwa.sonora.extension.formatSecondsLabel
@@ -167,6 +168,8 @@ fun SongFullWidthItems(
             else -> Color.Transparent
         }
     val rowVideoId = track?.videoId ?: songEntity?.videoId ?: ""
+    val playable = canPlayNow(rowVideoId)
+    val onPlay = playOrExplain(playable) { onClickListener?.invoke(rowVideoId) }
     val maxOffset = 360f
     val coroutineScope = rememberCoroutineScope()
     val density = LocalDensity.current
@@ -236,7 +239,7 @@ fun SongFullWidthItems(
                             if (selectionActive && onLongClick != null) {
                                 onLongClick(rowVideoId)
                             } else {
-                                onClickListener?.invoke(rowVideoId)
+                                onPlay()
                             }
                         },
                         // A screen's own long press (multi select) wins over the menu.
@@ -288,7 +291,8 @@ fun SongFullWidthItems(
             Row(
                 Modifier
                     .padding(vertical = 6.dp, horizontal = horizontalPadding)
-                    .fillMaxWidth(),
+                    .fillMaxWidth()
+                    .graphicsLayer { alpha = if (playable) 1f else NOT_PLAYABLE_ALPHA },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 // The slot carries its own side room around a square, so it starts at the gutter.
