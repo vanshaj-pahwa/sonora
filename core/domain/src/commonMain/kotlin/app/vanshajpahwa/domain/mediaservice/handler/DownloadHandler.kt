@@ -1,13 +1,19 @@
 package app.vanshajpahwa.domain.mediaservice.handler
 
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 
 interface DownloadHandler {
+    /** [audioOnly] leaves the video of a music video out. */
     suspend fun downloadTrack(
         videoId: String,
         title: String,
         thumbnail: String,
+        audioOnly: Boolean = false,
     )
+
+    /** Emits when a new download has to wait, because downloads are set to Wi-Fi only. */
+    val waitsForWifi: SharedFlow<Unit>
 
     fun removeDownload(videoId: String)
 

@@ -43,7 +43,6 @@ import app.vanshajpahwa.sonora.utils.ComposeResUtils
 import app.vanshajpahwa.sonora.utils.VersionManager
 import app.vanshajpahwa.sonora.viewModel.SharedViewModel
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import org.koin.android.ext.android.inject
 import org.koin.core.context.loadKoinModules
 import org.koin.core.context.unloadKoinModules
@@ -250,14 +249,18 @@ class MainActivity : AppCompatActivity() {
                 if (doNotAsk != "true") {
                     val wasAsked = getString("notification_permission_asked")
                     if (wasAsked != "true") {
-                        // First time: request system permission
-                        EasyPermissions.requestPermissions(
-                            this,
-                            runBlocking { ComposeResUtils.getResString(ComposeResUtils.StringType.NOTIFICATION_REQUEST) },
-                            1,
-                            Manifest.permission.POST_NOTIFICATIONS,
-                        )
-                        putString("notification_permission_asked", "true")
+                        // First time: request system permission. The text is never waited for on
+                        // this thread: another load of the same strings may need it to finish, and
+                        // then neither does.
+                        lifecycleScope.launch {
+                            EasyPermissions.requestPermissions(
+                                this@MainActivity,
+                                ComposeResUtils.getResString(ComposeResUtils.StringType.NOTIFICATION_REQUEST),
+                                1,
+                                Manifest.permission.POST_NOTIFICATIONS,
+                            )
+                            putString("notification_permission_asked", "true")
+                        }
                     } else {
                         // Already asked before: show custom dialog with "Don't show again"
                         viewModel.showNotificationPermissionDialog()
@@ -300,17 +303,19 @@ class MainActivity : AppCompatActivity() {
         app.vanshajpahwa.media3.di
             .startService(this@MainActivity, serviceConnection)
         mediaPlayerHandler.showToast = { type ->
-            viewModel.makeToast(
-                when (type) {
-                    is ToastType.ExplicitContent -> {
-                        runBlocking { ComposeResUtils.getResString(ComposeResUtils.StringType.EXPLICIT_CONTENT_BLOCKED) }
-                    }
+            lifecycleScope.launch {
+                viewModel.makeToast(
+                    when (type) {
+                        is ToastType.ExplicitContent -> {
+                            ComposeResUtils.getResString(ComposeResUtils.StringType.EXPLICIT_CONTENT_BLOCKED)
+                        }
 
-                    is ToastType.PlayerError -> {
-                        runBlocking { ComposeResUtils.getResString(ComposeResUtils.StringType.TIME_OUT_ERROR, type.error) }
-                    }
-                },
-            )
+                        is ToastType.PlayerError -> {
+                            ComposeResUtils.getResString(ComposeResUtils.StringType.TIME_OUT_ERROR, type.error)
+                        }
+                    },
+                )
+            }
         }
         viewModel.isServiceRunning = true
         shouldUnbind = true

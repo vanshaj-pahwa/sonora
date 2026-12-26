@@ -1,5 +1,8 @@
 package app.vanshajpahwa.media3.service.download
 
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import app.vanshajpahwa.domain.mediaservice.handler.FlightHandler
 import android.app.Notification
 import android.content.Context
 import androidx.media3.common.util.NotificationUtil
@@ -25,12 +28,29 @@ internal class MusicDownloadService :
         0,
     ) {
     private val downloadUtil: DownloadHandler by inject<DownloadHandler>()
+    private val flight: FlightHandler by inject<FlightHandler>()
+
+    override fun onCreate() {
+        super.onCreate()
+        _running.value = true
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        _running.value = false
+    }
 
     override fun getDownloadManager() = (downloadUtil as DownloadUtils).downloadManager
 
     override fun getScheduler(): Scheduler = PlatformScheduler(this, JOB_ID)
 
     override fun getForegroundNotification(
+        downloads: MutableList<Download>,
+        notMetRequirements: Int,
+    ): Notification =
+        flight.status.value?.takeIf { it.running }?.let { FlightNotification.build(this, it) } ?: progressNotification(downloads, notMetRequirements)
+
+    private fun progressNotification(
         downloads: MutableList<Download>,
         notMetRequirements: Int,
     ): Notification =
@@ -51,12 +71,14 @@ internal class MusicDownloadService :
         private val context: Context,
         private val notificationHelper: DownloadNotificationHelper,
         private var nextNotificationId: Int,
+        private val isPartOfFlight: (String) -> Boolean,
     ) : DownloadManager.Listener {
         override fun onDownloadChanged(
             downloadManager: DownloadManager,
             download: Download,
             finalException: Exception?,
         ) {
+            if (isPartOfFlight(download.request.id)) return
             if (download.state == Download.STATE_FAILED) {
                 val notification =
                     notificationHelper.buildDownloadFailedNotification(
@@ -77,20 +99,14 @@ internal class MusicDownloadService :
                 NotificationUtil.setNotification(context, nextNotificationId++, notification)
             }
         }
-
-        override fun onDownloadsPausedChanged(
-            downloadManager: DownloadManager,
-            downloadsPaused: Boolean,
-        ) {
-            if (downloadsPaused) {
-                downloadManager.resumeDownloads()
-            }
-        }
     }
 
     companion object {
         const val CHANNEL_ID = "download"
         const val NOTIFICATION_ID = 1000
         const val JOB_ID = 1000
+
+        private val _running = MutableStateFlow(false)
+        val running: StateFlow<Boolean> = _running
     }
 }

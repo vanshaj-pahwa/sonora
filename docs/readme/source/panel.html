@@ -32,7 +32,10 @@
     artist: { theme: "blue", tilt: false, shot: "artist", text: "Find any artist's\ntop songs" },
     lyrics: { theme: "dark", tilt: false, shot: "lyrics", text: "Sing along,\nline by line" },
     downloads: { theme: "blue", tilt: true, shot: "downloads", text: "Download it,\nplay it offline" },
-    glass: { theme: "dark", tilt: false, shot: "home", second: "classic", text: "Liquid glass\nor classic" },
+    library: { theme: "dark", tilt: false, shot: "library", text: "Your library,\nall in one place" },
+    widgets: { theme: "blue", tilt: false, shot: "widgets", text: "Play from your\nhome screen" },
+    look: { theme: "dark", tilt: true, shot: "look", text: "Make it look\nyour way" },
+    glass: { theme: "blue", tilt: false, shot: "home", second: "classic", text: "Liquid glass\nor classic" },
   };
   const p = PANELS[new URLSearchParams(location.search).get("id")] || PANELS.home;
   document.getElementById("panel").classList.add(p.theme);

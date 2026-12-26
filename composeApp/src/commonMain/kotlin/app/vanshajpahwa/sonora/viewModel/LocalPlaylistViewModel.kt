@@ -1,5 +1,7 @@
 package app.vanshajpahwa.sonora.viewModel
 
+import app.vanshajpahwa.domain.mediaservice.handler.OfflineMusic
+import app.vanshajpahwa.domain.mediaservice.handler.NetworkKind
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.viewModelScope
 import androidx.paging.LoadState
@@ -95,6 +97,7 @@ class LocalPlaylistViewModel(
 ) : BaseViewModel() {
     private val converter = Converters()
     private val downloadUtils: DownloadHandler by inject<DownloadHandler>()
+    private val offline: OfflineMusic by inject<OfflineMusic>()
 
     private var _offset: MutableStateFlow<Int> = MutableStateFlow(0)
     val offset: StateFlow<Int> = _offset
@@ -996,7 +999,8 @@ class LocalPlaylistViewModel(
                         makeToast(getString(Res.string.playlist_is_empty))
                         return@launch
                     }
-                    val random = listVideoId.random()
+                    val playable = listVideoId.filter { offline.network.value != NetworkKind.None || offline.canPlay(it) }
+                    val random = (playable.ifEmpty { listVideoId }).random()
                     val randomIndex = listVideoId.indexOf(random)
                     val firstPlayedTrack = songRepository.getSongById(random).singleOrNull()?.toTrack() ?: return@launch
                     setQueueData(

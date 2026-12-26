@@ -13,6 +13,11 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 
+/** How many bars a song is divided into, here and on the home screen widgets. */
+const val WAVEFORM_BARS = 38
+
+private const val WAVEFORM_MIN_BAR = 0.18f
+
 /**
  * Seek track drawn as a row of bars instead of a line.
  *
@@ -34,36 +39,13 @@ fun WaveformTrack(
     modifier: Modifier = Modifier,
     playedColor: Color = SonoraColors.OnArtwork,
     unplayedColor: Color = SonoraColors.OnArtwork.copy(alpha = 0.26f),
-    barCount: Int = 38,
+    barCount: Int = WAVEFORM_BARS,
     barWidth: Dp = 2.5.dp,
-    minBarFraction: Float = 0.18f,
+    minBarFraction: Float = WAVEFORM_MIN_BAR,
 ) {
     val heights =
         remember(seed, barCount) {
-            // splitmix64. A plain LCG was tried first and looked wrong on device: taking a few bits
-            // out of it clusters hard, so every bar came out near the middle of the range and the
-            // result read as a comb rather than a waveform. This avalanches properly, and being
-            // hand-rolled it stays identical across platforms.
-            var state = if (seed == 0L) 0x9E3779B97F4A7C15uL.toLong() else seed
-            fun nextUnit(): Float {
-                state += -0x61c8864680b583ebL
-                var z = state
-                z = (z xor (z ushr 30)) * -0x40a7b892e31b1a47L
-                z = (z xor (z ushr 27)) * -0x6b2fb644ecceee15L
-                z = z xor (z ushr 31)
-                return ((z ushr 40).toFloat() / (1 shl 24).toFloat()).coerceIn(0f, 1f)
-            }
-            FloatArray(barCount) { index ->
-                // Two octaves: a slow swell so the shape has structure, plus per-bar jitter so
-                // neighbours differ. Pure noise looks like static; pure swell looks like a hill.
-                val swell = nextUnit() * 0.55f + nextUnit() * 0.45f
-                val jitter = nextUnit()
-                val unit = (swell * 0.6f + jitter * 0.4f).coerceIn(0f, 1f)
-                // Taper the ends so the row does not butt hard against the timestamps.
-                val edge = (index + 0.5f) / barCount
-                val taper = if (edge < 0.07f || edge > 0.93f) 0.65f else 1f
-                (minBarFraction + unit * (1f - minBarFraction)) * taper
-            }
+            waveformHeights(seed, barCount, minBarFraction)
         }
 
     Canvas(modifier = modifier) {
@@ -84,5 +66,37 @@ fun WaveformTrack(
                 cap = StrokeCap.Round,
             )
         }
+    }
+}
+
+/** The height of each bar as a share of the track, from 0 to 1. The same [seed] gives the same bars. */
+fun waveformHeights(
+    seed: Long,
+    barCount: Int = WAVEFORM_BARS,
+    minBarFraction: Float = WAVEFORM_MIN_BAR,
+): FloatArray {
+    // splitmix64. A plain LCG was tried first and looked wrong on device: taking a few bits
+    // out of it clusters hard, so every bar came out near the middle of the range and the
+    // result read as a comb rather than a waveform. This avalanches properly, and being
+    // hand-rolled it stays identical across platforms.
+    var state = if (seed == 0L) 0x9E3779B97F4A7C15uL.toLong() else seed
+    fun nextUnit(): Float {
+        state += -0x61c8864680b583ebL
+        var z = state
+        z = (z xor (z ushr 30)) * -0x40a7b892e31b1a47L
+        z = (z xor (z ushr 27)) * -0x6b2fb644ecceee15L
+        z = z xor (z ushr 31)
+        return ((z ushr 40).toFloat() / (1 shl 24).toFloat()).coerceIn(0f, 1f)
+    }
+    return FloatArray(barCount) { index ->
+        // Two octaves: a slow swell so the shape has structure, plus per-bar jitter so
+        // neighbours differ. Pure noise looks like static; pure swell looks like a hill.
+        val swell = nextUnit() * 0.55f + nextUnit() * 0.45f
+        val jitter = nextUnit()
+        val unit = (swell * 0.6f + jitter * 0.4f).coerceIn(0f, 1f)
+        // Taper the ends so the row does not butt hard against the timestamps.
+        val edge = (index + 0.5f) / barCount
+        val taper = if (edge < 0.07f || edge > 0.93f) 0.65f else 1f
+        (minBarFraction + unit * (1f - minBarFraction)) * taper
     }
 }

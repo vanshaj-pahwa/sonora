@@ -3,7 +3,6 @@ package app.vanshajpahwa.sonora.ui.widget
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
-import android.os.SystemClock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -84,6 +83,10 @@ abstract class PlayerWidget(
         val glassAtStart =
             runCatching { dataStoreManager.enableLiquidGlass.first() == DataStoreManager.TRUE }
                 .getOrDefault(false)
+        // The seek bar style picked for the player.
+        val wavesFlow = dataStoreManager.seekBarStyle.map { it != DataStoreManager.SEEK_BAR_LINE }
+        val wavesAtStart = runCatching { wavesFlow.first() }.getOrDefault(true)
+        WidgetUpdater.refreshPlayhead()
         val placeholder = WidgetArtwork.placeholder(context)
         // Loaded before the first frame so a fresh composition opens on the cover. Bounded,
         // because the first frame must not wait on a slow network.
@@ -97,6 +100,7 @@ abstract class PlayerWidget(
             val glassFlow =
                 remember { dataStoreManager.enableLiquidGlass.map { it == DataStoreManager.TRUE } }
             val glass by glassFlow.collectAsState(initial = glassAtStart)
+            val waves by wavesFlow.collectAsState(initial = wavesAtStart)
 
             val thumbUrl = screen.thumbnailURL
             // Not reset when the url changes: the previous cover and its tint stay until the next
@@ -107,16 +111,13 @@ abstract class PlayerWidget(
             }
             val shown = art ?: placeholder
 
-            // The timeline moves ten times a second, and collecting it would push new RemoteViews
-            // at that rate. The playhead is read when the track, the play state or the reported
-            // duration changes, and whenever a fresh composition starts, so the progress line
-            // stands still in between.
+            // The player's duration arrives after the track does.
             val totalFlow =
                 remember { sharedViewModel.timeline.map { it.total }.distinctUntilChanged() }
             val reportedTotal by totalFlow.collectAsState(initial = sharedViewModel.timeline.value.total)
-            val trackKey = "${screen.nowPlayingTitle}\n${screen.artistName}"
-            val playhead = remember(trackKey, control.isPlaying, reportedTotal) { readPlayhead() }
-            val progressLine = remember(playhead) { progressLineBitmap(playhead.fraction) }
+            LaunchedEffect(screen.nowPlayingTitle, screen.artistName, control.isPlaying, reportedTotal) {
+                WidgetUpdater.refreshPlayhead()
+            }
 
             val upNext =
                 if (kind == WidgetKind.PANEL) {
@@ -135,8 +136,7 @@ abstract class PlayerWidget(
                     // any artwork. Without a cover it is the app's own dark surface.
                     surface = shown.tint,
                     glass = glass,
-                    playhead = playhead,
-                    progressLine = progressLine,
+                    waves = waves,
                     control = control,
                     upNext = upNext,
                 )
@@ -196,22 +196,6 @@ abstract class PlayerWidget(
                 thumb = url?.let { thumbs[it] ?: WidgetArtwork.cachedThumb(it) } ?: fallbackThumb,
             )
         }
-    }
-
-    // Read from the player itself. The view model's timeline keeps the previous track's position
-    // for a moment after a skip, and that moment is exactly when this is called.
-    private fun readPlayhead(): Playhead {
-        val position = runCatching { mediaPlayerHandler.getProgress() }.getOrDefault(0L)
-        val reported = runCatching { mediaPlayerHandler.getPlayerDuration() }.getOrDefault(0L)
-        val total =
-            if (reported > 0L) {
-                reported
-            } else {
-                // The player has no duration until the stream is prepared.
-                val state = mediaPlayerHandler.nowPlayingState.value
-                (state.songEntity?.durationSeconds ?: state.track?.durationSeconds ?: 0) * 1000L
-            }
-        return Playhead(position.coerceAtLeast(0L), total, SystemClock.elapsedRealtime())
     }
 
     private fun sourceLine(

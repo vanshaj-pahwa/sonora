@@ -28,6 +28,10 @@ interface DataStoreManager {
 
     suspend fun setDownloadQuality(quality: String)
 
+    val downloadWifiOnly: Flow<Boolean>
+
+    suspend fun setDownloadWifiOnly(wifiOnly: Boolean)
+
     val videoDownloadQuality: Flow<String>
 
     suspend fun setVideoDownloadQuality(quality: String)

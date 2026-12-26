@@ -141,18 +141,19 @@ fun HomeResumeCard(
             )
         }
         Spacer(Modifier.width(10.dp))
+        val (fill, onFill) = mainButtonColors()
         Box(
             modifier =
                 Modifier
                     .size(56.dp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary),
+                    .background(fill),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = SonoraIcons.PlayArrowFilled,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimary,
+                tint = onFill,
                 modifier = Modifier.size(30.dp),
             )
         }

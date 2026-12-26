@@ -26,6 +26,7 @@ import app.vanshajpahwa.logger.Logger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
@@ -66,13 +67,8 @@ internal class SongRepositoryImpl(
         }.flowOn(Dispatchers.IO)
 
     override fun getDownloadedSongs(): Flow<List<SongEntity>?> =
-        flow {
-            emit(
-                getFullDataFromDB { limit, offset ->
-                    localDataSource.getDownloadedSongs(limit, offset)
-                },
-            )
-        }.flowOn(Dispatchers.IO)
+        // Room reports every write to the table, and playing a song is one.
+        localDataSource.getDownloadedSongs().distinctUntilChanged().flowOn(Dispatchers.IO)
 
     override fun getDownloadingSongs(): Flow<List<SongEntity>?> =
         flow {

@@ -1,5 +1,8 @@
 package app.vanshajpahwa.sonora.viewModel
 
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.SharingStarted
+import app.vanshajpahwa.domain.mediaservice.handler.OfflineMusic
 import androidx.lifecycle.viewModelScope
 import app.vanshajpahwa.common.Config
 import app.vanshajpahwa.common.Config.REMOVED_SONG_DATE_TIME
@@ -50,6 +53,15 @@ class LibraryDynamicPlaylistViewModel(
 
     private val _listDownloadedSong: MutableStateFlow<List<SongEntity>> = MutableStateFlow(emptyList())
     val listDownloadedSong: StateFlow<List<SongEntity>> get() = _listDownloadedSong
+
+    private val offline: OfflineMusic by inject()
+
+    /** Songs kept in full from playing them, the last one played first. */
+    val playedSongs: StateFlow<List<SongEntity>> by lazy {
+        combine(songRepository.getRecentSongsAsFlow(MAX_PLAYED), offline.ids) { recent, ids ->
+            recent.filter { it.videoId in ids.played }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    }
 
     /** Storage the downloads take up, in bytes. Null until it has been measured. */
     private val _downloadedBytes: MutableStateFlow<Long?> = MutableStateFlow(null)
@@ -145,6 +157,7 @@ class LibraryDynamicPlaylistViewModel(
             when (type) {
                 LibraryDynamicPlaylistType.Favorite -> listFavoriteSong.value to listFavoriteSong.value.find { it.videoId == videoId }
                 LibraryDynamicPlaylistType.Downloaded -> listDownloadedSong.value to listDownloadedSong.value.find { it.videoId == videoId }
+                LibraryDynamicPlaylistType.Played -> playedSongs.value to playedSongs.value.find { it.videoId == videoId }
                 LibraryDynamicPlaylistType.Followed -> return
                 LibraryDynamicPlaylistType.MostPlayed -> listMostPlayedSong.value to listMostPlayedSong.value.find { it.videoId == videoId }
                 else -> return
@@ -171,6 +184,7 @@ class LibraryDynamicPlaylistViewModel(
         when (type) {
             LibraryDynamicPlaylistType.Favorite -> listFavoriteSong.value
             LibraryDynamicPlaylistType.Downloaded -> listDownloadedSong.value
+            LibraryDynamicPlaylistType.Played -> playedSongs.value
             LibraryDynamicPlaylistType.MostPlayed -> listMostPlayedSong.value
             else -> emptyList()
         }
@@ -215,5 +229,9 @@ class LibraryDynamicPlaylistViewModel(
             Config.PLAYLIST_CLICK,
             0,
         )
+    }
+
+    private companion object {
+        const val MAX_PLAYED = 5_000
     }
 }

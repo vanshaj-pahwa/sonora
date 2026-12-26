@@ -2,6 +2,9 @@
 
 package app.vanshajpahwa.sonora.ui.screen.player
 
+import app.vanshajpahwa.sonora.ui.component.SonoraButtonSize
+import app.vanshajpahwa.sonora.ui.component.QuietIconButton
+import app.vanshajpahwa.sonora.ui.component.QuietButton
 import app.vanshajpahwa.sonora.extension.toCompactCount
 import app.vanshajpahwa.sonora.ui.component.SonoraProgressBar
 import app.vanshajpahwa.sonora.ui.component.TextLink
@@ -1619,57 +1622,20 @@ fun NowPlayingScreenContent(
                                                     .padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                         ) {
-                                            Row(
-                                                modifier =
-                                                    Modifier
-                                                        .clip(CircleShape)
-                                                        .background(SonoraColors.Shade.copy(alpha = 0.28f))
-                                                        .clickable {
-                                                            sharedViewModel.toggleVideoForCurrentTrack()
-                                                        }.padding(horizontal = 12.dp, vertical = 7.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                            ) {
-                                                Icon(
-                                                    imageVector =
-                                                        if (shouldShowVideo) {
-                                                            SonoraIcons.MusicNote
-                                                        } else {
-                                                            SonoraIcons.Movie
-                                                        },
-                                                    contentDescription = null,
-                                                    tint = SonoraColors.OnArtwork.copy(alpha = 0.7f),
-                                                    modifier = Modifier.size(18.dp),
-                                                )
-                                                Spacer(Modifier.size(8.dp))
-                                                Text(
-                                                    text =
-                                                        if (shouldShowVideo) {
-                                                            stringResource(Res.string.switch_to_audio)
-                                                        } else {
-                                                            stringResource(Res.string.switch_to_video)
-                                                        },
-                                                    style = typo().bodySmall,
-                                                    color = SonoraColors.OnArtwork.copy(alpha = 0.7f),
-                                                )
-                                            }
+                                            QuietButton(
+                                                text = stringResource(if (shouldShowVideo) Res.string.switch_to_audio else Res.string.switch_to_video),
+                                                onClick = { sharedViewModel.toggleVideoForCurrentTrack() },
+                                                icon = if (shouldShowVideo) SonoraIcons.MusicNote else SonoraIcons.Movie,
+                                                size = SonoraButtonSize.Card,
+                                            )
                                             if (shouldShowVideo) {
                                                 Spacer(Modifier.weight(1f))
-                                                Box(
-                                                    modifier =
-                                                        Modifier
-                                                            .size(36.dp)
-                                                            .clip(CircleShape)
-                                                            .background(SonoraColors.Shade.copy(alpha = 0.28f))
-                                                            .clickable { navController.navigate(FullscreenDestination) },
-                                                    contentAlignment = Alignment.Center,
-                                                ) {
-                                                    Icon(
-                                                        imageVector = SonoraIcons.Fullscreen,
-                                                        contentDescription = stringResource(Res.string.lyrics_full_screen),
-                                                        tint = SonoraColors.OnArtwork,
-                                                        modifier = Modifier.size(20.dp),
-                                                    )
-                                                }
+                                                QuietIconButton(
+                                                    icon = SonoraIcons.Fullscreen,
+                                                    contentDescription = stringResource(Res.string.lyrics_full_screen),
+                                                    onClick = { navController.navigate(FullscreenDestination) },
+                                                    size = SonoraButtonSize.Card,
+                                                )
                                             }
                                         }
                                     }

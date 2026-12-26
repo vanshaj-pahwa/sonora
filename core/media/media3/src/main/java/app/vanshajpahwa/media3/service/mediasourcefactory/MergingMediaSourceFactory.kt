@@ -20,6 +20,8 @@ internal class MergingMediaSourceFactory(
     private val defaultMediaSourceFactory: DefaultMediaSourceFactory,
     dataStoreManager: DataStoreManager,
     scope: CoroutineScope,
+    /** False for a video that is neither on the phone nor reachable. Its song still plays. */
+    private val canLoadVideo: (String) -> Boolean,
 ) : MediaSource.Factory {
     /**
      * The setting, mirrored, because createMediaSource cannot afford to read it.
@@ -59,7 +61,7 @@ internal class MergingMediaSourceFactory(
     override fun createMediaSource(mediaItem: MediaItem): MediaSource {
         // The player's own choice for this track wins; the setting is only the default.
         val useVideo = VideoPlaybackOverride.enabled ?: watchVideoInsteadOfAudio
-        if (mediaItem.mediaMetadata.description == MERGING_DATA_TYPE.VIDEO && useVideo) {
+        if (mediaItem.mediaMetadata.description == MERGING_DATA_TYPE.VIDEO && useVideo && canLoadVideo(mediaItem.mediaId)) {
             val videoItem =
                 mediaItem
                     .buildUpon()

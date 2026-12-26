@@ -988,4 +988,83 @@ Read this to learn how to log in on desktop:
     <string name="account_sign_out_all_text">You will need to sign in again to use any of them.</string>
     <string name="unsync_playlist">Unsync playlist</string>
     <string name="sleep_timer_remove">Remove timer</string>
+    <string name="flight_title">Get ready for a flight</string>
+    <string name="flight_tile_text">Save music before you lose signal</string>
+    <string name="flight_tile_running">Getting ready: %1$d of %2$d</string>
+    <string name="flight_pick_text">Pick what to take. It plays with no internet.</string>
+    <string name="flight_your_music">Your music</string>
+    <string name="flight_playlists_and_albums">Playlists and albums</string>
+    <string name="flight_liked_songs">Liked songs</string>
+    <string name="flight_played_songs">Songs you've played</string>
+    <string name="flight_list_size">%1$s, %2$s, about %3$s</string>
+    <string name="flight_list_on_phone">%1$s, on this phone</string>
+    <string name="flight_reading">Reading songs...</string>
+    <string name="flight_free_space">%1$s free on this phone</string>
+    <string name="flight_not_enough_space">Needs about %1$s, %2$s free</string>
+    <string name="flight_pick_one">Pick at least one list</string>
+    <string name="flight_connect">Connect to the internet to download</string>
+    <plurals name="flight_download_songs">
+        <item quantity="one">Download %1$d song</item>
+        <item quantity="other">Download %1$d songs</item>
+    </plurals>
+    <string name="flight_free_up_space">Free up space</string>
+    <string name="flight_mobile_title">Use mobile data?</string>
+    <string name="flight_mobile_text">This downloads about %1$s.</string>
+    <string name="flight_mobile_wait">Wait for Wi-Fi</string>
+    <string name="flight_mobile_use">Use mobile data</string>
+    <string name="flight_empty_title">Nothing to pick yet</string>
+    <string name="flight_empty_text">Like a song or make a playlist first.</string>
+    <string name="flight_empty_search">Search music</string>
+    <plurals name="flight_progress">
+        <item quantity="one">%1$d of %2$d song</item>
+        <item quantity="other">%1$d of %2$d songs</item>
+    </plurals>
+    <plurals name="flight_progress_saved">
+        <item quantity="one">%1$d of %2$d song saved</item>
+        <item quantity="other">%1$d of %2$d songs saved</item>
+    </plurals>
+    <string name="flight_left">About %1$s left</string>
+    <string name="flight_saving_now">Saving now</string>
+    <string name="flight_leave">You can leave this page. Downloading continues.</string>
+    <string name="flight_wifi_title">Waiting for Wi-Fi</string>
+    <string name="flight_wifi_text">It continues by itself on Wi-Fi.</string>
+    <string name="flight_connection_title">Waiting for a connection</string>
+    <string name="flight_connection_text">It continues by itself.</string>
+    <string name="flight_full_title">Phone is full</string>
+    <string name="flight_full_text">Free up space and it continues from here.</string>
+    <string name="flight_stop">Stop</string>
+    <string name="flight_stop_title">Stop downloading?</string>
+    <plurals name="flight_stop_text">
+        <item quantity="one">%1$d song stays on this phone.</item>
+        <item quantity="other">%1$d songs stay on this phone.</item>
+    </plurals>
+    <string name="flight_keep_going">Keep going</string>
+    <string name="flight_ready_title">Ready for your flight</string>
+    <string name="flight_ready_text">%1$s, %2$s on this phone</string>
+    <string name="flight_done">Done</string>
+    <plurals name="flight_some_ready">
+        <item quantity="one">%1$d of %2$d song is ready</item>
+        <item quantity="other">%1$d of %2$d songs are ready</item>
+    </plurals>
+    <string name="flight_some_failed">%1$d could not be downloaded</string>
+    <plurals name="flight_retry_songs">
+        <item quantity="one">Retry %1$d song</item>
+        <item quantity="other">Retry %1$d songs</item>
+    </plurals>
+    <string name="flight_skip_failed">Skip them</string>
+    <string name="download_wifi_only">Download on Wi-Fi only</string>
+    <string name="download_waits_for_wifi">Waiting for Wi-Fi</string>
+    <string name="storage_played_songs_offline">These also play offline</string>
+    <plurals name="storage_clear_played_songs_offline">
+        <item quantity="one">%1$d song will stop playing offline.</item>
+        <item quantity="other">%1$d songs will stop playing offline.</item>
+    </plurals>
+    <string name="offline_nothing_saved">Nothing saved on this phone yet</string>
+    <string name="offline_saved_on_phone">Saved on this phone</string>
+    <plurals name="offline_played_songs_text">
+        <item quantity="one">%1$d song, saved automatically as you listen</item>
+        <item quantity="other">%1$d songs, saved automatically as you listen</item>
+    </plurals>
+    <string name="offline_local_files_text">Music already on your phone</string>
+    <string name="offline_song_not_saved">Not saved on this phone</string>
 </resources>

@@ -1,5 +1,6 @@
 package app.vanshajpahwa.sonora
 
+import app.vanshajpahwa.media3.utils.SavedCoverInterceptor
 import android.annotation.SuppressLint
 import android.app.Application
 import android.content.pm.ApplicationInfo
@@ -155,6 +156,7 @@ class SonoraApplication :
         ImageLoader
             .Builder(context)
             .components {
+                add(SavedCoverInterceptor())
                 add(
                     OkHttpNetworkFetcherFactory(
                         callFactory = {

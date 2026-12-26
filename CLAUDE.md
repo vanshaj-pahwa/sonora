@@ -65,6 +65,17 @@ One commit, one idea. A refactor and the bug fix it uncovered are two commits, n
 
 ---
 
+## README
+
+**Every new feature goes into `README.md` as part of the same work.** A feature a person can see is
+not finished until the README says it exists. Add it to "Everything it does", and to "Why you'll
+like it" when it is a reason to install the app. Update the permissions table and the screenshots
+when the feature changes them, and remove lines about features that are gone.
+
+Describe only what has been built and tested. Show the new wording before it is published.
+
+---
+
 ## Comments
 
 **Comment sparingly.** Most code needs none. Reach for one when a reader would otherwise ask "why

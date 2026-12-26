@@ -220,3 +220,8 @@
 
 -keep class * extends androidx.room.RoomDatabase { <init>(); }
 
+# Glance finds the widgets to redraw by the class name of their GlanceAppWidget. The three player
+# widgets differ only by a constructor argument, so R8 merges them into one class, and a redraw of
+# the 4x1 widget then also claims the 4x2 and 4x4 ones. Glance also stores the names between app
+# versions, so they have to stay the same.
+-keep class * extends androidx.glance.appwidget.GlanceAppWidget

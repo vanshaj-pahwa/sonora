@@ -85,13 +85,7 @@ internal class LocalDataSource(
 
     suspend fun getSongByListVideoIdFull(primaryKeyList: List<String>) = databaseDao.getSongByListVideoIdFull(primaryKeyList)
 
-    suspend fun getDownloadedSongs(
-        limit: Int,
-        offset: Int,
-    ) = databaseDao.getDownloadedSongs(
-        limit,
-        offset,
-    )
+    fun getDownloadedSongs() = databaseDao.getDownloadedSongs()
 
     fun getDownloadedVideoIdListFromListVideoIdAsFlow(listVideoId: List<String>) = databaseDao.getDownloadedVideoIdByListVideoId(listVideoId)
 
@@ -232,13 +226,7 @@ internal class LocalDataSource(
 
     suspend fun getArtist(channelId: String) = databaseDao.getArtist(channelId)
 
-    suspend fun getFollowedArtists(
-        limit: Int,
-        offset: Int,
-    ) = databaseDao.getFollowedArtists(
-        limit,
-        offset,
-    )
+    fun getFollowedArtists() = databaseDao.getFollowedArtists()
 
     suspend fun updateArtistInLibrary(
         inLibrary: LocalDateTime,

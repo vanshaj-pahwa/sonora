@@ -17,7 +17,9 @@ import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.toBitmap
+import kotlin.math.roundToInt
 import app.vanshajpahwa.sonora.R
+import app.vanshajpahwa.sonora.ui.component.waveformHeights
 
 /**
  * The colours and the small text size of the widgets. Glance renders outside the app's
@@ -142,6 +144,37 @@ internal fun progressLineBitmap(fraction: Float): Bitmap {
     val played = (fraction.coerceIn(0f, 1f) * PROGRESS_STEPS).toInt()
     val pixels = IntArray(PROGRESS_STEPS) { if (it < played) PROGRESS_PLAYED else PROGRESS_REST }
     return Bitmap.createBitmap(pixels, PROGRESS_STEPS, 1, Bitmap.Config.ARGB_8888)
+}
+
+/** The player's waveform seek bar as a bitmap, with the played bars solid. */
+internal fun waveformBitmap(
+    playhead: Playhead,
+    widthPx: Int,
+    heightPx: Int,
+    barPx: Float,
+    bars: Int,
+): Bitmap {
+    val bitmap = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    val paint =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            strokeWidth = barPx
+            strokeCap = Paint.Cap.ROUND
+        }
+    // Seeded as in the player, so a song has the same bars in both places.
+    val heights = waveformHeights(playhead.totalMs, bars)
+    val played = (playhead.fraction * bars).roundToInt()
+    val step = widthPx.toFloat() / heights.size
+    val center = heightPx / 2f
+    // The round caps reach past the ends of the line by half its width.
+    val room = (heightPx - barPx).coerceAtLeast(0f)
+    heights.forEachIndexed { index, share ->
+        val x = step * index + step / 2f
+        val half = room * share / 2f
+        paint.color = if (index < played) PROGRESS_PLAYED else PROGRESS_REST
+        canvas.drawLine(x, center - half, x, center + half, paint)
+    }
+    return bitmap
 }
 
 private fun Bitmap.centerSquare(): Bitmap {

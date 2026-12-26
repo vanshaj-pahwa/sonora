@@ -1,5 +1,6 @@
 package app.vanshajpahwa.sonora.ui.component
 
+import androidx.compose.ui.graphics.graphicsLayer
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -45,11 +46,13 @@ fun SongGridItem(
     modifier: Modifier = Modifier,
     onLongClick: (() -> Unit)? = null,
 ) {
+    val playable = canPlayNow(song.videoId)
     Column(
         modifier =
             modifier
                 .clip(SonoraShapes.Media)
-                .songClickable(onClick = onClick, onLongClick = onLongClick),
+                .songClickable(onClick = playOrExplain(playable, onClick), onLongClick = onLongClick)
+                .graphicsLayer { alpha = if (playable) 1f else NOT_PLAYABLE_ALPHA },
     ) {
         AsyncImage(
             model =

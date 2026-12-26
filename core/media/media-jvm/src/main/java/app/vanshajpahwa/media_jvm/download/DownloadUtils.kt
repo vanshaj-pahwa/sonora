@@ -1,5 +1,6 @@
 package app.vanshajpahwa.media_jvm.download
 
+import kotlinx.coroutines.flow.MutableSharedFlow
 import app.vanshajpahwa.common.MERGING_DATA_TYPE
 import app.vanshajpahwa.domain.data.entities.DownloadState
 import app.vanshajpahwa.domain.manager.DataStoreManager
@@ -31,6 +32,8 @@ internal class DownloadUtils(
     private val _downloadTask = MutableStateFlow<Map<String, Int>>(emptyMap())
     override val downloadTask: StateFlow<Map<String, Int>> get() = _downloadTask
 
+    override val waitsForWifi = MutableSharedFlow<Unit>()
+
     val downloadingVideoIds = MutableStateFlow<MutableSet<String>>(mutableSetOf())
 
     init {
@@ -40,6 +43,7 @@ internal class DownloadUtils(
         videoId: String,
         title: String,
         thumbnail: String,
+        audioOnly: Boolean,
     ) {
         val song = songRepository.getSongById(videoId).lastOrNull()
         if (song != null) {

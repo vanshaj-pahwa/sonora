@@ -1,5 +1,13 @@
 package app.vanshajpahwa.media3.di
 
+import app.vanshajpahwa.domain.mediaservice.handler.NetworkKind
+import app.vanshajpahwa.media3.utils.SongCacheEvictor
+import app.vanshajpahwa.media3.utils.OfflineMusicImpl
+import app.vanshajpahwa.media3.utils.NetworkWatcher
+import app.vanshajpahwa.media3.service.download.SongExtras
+import app.vanshajpahwa.media3.service.download.FlightHandlerImpl
+import app.vanshajpahwa.domain.mediaservice.handler.OfflineMusic
+import app.vanshajpahwa.domain.mediaservice.handler.FlightHandler
 import android.app.Activity
 import android.content.Context
 import android.content.Context.BIND_AUTO_CREATE
@@ -22,7 +30,6 @@ import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.TransferListener
 import androidx.media3.datasource.cache.CacheDataSource
-import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.NoOpCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.datasource.okhttp.OkHttpDataSource
@@ -116,25 +123,23 @@ private val mediaServiceModule =
             provideDatabaseProvider(androidContext())
         }
         // Player Cache
+        single<SongCacheEvictor> {
+            val limitMb =
+                runBlocking {
+                    val dataStoreManager = get<DataStoreManager>()
+                    dataStoreManager.settleSongCacheLimit(isNewInstall(androidContext()))
+                    dataStoreManager.maxSongCacheSize.first()
+                }
+            SongCacheEvictor(maxBytes = if (limitMb == -1) null else limitMb * 1024 * 1024L)
+        }
         single<SimpleCache>(qualifier = named(PLAYER_CACHE), createdAtStart = true) {
-            provideSimpleCache(
-                context = androidContext(),
-                cacheName = PLAYER_CACHE_FOLDER,
-                cacheSize =
-                    runBlocking {
-                        val dataStoreManager = get<DataStoreManager>()
-                        dataStoreManager.settleSongCacheLimit(isNewInstall(androidContext()))
-                        dataStoreManager.maxSongCacheSize.first()
-                    },
-                databaseProvider = get<DatabaseProvider>(),
-            )
+            SimpleCache(androidContext().filesDir.resolve(PLAYER_CACHE_FOLDER), get<SongCacheEvictor>(), get<DatabaseProvider>())
         }
         // Download Cache
         single<SimpleCache>(qualifier = named(DOWNLOAD_CACHE), createdAtStart = true) {
             provideSimpleCache(
                 context = androidContext(),
                 cacheName = "download",
-                cacheSize = -1,
                 databaseProvider = get<DatabaseProvider>(),
             )
         }
@@ -143,8 +148,18 @@ private val mediaServiceModule =
             provideSimpleCache(
                 context = androidContext(),
                 cacheName = "spotifyCanvas",
-                cacheSize = -1,
                 databaseProvider = get<DatabaseProvider>(),
+            )
+        }
+        single<NetworkWatcher>(createdAtStart = true) { NetworkWatcher(androidContext()) }
+        single<SongExtras> {
+            SongExtras(
+                context = androidContext(),
+                scope = CoroutineScope(Dispatchers.IO + SupervisorJob()),
+                songs = get(),
+                lyrics = get(),
+                settings = get(),
+                network = get(),
             )
         }
         // DownloadUtils
@@ -157,6 +172,25 @@ private val mediaServiceModule =
                 databaseProvider = get(),
                 streamRepository = get(),
                 songRepository = get(),
+                network = get(),
+                extras = get(),
+            )
+        }
+        single<FlightHandler>(createdAtStart = true) {
+            FlightHandlerImpl(
+                context = androidContext(),
+                downloads = get<DownloadHandler>() as DownloadUtils,
+                extras = get(),
+                settings = get(),
+                network = get(),
+            )
+        }
+        single<OfflineMusic>(createdAtStart = true) {
+            OfflineMusicImpl(
+                playerCache = get(named(PLAYER_CACHE)),
+                evictor = get(),
+                downloads = get(),
+                networkWatcher = get(),
             )
         }
 
@@ -172,6 +206,7 @@ private val mediaServiceModule =
                 get(named(PLAYER_CACHE)),
                 get(),
                 get(named(SERVICE_SCOPE)),
+                get(),
                 get(),
             )
         }
@@ -203,6 +238,7 @@ private val mediaServiceModule =
                 mediaSourceFactory = get(),
                 audioAttributes = get(),
                 streamRepository = get(),
+                offlineMusic = get(),
             )
         }
 
@@ -478,6 +514,7 @@ private fun provideMergingMediaSource(
     streamRepository: StreamRepository,
     coroutineScope: CoroutineScope,
     dataStoreManager: DataStoreManager,
+    networkWatcher: NetworkWatcher,
 ): MergingMediaSourceFactory =
     MergingMediaSourceFactory(
         provideMediaSourceFactory(
@@ -490,6 +527,10 @@ private fun provideMergingMediaSource(
         ),
         dataStoreManager,
         coroutineScope,
+        canLoadVideo = { videoId ->
+            val key = MERGING_DATA_TYPE.VIDEO + videoId
+            networkWatcher.kind.value != NetworkKind.None || downloadCache.isFullyCached(key, 0) || playerCache.isFullyCached(key, 0)
+        },
     )
 
 @UnstableApi
@@ -633,16 +674,8 @@ private fun isNewInstall(context: Context): Boolean =
 private fun provideSimpleCache(
     context: Context,
     cacheName: String,
-    cacheSize: Int = -1,
     databaseProvider: DatabaseProvider,
-) = SimpleCache(
-    context.filesDir.resolve(cacheName),
-    when (cacheSize) {
-        -1 -> NoOpCacheEvictor()
-        else -> LeastRecentlyUsedCacheEvictor(cacheSize * 1024 * 1024L)
-    },
-    databaseProvider,
-)
+) = SimpleCache(context.filesDir.resolve(cacheName), NoOpCacheEvictor(), databaseProvider)
 
 @UnstableApi
 private fun provideCoilBitmapLoader(

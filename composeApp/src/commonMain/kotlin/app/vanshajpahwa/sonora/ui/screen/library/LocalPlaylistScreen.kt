@@ -1,5 +1,6 @@
 package app.vanshajpahwa.sonora.ui.screen.library
 
+import app.vanshajpahwa.sonora.ui.component.quietButtonSurface
 import app.vanshajpahwa.sonora.ui.component.SonoraButtonSize
 import app.vanshajpahwa.sonora.ui.component.QuietButton
 import app.vanshajpahwa.sonora.ui.component.DetailDownloadButton
@@ -621,71 +622,74 @@ fun LocalPlaylistScreen(
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
                                         Spacer(Modifier.weight(1f))
-                                        Row(
-                                            modifier =
+                                        Box {
+                                            // Behind the buttons and inset, so one button is a circle the size of the back button.
+                                            Box(
                                                 Modifier
-                                                    .height(48.dp)
+                                                    .matchParentSize()
+                                                    .padding(4.dp)
                                                     .then(
-                                                        if (glassOn && !isEmptyPlaylist) {
-                                                            Modifier.liquidGlass(artworkBackdrop, SonoraShapes.Capsule)
-                                                        } else {
-                                                            Modifier.artworkControlScrim(SonoraShapes.Capsule)
+                                                        when {
+                                                            isEmptyPlaylist -> Modifier.quietButtonSurface()
+                                                            glassOn -> Modifier.liquidGlass(artworkBackdrop, SonoraShapes.Capsule, interactive = false)
+                                                            else -> Modifier.artworkControlScrim(SonoraShapes.Capsule)
                                                         },
                                                     ),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                        ) {
-                                            // AI Suggest — only when synced with YouTube
-                                            if (shouldShowSuggestButton) {
-                                                PlainIconButton(
-                                                    onClick = {
-                                                        shouldShowSuggestions = !shouldShowSuggestions
-                                                    },
-                                                    contentDescription = suggestLabel,
-                                                ) {
-                                                    Box(
-                                                        modifier =
-                                                            Modifier
-                                                                .size(24.dp)
-                                                                .graphicsLayer {
-                                                                    compositingStrategy = CompositingStrategy.Offscreen
-                                                                }.drawWithContent {
-                                                                    val width = size.width
-                                                                    val height = size.height
-                                                                    val offsetDraw = width * progressAnimated
-                                                                    val brush =
-                                                                        Brush.linearGradient(
-                                                                            colors =
-                                                                                listOf(
-                                                                                    seed,
-                                                                                    SonoraColors.AiHint,
-                                                                                ),
-                                                                            start = Offset(offsetDraw, 0f),
-                                                                            end =
-                                                                                Offset(
-                                                                                    offsetDraw + width,
-                                                                                    height,
-                                                                                ),
+                                            )
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                // AI Suggest, only when synced with YouTube
+                                                if (shouldShowSuggestButton) {
+                                                    PlainIconButton(
+                                                        onClick = {
+                                                            shouldShowSuggestions = !shouldShowSuggestions
+                                                        },
+                                                        contentDescription = suggestLabel,
+                                                    ) {
+                                                        Box(
+                                                            modifier =
+                                                                Modifier
+                                                                    .size(24.dp)
+                                                                    .graphicsLayer {
+                                                                        compositingStrategy = CompositingStrategy.Offscreen
+                                                                    }.drawWithContent {
+                                                                        val width = size.width
+                                                                        val height = size.height
+                                                                        val offsetDraw = width * progressAnimated
+                                                                        val brush =
+                                                                            Brush.linearGradient(
+                                                                                colors =
+                                                                                    listOf(
+                                                                                        seed,
+                                                                                        SonoraColors.AiHint,
+                                                                                    ),
+                                                                                start = Offset(offsetDraw, 0f),
+                                                                                end =
+                                                                                    Offset(
+                                                                                        offsetDraw + width,
+                                                                                        height,
+                                                                                    ),
+                                                                            )
+                                                                        with(aiPainter) {
+                                                                            draw(size = Size(width, height))
+                                                                        }
+                                                                        drawRect(
+                                                                            brush = brush,
+                                                                            blendMode = BlendMode.SrcIn,
                                                                         )
-                                                                    with(aiPainter) {
-                                                                        draw(size = Size(width, height))
-                                                                    }
-                                                                    drawRect(
-                                                                        brush = brush,
-                                                                        blendMode = BlendMode.SrcIn,
-                                                                    )
-                                                                },
+                                                                    },
+                                                        )
+                                                    }
+                                                }
+                                                PlainIconButton(
+                                                    onClick = onPlaylistMoreClick,
+                                                    contentDescription = stringResource(Res.string.more),
+                                                ) {
+                                                    Icon(
+                                                        imageVector = SonoraIcons.MoreVert,
+                                                        contentDescription = null,
+                                                        tint = SonoraColors.OnArtwork,
                                                     )
                                                 }
-                                            }
-                                            PlainIconButton(
-                                                onClick = onPlaylistMoreClick,
-                                                contentDescription = stringResource(Res.string.more),
-                                            ) {
-                                                Icon(
-                                                    imageVector = SonoraIcons.MoreVert,
-                                                    contentDescription = null,
-                                                    tint = SonoraColors.OnArtwork,
-                                                )
                                             }
                                         }
                                     }
@@ -1200,28 +1204,11 @@ private fun StarterSuggestions(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Row(
-                    modifier =
-                        Modifier
-                            .clip(SonoraShapes.Capsule)
-                            .background(SonoraColors.OnArtwork.copy(alpha = 0.12f))
-                            .clickable { onShowDifferent() }
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        imageVector = SonoraIcons.Sync,
-                        contentDescription = null,
-                        tint = SonoraColors.OnArtwork,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = stringResource(Res.string.playlist_show_different_songs),
-                        style = typo().labelLarge,
-                        color = SonoraColors.OnArtwork,
-                    )
-                }
+                QuietButton(
+                    text = stringResource(Res.string.playlist_show_different_songs),
+                    onClick = onShowDifferent,
+                    icon = SonoraIcons.Sync,
+                )
             }
         }
     }
