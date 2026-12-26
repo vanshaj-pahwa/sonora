@@ -1,5 +1,6 @@
 package app.vanshajpahwa.media3.carapp
 
+import app.vanshajpahwa.media3.utils.appIconSquare
 import android.content.ContentResolver
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -7,7 +8,6 @@ import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
-import android.graphics.drawable.AdaptiveIconDrawable
 import android.net.Uri
 import android.text.SpannableString
 import android.text.Spanned
@@ -44,8 +44,6 @@ private const val DEFAULT_LIST_LIMIT = 100
 private const val ZERO_WIDTH_SPACE = "\u200B"
 private const val VIDEO_ID_LENGTH = 11
 
-/** An adaptive icon is 108 units wide, of which a launcher shows the middle 72. */
-private const val ICON_BLEED = 0.25f
 private const val ARTWORK_CORNER_RADIUS_FRACTION = 0.1f
 
 /** Enough for a cover in a row and on a tile at twice the base density, and small enough to send in bulk. */
@@ -106,24 +104,9 @@ internal fun CarContext.coverPlaceholder(): CarIcon =
 internal fun MediaPlayerHandler.playingVideoId(): String? =
     player.currentMediaItem?.mediaId?.removePrefix(MERGING_DATA_TYPE.VIDEO)
 
-/** The app's icon cut like a cover, drawn from its layers so it fills the square. */
-private fun CarContext.appCover(): CarIcon {
-    val size = ROW_ARTWORK_PX
-    val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-    val canvas = Canvas(bitmap)
-    val icon = applicationInfo.loadIcon(packageManager)
-    if (icon is AdaptiveIconDrawable) {
-        val bleed = (size * ICON_BLEED).toInt()
-        listOfNotNull(icon.background, icon.foreground).forEach {
-            it.setBounds(-bleed, -bleed, size + bleed, size + bleed)
-            it.draw(canvas)
-        }
-    } else {
-        icon.setBounds(0, 0, size, size)
-        icon.draw(canvas)
-    }
-    return CarIcon.Builder(IconCompat.createWithBitmap(bitmap.asCover(size))).build()
-}
+/** The app's icon cut like a cover. */
+private fun CarContext.appCover(): CarIcon =
+    CarIcon.Builder(IconCompat.createWithBitmap(appIconSquare(ROW_ARTWORK_PX).asCover(ROW_ARTWORK_PX))).build()
 
 /** Host row budget for list templates, with a sane fallback. */
 internal fun CarContext.listContentLimit(): Int =

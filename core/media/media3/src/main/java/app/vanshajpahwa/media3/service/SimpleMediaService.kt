@@ -1,5 +1,6 @@
 package app.vanshajpahwa.media3.service
 
+import app.vanshajpahwa.media3.utils.SessionBitmapLoader
 import android.app.Activity
 import android.app.ActivityManager
 import android.app.ActivityManager.RunningAppProcessInfo
@@ -222,7 +223,7 @@ internal class SimpleMediaService :
                 player,
                 callback,
             ).setId(this.javaClass.name)
-            .setBitmapLoader(coilBitmapLoader)
+            .setBitmapLoader(SessionBitmapLoader(service, coilBitmapLoader))
             .build()
 
     private fun isAppInForeground(): Boolean {
