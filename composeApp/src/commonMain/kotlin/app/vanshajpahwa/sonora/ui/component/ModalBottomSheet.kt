@@ -1896,7 +1896,7 @@ private fun ToolButton(
                 .padding(vertical = 6.dp),
     ) {
         Box(
-            modifier = Modifier.size(48.dp).clip(CircleShape).background(c.content.copy(alpha = 0.08f)),
+            modifier = Modifier.size(48.dp).quietButtonSurface(),
             contentAlignment = Alignment.Center,
         ) {
             Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(22.dp))

@@ -1,5 +1,6 @@
 package app.vanshajpahwa.sonora.ui.screen.other
 
+import app.vanshajpahwa.sonora.ui.component.mainButtonColors
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -93,6 +93,7 @@ fun VoiceSearchSheet(
                 animationSpec = spring(dampingRatio = 0.6f, stiffness = 400f),
                 label = "voicePulse",
             )
+            val (fill, onFill) = mainButtonColors()
             Box(contentAlignment = Alignment.Center, modifier = Modifier.size(150.dp)) {
                 Box(
                     modifier =
@@ -100,7 +101,7 @@ fun VoiceSearchSheet(
                             .size(104.dp)
                             .scale(pulse)
                             .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)),
+                            .background(fill.copy(alpha = 0.22f)),
                 )
                 Box(
                     contentAlignment = Alignment.Center,
@@ -108,13 +109,13 @@ fun VoiceSearchSheet(
                         Modifier
                             .size(88.dp)
                             .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primary)
+                            .background(fill)
                             .clickable { if (voice.listening) voice.stop() else voice.start() },
                 ) {
                     Icon(
                         imageVector = SonoraIcons.Mic,
                         contentDescription = stringResource(Res.string.search_voice),
-                        tint = MaterialTheme.colorScheme.onPrimary,
+                        tint = onFill,
                         modifier = Modifier.size(40.dp),
                     )
                 }
