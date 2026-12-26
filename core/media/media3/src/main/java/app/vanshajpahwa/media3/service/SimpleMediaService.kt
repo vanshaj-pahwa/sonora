@@ -1,5 +1,7 @@
 package app.vanshajpahwa.media3.service
 
+import app.vanshajpahwa.media3.service.download.DownloadUtils
+import app.vanshajpahwa.domain.mediaservice.handler.DownloadHandler
 import app.vanshajpahwa.media3.utils.SessionBitmapLoader
 import android.app.Activity
 import android.app.ActivityManager
@@ -61,6 +63,7 @@ internal class SimpleMediaService :
 
     private val simpleMediaServiceHandler: MediaPlayerHandler by inject<MediaPlayerHandler>()
     private val dataStoreManager: DataStoreManager by inject<DataStoreManager>()
+    private val downloads: DownloadHandler by inject<DownloadHandler>()
 
     private val binder = MusicBinder()
 
@@ -203,6 +206,11 @@ internal class SimpleMediaService :
     @UnstableApi
     override fun onTaskRemoved(rootIntent: Intent?) {
         Logger.w("Service", "Simple Media Service Task Removed")
+        // Ending the process here would end the downloads with it, so only the music stops.
+        if (simpleMediaServiceHandler.shouldReleaseOnTaskRemoved() && (downloads as? DownloadUtils)?.isBusy() == true) {
+            mediaSession?.player?.pause()
+            return
+        }
         if (simpleMediaServiceHandler.shouldReleaseOnTaskRemoved()) {
             release()
             super.onTaskRemoved(rootIntent)

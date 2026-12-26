@@ -1,5 +1,7 @@
 package app.vanshajpahwa.media3.exoplayer
 
+import app.vanshajpahwa.domain.mediaservice.handler.OfflineMusic
+import app.vanshajpahwa.domain.mediaservice.handler.NetworkKind
 import android.annotation.SuppressLint
 import android.content.Context
 import android.media.AudioFocusRequest
@@ -78,6 +80,7 @@ internal class CrossfadeExoPlayerAdapter(
     private val mediaSourceFactory: MergingMediaSourceFactory,
     private val audioAttributes: AudioAttributes,
     private val streamRepository: StreamRepository,
+    private val offlineMusic: OfflineMusic,
 ) : MediaPlayerInterface {
     // ========== Internal State Enum (same as GstreamerPlayerAdapter) ==========
 
@@ -1050,7 +1053,7 @@ internal class CrossfadeExoPlayerAdapter(
                 } else {
                     localCurrentMediaItemIndex < playlist.size - 1
                 }
-        }
+        } && canReachOffline(::nextIndexFrom)
 
     override fun hasPreviousMediaItem(): Boolean =
         when (internalRepeatMode) {
@@ -1063,18 +1066,18 @@ internal class CrossfadeExoPlayerAdapter(
                 } else {
                     localCurrentMediaItemIndex > 0
                 }
-        }
+        } && canReachOffline(::previousIndexFrom)
 
-    private fun getNextMediaItemIndex(): Int =
+    private fun nextIndexFrom(from: Int): Int =
         when (internalRepeatMode) {
             PlayerConstants.REPEAT_MODE_ALL -> {
                 if (internalShuffleModeEnabled && shuffleOrder.isNotEmpty()) {
-                    val currentShufflePos = shuffleIndices.getOrNull(localCurrentMediaItemIndex) ?: 0
+                    val currentShufflePos = shuffleIndices.getOrNull(from) ?: 0
                     val nextShufflePos = (currentShufflePos + 1) % shuffleOrder.size
-                    shuffleOrder.getOrNull(nextShufflePos) ?: localCurrentMediaItemIndex
+                    shuffleOrder.getOrNull(nextShufflePos) ?: from
                 } else {
-                    if (localCurrentMediaItemIndex < playlist.size - 1) {
-                        localCurrentMediaItemIndex + 1
+                    if (from < playlist.size - 1) {
+                        from + 1
                     } else {
                         0
                     }
@@ -1082,34 +1085,34 @@ internal class CrossfadeExoPlayerAdapter(
             }
             else -> {
                 if (internalShuffleModeEnabled && shuffleOrder.isNotEmpty()) {
-                    val currentShufflePos = shuffleIndices.getOrNull(localCurrentMediaItemIndex) ?: 0
+                    val currentShufflePos = shuffleIndices.getOrNull(from) ?: 0
                     val nextShufflePos = currentShufflePos + 1
                     if (nextShufflePos < shuffleOrder.size) {
-                        shuffleOrder.getOrNull(nextShufflePos) ?: localCurrentMediaItemIndex
+                        shuffleOrder.getOrNull(nextShufflePos) ?: from
                     } else {
-                        localCurrentMediaItemIndex
+                        from
                     }
                 } else {
-                    (localCurrentMediaItemIndex + 1).coerceAtMost(playlist.size - 1)
+                    (from + 1).coerceAtMost(playlist.size - 1)
                 }
             }
         }
 
-    private fun getPreviousMediaItemIndex(): Int =
+    private fun previousIndexFrom(from: Int): Int =
         when (internalRepeatMode) {
             PlayerConstants.REPEAT_MODE_ALL -> {
                 if (internalShuffleModeEnabled && shuffleOrder.isNotEmpty()) {
-                    val currentShufflePos = shuffleIndices.getOrNull(localCurrentMediaItemIndex) ?: 0
+                    val currentShufflePos = shuffleIndices.getOrNull(from) ?: 0
                     val prevShufflePos =
                         if (currentShufflePos > 0) {
                             currentShufflePos - 1
                         } else {
                             shuffleOrder.size - 1
                         }
-                    shuffleOrder.getOrNull(prevShufflePos) ?: localCurrentMediaItemIndex
+                    shuffleOrder.getOrNull(prevShufflePos) ?: from
                 } else {
-                    if (localCurrentMediaItemIndex > 0) {
-                        localCurrentMediaItemIndex - 1
+                    if (from > 0) {
+                        from - 1
                     } else {
                         playlist.size - 1
                     }
@@ -1117,18 +1120,42 @@ internal class CrossfadeExoPlayerAdapter(
             }
             else -> {
                 if (internalShuffleModeEnabled && shuffleOrder.isNotEmpty()) {
-                    val currentShufflePos = shuffleIndices.getOrNull(localCurrentMediaItemIndex) ?: 0
+                    val currentShufflePos = shuffleIndices.getOrNull(from) ?: 0
                     val prevShufflePos = currentShufflePos - 1
                     if (prevShufflePos >= 0) {
-                        shuffleOrder.getOrNull(prevShufflePos) ?: localCurrentMediaItemIndex
+                        shuffleOrder.getOrNull(prevShufflePos) ?: from
                     } else {
-                        localCurrentMediaItemIndex
+                        from
                     }
                 } else {
-                    (localCurrentMediaItemIndex - 1).coerceAtLeast(0)
+                    (from - 1).coerceAtLeast(0)
                 }
             }
         }
+
+    private fun getNextMediaItemIndex(): Int = playableIndex(::nextIndexFrom) ?: localCurrentMediaItemIndex
+
+    private fun getPreviousMediaItemIndex(): Int = playableIndex(::previousIndexFrom) ?: localCurrentMediaItemIndex
+
+    private fun canReachOffline(step: (Int) -> Int): Boolean = offlineMusic.network.value != NetworkKind.None || playableIndex(step) != null
+
+    /**
+     * The song [step] leads to. Without a connection it keeps going until one that can play, and
+     * the queue itself stays as it is. Null when there is no such song in that direction.
+     */
+    private fun playableIndex(step: (Int) -> Int): Int? {
+        var index = step(localCurrentMediaItemIndex)
+        if (offlineMusic.network.value != NetworkKind.None) return index
+        repeat(playlist.size) {
+            if (playlist.getOrNull(index)?.let { offlineMusic.canPlay(it.mediaId) } == true) {
+                return index.takeIf { it != localCurrentMediaItemIndex || internalRepeatMode == PlayerConstants.REPEAT_MODE_ALL }
+            }
+            val following = step(index)
+            if (following == index || index == localCurrentMediaItemIndex) return null
+            index = following
+        }
+        return null
+    }
 
     // ========== Playback Modes ==========
 
@@ -2744,6 +2771,7 @@ internal class CrossfadeExoPlayerAdapter(
                         if (!isActive) break
 
                         val mediaItem = playlist.getOrNull(idx) ?: continue
+                        if (offlineMusic.network.value == NetworkKind.None && !offlineMusic.canPlay(mediaItem.mediaId)) continue
 
                         try {
                             val pwf = createExoPlayerInstance()

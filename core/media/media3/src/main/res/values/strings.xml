@@ -43,6 +43,14 @@
     <string name="car_queue_empty">Queue is empty</string>
     <string name="car_search_hint">Search songs</string>
     <string name="car_no_results">No results</string>
+    <string name="flight_getting_ready">Getting ready: %1$d of %2$d</string>
+    <string name="flight_saved">%1$d of %2$d songs saved</string>
+    <string name="flight_waiting_wifi">Waiting for Wi-Fi</string>
+    <string name="flight_waiting_connection">Waiting for a connection</string>
+    <string name="flight_phone_full">Phone is full</string>
+    <string name="flight_ready">Ready for your flight</string>
+    <string name="flight_some_ready">%1$d of %2$d songs are ready</string>
+    <string name="flight_failed">%1$d could not be downloaded</string>
     <plurals name="n_song">
         <item quantity="one">%d song</item>
         <item quantity="other">%d songs</item>

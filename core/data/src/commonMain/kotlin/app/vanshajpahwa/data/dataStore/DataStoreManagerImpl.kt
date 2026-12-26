@@ -176,6 +176,19 @@ internal class DataStoreManagerImpl(
         }
     }
 
+    override val downloadWifiOnly: Flow<Boolean> =
+        settingsDataStore.data.map { preferences ->
+            preferences[DOWNLOAD_WIFI_ONLY] ?: true
+        }
+
+    override suspend fun setDownloadWifiOnly(wifiOnly: Boolean) {
+        withContext(Dispatchers.IO) {
+            settingsDataStore.edit { settings ->
+                settings[DOWNLOAD_WIFI_ONLY] = wifiOnly
+            }
+        }
+    }
+
     override val videoDownloadQuality: Flow<String> =
         settingsDataStore.data.map { preferences ->
             preferences[VIDEO_DOWNLOAD_QUALITY] ?: "1080p"
@@ -1726,6 +1739,7 @@ internal class DataStoreManagerImpl(
         val MOOD_ARTWORK_CACHE = stringPreferencesKey("mood_artwork_cache")
         val QUALITY = stringPreferencesKey("quality")
         val DOWNLOAD_QUALITY = stringPreferencesKey("download_quality")
+        val DOWNLOAD_WIFI_ONLY = booleanPreferencesKey("download_wifi_only")
         val VIDEO_DOWNLOAD_QUALITY = stringPreferencesKey("video_download_quality")
         val NORMALIZE_VOLUME = stringPreferencesKey("normalize_volume")
         val SKIP_SILENT = stringPreferencesKey("skip_silent")

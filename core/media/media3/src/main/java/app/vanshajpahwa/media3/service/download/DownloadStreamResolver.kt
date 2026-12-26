@@ -1,5 +1,9 @@
 package app.vanshajpahwa.media3.service.download
 
+import app.vanshajpahwa.media3.utils.PieceDataSource
+import androidx.media3.datasource.DataSource
+import kotlinx.coroutines.flow.first
+import app.vanshajpahwa.common.QUALITY
 import androidx.core.net.toUri
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.ResolvingDataSource
@@ -36,12 +40,12 @@ internal fun downloadStreamResolverFactory(
                 CacheDataSource
                     .Factory()
                     .setCache(playerCache)
+                    // Read only: writing here too would push played songs out to store a second copy.
+                    .setCacheWriteDataSinkFactory(null)
                     .setUpstreamDataSourceFactory(
-                        OkHttpDataSource.Factory(
-                            OkHttpClient
-                                .Builder()
-                                .build(),
-                        ),
+                        OkHttpDataSource.Factory(OkHttpClient.Builder().build()).let { http ->
+                            DataSource.Factory { PieceDataSource(http.createDataSource()) }
+                        },
                     ),
             ) { dataSpec ->
                 val mediaId = dataSpec.key ?: error("No media id")
@@ -97,14 +101,26 @@ internal fun downloadStreamResolverFactory(
                                 resolved = true
                             }
                     } else {
-                        streamRepository.getNewFormat(mediaId).lastOrNull()?.let {
+                        val stored = streamRepository.getNewFormat(mediaId).lastOrNull()
+                        val wanted = QUALITY.itags.getOrNull(QUALITY.items.indexOf(dataStoreManager.downloadQuality.first()))
+                        val sameQuality = isSameQuality(stored?.itag, wanted)
+                        // The song was played in the quality it is downloaded in, so it is copied.
+                        if (sameQuality && playerCache.isFullyCached(mediaId, dataSpec.position)) {
+                            Logger.w("Stream", "Copied from played songs $mediaId")
+                            resolved = true
+                            return@runBlocking
+                        }
+                        // Any other stored piece may be in another quality. Under its own key the
+                        // request does not find it, so the file is not put together from two.
+                        dataSpecReturn = dataSpec.buildUpon().setKey(DOWNLOAD_KEY + mediaId).build()
+                        stored?.takeIf { sameQuality }?.let {
                             val audioUrl = it.audioUrl
                             if (audioUrl != null && it.expiredTime > now()) {
                                 Logger.d("Stream", audioUrl)
                                 Logger.w("Stream", "Audio from format")
                                 val is403Url = streamRepository.is403Url(audioUrl).firstOrNull() != false
                                 if (!is403Url) {
-                                    dataSpecReturn = dataSpec.withUri(audioUrl.toUri())
+                                    dataSpecReturn = dataSpecReturn.withUri(audioUrl.toUri())
                                     resolved = true
                                     return@runBlocking
                                 }
@@ -124,7 +140,7 @@ internal fun downloadStreamResolverFactory(
                                         ByteArrayInputStream(it.toByteArray()),
                                     )
                                 }
-                                dataSpecReturn = dataSpec.withUri(it.toUri())
+                                dataSpecReturn = dataSpecReturn.withUri(it.toUri())
                                 resolved = true
                             }
                     }
@@ -135,3 +151,13 @@ internal fun downloadStreamResolverFactory(
                 }
                 return@Factory dataSpecReturn
             }
+
+private const val DOWNLOAD_KEY = "download:"
+
+/** The highest quality comes in two formats, and which of them a song has depends on the song. */
+internal fun isSameQuality(
+    stored: Int?,
+    wanted: Int?,
+): Boolean = stored != null && (stored == wanted || (stored in HIGH_ITAGS && wanted in HIGH_ITAGS))
+
+private val HIGH_ITAGS = setOf(774, 141)

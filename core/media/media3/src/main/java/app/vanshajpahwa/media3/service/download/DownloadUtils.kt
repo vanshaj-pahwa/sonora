@@ -1,15 +1,18 @@
 package app.vanshajpahwa.media3.service.download
 
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import app.vanshajpahwa.media3.utils.NetworkWatcher
+import app.vanshajpahwa.domain.mediaservice.handler.NetworkKind
+import androidx.media3.exoplayer.scheduler.Requirements
 import android.content.Context
 import androidx.core.net.toUri
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.database.DatabaseProvider
-import androidx.media3.datasource.DataSpec
-import androidx.media3.datasource.ResolvingDataSource
-import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.SimpleCache
-import androidx.media3.datasource.okhttp.OkHttpDataSource
-import androidx.media3.exoplayer.dash.manifest.DashManifestParser
 import androidx.media3.exoplayer.offline.Download
 import androidx.media3.exoplayer.offline.DownloadManager
 import androidx.media3.exoplayer.offline.DownloadNotificationHelper
@@ -20,13 +23,11 @@ import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import app.vanshajpahwa.common.MERGING_DATA_TYPE
 import app.vanshajpahwa.domain.data.entities.DownloadState
-import app.vanshajpahwa.domain.extension.now
 import app.vanshajpahwa.domain.manager.DataStoreManager
 import app.vanshajpahwa.domain.mediaservice.handler.DownloadHandler
 import app.vanshajpahwa.domain.repository.SongRepository
 import app.vanshajpahwa.domain.repository.StreamRepository
 import app.vanshajpahwa.logger.Logger
-import app.vanshajpahwa.media3.extension.isFullyCached
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Runnable
@@ -34,12 +35,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.firstOrNull
-import kotlinx.coroutines.flow.lastOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
-import okhttp3.OkHttpClient
-import java.io.ByteArrayInputStream
 import java.util.concurrent.Executor
 
 @UnstableApi
@@ -50,9 +47,12 @@ internal class DownloadUtils(
     private val dataStoreManager: DataStoreManager,
     private val streamRepository: StreamRepository,
     private val songRepository: SongRepository,
+    private val network: NetworkWatcher,
+    private val extras: SongExtras,
     databaseProvider: DatabaseProvider,
 ) : DownloadHandler {
     private val coroutineScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    private val mainScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
 
     private val dataSourceFactory =
         downloadStreamResolverFactory(playerCache, downloadCache, streamRepository, dataStoreManager)
@@ -69,16 +69,31 @@ internal class DownloadUtils(
             dataSourceFactory,
             Executor(Runnable::run),
         ).apply {
-            maxParallelDownloads = 20
+            maxParallelDownloads = 4
             minRetryCount = 3
+            // Until the setting has been read, the stricter rule holds.
+            requirements = Requirements(Requirements.NETWORK_UNMETERED)
             addListener(
                 MusicDownloadService.TerminalStateNotificationHelper(
                     context = context,
                     notificationHelper = downloadNotificationHelper,
                     nextNotificationId = MusicDownloadService.NOTIFICATION_ID + 1,
+                    isPartOfFlight = { it in flightIds },
                 ),
             )
         }
+
+    /** Songs that belong to the flight being prepared. They share one notification. */
+    @Volatile
+    private var flightIds: Set<String> = emptySet()
+
+    /** Set while only the flight may use mobile data. */
+    @Volatile
+    private var holdingOthers = false
+
+    private val _waitsForWifi = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    override val waitsForWifi: SharedFlow<Unit> = _waitsForWifi
+
     private var _downloads = MutableStateFlow<Map<String, Pair<DownloadHandler.Download?, DownloadHandler.Download?>>>(emptyMap())
 
     // Audio / Video
@@ -86,7 +101,6 @@ internal class DownloadUtils(
         get() = _downloads
     private val _downloadTask = MutableStateFlow<Map<String, Int>>(emptyMap())
     override val downloadTask: StateFlow<Map<String, Int>> get() = _downloadTask
-    val downloadingVideoIds = MutableStateFlow<MutableSet<String>>(mutableSetOf())
 
     /**
      * Use thumbnail to check video or audio
@@ -95,28 +109,15 @@ internal class DownloadUtils(
         videoId: String,
         title: String,
         thumbnail: String,
+        audioOnly: Boolean,
     ) {
-        var isVideo = false
-        val request =
-            ImageRequest
-                .Builder(context)
-                .data(thumbnail)
-                .diskCachePolicy(CachePolicy.ENABLED)
-                .build()
-        val imageResult = ImageLoader(context).execute(request)
-        if (imageResult.image?.height != imageResult.image?.width && imageResult.image != null) {
-            isVideo = true
-        }
-        val downloadRequest =
-            DownloadRequest
-                .Builder(videoId, videoId.toUri())
-                .setData(title.toByteArray())
-                .setCustomCacheKey(videoId)
-                .build()
+        val isVideo = !audioOnly && isVideoCover(thumbnail)
+        val stopReason = if (holdingOthers) STOP_HELD else Download.STOP_REASON_NONE
         DownloadService.sendAddDownload(
             context,
             MusicDownloadService::class.java,
-            downloadRequest,
+            audioRequest(videoId, title),
+            stopReason,
             false,
         )
         if (isVideo) {
@@ -131,10 +132,80 @@ internal class DownloadUtils(
                 context,
                 MusicDownloadService::class.java,
                 downloadRequestVideo,
+                stopReason,
                 false,
             )
         }
+        if (network.kind.value == NetworkKind.Metered && dataStoreManager.downloadWifiOnly.first()) _waitsForWifi.tryEmit(Unit)
+        scheduleWork(replace = false)
     }
+
+    /** A music video has a wide cover, a song a square one. */
+    private suspend fun isVideoCover(thumbnail: String): Boolean {
+        val request =
+            ImageRequest
+                .Builder(context)
+                .data(thumbnail)
+                .diskCachePolicy(CachePolicy.ENABLED)
+                .build()
+        val image = ImageLoader(context).execute(request).image ?: return false
+        return image.height != image.width
+    }
+
+    fun audioRequest(
+        videoId: String,
+        title: String,
+    ): DownloadRequest =
+        DownloadRequest
+            .Builder(videoId, videoId.toUri())
+            .setData(title.toByteArray())
+            .setCustomCacheKey(videoId)
+            .build()
+
+    /** Keeps the process alive while downloads run. Android refuses it in the background. */
+    fun startService() {
+        runCatching { DownloadService.start(context, MusicDownloadService::class.java) }
+            .onFailure { Logger.w("Download", "service not started: ${it.message}") }
+    }
+
+    fun scheduleWork(replace: Boolean) {
+        val wifiOnly = downloadManager.requirements.isUnmeteredNetworkRequired
+        runCatching { DownloadWorker.schedule(context, wifiOnly, replace) }
+            .onFailure { Logger.w("Download", "work not scheduled: ${it.message}") }
+    }
+
+    fun allowNetwork(wifiOnly: Boolean) {
+        val wanted = Requirements(if (wifiOnly) Requirements.NETWORK_UNMETERED else Requirements.NETWORK)
+        if (downloadManager.requirements == wanted) return
+        downloadManager.requirements = wanted
+        if (hasWork()) scheduleWork(replace = true)
+    }
+
+    fun holdOthers(
+        flight: Set<String>,
+        hold: Boolean,
+    ) {
+        flightIds = flight
+        holdingOthers = hold
+        downloadManager.currentDownloads.forEach { download ->
+            val held = hold && download.request.id !in flight
+            if (held && download.stopReason == Download.STOP_REASON_NONE) {
+                downloadManager.setStopReason(download.request.id, STOP_HELD)
+            } else if (!held && download.stopReason == STOP_HELD) {
+                downloadManager.setStopReason(download.request.id, Download.STOP_REASON_NONE)
+            }
+        }
+    }
+
+    fun resumeDownloads() = downloadManager.resumeDownloads()
+
+    fun hasWork(): Boolean =
+        !downloadManager.isInitialized ||
+            extras.pending.value.isNotEmpty() ||
+            downloadManager.currentDownloads.any { it.stopReason == Download.STOP_REASON_NONE }
+
+    /** Whether any download is still on its way, for keeping the process when the app is closed. */
+    fun isBusy(): Boolean = downloadManager.isInitialized && !downloadManager.isWaitingForRequirements && hasWork()
 
     /**
      * Runs for every finished download whenever any download changes. A state that is already
@@ -172,14 +243,21 @@ internal class DownloadUtils(
     override fun removeAllDownloads() {
         _downloads.value = emptyMap()
         _downloadTask.value = emptyMap()
-        downloadingVideoIds.value = mutableSetOf()
         downloadManager.removeAllDownloads()
     }
 
     init {
         coroutineScope.launch {
+            var known = emptyMap<String, Pair<DownloadHandler.Download?, DownloadHandler.Download?>>()
             downloads.collect { download ->
-                download.forEach {
+                val changed = download.filter { known[it.key] != it.value }
+                val removed = known.keys - download.keys
+                known = download
+                removed.forEach { videoId ->
+                    _downloadTask.update { it - videoId }
+                    songRepository.updateDownloadState(videoId, DownloadState.STATE_NOT_DOWNLOADED)
+                }
+                changed.forEach {
                     val videoId = it.key
                     val audio = it.value.first?.state
                     val video = it.value.second?.state
@@ -194,6 +272,10 @@ internal class DownloadUtils(
                             null to Download.STATE_COMPLETED -> DownloadState.STATE_DOWNLOADING
                             null to Download.STATE_QUEUED -> DownloadState.STATE_PREPARING
                             null to Download.STATE_FAILED -> DownloadState.STATE_NOT_DOWNLOADED
+                            Download.STATE_STOPPED to null -> DownloadState.STATE_PREPARING
+                            Download.STATE_STOPPED to Download.STATE_STOPPED -> DownloadState.STATE_PREPARING
+                            Download.STATE_REMOVING to null -> DownloadState.STATE_NOT_DOWNLOADED
+                            Download.STATE_REMOVING to Download.STATE_REMOVING -> DownloadState.STATE_NOT_DOWNLOADED
                             else -> DownloadState.STATE_DOWNLOADING
                         }
                     _downloadTask.update {
@@ -203,22 +285,12 @@ internal class DownloadUtils(
                     }
                     when (combineState) {
                         DownloadState.STATE_DOWNLOADED -> {
-                            downloadingVideoIds.update {
-                                it.apply {
-                                    remove(videoId)
-                                }
-                            }
                             markDownloaded(videoId)
                         }
                         DownloadState.STATE_DOWNLOADING -> {
                             songRepository.updateDownloadState(videoId, DownloadState.STATE_DOWNLOADING)
                         }
                         DownloadState.STATE_NOT_DOWNLOADED -> {
-                            downloadingVideoIds.update {
-                                it.apply {
-                                    remove(videoId)
-                                }
-                            }
                             songRepository.updateDownloadState(videoId, DownloadState.STATE_NOT_DOWNLOADED)
                         }
                         DownloadState.STATE_PREPARING -> {
@@ -232,8 +304,10 @@ internal class DownloadUtils(
         // Pair Audio and Video
         val result = mutableMapOf<String, Pair<DownloadHandler.Download?, DownloadHandler.Download?>>()
         val cursor = downloadManager.downloadIndex.getDownloads()
+        var unfinished = false
         while (cursor.moveToNext()) {
             val id = cursor.download.request.id
+            if (!cursor.download.isTerminalState) unfinished = true
             val isVideo = id.contains(MERGING_DATA_TYPE.VIDEO)
             val songId =
                 if (id.contains(MERGING_DATA_TYPE.VIDEO)) {
@@ -250,7 +324,17 @@ internal class DownloadUtils(
                         ?: Pair(DownloadHandler.Download(cursor.download.state), null)
                 }
         }
+        cursor.close()
         _downloads.value = result
+        // Downloads start paused in a new process and nothing else asks for them.
+        if (unfinished) {
+            mainScope.launch {
+                downloadManager.resumeDownloads()
+                startService()
+                scheduleWork(replace = false)
+            }
+        }
+        coroutineScope.launch { extras.fillIn() }
         downloadManager.addListener(
             object : DownloadManager.Listener {
                 override fun onDownloadChanged(
@@ -288,24 +372,40 @@ internal class DownloadUtils(
                         when (download.state) {
                             Download.STATE_COMPLETED -> {
                                 playerCache.removeResource(id)
-                            }
-
-                            Download.STATE_DOWNLOADING -> {
-                                coroutineScope.launch {
-                                    downloadingVideoIds.update {
-                                        it.apply {
-                                            add(songId)
-                                        }
-                                    }
-                                    songRepository.updateDownloadState(songId, DownloadState.STATE_DOWNLOADING)
-                                }
+                                if (!isVideo) extras.save(songId)
                             }
                             else -> {
                             }
                         }
                     }
                 }
+
+                override fun onDownloadRemoved(
+                    downloadManager: DownloadManager,
+                    download: Download,
+                ) {
+                    val id = download.request.id
+                    val songId = id.removePrefix(MERGING_DATA_TYPE.VIDEO)
+                    _downloads.update { map ->
+                        val current = map[songId] ?: return@update map
+                        val left = if (id == songId) current.copy(first = null) else current.copy(second = null)
+                        if (left.first == null && left.second == null) map - songId else map + (songId to left)
+                    }
+                    coverCleanup?.cancel()
+                    coverCleanup =
+                        coroutineScope.launch {
+                            delay(CLEANUP_DELAY_MS)
+                            extras.deleteUnusedCovers()
+                        }
+                }
             },
         )
+    }
+
+    private var coverCleanup: Job? = null
+
+    private companion object {
+        const val STOP_HELD = 1
+        const val CLEANUP_DELAY_MS = 3_000L
     }
 }
