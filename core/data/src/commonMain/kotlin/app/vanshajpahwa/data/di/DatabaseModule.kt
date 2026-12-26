@@ -4,6 +4,7 @@ import DatabaseDao
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import app.vanshajpahwa.data.dataStore.BackgroundDataStore
 import app.vanshajpahwa.data.dataStore.DataStoreManagerImpl
 import app.vanshajpahwa.data.dataStore.createDataStoreInstance
 import app.vanshajpahwa.data.db.Converters
@@ -49,8 +50,8 @@ val databaseModule =
             AnalyticsDatasource(get<DatabaseDao>())
         }
         // Datastore
-        single(createdAtStart = true) {
-            createDataStoreInstance()
+        single<DataStore<Preferences>>(createdAtStart = true) {
+            BackgroundDataStore(createDataStoreInstance())
         }
         // DatastoreManager
         single<DataStoreManager>(createdAtStart = true) {
