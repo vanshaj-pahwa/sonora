@@ -1070,4 +1070,9 @@ Read this to learn how to log in on desktop:
     </plurals>
     <string name="offline_local_files_text">Music already on your phone</string>
     <string name="offline_song_not_saved">Not saved on this phone</string>
+    <string name="big_controls">Big controls</string>
+    <string name="big_controls_start">Start playing</string>
+    <string name="big_controls_resume">Resume</string>
+    <string name="big_controls_no_connection">No connection</string>
+    <string name="big_controls_no_connection_text">It continues by itself</string>
 </resources>

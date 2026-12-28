@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.graphics.Point
 import android.os.Build
+import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -20,6 +21,7 @@ import androidx.core.app.PictureInPictureModeChangedInfo
 import androidx.core.util.Consumer
 import app.vanshajpahwa.domain.data.model.ui.ScreenSizeInfo
 import app.vanshajpahwa.logger.Logger
+import java.util.WeakHashMap
 
 fun Context.getActivityOrNull(): Activity? {
     var context = this
@@ -77,14 +79,21 @@ actual fun getScreenSizeInfo(): ScreenSizeInfo {
 
 @Composable
 actual fun KeepScreenOn() {
-    val currentView = LocalView.current
-    DisposableEffect(Unit) {
-        currentView.keepScreenOn = true
+    val view = LocalView.current
+    DisposableEffect(view) {
+        // Posted, because a window that is still being attached, as after turning the phone, misses it.
+        val apply = Runnable { view.keepScreenOn = (keepOnRequests[view] ?: 0) > 0 }
+        keepOnRequests[view] = (keepOnRequests[view] ?: 0) + 1
+        view.post(apply)
         onDispose {
-            currentView.keepScreenOn = false
+            keepOnRequests[view] = (keepOnRequests[view] ?: 1) - 1
+            view.post(apply)
         }
     }
 }
+
+// Two parts of one window can ask at the same time, and the first to leave must not end it for both.
+private val keepOnRequests = WeakHashMap<View, Int>()
 
 fun Context.findActivity(): ComponentActivity {
     var context = this

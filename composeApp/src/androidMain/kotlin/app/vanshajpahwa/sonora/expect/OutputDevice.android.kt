@@ -60,15 +60,21 @@ actual fun rememberOutputDevice(): OutputDevice {
         device = audioManager.currentOutput()
         onPauseOrDispose { }
     }
-    var inCar by remember { mutableStateOf(false) }
+    // Android Auto takes the sound over a link that Android does not list as a device.
+    return if (rememberAndroidAutoRunning() && device.kind == OutputKind.Phone) OutputDevice(OutputKind.Car) else device
+}
+
+@Composable
+actual fun rememberAndroidAutoRunning(): Boolean {
+    val context = LocalContext.current
+    var running by remember { mutableStateOf(false) }
     DisposableEffect(context) {
         val connection = CarConnection(context.applicationContext).type
-        val observer = Observer<Int> { inCar = it == CarConnection.CONNECTION_TYPE_PROJECTION }
+        val observer = Observer<Int> { running = it == CarConnection.CONNECTION_TYPE_PROJECTION }
         connection.observeForever(observer)
         onDispose { connection.removeObserver(observer) }
     }
-    // Android Auto takes the sound over a link that Android does not list as a device.
-    return if (inCar && device.kind == OutputKind.Phone) OutputDevice(OutputKind.Car) else device
+    return running
 }
 
 /**
@@ -113,9 +119,10 @@ internal fun AudioDeviceInfo.asOutputDevice(): OutputDevice {
             -> bluetoothKind(productName?.toString().orEmpty())
 
             AudioDeviceInfo.TYPE_BLE_HEADSET,
-            AudioDeviceInfo.TYPE_BLE_BROADCAST,
             AudioDeviceInfo.TYPE_HEARING_AID,
-            -> OutputKind.Bluetooth
+            -> OutputKind.Earbuds
+
+            AudioDeviceInfo.TYPE_BLE_BROADCAST -> OutputKind.Bluetooth
 
             AudioDeviceInfo.TYPE_BLE_SPEAKER -> OutputKind.BluetoothSpeaker
 

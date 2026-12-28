@@ -188,6 +188,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import app.vanshajpahwa.sonora.resources.Res
+import app.vanshajpahwa.sonora.resources.big_controls
 import app.vanshajpahwa.sonora.resources.add_to_a_playlist
 import app.vanshajpahwa.sonora.resources.cancel_download
 import app.vanshajpahwa.sonora.resources.remove_download
@@ -1537,6 +1538,7 @@ fun NowPlayingBottomSheet(
     onLibraryDelete: (() -> Unit)? = null,
     // Opens straight on the playlist picker and closes with it, for a dedicated Save button.
     startInAddToPlaylist: Boolean = false,
+    onBigControls: (() -> Unit)? = null,
     dataStoreManager: DataStoreManager = koinInject<DataStoreManager>(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -1687,6 +1689,14 @@ fun NowPlayingBottomSheet(
                 )
             },
         ) { sheet ->
+            if (onBigControls != null) {
+                ActionButton(
+                    icon = SonoraIcons.HandTap,
+                    text = Res.string.big_controls,
+                ) {
+                    onBigControls()
+                }
+            }
             if (onDelete != null) {
                 ActionButton(
                     icon = SonoraIcons.Delete,

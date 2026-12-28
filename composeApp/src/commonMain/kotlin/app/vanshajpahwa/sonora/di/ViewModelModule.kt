@@ -1,5 +1,6 @@
 package app.vanshajpahwa.sonora.di
 
+import app.vanshajpahwa.sonora.viewModel.BigControlsViewModel
 import app.vanshajpahwa.sonora.viewModel.OfflineHomeViewModel
 import app.vanshajpahwa.sonora.viewModel.FlightViewModel
 import app.vanshajpahwa.sonora.viewModel.AlbumViewModel

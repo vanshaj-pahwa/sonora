@@ -101,6 +101,7 @@ import app.vanshajpahwa.sonora.ui.navigation.destination.search.SearchDestinatio
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.AlbumDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.ArtistDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.PlaylistDestination
+import app.vanshajpahwa.sonora.ui.navigation.destination.player.BigControlsDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.player.FullscreenDestination
 import app.vanshajpahwa.sonora.ui.navigation.graph.AppNavigationGraph
 import app.vanshajpahwa.sonora.ui.screen.MiniPlayer
@@ -417,20 +418,24 @@ fun App(
         if (wasPlayerOpen) viewModel.setNowPlayingOpen(true)
         viewModel.isNowPlayingOpen.collect { wasPlayerOpen = it }
     }
-    // The page under the full screen video, kept while the player was open over it, so that going
-    // back from the video opens the player again.
-    var pageUnderVideo by rememberSaveable { mutableStateOf<String?>(null) }
+    // The page under the full screen video or Big controls, kept while the player was open over it,
+    // so that going back opens the player again.
+    var pageUnderPlayer by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(navBackStackEntry) {
         Logger.d("MainActivity", "Current destination: ${navBackStackEntry?.destination?.route}")
-        if (navBackStackEntry?.destination?.route?.contains("FullscreenDestination") == true) {
-            if (viewModel.isNowPlayingOpen.value) pageUnderVideo = navController.previousBackStackEntry?.id
+        // Read here and not from the composition, which can still hold the page before this one.
+        val page = navBackStackEntry?.destination
+        if (page?.route?.contains("FullscreenDestination") == true || page?.hasRoute(BigControlsDestination::class) == true) {
+            if (viewModel.isNowPlayingOpen.value) {
+                pageUnderPlayer = navController.previousBackStackEntry?.destination?.route
+            }
             viewModel.setNowPlayingOpen(false)
-        } else if (navBackStackEntry != null) {
-            if (navBackStackEntry?.id == pageUnderVideo) viewModel.setNowPlayingOpen(true)
-            pageUnderVideo = null
+        } else if (page != null) {
+            if (page?.route == pageUnderPlayer) viewModel.setNowPlayingOpen(true)
+            pageUnderPlayer = null
         }
         isInFullscreen = navBackStackEntry?.destination?.hierarchy?.any {
-            it.hasRoute(FullscreenDestination::class)
+            it.hasRoute(FullscreenDestination::class) || it.hasRoute(BigControlsDestination::class)
         } == true
     }
     var isScrolledToTop by rememberSaveable {

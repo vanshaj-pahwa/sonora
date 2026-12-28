@@ -6,8 +6,8 @@ import kotlin.test.assertEquals
 class BluetoothKindTest {
     @Test
     fun earbudsAndHeadsets() {
-        for (name in listOf("Galaxy Buds2 Pro", "Echo Buds", "AirPods Pro", "Rockerz 450", "")) {
-            assertEquals(OutputKind.Bluetooth, bluetoothKind(name), name)
+        for (name in listOf("Galaxy Buds2 Pro", "Echo Buds", "AirPods Pro", "Sony Headphones")) {
+            assertEquals(OutputKind.Earbuds, bluetoothKind(name), name)
         }
     }
 
@@ -22,6 +22,13 @@ class BluetoothKindTest {
     fun cars() {
         for (name in listOf("Media Nav Evolution", "My Car", "Uconnect")) {
             assertEquals(OutputKind.Car, bluetoothKind(name), name)
+        }
+    }
+
+    @Test
+    fun aNameWithoutAHint() {
+        for (name in listOf("Rockerz 450", "BT-4021", "")) {
+            assertEquals(OutputKind.Bluetooth, bluetoothKind(name), name)
         }
     }
 

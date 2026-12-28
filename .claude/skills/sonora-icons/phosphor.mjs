@@ -8,7 +8,7 @@ import path from "node:path";
 const ICONS = {
   AccessAlarm: "alarm", Add: "plus", AddCircleOutline: "plus-circle", AddPhotoAlternate: "image",
   Airplane: "airplane-tilt",
-  Album: "vinyl-record", ArrowBackIosNew: "caret-left", ArrowForwardIos: "caret-right",
+  Album: "vinyl-record", ArrowBackIosNew: "caret-left", ArrowForward: "arrow-right", ArrowForwardIos: "caret-right",
   ArrowOutward: "arrow-up-right", ArrowUpLeft: "arrow-up-left", AutoGraph: "chart-line-up",
   Barbell: "barbell", Bluetooth: "bluetooth", CalendarToday: "calendar-blank", Cast: "screencast", Check: "check",
   CheckCircle: "check-circle", Close: "x", CloudOff: "cloud-slash", CloudRain: "cloud-rain", CloudUpload: "cloud-arrow-up",
@@ -17,8 +17,8 @@ const ICONS = {
   Download: "download-simple", DownloadForOffline: "arrow-circle-down",
   DownloadForOfflineOutlined: "download-simple", Downloading: "cloud-arrow-down",
   DragHandle: "dots-six-vertical", Edit: "pencil-simple", Error: "warning-circle",
-  Favorite: "heart:fill", FavoriteBorder: "heart", Folder: "folder", Fullscreen: "corners-out",
-  FullscreenExit: "corners-in", GridView: "squares-four", HardDrive: "hard-drive", Headphones: "headphones",
+  Favorite: "heart:fill", FavoriteBorder: "heart", FileAudio: "file-audio", Folder: "folder", Fullscreen: "corners-out",
+  FullscreenExit: "corners-in", GridView: "squares-four", HandTap: "hand-tap", HardDrive: "hard-drive", Headphones: "headphones",
   History: "clock-counter-clockwise", Home: "house", HomeFilled: "house:fill", Info: "info",
   Insights: "chart-bar", KeyboardArrowDown: "caret-down", KeyboardDoubleArrowDown: "caret-double-down",
   KeyboardDoubleArrowLeft: "caret-double-left", KeyboardDoubleArrowRight: "caret-double-right",
@@ -33,8 +33,8 @@ const ICONS = {
   Podcasts: "broadcast", PushPin: "push-pin", QueueMusic: "queue", Remove: "minus", Repeat: "repeat",
   RepeatOne: "repeat-once", RssFeed: "rss", ScreenRotation: "device-rotate",
   Search: "magnifying-glass", SearchFilled: "magnifying-glass:fill", Sensors: "radio",
-  Settings: "gear", Share: "share-network", Shuffle: "shuffle", SkipNext: "skip-forward",
-  SkipPrevious: "skip-back", Smiley: "smiley", Sort: "funnel-simple", Speaker: "speaker-hifi", Speed: "gauge",
+  Settings: "gear", Share: "share-network", Shuffle: "shuffle", SkipNext: "skip-forward", SkipNextFilled: "skip-forward:fill",
+  SkipPrevious: "skip-back", SkipPreviousFilled: "skip-back:fill", Smiley: "smiley", Sort: "funnel-simple", Speaker: "speaker-hifi", Speed: "gauge",
   Subtitles: "subtitles", SubtitlesOff: "subtitles-slash", SwapVert: "arrows-down-up", Target: "target",
   Sync: "arrows-clockwise", SyncDisabled: "cloud-slash", ThumbDown: "thumbs-down",
   ThumbUp: "thumbs-up", ThumbsUpDown: "thumbs-up", TipsAndUpdates: "lightbulb", TrendingUp: "trend-up",
@@ -45,7 +45,7 @@ const ICONS = {
 };
 
 // Glyphs that point along the reading direction and must flip in RTL.
-const MIRRORED = new Set(["ArrowBackIosNew", "ArrowForwardIos", "ArrowOutward", "ArrowUpLeft", "QueueMusic", "Sort", "TrendingUp", "VolumeOff", "VolumeUp", "PlaylistPlay", "PlaylistPlayFilled", "PlaylistAdd", "ViewList"]);
+const MIRRORED = new Set(["ArrowBackIosNew", "ArrowForward", "ArrowForwardIos", "ArrowOutward", "ArrowUpLeft", "QueueMusic", "Sort", "TrendingUp", "VolumeOff", "VolumeUp", "PlaylistPlay", "PlaylistPlayFilled", "PlaylistAdd", "ViewList"]);
 
 const [assets, outDir, ...only] = process.argv.slice(2);
 if (!assets || !outDir) throw new Error("usage: node phosphor.mjs <assets dir> <icon dir> [Name ...]");
