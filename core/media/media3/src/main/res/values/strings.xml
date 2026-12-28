@@ -55,6 +55,13 @@
         <item quantity="one">%d song</item>
         <item quantity="other">%d songs</item>
     </plurals>
+    <plurals name="songs_saved_to_device">
+        <item quantity="one">Song saved to your phone</item>
+        <item quantity="other">%d songs saved to your phone</item>
+    </plurals>
+    <string name="saved_songs">Saved songs</string>
+    <string name="saved_songs_place">In Music, Sonora</string>
+    <string name="saved_songs_open">Open</string>
     <string name="alexa_mode">Alexa mode</string>
     <string name="alexa_connected">Ready for Alexa</string>
     <string name="alexa_playing">Playing on Echo: %1$s, %2$s</string>

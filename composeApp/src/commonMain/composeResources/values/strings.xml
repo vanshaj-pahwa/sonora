@@ -726,6 +726,14 @@ Read this to learn how to log in on desktop:
     <string name="most_viewed">Most viewed</string>
     <string name="cancel_download">Cancel download</string>
     <string name="remove_download">Remove download</string>
+    <string name="save_to_device">Save to device</string>
+    <string name="save_to_device_running">Saving to your phone</string>
+    <string name="save_to_device_done">Saved in Music, Sonora</string>
+    <string name="save_to_device_already">Already saved in Music, Sonora</string>
+    <string name="save_to_device_offline">You are offline. Connect to the internet and try again.</string>
+    <string name="save_to_device_no_space">Not enough space on your phone</string>
+    <string name="save_to_device_failed">This song could not be saved</string>
+    <string name="save_to_device_open">Open</string>
     <string name="n_selected">%1$d selected</string>
     <string name="select_all">Select all</string>
     <string name="albums_and_singles">Albums and singles</string>

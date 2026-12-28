@@ -261,6 +261,26 @@
         </service>
 
 
+        <activity
+            android:name="app.vanshajpahwa.media3.file.OpenSavedSongActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay" />
+
+        <receiver
+            android:name="app.vanshajpahwa.media3.service.ReleaseAlertReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".service.update.AppUpdatedReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
         <receiver android:name=".ui.widget.AppWidgetReceiver"
             android:exported="true">
             <intent-filter>

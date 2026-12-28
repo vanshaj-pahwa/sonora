@@ -285,6 +285,9 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.semantics.heading
+import app.vanshajpahwa.domain.mediaservice.SongFileSaver
+import app.vanshajpahwa.sonora.resources.save_to_device
+import org.koin.compose.getKoin
 import app.vanshajpahwa.sonora.resources.sleep_timer_remove
 import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 
@@ -402,16 +405,21 @@ fun InfoPlayerBottomSheet(
             style = typo().labelMedium,
             color = colors.content,
         )
-        QuietButton(
-            text = stringResource(Res.string.download_this_song_video_file_to_your_device),
-            onClick = { screenDataState.bitmap?.let { sharedViewModel.downloadFile(bitmap = it) } },
-            modifier =
-                Modifier
-                    .padding(horizontal = SheetPadding)
-                    .padding(top = 16.dp),
-            icon = SonoraIcons.Download,
-            enabled = screenDataState.bitmap != null,
-        )
+        // A song has "Save to device" in its menu, which only writes the sound of a video.
+        val koin = getKoin()
+        val menuSavesSongs = remember(koin) { koin.getOrNull<SongFileSaver>()?.isSupported == true }
+        if (screenDataState.isVideo || !menuSavesSongs) {
+            QuietButton(
+                text = stringResource(Res.string.download_this_song_video_file_to_your_device),
+                onClick = { screenDataState.bitmap?.let { sharedViewModel.downloadFile(bitmap = it) } },
+                modifier =
+                    Modifier
+                        .padding(horizontal = SheetPadding)
+                        .padding(top = 16.dp),
+                icon = SonoraIcons.Download,
+                enabled = screenDataState.bitmap != null,
+            )
+        }
     }
 }
 
@@ -1749,6 +1757,16 @@ fun NowPlayingBottomSheet(
                     },
             ) {
                 viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.Download)
+            }
+            // A song from the phone's own files is already one.
+            if (viewModel.canSaveToDevice && !uiState.songUIState.videoId.startsWith("content:")) {
+                ActionButton(
+                    icon = SonoraIcons.FileAudio,
+                    text = Res.string.save_to_device,
+                ) {
+                    viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.SaveToDevice)
+                    sheet.close()
+                }
             }
             ActionButton(
                 icon = SonoraIcons.PlaylistAdd,

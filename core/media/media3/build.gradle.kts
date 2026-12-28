@@ -95,6 +95,9 @@ dependencies {
     implementation(libs.okhttp3.logging.interceptor)
     implementation(libs.coroutines.guava)
 
+    // Puts the name, the artist and the cover into a saved song
+    implementation(libs.ffmpeg.kit.audio)
+
     // Android Auto (Car App Library media templates)
     implementation(libs.car.app.core)
     implementation(libs.car.app.projected)

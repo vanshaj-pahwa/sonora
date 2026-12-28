@@ -122,6 +122,14 @@ private val mediaServiceModule =
         ) {
             CoroutineScope(Dispatchers.Main + SupervisorJob())
         }
+        single<SongFileSaver> {
+            SongFileSaverImpl(
+                context = androidContext(),
+                streams = get(),
+                downloadCache = get<SimpleCache>(named(DOWNLOAD_CACHE)),
+                playerCache = get<SimpleCache>(named(PLAYER_CACHE)),
+            )
+        }
         // Cache
         single<DatabaseProvider>(
             createdAtStart = true,
