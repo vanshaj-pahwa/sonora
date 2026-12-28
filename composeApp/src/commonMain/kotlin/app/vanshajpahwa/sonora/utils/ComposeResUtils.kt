@@ -2,6 +2,9 @@ package app.vanshajpahwa.sonora.utils
 
 import org.jetbrains.compose.resources.getString
 import app.vanshajpahwa.sonora.resources.Res
+import app.vanshajpahwa.sonora.resources.about_group_updates
+import app.vanshajpahwa.sonora.resources.add_to_queue
+import app.vanshajpahwa.sonora.resources.added_to_queue
 import app.vanshajpahwa.sonora.resources.explicit_content_blocked
 import app.vanshajpahwa.sonora.resources.new_albums
 import app.vanshajpahwa.sonora.resources.new_singles
@@ -48,6 +51,17 @@ object ComposeResUtils {
                 getString(Res.string.update_done_text)
             }
 
+            StringType.PLAY -> {
+                getString(Res.string.play)
+            }
+
+            StringType.ADD_TO_QUEUE -> {
+                getString(Res.string.add_to_queue)
+            }
+
+            StringType.ADDED_TO_QUEUE -> {
+                getString(Res.string.added_to_queue)
+            }
         }
 
     enum class StringType {
@@ -60,5 +74,7 @@ object ComposeResUtils {
         UPDATE_DONE_TITLE,
         UPDATE_DONE_TEXT,
         PLAY,
+        ADD_TO_QUEUE,
+        ADDED_TO_QUEUE,
     }
 }
