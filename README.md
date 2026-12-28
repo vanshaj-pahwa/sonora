@@ -70,6 +70,8 @@ classic, light or dark.
 - When a queue ends, similar songs keep playing. You can switch that off.
 - Reorder the queue by dragging, or save it as a playlist.
 - Your song, place and queue are still there when you reopen the app.
+- When the signal drops, the song waits and goes on from the same spot by itself.
+- Big controls: a black screen with a few very large buttons, for the gym, the kitchen or while driving.
 
 **Sound**
 
@@ -90,8 +92,9 @@ classic, light or dark.
 
 - Pick a few artists on first start, and Home fills with their music.
 - Search by typing or by voice, with songs from your own library included.
+- Search your library on its own, also offline: playlists, songs, albums and artists as you type.
 - Browse charts, new releases, moods and genres.
-- Follow artists and get one alert a day when they release something new.
+- Follow artists and get one alert a day when they release something new, with buttons to play it or add it to the queue.
 
 **Your library**
 
@@ -99,6 +102,7 @@ classic, light or dark.
 - Get ready for a flight: pick several lists at once, see how much space they need, and download
   them together. It carries on if you close the app or restart the phone.
 - Songs you have played in full are kept too, and play offline without downloading them.
+- Save a song to your phone as a normal music file, to play it in another app or send it to someone.
 - With no internet, Home shows only the music you can play.
 - Downloads wait for Wi-Fi unless you allow mobile data.
 - Play music files that are already on your phone.
@@ -184,8 +188,9 @@ this repository's releases page.
 
 **How do I update?**
 
-Sonora tells you when a new release is out. You can also download the new APK and install it over
-the old one. Your library is kept.
+Sonora tells you when a new release is out. Tap Update to download and install it. On Android 12 and
+newer it installs without asking again in most cases: Sonora closes, and a notification opens the new
+version. You can also download the new APK and install it over the old one. Your library is kept.
 
 **Why do some features ask me to log in to Spotify or add an API key?**
 
