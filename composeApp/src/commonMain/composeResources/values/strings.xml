@@ -1075,4 +1075,10 @@ Read this to learn how to log in on desktop:
     <string name="big_controls_resume">Resume</string>
     <string name="big_controls_no_connection">No connection</string>
     <string name="big_controls_no_connection_text">It continues by itself</string>
+    <string name="library_search">Search your library</string>
+    <string name="library_search_recent">Recently opened</string>
+    <string name="library_search_all_for">Search all music for "%1$s"</string>
+    <string name="library_search_all">Search all music</string>
+    <string name="library_search_nothing">Not in your library</string>
+    <string name="library_search_nothing_text">Check the spelling or search all music.</string>
 </resources>

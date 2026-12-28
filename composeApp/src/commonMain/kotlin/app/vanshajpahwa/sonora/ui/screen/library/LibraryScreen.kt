@@ -1,6 +1,7 @@
 package app.vanshajpahwa.sonora.ui.screen.library
 
 import app.vanshajpahwa.sonora.ui.navigation.destination.library.LibraryDestination
+import app.vanshajpahwa.sonora.ui.navigation.destination.library.LibrarySearchDestination
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.fadeIn
@@ -92,6 +93,7 @@ import app.vanshajpahwa.sonora.ui.component.NewPlaylistSheet
 import app.vanshajpahwa.sonora.ui.navigation.destination.library.LibraryDynamicPlaylistDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.CatalogDestination
 import app.vanshajpahwa.sonora.ui.icon.AutoGraph
+import app.vanshajpahwa.sonora.ui.icon.Search
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.AlbumDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.LocalPlaylistDestination
@@ -111,6 +113,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.compose.koinInject
 import app.vanshajpahwa.sonora.resources.Res
+import app.vanshajpahwa.sonora.resources.library_search
 import app.vanshajpahwa.sonora.resources.all
 import app.vanshajpahwa.sonora.resources.analytics
 import app.vanshajpahwa.sonora.resources.downloaded
@@ -159,7 +162,6 @@ fun LibraryScreen(
     val nowPlaying by viewModel.nowPlayingVideoId.collectAsStateWithLifecycle()
     val youTubeMixForYou by viewModel.youTubeMixForYou.collectAsStateWithLifecycle()
     val listCanvasSong by viewModel.listCanvasSong.collectAsStateWithLifecycle()
-    val yourLocalPlaylist by viewModel.yourLocalPlaylist.collectAsStateWithLifecycle()
     val localPlaylistCovers by viewModel.localPlaylistCovers.collectAsStateWithLifecycle()
     val newPlaylistSources by viewModel.newPlaylistSources.collectAsStateWithLifecycle()
     val recentlyAdded by viewModel.recentlyAdded.collectAsStateWithLifecycle()
@@ -221,8 +223,6 @@ fun LibraryScreen(
         }
 
     var menuPlaylistId by remember { mutableStateOf<Long?>(null) }
-    // The local playlist id a sync or unsync is being confirmed for, and which of the two it is.
-    var confirmSync by remember { mutableStateOf<Pair<Long, Boolean>?>(null) }
 
     // What is on the device keeps itself up to date in the view model. Only the lists that come from
     // the account are asked for here, and only while there is nothing to show for them.
@@ -381,6 +381,14 @@ fun LibraryScreen(
                         listedFilter = shownFilter
                         state.scrollToItem(0)
                     }
+                    val showExpired =
+                        expired && !youTubeLoading &&
+                            (shownFilter == LibraryPlaylistFilter.ALL || shownFilter == LibraryPlaylistFilter.YOUTUBE)
+                    // The list keeps its first visible row in place, so a card added above that row
+                    // would sit out of sight under the bar.
+                    LaunchedEffect(showExpired) {
+                        if (showExpired && state.firstVisibleItemIndex <= 1) state.scrollToItem(0)
+                    }
                     val listPadding = innerPadding.copy(top = topAppBarHeight)
                     val pullToRefreshState = rememberPullToRefreshState()
                     PullToRefreshBox(
@@ -407,9 +415,7 @@ fun LibraryScreen(
                             contentPadding = listPadding,
                             state = state,
                         ) {
-                            if (expired && !youTubeLoading &&
-                                (shownFilter == LibraryPlaylistFilter.ALL || shownFilter == LibraryPlaylistFilter.YOUTUBE)
-                            ) {
+                            if (showExpired) {
                                 item(key = "sign_in_expired") {
                                     SignInCard(
                                         title = stringResource(Res.string.sign_in_expired),
@@ -528,43 +534,7 @@ fun LibraryScreen(
             onCreate = { name, source -> viewModel.createPlaylist(name, source) },
         )
     }
-    val menuPlaylist = menuPlaylistId?.let { id -> yourLocalPlaylist.data?.firstOrNull { it.id == id } }
-    if (menuPlaylist != null) {
-        LocalPlaylistBottomSheet(
-            isBottomSheetVisible = true,
-            onDismiss = { menuPlaylistId = null },
-            title = menuPlaylist.title,
-            ytPlaylistId = menuPlaylist.youtubePlaylistId,
-            onEditTitle = { newTitle -> viewModel.renameLocalPlaylist(menuPlaylist.id, newTitle) },
-            onEditThumbnail = { uri -> viewModel.setLocalPlaylistCover(menuPlaylist.id, uri) },
-            onAddToQueue = { viewModel.addLocalPlaylistToQueue(menuPlaylist.id) },
-            onSync = {
-                confirmSync =
-                    menuPlaylist.id to (menuPlaylist.syncState == LocalPlaylistEntity.YouTubeSyncState.Synced)
-            },
-            onUpdatePlaylist = { viewModel.updateSyncedLocalPlaylist(menuPlaylist.id) },
-            onDelete = { viewModel.deleteLocalPlaylist(menuPlaylist.id) },
-        )
-    }
-    confirmSync?.let { (playlistId, isSynced) ->
-        ConfirmDialog(
-            title = stringResource(Res.string.warning),
-            text =
-                stringResource(
-                    if (isSynced) Res.string.unsync_playlist_warning else Res.string.sync_playlist_warning,
-                ),
-            confirmText = stringResource(if (isSynced) Res.string.unsync_playlist else Res.string.sync),
-            onConfirm = {
-                if (isSynced) viewModel.unsyncLocalPlaylist(playlistId) else viewModel.syncLocalPlaylist(playlistId)
-                confirmSync = null
-            },
-            onDismiss = { confirmSync = null },
-        )
-    }
-    val loadingDialog by viewModel.showLoadingDialog.collectAsStateWithLifecycle()
-    if (loadingDialog.first) {
-        LoadingDialog(true, loadingDialog.second)
-    }
+    LibraryPlaylistMenu(viewModel, menuPlaylistId, onDismiss = { menuPlaylistId = null })
     Box {
         GlassPinnedBar(
             backdrop = libraryBackdrop.takeIf { libraryGlass },
@@ -604,6 +574,12 @@ fun LibraryScreen(
                             // growing to a legible size and permanently crowding the icon.
                             Icon(SonoraIcons.AutoGraph, contentDescription = null, tint = MaterialTheme.colorScheme.onBackground)
                         }
+                    }
+                    PlainIconButton(
+                        onClick = { navController.navigate(LibrarySearchDestination) { launchSingleTop = true } },
+                        contentDescription = stringResource(Res.string.library_search),
+                    ) {
+                        Icon(SonoraIcons.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onBackground)
                     }
                     // Rightmost, the same slot it occupies on Home and Search, so reaching Settings
                     // does not change with the tab.
@@ -649,8 +625,57 @@ fun LibraryScreen(
     }
 }
 
+/** The menu of a local playlist with everything it can ask or show. Closed while [playlistId] is null. */
+@Composable
+internal fun LibraryPlaylistMenu(
+    viewModel: LibraryViewModel,
+    playlistId: Long?,
+    onDismiss: () -> Unit,
+) {
+    val yourLocalPlaylist by viewModel.yourLocalPlaylist.collectAsStateWithLifecycle()
+    // The local playlist id a sync or unsync is being confirmed for, and which of the two it is.
+    var confirmSync by remember { mutableStateOf<Pair<Long, Boolean>?>(null) }
+    val menuPlaylist = playlistId?.let { id -> yourLocalPlaylist.data?.firstOrNull { it.id == id } }
+    if (menuPlaylist != null) {
+        LocalPlaylistBottomSheet(
+            isBottomSheetVisible = true,
+            onDismiss = onDismiss,
+            title = menuPlaylist.title,
+            ytPlaylistId = menuPlaylist.youtubePlaylistId,
+            onEditTitle = { newTitle -> viewModel.renameLocalPlaylist(menuPlaylist.id, newTitle) },
+            onEditThumbnail = { uri -> viewModel.setLocalPlaylistCover(menuPlaylist.id, uri) },
+            onAddToQueue = { viewModel.addLocalPlaylistToQueue(menuPlaylist.id) },
+            onSync = {
+                confirmSync =
+                    menuPlaylist.id to (menuPlaylist.syncState == LocalPlaylistEntity.YouTubeSyncState.Synced)
+            },
+            onUpdatePlaylist = { viewModel.updateSyncedLocalPlaylist(menuPlaylist.id) },
+            onDelete = { viewModel.deleteLocalPlaylist(menuPlaylist.id) },
+        )
+    }
+    confirmSync?.let { (id, isSynced) ->
+        ConfirmDialog(
+            title = stringResource(Res.string.warning),
+            text =
+                stringResource(
+                    if (isSynced) Res.string.unsync_playlist_warning else Res.string.sync_playlist_warning,
+                ),
+            confirmText = stringResource(if (isSynced) Res.string.unsync_playlist else Res.string.sync),
+            onConfirm = {
+                if (isSynced) viewModel.unsyncLocalPlaylist(id) else viewModel.syncLocalPlaylist(id)
+                confirmSync = null
+            },
+            onDismiss = { confirmSync = null },
+        )
+    }
+    val loadingDialog by viewModel.showLoadingDialog.collectAsStateWithLifecycle()
+    if (loadingDialog.first) {
+        LoadingDialog(true, loadingDialog.second)
+    }
+}
+
 /** Opens the page of a playlist list item, by the kind of item it is. */
-private fun openLibraryPlaylist(
+internal fun openLibraryPlaylist(
     navController: NavController,
     item: PlaylistType,
 ) {
