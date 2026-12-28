@@ -3,6 +3,7 @@ package app.vanshajpahwa.domain.repository
 import app.vanshajpahwa.domain.data.entities.NewFormatEntity
 import app.vanshajpahwa.domain.data.model.browse.album.Track
 import app.vanshajpahwa.domain.data.model.mediaService.SponsorSkipSegments
+import app.vanshajpahwa.domain.data.model.streams.AacStream
 import app.vanshajpahwa.domain.manager.DataStoreManager
 import app.vanshajpahwa.domain.utils.Resource
 import kotlinx.coroutines.flow.Flow
@@ -52,4 +53,7 @@ interface StreamRepository {
     fun is403Url(url: String): Flow<Boolean>
 
     suspend fun invalidateFormat(videoId: String)
+
+    /** The AAC audio of a song. The saved format, which belongs to what the phone plays, is left alone. */
+    suspend fun getAacStream(videoId: String): AacStream
 }

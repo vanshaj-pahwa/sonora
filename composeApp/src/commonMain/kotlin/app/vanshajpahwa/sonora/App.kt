@@ -94,6 +94,8 @@ import app.vanshajpahwa.sonora.ui.component.AppNavigationRail
 import app.vanshajpahwa.sonora.ui.component.LiquidGlassAppBottomNavigationBar
 import app.vanshajpahwa.sonora.ui.icon.ArrowForwardIos
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
+import app.vanshajpahwa.sonora.ui.component.EchoHomeCard
+import app.vanshajpahwa.sonora.ui.component.rememberEchoPlaying
 import app.vanshajpahwa.sonora.ui.navigation.destination.home.HomeDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.home.NotificationDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.library.LibraryDestination
@@ -411,7 +413,16 @@ fun App(
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     // The flight pages have buttons of their own where the bar and the mini player would be.
-    val isOnFlightPage = navBackStackEntry?.destination?.hasRoute(FlightDestination::class) == true
+    val isOnBigControls = navBackStackEntry?.destination?.hasRoute(BigControlsDestination::class) == true
+    // Searching the library leaves them out while typing, where they would cover the results.
+    val isOnLibrarySearch = navBackStackEntry?.destination?.hasRoute(LibrarySearchDestination::class) == true
+    val keyboard = WindowInsets.ime
+    val density = LocalDensity.current
+    val isKeyboardOpen by remember(density) { derivedStateOf { keyboard.getBottom(density) > 0 } }
+    val isBarLeftOut =
+        isOnBigControls || (isOnLibrarySearch && isKeyboardOpen) ||
+            navBackStackEntry?.destination?.hasRoute(FlightDestination::class) == true
+    val echoOnHome = rememberEchoPlaying().takeIf { navBackStackEntry?.destination?.hasRoute(HomeDestination::class) == true }
     // Turning the phone rebuilds the activity and with it the view model, which would close the
     // player, and the full screen video turns the phone both on the way in and on the way out.
     var wasPlayerOpen by rememberSaveable { mutableStateOf(false) }
@@ -485,6 +496,14 @@ fun App(
                         // Keeps the chosen tab while a page without the bar is open.
                         barState.SaveableStateProvider("bar") {
                             Column {
+                                echoOnHome?.let { song ->
+                                    EchoHomeCard(
+                                        song = song,
+                                        backdrop = backdrop.takeIf { isLiquidGlassEnabled == TRUE },
+                                        onClick = { navController.navigate(SettingsCategoryDestination(SettingsCategory.Alexa.id)) },
+                                        modifier = Modifier.padding(horizontal = 12.dp).padding(bottom = 8.dp),
+                                    )
+                                }
                                 if (isLiquidGlassEnabled == TRUE) {
                                     LiquidGlassAppBottomNavigationBar(
                                         navController = navController,
@@ -598,6 +617,22 @@ fun App(
                                         isScrolledToTop = it
                                     },
                                 )
+                            }
+                            if (isTablet && !isInFullscreen) {
+                                echoOnHome?.let { song ->
+                                    EchoHomeCard(
+                                        song = song,
+                                        backdrop = backdrop.takeIf { isLiquidGlassEnabled == TRUE },
+                                        onClick = { navController.navigate(SettingsCategoryDestination(SettingsCategory.Alexa.id)) },
+                                        modifier =
+                                            Modifier
+                                                .align(Alignment.BottomCenter)
+                                                .padding(innerPadding)
+                                                .padding(bottom = if (isShowMiniPlayer) 64.dp else 8.dp)
+                                                .fillMaxWidth(0.8f)
+                                                .padding(horizontal = 12.dp),
+                                    )
+                                }
                             }
                             this@Row.AnimatedVisibility(
                                 modifier =

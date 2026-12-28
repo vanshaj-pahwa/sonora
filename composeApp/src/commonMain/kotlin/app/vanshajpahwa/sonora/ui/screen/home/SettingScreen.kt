@@ -56,6 +56,8 @@ import app.vanshajpahwa.domain.repository.ImportProgress
 import app.vanshajpahwa.domain.utils.LocalResource
 import app.vanshajpahwa.logger.Logger
 import app.vanshajpahwa.sonora.Platform
+import app.vanshajpahwa.sonora.ui.component.rememberAlexaMode
+import app.vanshajpahwa.sonora.ui.component.rememberHiddenAlexaMode
 import app.vanshajpahwa.sonora.expect.ui.UpdateInstallState
 import app.vanshajpahwa.sonora.expect.ui.fileSaverResult
 import app.vanshajpahwa.sonora.expect.ui.isLiquidGlassSupported
@@ -229,6 +231,8 @@ fun SettingScreen(
     // Open equalizer
     val resultLauncher = openEqResult(viewModel.getAudioSessionId())
 
+    val alexaMode = rememberAlexaMode()
+    val hiddenAlexaMode = rememberHiddenAlexaMode()
     val enableLiquidGlass by viewModel.enableLiquidGlass.collectAsStateWithLifecycle()
     val availableUpdate by sharedViewModel.availableUpdate.collectAsStateWithLifecycle()
     var showUpdateNotes by rememberSaveable { mutableStateOf(false) }
@@ -307,7 +311,7 @@ fun SettingScreen(
             item(key = "settings_search") {
                 SettingsSearchField(
                     query = settingsQuery,
-                    onQueryChange = { settingsQuery = it },
+                    onQueryChange = { settingsQuery = if (hiddenAlexaMode?.show(it) == true) "" else it },
                 )
             }
             // Stays until the user is on the new version, even after Not now hides it from Home.
@@ -447,6 +451,11 @@ fun SettingScreen(
                         },
                     )
                 }
+            }
+        }
+        if (alexaMode != null && shows(SettingsCategory.Alexa)) {
+            item(key = "alexa") {
+                SettingsAlexaSection(viewModel = viewModel, translucentCards = settingsGlass, mode = alexaMode)
             }
         }
         if (shows(SettingsCategory.Backup)) {

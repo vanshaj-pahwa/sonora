@@ -33,6 +33,7 @@ actual class Extractor {
 
     actual fun newPipePlayer(videoId: String): List<Pair<Int, String>> {
         val speedPipeStart = SpeedLog.now()
+        var isBotChecked = false
         try {
             val streamInfo =
                 StreamInfo.getInfo(ServiceList.YouTube, "https://music.youtube.com/watch?v=$videoId")
@@ -65,6 +66,7 @@ actual class Extractor {
         } catch (e: Throwable) {
             SpeedLog.mark("pipepipe", videoId) { "info_ms=${SpeedLog.now() - speedPipeStart} head_ms=0 result=throw" }
             Logger.w(TAG, "PipePipe extractor failed for $videoId: ${e.message}, falling back to BravePipe")
+            isBotChecked = isBotCheck(e.toString())
         }
 
         val speedBraveStart = SpeedLog.now()
@@ -77,6 +79,7 @@ actual class Extractor {
             }
         }.onFailure {
             Logger.w(TAG, "BravePipe extractor failed for $videoId: ${it.message}")
+            if (isBotChecked || isBotCheck(it.toString())) throw BotCheckException()
         }.getOrElse { emptyList() }
             .also { result ->
                 SpeedLog.mark("bravepipe", videoId) {

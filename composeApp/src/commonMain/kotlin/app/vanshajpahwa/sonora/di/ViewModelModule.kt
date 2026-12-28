@@ -14,6 +14,8 @@ import app.vanshajpahwa.sonora.viewModel.LocalFilesViewModel
 import app.vanshajpahwa.sonora.viewModel.MoreLikeViewModel
 import app.vanshajpahwa.sonora.viewModel.ImportViewModel
 import app.vanshajpahwa.sonora.viewModel.LibraryDynamicPlaylistViewModel
+import app.vanshajpahwa.sonora.viewModel.EchoBrowseViewModel
+import app.vanshajpahwa.sonora.viewModel.LibrarySearchViewModel
 import app.vanshajpahwa.sonora.viewModel.LibraryViewModel
 import app.vanshajpahwa.sonora.viewModel.LocalPlaylistViewModel
 import app.vanshajpahwa.sonora.viewModel.LogInViewModel
@@ -103,6 +105,9 @@ val viewModelModule =
             )
         }
         viewModel { OfflineHomeViewModel(get(), get(), get(), get(), get()) }
+        viewModel { BigControlsViewModel(get(), get(), get()) }
+        viewModel { LibrarySearchViewModel(get(), get(), get()) }
+        viewModel { EchoBrowseViewModel(get(), get(), get(), get(), get(), get()) }
         viewModel {
             FlightViewModel(
                 get(),

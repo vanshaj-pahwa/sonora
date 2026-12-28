@@ -10,6 +10,19 @@ kotlin {
     }
 }
 
+// The word that shows Alexa mode on a phone, typed into the search of Settings. It is kept outside
+// the repository, and only its hash goes into the app. Without it the app has no trace of the mode.
+val alexaWord =
+    System.getenv("ALEXA_WORD")
+        ?: rootProject.file("local.properties").takeIf { it.exists() }?.let { file ->
+            Properties().apply { file.inputStream().use(::load) }.getProperty("alexaWord")
+        }
+val alexaWordHash =
+    alexaWord?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }?.let { word ->
+        MessageDigest.getInstance("SHA-256").digest(word.toByteArray()).joinToString("") { "%02x".format(it) }
+    }
+val alexaMode = alexaWordHash != null
+
 android {
     namespace = "app.vanshajpahwa.media3"
     compileSdk = 37
@@ -19,6 +32,12 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         consumerProguardFiles("consumer-rules.pro")
+        buildConfigField("boolean", "ALEXA_MODE", "$alexaMode")
+        buildConfigField("String", "ALEXA_WORD_HASH", "\"${alexaWordHash.orEmpty()}\"")
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     buildTypes {
@@ -33,6 +52,12 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
+    }
+}
+
+if (alexaMode) {
+    androidComponents {
+        onVariants { it.sources.manifests.addStaticManifestFile("src/alexa/AndroidManifest.xml") }
     }
 }
 

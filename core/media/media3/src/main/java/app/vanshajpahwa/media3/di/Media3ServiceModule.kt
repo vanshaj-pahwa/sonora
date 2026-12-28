@@ -71,6 +71,10 @@ import app.vanshajpahwa.domain.repository.SongRepository
 import app.vanshajpahwa.domain.repository.StreamRepository
 import app.vanshajpahwa.logger.Logger
 import app.vanshajpahwa.logger.SpeedLog
+import app.vanshajpahwa.media3.BuildConfig
+import app.vanshajpahwa.domain.mediaservice.SongFileSaver
+import app.vanshajpahwa.media3.alexa.alexaModule
+import app.vanshajpahwa.media3.file.SongFileSaverImpl
 import app.vanshajpahwa.media3.cast.CastHandoffManager
 import app.vanshajpahwa.media3.cast.CastStreamResolver
 import app.vanshajpahwa.media3.exoplayer.CrossfadeExoPlayerAdapter
@@ -699,7 +703,7 @@ private fun provideCoilBitmapLoader(
 
 @OptIn(UnstableApi::class)
 fun loadMediaService() {
-    loadKoinModules(mediaServiceModule)
+    loadKoinModules(if (BuildConfig.ALEXA_MODE) listOf(mediaServiceModule, alexaModule) else listOf(mediaServiceModule))
 }
 
 @OptIn(UnstableApi::class)

@@ -27,6 +27,7 @@ import app.vanshajpahwa.sonora.Platform
 import app.vanshajpahwa.sonora.getPlatform
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.about_us
+import app.vanshajpahwa.sonora.resources.alexa_mode
 import app.vanshajpahwa.sonora.resources.guest
 import app.vanshajpahwa.sonora.resources.lyrics
 import app.vanshajpahwa.sonora.resources.settings_category_advanced
@@ -37,6 +38,7 @@ import app.vanshajpahwa.sonora.resources.settings_section_backup
 import app.vanshajpahwa.sonora.resources.settings_section_privacy_preferences
 import app.vanshajpahwa.sonora.resources.settings_summary_about
 import app.vanshajpahwa.sonora.resources.settings_summary_advanced
+import app.vanshajpahwa.sonora.resources.settings_summary_alexa
 import app.vanshajpahwa.sonora.resources.settings_summary_appearance
 import app.vanshajpahwa.sonora.resources.settings_summary_backup
 import app.vanshajpahwa.sonora.resources.settings_summary_lyrics
@@ -51,6 +53,7 @@ import app.vanshajpahwa.sonora.ui.icon.CloudUpload
 import app.vanshajpahwa.sonora.ui.icon.Download
 import app.vanshajpahwa.sonora.ui.icon.Info
 import app.vanshajpahwa.sonora.ui.icon.Lock
+import app.vanshajpahwa.sonora.ui.component.rememberAlexaMode
 import app.vanshajpahwa.sonora.ui.icon.Lyrics
 import app.vanshajpahwa.sonora.ui.icon.Palette
 import app.vanshajpahwa.sonora.ui.icon.Person
@@ -82,6 +85,7 @@ enum class SettingsCategory(
     Lyrics("lyrics", Res.string.lyrics),
     Account("account", Res.string.settings_section_account_region),
     Privacy("privacy", Res.string.settings_section_privacy_preferences),
+    Alexa("alexa", Res.string.alexa_mode),
     Backup("backup", Res.string.settings_section_backup),
     Advanced("advanced", Res.string.settings_category_advanced, showSectionHeaders = true),
     About("about", Res.string.about_us),
@@ -102,6 +106,7 @@ private val SettingsCategory.icon: ImageVector
             SettingsCategory.Lyrics -> SonoraIcons.Lyrics
             SettingsCategory.Account -> SonoraIcons.Person
             SettingsCategory.Privacy -> SonoraIcons.Lock
+            SettingsCategory.Alexa -> SonoraIcons.Speaker
             SettingsCategory.Backup -> SonoraIcons.CloudUpload
             SettingsCategory.Advanced -> SonoraIcons.Tune
             SettingsCategory.About -> SonoraIcons.Info
@@ -120,6 +125,7 @@ private val CATEGORY_GROUPS =
         listOf(
             SettingsCategory.Account,
             SettingsCategory.Privacy,
+            SettingsCategory.Alexa,
             SettingsCategory.Backup,
         ),
         listOf(
@@ -165,12 +171,14 @@ internal fun SettingsCategoryList(
         ).joinToString(", ")
     val cachedBytes = (playerCache ?: 0L) + (downloadedCache ?: 0L) + (thumbnailCache ?: 0L) + (canvasCache ?: 0L)
 
+    val hasAlexaMode = rememberAlexaMode() != null
     Column {
         CATEGORY_GROUPS.forEach { group ->
             Column(SettingsSectionModifier(translucentCards)) {
                 // The storage page only exists on Android, so its row does too.
                 group
                     .filter { it != SettingsCategory.Storage || getPlatform() == Platform.Android }
+                    .filter { it != SettingsCategory.Alexa || hasAlexaMode }
                     .forEach { category ->
                         SettingsCategoryRow(
                             icon = category.icon,
@@ -185,6 +193,7 @@ internal fun SettingsCategoryList(
                                     SettingsCategory.Lyrics -> stringResource(Res.string.settings_summary_lyrics)
                                     SettingsCategory.Account -> accountSummary
                                     SettingsCategory.Privacy -> stringResource(Res.string.settings_summary_privacy)
+                                    SettingsCategory.Alexa -> stringResource(Res.string.settings_summary_alexa)
                                     SettingsCategory.Backup -> stringResource(Res.string.settings_summary_backup)
                                     SettingsCategory.Advanced -> stringResource(Res.string.settings_summary_advanced)
                                     SettingsCategory.About ->
