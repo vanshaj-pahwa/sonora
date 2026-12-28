@@ -7,6 +7,8 @@ import app.vanshajpahwa.sonora.resources.new_albums
 import app.vanshajpahwa.sonora.resources.new_singles
 import app.vanshajpahwa.sonora.resources.this_app_needs_to_access_your_notification
 import app.vanshajpahwa.sonora.resources.time_out_check_internet_connection_or_change_piped_instance_in_settings
+import app.vanshajpahwa.sonora.resources.update_done_text
+import app.vanshajpahwa.sonora.resources.update_done_title
 
 object ComposeResUtils {
     suspend fun getResString(
@@ -33,6 +35,19 @@ object ComposeResUtils {
             StringType.NEW_ALBUMS -> {
                 getString(Res.string.new_albums)
             }
+
+            StringType.UPDATES -> {
+                getString(Res.string.about_group_updates)
+            }
+
+            StringType.UPDATE_DONE_TITLE -> {
+                getString(Res.string.update_done_title)
+            }
+
+            StringType.UPDATE_DONE_TEXT -> {
+                getString(Res.string.update_done_text)
+            }
+
         }
 
     enum class StringType {
@@ -41,5 +56,9 @@ object ComposeResUtils {
         TIME_OUT_ERROR,
         NEW_SINGLES,
         NEW_ALBUMS,
+        UPDATES,
+        UPDATE_DONE_TITLE,
+        UPDATE_DONE_TEXT,
+        PLAY,
     }
 }
