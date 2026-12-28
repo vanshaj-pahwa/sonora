@@ -80,7 +80,9 @@ import app.vanshajpahwa.media3.repository.CacheRepositoryImpl
 import app.vanshajpahwa.media3.service.SimpleMediaService
 import app.vanshajpahwa.media3.service.callback.SimpleMediaSessionCallback
 import app.vanshajpahwa.media3.service.download.DownloadUtils
+import app.vanshajpahwa.media3.service.mediasourcefactory.ConnectionRetryPolicy
 import app.vanshajpahwa.media3.service.mediasourcefactory.MergingMediaSourceFactory
+import app.vanshajpahwa.media3.service.mediasourcefactory.NoConnectionException
 import app.vanshajpahwa.media3.utils.CoilBitmapLoader
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -294,6 +296,7 @@ private fun provideResolvingDataSourceFactory(
     dataStoreManager: DataStoreManager,
     streamRepository: StreamRepository,
     coroutineScope: CoroutineScope,
+    hasConnection: () -> Boolean,
 ): DataSource.Factory {
     val chunkLength = 10 * 512 * 1024L
     return ResolvingDataSource.Factory(cacheDataSourceFactory) { dataSpec ->
@@ -447,6 +450,7 @@ private fun provideResolvingDataSourceFactory(
         if (!resolved) {
             SpeedLog.mark("lookup_end", mediaId) { "src=fail ms=${SpeedLog.now() - speedStart} pos=${dataSpec.position}" }
             Logger.e("Stream", "Failed to resolve stream URL for $mediaId")
+            if (!hasConnection()) throw NoConnectionException(mediaId)
             throw java.io.IOException("Failed to resolve stream URL for $mediaId")
         }
         return@Factory dataSpecReturn
@@ -480,6 +484,7 @@ private fun provideMediaSourceFactory(
     streamRepository: StreamRepository,
     dataStoreManager: DataStoreManager,
     coroutineScope: CoroutineScope,
+    networkWatcher: NetworkWatcher,
 ): DefaultMediaSourceFactory =
     DefaultMediaSourceFactory(
         provideResolvingDataSourceFactory(
@@ -502,9 +507,17 @@ private fun provideMediaSourceFactory(
             dataStoreManager,
             streamRepository,
             coroutineScope,
+            // Behind a proxy a direct probe says nothing, so only the phone's own state counts.
+            hasConnection = {
+                if (dataStoreManager.getJVMProxy() != null) {
+                    networkWatcher.kind.value != NetworkKind.None
+                } else {
+                    networkWatcher.isInternetReachable()
+                }
+            },
         ),
         provideExtractorFactory(),
-    )
+    ).setLoadErrorHandlingPolicy(ConnectionRetryPolicy())
 
 @OptIn(UnstableApi::class)
 private fun provideMergingMediaSource(
@@ -524,6 +537,7 @@ private fun provideMergingMediaSource(
             streamRepository,
             dataStoreManager,
             coroutineScope,
+            networkWatcher,
         ),
         dataStoreManager,
         coroutineScope,

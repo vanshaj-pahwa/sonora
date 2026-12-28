@@ -17,8 +17,9 @@ private const val ICON_BLEED = 0.25f
 private const val FALLBACK_PX = 512
 
 /**
- * Covers for the media notification and the system media controls. A song without a cover, or with
- * one that does not load, gets the app's icon, because the system leaves the space empty.
+ * Covers for the media notification and the system media controls. One that does not load is taken
+ * from the covers saved with downloads. Without any, the app's icon is shown, because the system
+ * leaves the space empty.
  */
 @UnstableApi
 class SessionBitmapLoader(
@@ -31,7 +32,17 @@ class SessionBitmapLoader(
 
     override fun decodeBitmap(data: ByteArray): ListenableFuture<Bitmap> = covers.decodeBitmap(data).orFallback()
 
-    override fun loadBitmap(uri: Uri): ListenableFuture<Bitmap> = covers.loadBitmap(uri).orFallback()
+    override fun loadBitmap(uri: Uri): ListenableFuture<Bitmap> =
+        Futures
+            .catchingAsync(
+                covers.loadBitmap(uri),
+                Exception::class.java,
+                { failure ->
+                    val saved = SavedCovers.find(context, uri.toString()) ?: throw failure
+                    covers.loadBitmap(Uri.fromFile(saved))
+                },
+                MoreExecutors.directExecutor(),
+            ).orFallback()
 
     override fun loadBitmapFromMetadata(metadata: MediaMetadata): ListenableFuture<Bitmap> =
         super.loadBitmapFromMetadata(metadata) ?: Futures.immediateFuture(fallback)

@@ -2,6 +2,19 @@ package app.vanshajpahwa.domain.mediaservice.player
 
 import app.vanshajpahwa.domain.data.player.GenericMediaItem
 import app.vanshajpahwa.domain.data.player.GenericPlaybackParameters
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
+enum class PlaybackStall {
+    /** Playing, or paused. */
+    None,
+    Loading,
+
+    /** Nothing left to play until the connection is back. The player then goes on by itself. */
+    NoConnection,
+}
+
+private val NeverStalled: StateFlow<PlaybackStall> = MutableStateFlow(PlaybackStall.None)
 
 /**
  * Abstract interface for media player implementations
@@ -70,6 +83,15 @@ interface MediaPlayerInterface {
 
     fun getUnshuffledIndex(shuffledIndex: Int): Int
 
+    /** Like [removeMediaItem], with the place in the order of play, which shuffle makes its own. */
+    fun removeInPlayOrder(position: Int) = removeMediaItem(getUnshuffledIndex(position))
+
+    /** Like [moveMediaItem], with places in the order of play. */
+    fun moveInPlayOrder(
+        from: Int,
+        to: Int,
+    ) = moveMediaItem(from, to)
+
     // Playback state properties
     val isPlaying: Boolean
     val currentPosition: Long
@@ -81,6 +103,10 @@ interface MediaPlayerInterface {
     val mediaItemCount: Int
     val contentPosition: Long
     val playbackState: Int
+
+    /** Why a song that should be playing makes no sound yet. */
+    val stall: StateFlow<PlaybackStall>
+        get() = NeverStalled
 
     // Navigation
     fun hasNextMediaItem(): Boolean

@@ -41,8 +41,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.lastOrNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.guava.future
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -136,6 +139,15 @@ internal class SimpleMediaSessionCallback(
     init {
         home.onChanged = { childrenChanged(CarMediaIds.HOME) }
         library.onListLoaded = { childrenChanged(it) }
+        scope.launch(Dispatchers.IO) {
+            // Only which songs are liked matters here: playing one rewrites its row as well.
+            songRepository
+                .getLikedSongs()
+                .map { songs -> songs.map { it.videoId } }
+                .distinctUntilChanged()
+                .drop(1)
+                .collect { childrenChanged(CarMediaIds.FAVORITE) }
+        }
     }
 
     /** Tells both car surfaces that the list under [parentId] should be read again. */
@@ -403,6 +415,29 @@ internal class SimpleMediaSessionCallback(
             MediaSession.MediaItemsWithStartPosition(emptyList(), startIndex, startPositionMs)
         }
 
+    /**
+     * Play pressed with nothing loaded, as when headphones start the app after it was closed.
+     *
+     * Carries on with the saved song and queue, and hands the session an empty list for the same
+     * reason as [onSetMediaItems]. The system also asks for the last song without playing it, to
+     * offer it in its own media controls, and that is refused.
+     */
+    @UnstableApi
+    override fun onPlaybackResumption(
+        mediaSession: MediaSession,
+        controller: MediaSession.ControllerInfo,
+        isForPlayback: Boolean,
+    ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+        if (!isForPlayback) return Futures.immediateFailedFuture(UnsupportedOperationException())
+        return scope.future {
+            // The service has to be playing within seconds of being started, so neither step waits
+            // on anything for long.
+            withTimeoutOrNull(RESTORE_WAIT_MS) { mediaPlayerHandler.awaitRestoredQueue() }
+            start(MediaItem.Builder().setMediaId(CarMediaIds.RESUME).build())
+            MediaSession.MediaItemsWithStartPosition(emptyList(), 0, 0L)
+        }
+    }
+
     /** A spoken request arriving as an addition is played like any other; the rest is untouched. */
     @UnstableApi
     override fun onAddMediaItems(
@@ -447,6 +482,7 @@ internal class SimpleMediaSessionCallback(
 
     companion object {
         private const val SEARCH_WAIT_MS = 4_000L
+        private const val RESTORE_WAIT_MS = 2_500L
         private const val ITEM_WAIT_MS = 2_000L
         private const val SAVED_RESULTS = 20
 
