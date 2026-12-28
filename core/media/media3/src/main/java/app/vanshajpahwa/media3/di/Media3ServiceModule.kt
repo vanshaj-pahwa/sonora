@@ -71,6 +71,10 @@ import app.vanshajpahwa.domain.repository.SongRepository
 import app.vanshajpahwa.domain.repository.StreamRepository
 import app.vanshajpahwa.logger.Logger
 import app.vanshajpahwa.logger.SpeedLog
+import app.vanshajpahwa.media3.BuildConfig
+import app.vanshajpahwa.domain.mediaservice.SongFileSaver
+import app.vanshajpahwa.media3.alexa.alexaModule
+import app.vanshajpahwa.media3.file.SongFileSaverImpl
 import app.vanshajpahwa.media3.cast.CastHandoffManager
 import app.vanshajpahwa.media3.cast.CastStreamResolver
 import app.vanshajpahwa.media3.exoplayer.CrossfadeExoPlayerAdapter
@@ -80,7 +84,9 @@ import app.vanshajpahwa.media3.repository.CacheRepositoryImpl
 import app.vanshajpahwa.media3.service.SimpleMediaService
 import app.vanshajpahwa.media3.service.callback.SimpleMediaSessionCallback
 import app.vanshajpahwa.media3.service.download.DownloadUtils
+import app.vanshajpahwa.media3.service.mediasourcefactory.ConnectionRetryPolicy
 import app.vanshajpahwa.media3.service.mediasourcefactory.MergingMediaSourceFactory
+import app.vanshajpahwa.media3.service.mediasourcefactory.NoConnectionException
 import app.vanshajpahwa.media3.utils.CoilBitmapLoader
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -115,6 +121,14 @@ private val mediaServiceModule =
             qualifier = named(SERVICE_SCOPE),
         ) {
             CoroutineScope(Dispatchers.Main + SupervisorJob())
+        }
+        single<SongFileSaver> {
+            SongFileSaverImpl(
+                context = androidContext(),
+                streams = get(),
+                downloadCache = get<SimpleCache>(named(DOWNLOAD_CACHE)),
+                playerCache = get<SimpleCache>(named(PLAYER_CACHE)),
+            )
         }
         // Cache
         single<DatabaseProvider>(
@@ -294,6 +308,7 @@ private fun provideResolvingDataSourceFactory(
     dataStoreManager: DataStoreManager,
     streamRepository: StreamRepository,
     coroutineScope: CoroutineScope,
+    hasConnection: () -> Boolean,
 ): DataSource.Factory {
     val chunkLength = 10 * 512 * 1024L
     return ResolvingDataSource.Factory(cacheDataSourceFactory) { dataSpec ->
@@ -447,6 +462,7 @@ private fun provideResolvingDataSourceFactory(
         if (!resolved) {
             SpeedLog.mark("lookup_end", mediaId) { "src=fail ms=${SpeedLog.now() - speedStart} pos=${dataSpec.position}" }
             Logger.e("Stream", "Failed to resolve stream URL for $mediaId")
+            if (!hasConnection()) throw NoConnectionException(mediaId)
             throw java.io.IOException("Failed to resolve stream URL for $mediaId")
         }
         return@Factory dataSpecReturn
@@ -480,6 +496,7 @@ private fun provideMediaSourceFactory(
     streamRepository: StreamRepository,
     dataStoreManager: DataStoreManager,
     coroutineScope: CoroutineScope,
+    networkWatcher: NetworkWatcher,
 ): DefaultMediaSourceFactory =
     DefaultMediaSourceFactory(
         provideResolvingDataSourceFactory(
@@ -502,9 +519,17 @@ private fun provideMediaSourceFactory(
             dataStoreManager,
             streamRepository,
             coroutineScope,
+            // Behind a proxy a direct probe says nothing, so only the phone's own state counts.
+            hasConnection = {
+                if (dataStoreManager.getJVMProxy() != null) {
+                    networkWatcher.kind.value != NetworkKind.None
+                } else {
+                    networkWatcher.isInternetReachable()
+                }
+            },
         ),
         provideExtractorFactory(),
-    )
+    ).setLoadErrorHandlingPolicy(ConnectionRetryPolicy())
 
 @OptIn(UnstableApi::class)
 private fun provideMergingMediaSource(
@@ -524,6 +549,7 @@ private fun provideMergingMediaSource(
             streamRepository,
             dataStoreManager,
             coroutineScope,
+            networkWatcher,
         ),
         dataStoreManager,
         coroutineScope,
@@ -685,7 +711,7 @@ private fun provideCoilBitmapLoader(
 
 @OptIn(UnstableApi::class)
 fun loadMediaService() {
-    loadKoinModules(mediaServiceModule)
+    loadKoinModules(if (BuildConfig.ALEXA_MODE) listOf(mediaServiceModule, alexaModule) else listOf(mediaServiceModule))
 }
 
 @OptIn(UnstableApi::class)

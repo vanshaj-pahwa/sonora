@@ -13,9 +13,11 @@ import app.vanshajpahwa.domain.data.model.mood.MoodSection
 import app.vanshajpahwa.domain.data.model.mood.genre.GenreObject
 import app.vanshajpahwa.domain.data.model.mood.moodmoments.MoodsMomentObject
 import app.vanshajpahwa.domain.manager.DataStoreManager
+import app.vanshajpahwa.domain.manager.YouTubeSession
 import app.vanshajpahwa.domain.repository.HomeRepository
 import app.vanshajpahwa.domain.utils.Resource
 import app.vanshajpahwa.kotlinytmusicscraper.YouTube
+import app.vanshajpahwa.kotlinytmusicscraper.signedInAnswer
 import app.vanshajpahwa.logger.Logger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -96,9 +98,16 @@ internal class HomeRepositoryImpl(
             }
             runCatching {
                 val limit = dataStoreManager.homeLimit.first()
+                val cookie = youTube.cookie
                 youTube
                     .customQuery(browseId = "FEmusic_home", params = params)
-                    .onSuccess { result ->
+                    .also { answer ->
+                        // An answer to a request sent without the account, or with one that has
+                        // been replaced since, says nothing about the current sign-in.
+                        if (!cookie.isNullOrEmpty() && cookie == youTube.cookie) {
+                            YouTubeSession.report(answer.signedInAnswer())
+                        }
+                    }.onSuccess { result ->
                         val list: ArrayList<HomeItem> = arrayListOf()
                         if (result.contents
                                 ?.singleColumnBrowseResultsRenderer

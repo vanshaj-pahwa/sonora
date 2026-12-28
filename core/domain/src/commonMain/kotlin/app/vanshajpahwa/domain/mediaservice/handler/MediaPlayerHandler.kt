@@ -161,6 +161,9 @@ interface MediaPlayerHandler {
 
     fun mayBeRestoreQueue()
 
+    /** Returns once the queue saved at the last exit, if there is one, is back in the player. */
+    suspend fun awaitRestoredQueue()
+
     // Lifecycle
     fun shouldReleaseOnTaskRemoved(): Boolean
 

@@ -242,6 +242,7 @@ class JvmMediaPlayerHandlerImpl(
     private var toggleLikeJob: Job? = null
 
     private var loadJob: Job? = null
+    private var restoreJob: Job? = null
 
     private var songEntityJob: Job? = null
 
@@ -2275,8 +2276,12 @@ class JvmMediaPlayerHandlerImpl(
         }
     }
 
+    override suspend fun awaitRestoredQueue() {
+        restoreJob?.join()
+    }
+
     override fun mayBeRestoreQueue() {
-        coroutineScope.launch {
+        restoreJob = coroutineScope.launch {
             if (dataStoreManager.saveRecentSongAndQueue.first() == TRUE) {
                 val currentPlayingTrack = songRepository.getSongById(dataStoreManager.recentMediaId.first()).lastOrNull()?.toTrack()
                 if (currentPlayingTrack != null) {

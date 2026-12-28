@@ -1,5 +1,8 @@
 package app.vanshajpahwa.sonora.ui.screen.other
 
+import app.vanshajpahwa.sonora.ui.component.DETAIL_FADE_SHARE
+import app.vanshajpahwa.sonora.ui.component.detailHeaderHeight
+import app.vanshajpahwa.sonora.ui.component.rowKeys
 import kotlinx.coroutines.flow.map
 import androidx.compose.runtime.collectAsState
 import app.vanshajpahwa.sonora.ui.component.DetailDownloadButton
@@ -186,6 +189,8 @@ fun AlbumScreen(
             }
         }
     }
+    // Derived like the list itself, so a page that arrives mid scroll never has rows without keys.
+    val trackKeys by remember { derivedStateOf { rowKeys(filteredTrack.map { it.videoId }) } }
     var chosenSong: Track? by remember { mutableStateOf(null) }
 
     LaunchedEffect(browseId) {
@@ -241,7 +246,7 @@ fun AlbumScreen(
     // Apple Music-inspired immersive treatment: gated to mobile portrait so tablets,
     // foldable open state, landscape orientation, and Desktop keep the existing layout.
     val screenInfo = getScreenSizeInfo()
-    val isMobilePortrait = getPlatform() == Platform.Android && screenInfo.wDP < screenInfo.hDP
+    val isMobilePortrait = getPlatform() == Platform.Android
     val dominantColor = uiState.colors.firstOrNull() ?: SonoraColors.Shade
     // Apple Music-style page background from the artwork's dominant tone (see UIExt.toImmersiveBackground).
     val mutedPaletteBg = paletteState.palette.toImmersiveBackground()
@@ -325,7 +330,7 @@ fun AlbumScreen(
                                                 modifier =
                                                     Modifier
                                                         .fillMaxWidth()
-                                                        .height((screenInfo.hDP / 2).dp),
+                                                        .height(screenInfo.detailHeaderHeight()),
                                             ) {
                                                 // Inner Box — backdrop SOURCE (artwork + overlays only, NO glass)
                                                 Box(modifier = Modifier.fillMaxSize().layerBackdrop(artworkBackdrop)) {
@@ -364,7 +369,7 @@ fun AlbumScreen(
                                                         modifier =
                                                             Modifier
                                                                 .fillMaxWidth()
-                                                                .height((screenInfo.hDP * 0.35f).dp)
+                                                                .height(screenInfo.detailHeaderHeight() * DETAIL_FADE_SHARE)
                                                                 .align(Alignment.BottomCenter)
                                                                 .then(if (glassOn) Modifier else Modifier.background(artworkScrimBrush(mutedPaletteBg))),
                                                     )
@@ -528,10 +533,7 @@ fun AlbumScreen(
                                 }
                             }
                         }
-                        items(count = filteredTrack.size, key = { index ->
-                            val item = filteredTrack.getOrNull(index)
-                            item?.videoId + "item_$index"
-                        }) { index ->
+                        items(count = filteredTrack.size, key = { trackKeys[it] }, contentType = { "song" }) { index ->
                             val item = filteredTrack.getOrNull(index)
                             if (item != null) {
                                 Column(modifier = Modifier.animateItem()) {
@@ -743,7 +745,7 @@ fun AlbumScreen(
 
             LocalPlaylistState.PlaylistLoadState.Loading -> {
                 DetailPageStateBox(glass = glassOn, onBack = { navController.navigateUp() }) {
-                    SkeletonDetailPage(artModifier = Modifier.fillMaxWidth().height((screenInfo.hDP / 2).dp))
+                    SkeletonDetailPage(artModifier = Modifier.fillMaxWidth().height(screenInfo.detailHeaderHeight()))
                 }
             }
         }

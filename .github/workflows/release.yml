@@ -45,6 +45,8 @@ jobs:
           } >> "$GITHUB_ENV"
 
       - name: Assemble release
+        env:
+          ALEXA_WORD: ${{ secrets.ALEXA_WORD }}
         run: ./gradlew :app:assembleRelease
 
       # One file, named for the app and its version: sonora-1.1.0.apk.

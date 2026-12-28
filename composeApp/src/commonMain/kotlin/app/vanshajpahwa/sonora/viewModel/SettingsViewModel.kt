@@ -1753,6 +1753,8 @@ data class SettingAlertState(
     data class TextFieldData(
         val label: String,
         val value: String = "",
+        // The keyboard then neither suggests nor learns what is typed.
+        val isSecret: Boolean = false,
         // User typing string -> (true or false, If false, show error message)
         val verifyCodeBlock: ((String) -> Pair<Boolean, String?>)? = null,
     )

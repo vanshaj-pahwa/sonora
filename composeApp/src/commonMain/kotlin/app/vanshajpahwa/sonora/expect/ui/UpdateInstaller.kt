@@ -17,8 +17,15 @@ sealed interface UpdateInstallState {
     /** Waiting on the system's "install unknown apps" permission for this app. */
     data object NeedsPermission : UpdateInstallState
 
+    /** The system is putting the update in place, and closes the app when it is done. */
+    data object Installing : UpdateInstallState
+
     data object Failed : UpdateInstallState
 }
+
+/** Whether an update is under way, so there is nothing to start. */
+val UpdateInstallState.isBusy: Boolean
+    get() = this is UpdateInstallState.Downloading || this == UpdateInstallState.Installing
 
 /** Downloads a release APK and hands it to the system installer. */
 interface UpdateInstaller {

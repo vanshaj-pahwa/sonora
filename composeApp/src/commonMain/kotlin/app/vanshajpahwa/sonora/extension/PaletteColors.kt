@@ -40,6 +40,23 @@ fun Palette?.getColorFromPalette(): Color {
     return Color(startColor)
 }
 
+/** The first swatch with a clear hue, for a surface that has to look coloured. Black without one. */
+fun Palette?.toClearColor(): Color {
+    val p = this ?: return SonoraColors.Shade
+    val swatches =
+        listOf(p.getDarkVibrantColor(0), p.getVibrantColor(0), p.getMutedColor(0), p.getLightVibrantColor(0), p.getDarkMutedColor(0))
+            .filter { it != 0 }
+            .map { Color(it) }
+    return swatches.firstOrNull { it.saturation() >= CLEAR_SATURATION } ?: getColorFromPalette()
+}
+
+private const val CLEAR_SATURATION = 0.3f
+
+private fun Color.saturation(): Float {
+    val high = maxOf(red, green, blue)
+    return if (high == 0f) 0f else (high - minOf(red, green, blue)) / high
+}
+
 /**
  * Apple-Music-style immersive page background derived from the artwork.
  * Uses the DOMINANT swatch (overall tone of the image, by pixel area) instead of a vivid Muted

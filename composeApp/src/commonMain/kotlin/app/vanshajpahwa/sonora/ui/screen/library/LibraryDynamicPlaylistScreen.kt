@@ -113,6 +113,7 @@ import app.vanshajpahwa.domain.data.entities.AlbumEntity
 import app.vanshajpahwa.domain.data.entities.PlaylistEntity
 import app.vanshajpahwa.sonora.ui.component.HomeItemContentPlaylist
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.PlaylistDestination
+import app.vanshajpahwa.sonora.viewModel.DurationBackfill
 import app.vanshajpahwa.sonora.viewModel.LibraryDynamicPlaylistViewModel
 import app.vanshajpahwa.sonora.viewModel.SharedViewModel
 import dev.chrisbanes.haze.hazeEffect
@@ -236,6 +237,13 @@ fun LibraryDynamicPlaylistScreen(
     val tempPlayed = remember(played, query) { played.filter { it.title.contains(query, ignoreCase = true) } }
 
     val pageType = LibraryDynamicPlaylistType.toType(type)
+    // Rows ask for a missing length as they are shown, but the total at the top needs every one.
+    val durations = koinInject<DurationBackfill>()
+    LaunchedEffect(downloaded, pageType) {
+        if (pageType == LibraryDynamicPlaylistType.Downloaded) {
+            downloaded.filter { it.durationSeconds <= 0 }.forEach { durations.request(it.videoId) }
+        }
+    }
     val isSongType =
         pageType != LibraryDynamicPlaylistType.Followed &&
             pageType != LibraryDynamicPlaylistType.TopArtists &&
@@ -789,7 +797,7 @@ fun LibraryDynamicPlaylistScreen(
                         selectionActive = selection.isActive,
                         selected = selection.isSelected(song.videoId),
                         onLongClick =
-                            if (type == LibraryDynamicPlaylistType.Downloaded) {
+                            if (pageType == LibraryDynamicPlaylistType.Downloaded) {
                                 { selection.toggle(it) }
                             } else {
                                 null
@@ -804,7 +812,7 @@ fun LibraryDynamicPlaylistScreen(
                         FindMoreSongsButton(
                             glassTheme = glassTheme,
                             caption =
-                                if (type == LibraryDynamicPlaylistType.Downloaded) {
+                                if (pageType == LibraryDynamicPlaylistType.Downloaded) {
                                     stringResource(Res.string.downloaded_offline_caption)
                                 } else {
                                     null

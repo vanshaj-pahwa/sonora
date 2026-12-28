@@ -61,6 +61,7 @@ class NotifyWork(
                         ?.thumbnails
                         ?.lastOrNull()
                         ?.url,
+                albums = releases.map { it.second.browseId },
             )
         if (posted) dataStoreManager.putString(LAST_ALERT_DAY_KEY, today)
     }

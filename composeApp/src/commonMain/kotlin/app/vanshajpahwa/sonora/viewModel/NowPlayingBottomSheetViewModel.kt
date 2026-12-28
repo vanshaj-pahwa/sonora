@@ -19,6 +19,8 @@ import app.vanshajpahwa.domain.manager.DataStoreManager.Values.BETTER_LYRICS
 import app.vanshajpahwa.domain.manager.DataStoreManager.Values.LRCLIB
 import app.vanshajpahwa.domain.manager.DataStoreManager.Values.SONORA
 import app.vanshajpahwa.domain.manager.DataStoreManager.Values.YOUTUBE
+import app.vanshajpahwa.domain.mediaservice.SongFileResult
+import app.vanshajpahwa.domain.mediaservice.SongFileSaver
 import app.vanshajpahwa.domain.mediaservice.handler.DownloadHandler
 import app.vanshajpahwa.domain.mediaservice.handler.PlaylistType
 import app.vanshajpahwa.domain.mediaservice.handler.QueueData
@@ -56,6 +58,13 @@ import app.vanshajpahwa.sonora.resources.state_error_title
 import app.vanshajpahwa.sonora.resources.error_occurred
 import app.vanshajpahwa.sonora.resources.removed_download
 import app.vanshajpahwa.sonora.resources.removed_from_YouTube_playlist
+import app.vanshajpahwa.sonora.resources.save_to_device_already
+import app.vanshajpahwa.sonora.resources.save_to_device_done
+import app.vanshajpahwa.sonora.resources.save_to_device_failed
+import app.vanshajpahwa.sonora.resources.save_to_device_no_space
+import app.vanshajpahwa.sonora.resources.save_to_device_offline
+import app.vanshajpahwa.sonora.resources.save_to_device_open
+import app.vanshajpahwa.sonora.resources.save_to_device_running
 import app.vanshajpahwa.sonora.resources.share_url
 import app.vanshajpahwa.sonora.resources.sleep_timer_off_done
 
@@ -66,6 +75,9 @@ class NowPlayingBottomSheetViewModel(
     private val songRepository: SongRepository,
 ) : BaseViewModel() {
     private val downloadUtils: DownloadHandler by inject()
+    private val songFiles: SongFileSaver? = getKoin().getOrNull()
+
+    val canSaveToDevice: Boolean = songFiles?.isSupported == true
     private val _uiState: MutableStateFlow<NowPlayingBottomSheetUIState> =
         MutableStateFlow(
             NowPlayingBottomSheetUIState(
@@ -305,6 +317,13 @@ class NowPlayingBottomSheetViewModel(
                     }
                 }
 
+                is NowPlayingBottomSheetUIEvent.SaveToDevice -> {
+                    val files = songFiles ?: return@launch
+                    val song = songRepository.getSongById(songUIState.videoId).lastOrNull() ?: return@launch
+                    makeToast(getString(Res.string.save_to_device_running))
+                    files.save(song) { AppSnackbar.show(it.toMessage(files)) }
+                }
+
                 is NowPlayingBottomSheetUIEvent.AddToPlaylist -> {
                     val targetPlaylist = uiState.value.listLocalPlaylist.find { it.id == ev.playlistId } ?: return@launch
                     addSongToLocalPlaylist(targetPlaylist, songUIState.videoId)
@@ -408,6 +427,18 @@ class NowPlayingBottomSheetViewModel(
         }
     }
 
+    private fun SongFileResult.toMessage(files: SongFileSaver): AppSnackbarMessage =
+        when (this) {
+            is SongFileResult.Saved ->
+                AppSnackbarMessage(
+                    message = getString(if (isNew) Res.string.save_to_device_done else Res.string.save_to_device_already),
+                    actionLabel = getString(Res.string.save_to_device_open),
+                ) { files.open(address) }
+            SongFileResult.Offline -> AppSnackbarMessage(getString(Res.string.save_to_device_offline))
+            SongFileResult.NoSpace -> AppSnackbarMessage(getString(Res.string.save_to_device_no_space))
+            SongFileResult.Failed -> AppSnackbarMessage(getString(Res.string.save_to_device_failed))
+        }
+
     /**
      * Undo looks the song up again when tapped rather than remembering an index, because the
      * queue can grow or the current song can change while the snackbar is showing. The current
@@ -421,7 +452,7 @@ class NowPlayingBottomSheetViewModel(
         AppSnackbar.show(
             AppSnackbarMessage(message = message, actionLabel = getString(Res.string.undo)) {
                 val tracks = mediaPlayerHandler.queueData.value?.data?.listTracks ?: return@AppSnackbarMessage
-                val current = mediaPlayerHandler.currentSongIndex()
+                val current = mediaPlayerHandler.currentOrderIndex()
                 val ahead = (current + 1)..(current + mediaPlayerHandler.userQueuedAhead()).coerceAtMost(tracks.lastIndex)
                 val index =
                     if (insertedAtEnd) {
@@ -488,6 +519,8 @@ sealed class NowPlayingBottomSheetUIEvent {
     data object ToggleLike : NowPlayingBottomSheetUIEvent()
 
     data object Download : NowPlayingBottomSheetUIEvent()
+
+    data object SaveToDevice : NowPlayingBottomSheetUIEvent()
 
     data class AddToPlaylist(
         val playlistId: Long,

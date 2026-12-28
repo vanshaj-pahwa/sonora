@@ -15,10 +15,8 @@ fun parseCookieString(cookie: String): Map<String, String> =
     cookie
         .split("; ")
         .filter { it.isNotEmpty() }
-        .associate {
-            val (key, value) = it.split("=")
-            key to value
-        }
+        // A part can have no "=" at all, and a value can hold one of its own.
+        .associate { it.substringBefore("=") to it.substringAfter("=", "") }
 
 fun String.parseTime(): Int? {
     try {

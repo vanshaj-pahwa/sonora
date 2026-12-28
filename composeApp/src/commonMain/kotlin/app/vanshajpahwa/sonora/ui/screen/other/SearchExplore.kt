@@ -46,10 +46,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.vanshajpahwa.common.CHART_SUPPORTED_COUNTRY
+import app.vanshajpahwa.common.Config
 import app.vanshajpahwa.domain.data.entities.AlbumEntity
 import app.vanshajpahwa.domain.data.entities.ArtistEntity
 import app.vanshajpahwa.domain.data.entities.PlaylistEntity
-import app.vanshajpahwa.domain.data.entities.SongEntity
 import app.vanshajpahwa.domain.data.model.browse.album.Track
 import app.vanshajpahwa.domain.data.model.mood.Mood
 import app.vanshajpahwa.domain.data.model.mood.MoodItem
@@ -57,6 +57,7 @@ import app.vanshajpahwa.domain.data.model.mood.MoodSection
 import app.vanshajpahwa.domain.data.type.RecentlyType
 import app.vanshajpahwa.domain.extension.now
 import app.vanshajpahwa.domain.utils.connectArtists
+import app.vanshajpahwa.domain.utils.isRadioPlaylistId
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.album
 import app.vanshajpahwa.sonora.resources.artist
@@ -71,7 +72,6 @@ import app.vanshajpahwa.sonora.resources.playlist
 import app.vanshajpahwa.sonora.resources.search_browse
 import app.vanshajpahwa.sonora.resources.search_recent
 import app.vanshajpahwa.sonora.resources.search_trending_in
-import app.vanshajpahwa.sonora.resources.song
 import app.vanshajpahwa.sonora.resources.trending
 import app.vanshajpahwa.sonora.ui.component.ChartTrackRow
 import app.vanshajpahwa.sonora.ui.component.ChoiceChip
@@ -138,12 +138,19 @@ fun SearchExplore(
     onOpenDownloaded: () -> Unit = {},
 ) {
     val moods = remember(mood) { moodsForHour(mood, now().time.hour) }
+    // Songs are left out: they are here for being played, and would push out what was looked up.
     // Opened items lead, but one row is held back for a typed search when there is one, so the
     // list shows both kinds and Clear always has something visible to clear.
     val opened =
         remember(recentlyOpened, history.isEmpty()) {
             recentlyOpened
-                .filter { it is ArtistEntity || it is AlbumEntity || it is PlaylistEntity || it is SongEntity }
+                .filter {
+                    when (it) {
+                        is ArtistEntity -> it.inLibrary != Config.REMOVED_SONG_DATE_TIME
+                        is PlaylistEntity -> !it.id.isRadioPlaylistId()
+                        else -> it is AlbumEntity
+                    }
+                }
                 .take(if (history.isEmpty()) RECENT_ROWS else RECENT_ROWS - 1)
         }
     val queries = history.take(RECENT_ROWS - opened.size)
@@ -208,13 +215,6 @@ fun SearchExplore(
                                 RecentRow(
                                     title = entity.title,
                                     subtitle = typeLine(stringResource(Res.string.playlist), entity.author),
-                                    onClick = { onOpenRecent(entity) },
-                                ) { RecentArt(entity.thumbnails, circular = false) }
-
-                            is SongEntity ->
-                                RecentRow(
-                                    title = entity.title,
-                                    subtitle = typeLine(stringResource(Res.string.song), entity.artistName?.connectArtists()),
                                     onClick = { onOpenRecent(entity) },
                                 ) { RecentArt(entity.thumbnails, circular = false) }
 

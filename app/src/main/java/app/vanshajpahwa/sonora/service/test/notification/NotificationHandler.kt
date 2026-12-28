@@ -18,6 +18,7 @@ import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.toBitmap
+import app.vanshajpahwa.media3.service.ReleaseAlertReceiver
 import app.vanshajpahwa.sonora.MainActivity
 import app.vanshajpahwa.sonora.R
 import app.vanshajpahwa.sonora.utils.ComposeResUtils
@@ -108,7 +109,7 @@ object NotificationHandler {
 
     /**
      * Posts the single notification that sums up one release check, on the artist release channel.
-     * Tapping it opens the What's new page. Returns false when notifications are not permitted and
+     * Tapping it opens the What's new page, and its buttons play or queue [albums]. Returns false when notifications are not permitted and
      * nothing was posted.
      */
     suspend fun createReleaseSummaryNotification(
@@ -117,6 +118,7 @@ object NotificationHandler {
         text: String,
         lines: List<String>,
         artworkUrl: String?,
+        albums: List<String> = emptyList(),
     ): Boolean {
         if (ActivityCompat.checkSelfPermission(
                 context,
@@ -160,6 +162,24 @@ object NotificationHandler {
             val style = NotificationCompat.InboxStyle()
             lines.take(RELEASE_SUMMARY_MAX_LINES).forEach { style.addLine(it) }
             builder.setStyle(style)
+        }
+        if (albums.isNotEmpty()) {
+            builder.addAction(
+                0,
+                ComposeResUtils.getResString(ComposeResUtils.StringType.PLAY),
+                ReleaseAlertReceiver.play(context, RELEASE_SUMMARY_NOTIFICATION_ID, albums, title),
+            )
+            builder.addAction(
+                0,
+                ComposeResUtils.getResString(ComposeResUtils.StringType.ADD_TO_QUEUE),
+                ReleaseAlertReceiver.addToQueue(
+                    context = context,
+                    notificationId = RELEASE_SUMMARY_NOTIFICATION_ID,
+                    albums = albums,
+                    name = title,
+                    queuedText = ComposeResUtils.getResString(ComposeResUtils.StringType.ADDED_TO_QUEUE),
+                ),
+            )
         }
         NotificationManagerCompat.from(context).notify(RELEASE_SUMMARY_NOTIFICATION_ID, builder.build())
         return true

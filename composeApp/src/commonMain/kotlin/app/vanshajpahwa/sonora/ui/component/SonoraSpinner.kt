@@ -82,7 +82,9 @@ fun SonoraSpinner(
                 Brush.sweepGradient(
                     0f to color.copy(alpha = 0f),
                     0.75f to color,
-                    1f to color,
+                    0.92f to color,
+                    // The round end of the tail reaches back past the seam.
+                    0.92f to color.copy(alpha = 0f),
                     center = center,
                 )
             rotate(degrees = angle) {

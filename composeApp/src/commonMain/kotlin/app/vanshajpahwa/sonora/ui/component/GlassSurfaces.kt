@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.vanshajpahwa.sonora.expect.ui.PlatformBackdrop
 import app.vanshajpahwa.sonora.expect.ui.isLiquidGlassSupported
+import app.vanshajpahwa.sonora.ui.theme.LocalIsDarkTheme
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeTint
@@ -110,6 +111,14 @@ fun Modifier.pinnedBarBackground(
                 Modifier
                     .fadeOutBottom(PinnedBarFade)
                     .liquidGlassPanel(backdrop, RectangleShape, minBlurRadius = PinnedBarMinBlur)
+                    .then(
+                        // Dark covers passing under light glass would swallow the dark clock and icons.
+                        if (LocalIsDarkTheme.current) {
+                            Modifier
+                        } else {
+                            Modifier.background(fallbackColor.copy(alpha = PINNED_BAR_LIGHT_VEIL))
+                        },
+                    )
             }
 
             hazeState != null -> {
@@ -169,6 +178,7 @@ private val PinnedBarMinBlur = 24.dp
 
 private val PinnedBarHazeBlur = 40.dp
 private const val PINNED_BAR_HAZE_VEIL = 0.72f
+private const val PINNED_BAR_LIGHT_VEIL = 0.5f
 
 /**
  * A pinned top bar drawn as glass: a full width band with square corners and no rim, so the only

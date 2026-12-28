@@ -165,6 +165,7 @@ import app.vanshajpahwa.sonora.ui.icon.Remove
 import app.vanshajpahwa.sonora.ui.icon.Sensors
 import app.vanshajpahwa.sonora.ui.icon.SwapVert
 import app.vanshajpahwa.sonora.ui.icon.Share
+import app.vanshajpahwa.sonora.ui.icon.HandTap
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
 import app.vanshajpahwa.sonora.ui.icon.Speed
 import app.vanshajpahwa.sonora.ui.icon.Sync
@@ -175,7 +176,6 @@ import app.vanshajpahwa.sonora.ui.icon.Update
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.AlbumDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.ArtistDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.LocalPlaylistDestination
-import app.vanshajpahwa.sonora.ui.theme.seed
 import app.vanshajpahwa.sonora.ui.theme.typo
 import app.vanshajpahwa.sonora.viewModel.NowPlayingBottomSheetUIEvent
 import app.vanshajpahwa.sonora.viewModel.NowPlayingBottomSheetViewModel
@@ -188,6 +188,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import app.vanshajpahwa.sonora.resources.Res
+import app.vanshajpahwa.sonora.resources.big_controls
 import app.vanshajpahwa.sonora.resources.add_to_a_playlist
 import app.vanshajpahwa.sonora.resources.cancel_download
 import app.vanshajpahwa.sonora.resources.remove_download
@@ -284,7 +285,11 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.semantics.heading
+import app.vanshajpahwa.domain.mediaservice.SongFileSaver
+import app.vanshajpahwa.sonora.resources.save_to_device
+import org.koin.compose.getKoin
 import app.vanshajpahwa.sonora.resources.sleep_timer_remove
+import app.vanshajpahwa.sonora.ui.icon.FileAudio
 import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 
 /** What [SleepTimerBottomSheet] passes for "end of the current song" in place of a number of minutes. */
@@ -401,16 +406,21 @@ fun InfoPlayerBottomSheet(
             style = typo().labelMedium,
             color = colors.content,
         )
-        QuietButton(
-            text = stringResource(Res.string.download_this_song_video_file_to_your_device),
-            onClick = { screenDataState.bitmap?.let { sharedViewModel.downloadFile(bitmap = it) } },
-            modifier =
-                Modifier
-                    .padding(horizontal = SheetPadding)
-                    .padding(top = 16.dp),
-            icon = SonoraIcons.Download,
-            enabled = screenDataState.bitmap != null,
-        )
+        // A song has "Save to device" in its menu, which only writes the sound of a video.
+        val koin = getKoin()
+        val menuSavesSongs = remember(koin) { koin.getOrNull<SongFileSaver>()?.isSupported == true }
+        if (screenDataState.isVideo || !menuSavesSongs) {
+            QuietButton(
+                text = stringResource(Res.string.download_this_song_video_file_to_your_device),
+                onClick = { screenDataState.bitmap?.let { sharedViewModel.downloadFile(bitmap = it) } },
+                modifier =
+                    Modifier
+                        .padding(horizontal = SheetPadding)
+                        .padding(top = 16.dp),
+                icon = SonoraIcons.Download,
+                enabled = screenDataState.bitmap != null,
+            )
+        }
     }
 }
 
@@ -1537,6 +1547,7 @@ fun NowPlayingBottomSheet(
     onLibraryDelete: (() -> Unit)? = null,
     // Opens straight on the playlist picker and closes with it, for a dedicated Save button.
     startInAddToPlaylist: Boolean = false,
+    onBigControls: (() -> Unit)? = null,
     dataStoreManager: DataStoreManager = koinInject<DataStoreManager>(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -1687,6 +1698,14 @@ fun NowPlayingBottomSheet(
                 )
             },
         ) { sheet ->
+            if (onBigControls != null) {
+                ActionButton(
+                    icon = SonoraIcons.HandTap,
+                    text = Res.string.big_controls,
+                ) {
+                    onBigControls()
+                }
+            }
             if (onDelete != null) {
                 ActionButton(
                     icon = SonoraIcons.Delete,
@@ -1739,6 +1758,16 @@ fun NowPlayingBottomSheet(
                     },
             ) {
                 viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.Download)
+            }
+            // A song from the phone's own files is already one.
+            if (viewModel.canSaveToDevice && !uiState.songUIState.videoId.startsWith("content:")) {
+                ActionButton(
+                    icon = SonoraIcons.FileAudio,
+                    text = Res.string.save_to_device,
+                ) {
+                    viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.SaveToDevice)
+                    sheet.close()
+                }
             }
             ActionButton(
                 icon = SonoraIcons.PlaylistAdd,
@@ -1831,7 +1860,7 @@ fun NowPlayingBottomSheet(
                                 isRunning -> stringResource(Res.string.sleep_timer_short, sleepTimerState.timeRemaining.toString())
                                 else -> stringResource(Res.string.menu_timer)
                             },
-                        tint = if (isRunning) seed else null,
+                        tint = if (isRunning) MaterialTheme.colorScheme.primary else null,
                     ) {
                         if (isRunning) sleepTimerWarning = true else sleepTimer = true
                     }
@@ -2094,7 +2123,7 @@ private fun SleepChoiceTile(
             modifier
                 .heightIn(min = 48.dp)
                 .clip(SonoraShapes.Container)
-                .background(if (selected) seed.copy(alpha = 0.22f) else colors.content.copy(alpha = 0.08f))
+                .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f) else colors.content.copy(alpha = 0.08f))
                 .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
                 .padding(horizontal = 4.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
@@ -2102,7 +2131,7 @@ private fun SleepChoiceTile(
         Text(
             text = label,
             style = typo().bodySmall,
-            color = if (selected) seed else colors.subtitle,
+            color = if (selected) MaterialTheme.colorScheme.primary else colors.subtitle,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             maxLines = 1,
         )
@@ -2484,7 +2513,13 @@ fun PlaylistBottomSheet(
             }
             val shareTitle = stringResource(Res.string.share)
             ActionButton(icon = SonoraIcons.Share, text = Res.string.share) {
-                val url = "https://music.youtube.com/playlist?list=${playlistId.replaceFirst("VL", "")}"
+                // An album is given by its page, which a playlist link does not open.
+                val url =
+                    if (playlistId.startsWith("MPREb")) {
+                        "https://music.youtube.com/browse/$playlistId"
+                    } else {
+                        "https://music.youtube.com/playlist?list=${playlistId.replaceFirst("VL", "")}"
+                    }
                 shareUrl(shareTitle, url)
             }
         }

@@ -9,12 +9,14 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.composable
 import app.vanshajpahwa.sonora.expect.ui.TabBackHandler
 import app.vanshajpahwa.sonora.ui.navigation.destination.home.HomeDestination
 import app.vanshajpahwa.sonora.ui.theme.ForceDarkContent
 import app.vanshajpahwa.sonora.ui.theme.LocalReduceMotion
 import app.vanshajpahwa.sonora.ui.navigation.destination.library.LibraryDestination
+import app.vanshajpahwa.sonora.ui.navigation.destination.player.BigControlsDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.player.FullscreenDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.search.SearchDestination
 import app.vanshajpahwa.sonora.ui.navigation.isHomeBelow
@@ -22,6 +24,7 @@ import app.vanshajpahwa.sonora.ui.navigation.openTab
 import app.vanshajpahwa.sonora.ui.screen.home.HomeScreen
 import app.vanshajpahwa.sonora.ui.screen.library.LibraryScreen
 import app.vanshajpahwa.sonora.ui.screen.other.SearchScreen
+import app.vanshajpahwa.sonora.ui.screen.player.BigControlsScreen
 import app.vanshajpahwa.sonora.ui.screen.player.FullscreenPlayer
 
 /**
@@ -90,6 +93,17 @@ fun AppNavigationGraph(
                     showNavBar = {
                         showNavBar.invoke(true)
                         showNowPlayingSheet.invoke()
+                    },
+                )
+            }
+        }
+        composable<BigControlsDestination> {
+            ForceDarkContent {
+                BigControlsScreen(
+                    onClose = {
+                        if (navController.currentDestination?.hasRoute(BigControlsDestination::class) == true) {
+                            navController.popBackStack()
+                        }
                     },
                 )
             }

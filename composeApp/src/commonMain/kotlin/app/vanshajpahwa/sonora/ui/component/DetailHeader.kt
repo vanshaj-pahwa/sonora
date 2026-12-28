@@ -143,6 +143,7 @@ class DetailHeaderState(
  * the two are never on screen together.
  * @param color the artwork colour of the page. It is darkened, or lightened on the light theme,
  * until the name reads against it. Unspecified uses the page background.
+ * @param onPlay null leaves the Play button out.
  * @param pictureUrl the small picture, left out when null.
  * @param backdrop the backdrop of the page body, blurred behind the header on the glass theme.
  * Null draws the header as a solid colour.
@@ -155,7 +156,7 @@ fun DetailHeader(
     state: DetailHeaderState,
     visible: () -> Boolean,
     isPlaying: Boolean,
-    onPlay: () -> Unit,
+    onPlay: (() -> Unit)?,
     onBack: () -> Unit,
     color: Color,
     modifier: Modifier = Modifier,
@@ -312,25 +313,27 @@ fun DetailHeader(
                             modifier = Modifier.weight(1f).padding(start = if (pictureUrl != null) 10.dp else 2.dp, end = 10.dp),
                         )
                     }
-                    val playLabel = stringResource(if (isPlaying) Res.string.pause else Res.string.play)
-                    MainIconButton(
-                        icon = SonoraIcons.PlayArrowFilled,
-                        contentDescription = playLabel,
-                        onClick = onPlay,
-                        enabled = playEnabled && shown && playCovered,
-                        // It comes in after the bar has covered the big Play and goes the moment
-                        // the big Play shows again.
-                        modifier =
-                            Modifier.graphicsLayer { alpha = playProgress },
-                    ) { tint ->
-                        PlayPauseIcon(
-                            isPlaying = isPlaying,
-                            modifier = Modifier.size(22.dp),
-                            tint = tint,
-                            playIcon = SonoraIcons.PlayArrowFilled,
-                            pauseIcon = SonoraIcons.PauseFilled,
-                            contentDescription = null,
-                        )
+                    if (onPlay != null) {
+                        val playLabel = stringResource(if (isPlaying) Res.string.pause else Res.string.play)
+                        MainIconButton(
+                            icon = SonoraIcons.PlayArrowFilled,
+                            contentDescription = playLabel,
+                            onClick = onPlay,
+                            enabled = playEnabled && shown && playCovered,
+                            // It comes in after the bar has covered the big Play and goes the moment
+                            // the big Play shows again.
+                            modifier =
+                                Modifier.graphicsLayer { alpha = playProgress },
+                        ) { tint ->
+                            PlayPauseIcon(
+                                isPlaying = isPlaying,
+                                modifier = Modifier.size(22.dp),
+                                tint = tint,
+                                playIcon = SonoraIcons.PlayArrowFilled,
+                                pauseIcon = SonoraIcons.PauseFilled,
+                                contentDescription = null,
+                            )
+                        }
                     }
                     // The circle is 40dp inside a 48dp target, which leaves it 16dp from the edge.
                     Spacer(Modifier.width(12.dp))

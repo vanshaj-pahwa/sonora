@@ -274,6 +274,7 @@ internal class MediaServiceHandlerImpl(
     private var toggleLikeJob: Job? = null
 
     private var loadJob: Job? = null
+    private var restoreJob: Job? = null
 
     private var songEntityJob: Job? = null
 
@@ -1153,7 +1154,7 @@ internal class MediaServiceHandlerImpl(
 
     override fun removeMediaItem(position: Int) {
         adjustUserQueueForRemoval(position)
-        player.removeMediaItem(position)
+        player.removeInPlayOrder(position)
         val temp =
             _queueData.value.data.listTracks
                 .toMutableList()
@@ -1216,7 +1217,8 @@ internal class MediaServiceHandlerImpl(
 //            }
 //        }
         adjustUserQueueForMove(from, to)
-        moveMediaItem(from, to)
+        player.moveInPlayOrder(from, to)
+        _currentSongIndex.value = player.currentMediaItemIndex
     }
 
     override fun resetCrossfade() {
@@ -1277,7 +1279,7 @@ internal class MediaServiceHandlerImpl(
             // is not the same as having nowhere to go: a radio seeded from the last track is exactly
             // what the endless queue is for, and returning here is why Play it again, Recently played
             // and Most played all stopped dead at the end instead of continuing.
-            if (endlessQueueEnabled) startEndlessRadio()
+            if (canGoEndless()) startEndlessRadio()
             return
         }
         Logger.w("Check loadMore", playlistId.toString())
@@ -1494,7 +1496,7 @@ internal class MediaServiceHandlerImpl(
                                             ),
                                     )
                                 }
-                                if (endlessQueueEnabled) {
+                                if (canGoEndless()) {
                                     Logger.w(TAG, "loadMore: Endless Queue")
                                     val lastTrack =
                                         queueData.value.data.listTracks
@@ -1522,8 +1524,36 @@ internal class MediaServiceHandlerImpl(
                         }
                 }
             }
-        } else if (endlessQueueEnabled) {
+        } else if (canGoEndless()) {
             startEndlessRadio()
+        }
+    }
+
+    /** Repeat All plays the list again, so nothing is added behind its last song. */
+    private fun canGoEndless(): Boolean = endlessQueueEnabled && player.repeatMode != PlayerConstants.REPEAT_MODE_ALL
+
+    /**
+     * Takes the songs the endless queue added out again, so that Repeat All repeats the list that
+     * was chosen. Leaves the queue alone once one of those songs is playing.
+     */
+    private fun removeEndlessSongs() {
+        val data = queueData.value.data
+        val added = data.autoAddedIds
+        if (added.isEmpty() || player.currentMediaItem?.mediaId in added) return
+        for (index in player.mediaItemCount - 1 downTo 0) {
+            if (player.getMediaItemAt(index)?.mediaId in added) player.removeMediaItem(index)
+        }
+        _queueData.update {
+            it.copy(
+                data =
+                    it.data.copy(
+                        listTracks = it.data.listTracks.filter { track -> track.videoId !in added },
+                        playlistId = null,
+                        continuation = null,
+                        isRecommendation = false,
+                        autoAddedIds = emptySet(),
+                    ),
+            )
         }
     }
 
@@ -2523,8 +2553,12 @@ internal class MediaServiceHandlerImpl(
         }
     }
 
+    override suspend fun awaitRestoredQueue() {
+        restoreJob?.join()
+    }
+
     override fun mayBeRestoreQueue() {
-        coroutineScope.launch {
+        restoreJob = coroutineScope.launch {
             if (dataStoreManager.saveRecentSongAndQueue.first() == TRUE) {
                 val currentPlayingTrack = songRepository.getSongById(dataStoreManager.recentMediaId.first()).lastOrNull()?.toTrack()
                 if (currentPlayingTrack != null) {
@@ -3013,6 +3047,7 @@ internal class MediaServiceHandlerImpl(
     }
 
     override fun onRepeatModeChanged(repeatMode: Int) {
+        if (repeatMode == PlayerConstants.REPEAT_MODE_ALL) removeEndlessSongs()
         updateNextPreviousTrackAvailability()
         when (repeatMode) {
             PlayerConstants.REPEAT_MODE_OFF -> {

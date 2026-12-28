@@ -45,6 +45,9 @@ object SonoraShapes {
     /** The centred card that asks a yes or no question. */
     val Dialog = RoundedCornerShape(24.dp)
 
+    /** The panels of Big controls, large enough to take a wider corner. */
+    val BigPanel = RoundedCornerShape(24.dp)
+
     /** Small tiles that hold a picture beside text. */
     val Tile = RoundedCornerShape(12.dp)
 

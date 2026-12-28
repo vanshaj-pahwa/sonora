@@ -1,5 +1,6 @@
 package app.vanshajpahwa.sonora.ui.screen.other
 
+import app.vanshajpahwa.sonora.ui.component.rowKeys
 import androidx.compose.animation.AnimatedVisibility
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import androidx.compose.animation.Crossfade
@@ -368,10 +369,8 @@ fun PodcastScreen(
                         }
 
                         // Podcast episodes
-                        items(count = data.listEpisode.size, key = { index ->
-                            val item = data.listEpisode.getOrNull(index)
-                            (item?.videoId ?: "") + "item_$index"
-                        }) { index ->
+                        val episodeKeys = rowKeys(data.listEpisode.map { it.videoId })
+                        items(count = data.listEpisode.size, key = { episodeKeys[it] }) { index ->
                             val episode = data.listEpisode.getOrNull(index)
                             if (episode != null) {
                                 PodcastEpisodeFullWidthItem(

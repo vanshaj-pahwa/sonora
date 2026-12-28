@@ -40,12 +40,14 @@ import app.vanshajpahwa.sonora.expect.ui.PlatformBackdrop
 import app.vanshajpahwa.sonora.expect.ui.isLiquidGlassSupported
 import app.vanshajpahwa.sonora.expect.ui.UpdateInstallState
 import app.vanshajpahwa.sonora.expect.ui.UpdateInstaller
+import app.vanshajpahwa.sonora.expect.ui.isBusy
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.update
 import app.vanshajpahwa.sonora.resources.update_allow_installs
 import app.vanshajpahwa.sonora.resources.update_close
 import app.vanshajpahwa.sonora.resources.update_download_failed
 import app.vanshajpahwa.sonora.resources.update_downloading
+import app.vanshajpahwa.sonora.resources.update_installing
 import app.vanshajpahwa.sonora.resources.update_not_now
 import app.vanshajpahwa.sonora.resources.update_sheet_no_notes
 import app.vanshajpahwa.sonora.resources.update_sheet_title
@@ -147,6 +149,7 @@ private fun supportingText(
                         ?: ""
                 )
         UpdateInstallState.NeedsPermission -> stringResource(Res.string.update_allow_installs)
+        UpdateInstallState.Installing -> stringResource(Res.string.update_installing)
         UpdateInstallState.Failed -> stringResource(Res.string.update_download_failed)
         UpdateInstallState.Idle -> idle
     }
@@ -256,7 +259,7 @@ fun UpdateBanner(
                     )
                     UpdateCapsule(
                         quiet = quiet,
-                        enabled = installState !is UpdateInstallState.Downloading,
+                        enabled = !installState.isBusy,
                         onClick = onUpdate,
                     )
                 }
@@ -316,7 +319,7 @@ fun UpdateStrip(
             Spacer(Modifier.width(12.dp))
             UpdateCapsule(
                 quiet = quiet,
-                enabled = installState !is UpdateInstallState.Downloading,
+                enabled = !installState.isBusy,
                 onClick = onUpdate,
             )
         }
@@ -342,7 +345,7 @@ fun UpdateNotesSheet(
         mainButton =
             SheetButton(
                 text = stringResource(Res.string.update),
-                enabled = installState !is UpdateInstallState.Downloading,
+                enabled = !installState.isBusy,
                 closes = false,
                 onClick = onUpdate,
             ),

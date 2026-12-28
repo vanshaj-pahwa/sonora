@@ -22,6 +22,8 @@ import app.vanshajpahwa.sonora.ui.screen.home.MoodScreen
 import app.vanshajpahwa.sonora.ui.screen.home.NotificationScreen
 import app.vanshajpahwa.sonora.ui.screen.home.RecentlySongsScreen
 import app.vanshajpahwa.sonora.ui.screen.home.SettingScreen
+import app.vanshajpahwa.sonora.ui.component.rememberAlexaMode
+import app.vanshajpahwa.sonora.ui.screen.home.AlexaScreen
 import app.vanshajpahwa.sonora.ui.screen.home.SettingsCategory
 import app.vanshajpahwa.sonora.ui.screen.home.analytics.AnalyticsScreen
 import app.vanshajpahwa.sonora.ui.screen.other.CreditScreen
@@ -73,11 +75,13 @@ fun NavGraphBuilder.homeScreenGraph(
         )
     }
     composable<SettingsCategoryDestination> { entry ->
-        SettingScreen(
-            navController = navController,
-            innerPadding = innerPadding,
-            category = SettingsCategory.fromId(entry.toRoute<SettingsCategoryDestination>().category),
-        )
+        val category = SettingsCategory.fromId(entry.toRoute<SettingsCategoryDestination>().category)
+        val alexaMode = rememberAlexaMode()
+        if (category == SettingsCategory.Alexa && alexaMode != null) {
+            AlexaScreen(mode = alexaMode, navController = navController, innerPadding = innerPadding)
+        } else {
+            SettingScreen(navController = navController, innerPadding = innerPadding, category = category)
+        }
     }
     composable<AnalyticsDestination> {
         AnalyticsScreen(

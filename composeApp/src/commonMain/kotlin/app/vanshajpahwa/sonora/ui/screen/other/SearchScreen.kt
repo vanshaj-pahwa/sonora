@@ -126,6 +126,7 @@ import app.vanshajpahwa.sonora.ui.component.glassSearchFieldBackground
 import app.vanshajpahwa.sonora.ui.component.rememberGlassTheme
 import app.vanshajpahwa.sonora.expect.ui.rememberBackdrop
 import app.vanshajpahwa.sonora.ui.component.NowPlayingBottomSheet
+import app.vanshajpahwa.sonora.ui.component.PlaylistBottomSheet
 import app.vanshajpahwa.sonora.ui.component.PlaylistFullWidthItems
 import app.vanshajpahwa.sonora.ui.component.ShimmerSearchItem
 import app.vanshajpahwa.sonora.ui.component.SongFullWidthItems
@@ -162,6 +163,7 @@ import app.vanshajpahwa.sonora.resources.search_top_songs
 import app.vanshajpahwa.sonora.viewModel.SearchViewModel
 import app.vanshajpahwa.sonora.viewModel.SharedViewModel
 import app.vanshajpahwa.sonora.viewModel.UIEvent
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import app.vanshajpahwa.sonora.viewModel.toStringRes
@@ -252,6 +254,22 @@ fun SearchScreen(
     var searchText by searchViewModel.searchTextState
     var isSearchSubmitted by searchViewModel.searchSubmittedState
     var isExpanded by searchViewModel.searchExpandedState
+
+    // Turning the phone builds a new view model, so the page itself keeps the search on screen.
+    var keptQuery by rememberSaveable { mutableStateOf("") }
+    var keptType by rememberSaveable { mutableStateOf(SearchType.ALL) }
+    LaunchedEffect(searchViewModel) {
+        if (keptQuery.isNotEmpty() && searchText.isEmpty()) {
+            searchViewModel.openWith(keptQuery, keptType, addToHistory = false)
+        }
+        combine(
+            snapshotFlow { if (isSearchSubmitted) searchText else "" },
+            searchViewModel.searchScreenState.map { it.searchType },
+        ) { query, type -> query to type }.collect { (query, type) ->
+            keptQuery = query
+            keptType = type
+        }
+    }
 
     val focusRequester = remember { FocusRequester() }
 
@@ -344,6 +362,19 @@ fun SearchScreen(
             }
         }
 
+    var moreCollection by remember { mutableStateOf<SearchResultType?>(null) }
+    moreCollection?.let { collection ->
+        val album = collection as? AlbumsResult
+        val playlist = collection as? PlaylistsResult
+        PlaylistBottomSheet(
+            onDismiss = { moreCollection = null },
+            playlistId = album?.browseId ?: playlist?.browseId.orEmpty(),
+            playlistName = album?.title ?: playlist?.title.orEmpty(),
+            isYourYouTubePlaylist = false,
+            onSaveToLocal = {},
+            onAddToQueue = { searchViewModel.loadCollectionTracks(collection) { sharedViewModel.addListToQueue(ArrayList(it)) } },
+        )
+    }
     val onMoreClick: (SongEntity) -> Unit = { song ->
         focusManager.clearFocus()
         sheetSong = song
@@ -1102,6 +1133,7 @@ fun SearchScreen(
                                                         is PlaylistsResult -> searchViewModel.loadCollectionSaved(top)
                                                         else -> Unit
                                                     }
+                                                    topResult?.let { searchViewModel.loadCollectionSongs(it) }
                                                     searchViewModel.watchTopSong(
                                                         when (val top = topResult) {
                                                             is SongsResult -> top.videoId
@@ -1113,6 +1145,7 @@ fun SearchScreen(
                                                 val artistLocal by searchViewModel.artistLocal.collectAsStateWithLifecycle()
                                                 val topSongLocal by searchViewModel.topSongLocal.collectAsStateWithLifecycle()
                                                 val savedCollectionId by searchViewModel.savedCollectionId.collectAsStateWithLifecycle()
+                                                val collectionSongs by searchViewModel.collectionSongs.collectAsStateWithLifecycle()
                                                 val likedSongIds by searchViewModel.likedSongIds.collectAsStateWithLifecycle()
                                                 // A like can change in either song sheet, so the hearts are read again when one closes.
                                                 LaunchedEffect(showBottomSheet, saveSong) {
@@ -1222,6 +1255,12 @@ fun SearchScreen(
                                                                                 is PlaylistsResult -> savedCollectionId == featured.browseId
                                                                                 else -> false
                                                                             },
+                                                                        collectionSongs =
+                                                                            when (featured) {
+                                                                                is AlbumsResult -> collectionSongs?.takeIf { it.first == featured.browseId }?.second
+                                                                                is PlaylistsResult -> collectionSongs?.takeIf { it.first == featured.browseId }?.second
+                                                                                else -> null
+                                                                            },
                                                                         currentVideoId = currentVideoId,
                                                                         isPlaying = isPlayerPlaying,
                                                                         onPlay = playFromSearch,
@@ -1256,6 +1295,10 @@ fun SearchScreen(
                                                                             }
                                                                         },
                                                                         onToggleSaveCollection = { searchViewModel.toggleCollectionSaved(it) },
+                                                                        onMoreCollection = {
+                                                                            focusManager.clearFocus()
+                                                                            moreCollection = it
+                                                                        },
                                                                         glass = useGlass,
                                                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                                                                     )

@@ -51,3 +51,5 @@ subprojects {
         }
     }
 }
+
+apply(from = "gradle/release-check.gradle.kts")

@@ -55,4 +55,24 @@
         <item quantity="one">%d song</item>
         <item quantity="other">%d songs</item>
     </plurals>
+    <plurals name="songs_saved_to_device">
+        <item quantity="one">Song saved to your phone</item>
+        <item quantity="other">%d songs saved to your phone</item>
+    </plurals>
+    <string name="saved_songs">Saved songs</string>
+    <string name="saved_songs_place">In Music, Sonora</string>
+    <string name="saved_songs_open">Open</string>
+    <string name="alexa_mode">Alexa mode</string>
+    <string name="alexa_connected">Ready for Alexa</string>
+    <string name="alexa_playing">Playing on Echo: %1$s, %2$s</string>
+    <string name="alexa_paused">Paused on Echo: %1$s, %2$s</string>
+    <string name="alexa_connecting">Connecting</string>
+    <string name="alexa_no_internet">No internet, it connects by itself</string>
+    <string name="alexa_not_set_up">Add the address and the key in Settings</string>
+    <string name="alexa_wrong_address">The address does not answer</string>
+    <string name="alexa_wrong_key">The key is wrong</string>
+    <string name="alexa_other_phone">Another phone is connected</string>
+    <string name="alexa_turn_off">Turn off</string>
+    <string name="alexa_bot_check">YouTube wants to check something</string>
+    <string name="alexa_bot_check_text">Open Sonora and play a song to see what it asks.</string>
 </resources>

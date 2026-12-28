@@ -10,16 +10,19 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.vanshajpahwa.domain.mediaservice.handler.ControlState
 import app.vanshajpahwa.domain.mediaservice.handler.RepeatState
@@ -41,10 +44,23 @@ import app.vanshajpahwa.sonora.resources.repeat_one
 import app.vanshajpahwa.sonora.resources.shuffle
 import app.vanshajpahwa.sonora.resources.skip_next
 import app.vanshajpahwa.sonora.resources.skip_previous
-import app.vanshajpahwa.sonora.ui.theme.seed
 import org.jetbrains.compose.resources.stringResource
 import app.vanshajpahwa.sonora.viewModel.UIEvent
 import app.vanshajpahwa.sonora.ui.theme.SonoraColors
+
+private val FULL_ROW_HEIGHT = 96.dp
+private val FULL_PLAY_ICON = 80.dp
+private val ROW_EDGE = 16.dp
+
+/**
+ * The empty space between the play button's circle and the foot of the full size row. The five
+ * buttons share [rowWidth], so on a narrow screen the circle is smaller and this is more.
+ */
+internal fun spaceUnderPlay(rowWidth: Dp): Dp {
+    // The circle takes 208 of the 256 units its icon is drawn in.
+    val circle = minOf(FULL_PLAY_ICON, (rowWidth - ROW_EDGE * 2) / 5) * (208f / 256f)
+    return (FULL_ROW_HEIGHT - circle) / 2
+}
 
 /**
  * The transport row: shuffle, previous, play or pause, next, repeat.
@@ -68,7 +84,7 @@ fun PlayerControlLayout(
         } else {
             Modifier.background(Color.Transparent)
         }
-    val height = if (isSmallSize) 56.dp else 96.dp
+    val height = if (isSmallSize) 56.dp else FULL_ROW_HEIGHT
     // Each pair is (drawn icon size, touch target size).
     //
     // Full-size player: play/pause is deliberately dominant and the surrounding transport
@@ -83,7 +99,8 @@ fun PlayerControlLayout(
     // targets grew, which is why the row height rises from 48 to 56.
     val smallIcon = if (isSmallSize) 20.dp to 48.dp else 24.dp to 48.dp
     val mediumIcon = if (isSmallSize) 28.dp to 48.dp else 30.dp to 48.dp
-    val bigIcon = if (isSmallSize) 38.dp to 48.dp else 80.dp to 96.dp
+    val bigIcon = if (isSmallSize) 38.dp to 48.dp else FULL_PLAY_ICON to FULL_ROW_HEIGHT
+    val edge = if (isSmallSize) 0.dp else PLAYER_EDGE_OFFSET
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceEvenly,
@@ -91,9 +108,10 @@ fun PlayerControlLayout(
             Modifier
                 .fillMaxWidth()
                 .height(height)
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = ROW_EDGE),
     ) {
-        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+        // Shuffle and repeat stand at the edges, repeat under the heart beside the title.
+        Box(Modifier.weight(1f).offset(x = -edge), contentAlignment = if (isSmallSize) Alignment.Center else Alignment.CenterStart) {
             Box(
                 modifier =
                     Modifier
@@ -119,7 +137,7 @@ fun PlayerControlLayout(
                     } else {
                         Icon(
                             imageVector = SonoraIcons.Shuffle,
-                            tint = seed,
+                            tint = MaterialTheme.colorScheme.primary,
                             contentDescription = stringResource(Res.string.shuffle),
                             modifier = Modifier.size(smallIcon.first),
                         )
@@ -211,7 +229,7 @@ fun PlayerControlLayout(
                 )
             }
         }
-        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+        Box(Modifier.weight(1f).offset(x = edge), contentAlignment = if (isSmallSize) Alignment.Center else Alignment.CenterEnd) {
             Box(
                 modifier =
                     Modifier
@@ -239,7 +257,7 @@ fun PlayerControlLayout(
                         RepeatState.All -> {
                             Icon(
                                 imageVector = SonoraIcons.Repeat,
-                                tint = seed,
+                                tint = MaterialTheme.colorScheme.primary,
                                 contentDescription = stringResource(Res.string.repeat_all),
                                 modifier = Modifier.size(smallIcon.first),
                             )
@@ -248,7 +266,7 @@ fun PlayerControlLayout(
                         RepeatState.One -> {
                             Icon(
                                 imageVector = SonoraIcons.RepeatOne,
-                                tint = seed,
+                                tint = MaterialTheme.colorScheme.primary,
                                 contentDescription = stringResource(Res.string.repeat_one),
                                 modifier = Modifier.size(smallIcon.first),
                             )

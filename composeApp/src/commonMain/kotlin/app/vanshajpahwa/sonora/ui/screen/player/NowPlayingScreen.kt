@@ -169,8 +169,6 @@ import app.vanshajpahwa.sonora.ui.component.DescriptionView
 import app.vanshajpahwa.sonora.ui.component.ExplicitBadge
 import app.vanshajpahwa.sonora.ui.component.FullscreenLyricsSheet
 import app.vanshajpahwa.sonora.ui.component.HeartCheckBox
-import app.vanshajpahwa.sonora.ui.component.DEVICE_ICON_LINE_DP
-import app.vanshajpahwa.sonora.ui.component.DEVICE_LINE_DP
 import app.vanshajpahwa.sonora.ui.component.OutputDeviceLine
 import app.vanshajpahwa.sonora.resources.switch_to_audio
 import app.vanshajpahwa.sonora.resources.switch_to_video
@@ -183,6 +181,8 @@ import app.vanshajpahwa.sonora.ui.component.LyricsView
 import app.vanshajpahwa.sonora.ui.component.NowPlayingBottomSheet
 import app.vanshajpahwa.sonora.ui.component.PlayPauseButton
 import app.vanshajpahwa.sonora.ui.component.PlayerControlLayout
+import app.vanshajpahwa.sonora.ui.component.spaceUnderPlay
+import androidx.compose.ui.layout.layout
 import app.vanshajpahwa.sonora.ui.component.PlainIconButton
 import app.vanshajpahwa.sonora.ui.component.SonoraSlider
 import app.vanshajpahwa.sonora.ui.component.SonoraTopBar
@@ -199,6 +199,8 @@ import app.vanshajpahwa.sonora.ui.icon.QueueMusic
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
 import app.vanshajpahwa.sonora.ui.icon.ThumbsUpDown
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.ArtistDestination
+import app.vanshajpahwa.sonora.expect.rememberAndroidAutoRunning
+import app.vanshajpahwa.sonora.ui.navigation.destination.player.BigControlsDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.player.FullscreenDestination
 import app.vanshajpahwa.sonora.ui.theme.overlay
 import app.vanshajpahwa.sonora.ui.theme.typo
@@ -660,17 +662,10 @@ fun NowPlayingScreenContent(
                     screen = screenInfo.hDP,
                     topBar = topAppBarHeightDp,
                     cover = middleLayoutHeightDp,
-                    coverSpare =
-                        when {
-                            screenDataState.isVideo -> ((middleLayoutHeightDp + spacing.coverTrim) * WIDE_COVER_SPARE).toInt()
-                            artworkStyle == DataStoreManager.ARTWORK_STYLE_RING -> RING_COVER_SPARE
-                            else -> 0
-                        },
                     info = infoLayoutHeightDp,
                     coverFoot =
                         if (artworkStyle == DataStoreManager.ARTWORK_STYLE_SQUARE) SQUARE_ARTWORK_BOTTOM_GAP.value.toInt() else 0,
                     infoSlack = if (useGlass) INFO_SLACK_GLASS_DP else INFO_SLACK_DP,
-                    nameSlack = DEVICE_LINE_DP - DEVICE_ICON_LINE_DP,
                     // Capped, so a tall screen does not strand the title far under the cover.
                     maxGap = if (useGlass) MAX_ARTWORK_GAP_GLASS_DP else MAX_ARTWORK_GAP_DP,
                     current = spacing,
@@ -801,6 +796,14 @@ fun NowPlayingScreenContent(
         }
     }
 
+    // The car screen has its own controls, so Big controls stays out of the way there.
+    val openBigControls: (() -> Unit)? =
+        if (rememberAndroidAutoRunning()) {
+            null
+        } else {
+            { navController.navigate(BigControlsDestination) { launchSingleTop = true } }
+        }
+
     if (showSheet) {
         NowPlayingBottomSheet(
             onDismiss = {
@@ -813,6 +816,7 @@ fun NowPlayingScreenContent(
             song = null, // Auto set now playing
             setSleepTimerEnable = true,
             changeMainLyricsProviderEnable = true,
+            onBigControls = openBigControls,
         )
     }
 
@@ -1899,10 +1903,17 @@ fun NowPlayingScreenContent(
                                     } else {
                                         Spacer(Modifier.height(16.dp))
                                     }
-                                    // Its own height is the space between the buttons and Up next.
+                                    // Moved up by half of the empty space under the play button, so
+                                    // the space above and below the line looks the same.
                                     OutputDeviceLine(
-                                        modifier = Modifier.padding(horizontal = 16.dp),
-                                        showName = spacing.deviceName,
+                                        modifier =
+                                            Modifier
+                                                .layout { measurable, constraints ->
+                                                    val line = measurable.measure(constraints)
+                                                    val up = (spaceUnderPlay(constraints.maxWidth.toDp()) / 2).roundToPx()
+                                                    layout(line.width, line.height) { line.place(0, -up) }
+                                                }.padding(horizontal = 16.dp),
+                                        onBigControls = openBigControls,
                                     )
                                     UpNextPeekBar(
                                         modifier =

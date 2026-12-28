@@ -7,6 +7,8 @@ import android.net.NetworkCapabilities
 import app.vanshajpahwa.domain.mediaservice.handler.NetworkKind
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import java.net.InetSocketAddress
+import java.net.Socket
 
 /** The connection the phone uses now, and whether it costs mobile data. */
 internal class NetworkWatcher(
@@ -33,6 +35,14 @@ internal class NetworkWatcher(
         )
     }
 
+    /**
+     * Whether the internet answers right now. In a lift the phone often keeps its network and gets
+     * nothing through it, which [kind] cannot show. Blocks, so never call it on the main thread.
+     */
+    fun isInternetReachable(): Boolean =
+        kind.value != NetworkKind.None &&
+            runCatching { Socket().use { it.connect(InetSocketAddress(PROBE_HOST, 443), PROBE_TIMEOUT_MS) } }.isSuccess
+
     private fun read(): NetworkKind = kindOf(manager?.getNetworkCapabilities(manager.activeNetwork))
 
     private fun kindOf(capabilities: NetworkCapabilities?): NetworkKind =
@@ -43,4 +53,9 @@ internal class NetworkWatcher(
             capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) -> NetworkKind.Unmetered
             else -> NetworkKind.Metered
         }
+
+    private companion object {
+        const val PROBE_HOST = "music.youtube.com"
+        const val PROBE_TIMEOUT_MS = 3_000
+    }
 }

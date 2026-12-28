@@ -21,13 +21,14 @@ data class OutputDevice(
 /**
  * The kinds worth telling apart on screen.
  *
- * [Bluetooth] is earbuds or a headset. Android reports most Bluetooth devices the same way and says
- * what they are only to an app holding the nearby devices permission, so a [BluetoothSpeaker] and a
- * car stereo are told apart by [bluetoothKind]. Android Auto is reported directly.
+ * Android reports most Bluetooth devices the same way and says what they are only to an app holding
+ * the nearby devices permission, so [Earbuds], a [BluetoothSpeaker] and a car stereo are told apart by
+ * [bluetoothKind]. [Bluetooth] is any other. Android Auto is reported directly.
  */
 enum class OutputKind {
     Phone,
     Wired,
+    Earbuds,
     Bluetooth,
     BluetoothSpeaker,
     Speaker,
@@ -43,10 +44,10 @@ private val SPEAKER_NAME =
         RegexOption.IGNORE_CASE,
     )
 
-/** What a Bluetooth device most likely is, from its [name]. Earbuds when the name gives no hint. */
+/** What a Bluetooth device most likely is, from its [name]. */
 internal fun bluetoothKind(name: String): OutputKind =
     when {
-        HEADPHONE_NAME.containsMatchIn(name) -> OutputKind.Bluetooth
+        HEADPHONE_NAME.containsMatchIn(name) -> OutputKind.Earbuds
         CAR_NAME.containsMatchIn(name) -> OutputKind.Car
         SPEAKER_NAME.containsMatchIn(name) -> OutputKind.BluetoothSpeaker
         else -> OutputKind.Bluetooth
@@ -60,3 +61,7 @@ internal fun bluetoothKind(name: String): OutputKind =
  */
 @Composable
 expect fun rememberOutputDevice(): OutputDevice
+
+/** True while Android Auto shows Sonora on the screen of a car. */
+@Composable
+expect fun rememberAndroidAutoRunning(): Boolean

@@ -29,11 +29,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -60,6 +62,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -94,13 +97,19 @@ import app.vanshajpahwa.sonora.ui.component.AppNavigationRail
 import app.vanshajpahwa.sonora.ui.component.LiquidGlassAppBottomNavigationBar
 import app.vanshajpahwa.sonora.ui.icon.ArrowForwardIos
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
+import app.vanshajpahwa.sonora.ui.component.EchoHomeCard
+import app.vanshajpahwa.sonora.ui.component.rememberEchoPlaying
 import app.vanshajpahwa.sonora.ui.navigation.destination.home.HomeDestination
+import app.vanshajpahwa.sonora.ui.navigation.destination.home.SettingsCategoryDestination
+import app.vanshajpahwa.sonora.ui.screen.home.SettingsCategory
 import app.vanshajpahwa.sonora.ui.navigation.destination.home.NotificationDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.library.LibraryDestination
+import app.vanshajpahwa.sonora.ui.navigation.destination.library.LibrarySearchDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.search.SearchDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.AlbumDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.ArtistDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.PlaylistDestination
+import app.vanshajpahwa.sonora.ui.navigation.destination.player.BigControlsDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.player.FullscreenDestination
 import app.vanshajpahwa.sonora.ui.navigation.graph.AppNavigationGraph
 import app.vanshajpahwa.sonora.ui.screen.MiniPlayer
@@ -409,7 +418,16 @@ fun App(
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     // The flight pages have buttons of their own where the bar and the mini player would be.
-    val isOnFlightPage = navBackStackEntry?.destination?.hasRoute(FlightDestination::class) == true
+    val isOnBigControls = navBackStackEntry?.destination?.hasRoute(BigControlsDestination::class) == true
+    // Searching the library leaves them out while typing, where they would cover the results.
+    val isOnLibrarySearch = navBackStackEntry?.destination?.hasRoute(LibrarySearchDestination::class) == true
+    val keyboard = WindowInsets.ime
+    val density = LocalDensity.current
+    val isKeyboardOpen by remember(density) { derivedStateOf { keyboard.getBottom(density) > 0 } }
+    val isBarLeftOut =
+        isOnBigControls || (isOnLibrarySearch && isKeyboardOpen) ||
+            navBackStackEntry?.destination?.hasRoute(FlightDestination::class) == true
+    val echoOnHome = rememberEchoPlaying().takeIf { navBackStackEntry?.destination?.hasRoute(HomeDestination::class) == true }
     // Turning the phone rebuilds the activity and with it the view model, which would close the
     // player, and the full screen video turns the phone both on the way in and on the way out.
     var wasPlayerOpen by rememberSaveable { mutableStateOf(false) }
@@ -417,20 +435,24 @@ fun App(
         if (wasPlayerOpen) viewModel.setNowPlayingOpen(true)
         viewModel.isNowPlayingOpen.collect { wasPlayerOpen = it }
     }
-    // The page under the full screen video, kept while the player was open over it, so that going
-    // back from the video opens the player again.
-    var pageUnderVideo by rememberSaveable { mutableStateOf<String?>(null) }
+    // The page under the full screen video or Big controls, kept while the player was open over it,
+    // so that going back opens the player again.
+    var pageUnderPlayer by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(navBackStackEntry) {
         Logger.d("MainActivity", "Current destination: ${navBackStackEntry?.destination?.route}")
-        if (navBackStackEntry?.destination?.route?.contains("FullscreenDestination") == true) {
-            if (viewModel.isNowPlayingOpen.value) pageUnderVideo = navController.previousBackStackEntry?.id
+        // Read here and not from the composition, which can still hold the page before this one.
+        val page = navBackStackEntry?.destination
+        if (page?.route?.contains("FullscreenDestination") == true || page?.hasRoute(BigControlsDestination::class) == true) {
+            if (viewModel.isNowPlayingOpen.value) {
+                pageUnderPlayer = navController.previousBackStackEntry?.destination?.route
+            }
             viewModel.setNowPlayingOpen(false)
-        } else if (navBackStackEntry != null) {
-            if (navBackStackEntry?.id == pageUnderVideo) viewModel.setNowPlayingOpen(true)
-            pageUnderVideo = null
+        } else if (page != null) {
+            if (page?.route == pageUnderPlayer) viewModel.setNowPlayingOpen(true)
+            pageUnderPlayer = null
         }
         isInFullscreen = navBackStackEntry?.destination?.hierarchy?.any {
-            it.hasRoute(FullscreenDestination::class)
+            it.hasRoute(FullscreenDestination::class) || it.hasRoute(BigControlsDestination::class)
         } == true
     }
     var isScrolledToTop by rememberSaveable {
@@ -472,13 +494,21 @@ fun App(
             bottomBar = {
                 if (!isTablet) {
                     AnimatedVisibility(
-                        isNavBarVisible && !isOnFlightPage,
+                        isNavBarVisible && !isBarLeftOut,
                         enter = fadeIn() + slideInHorizontally(),
                         exit = fadeOut(),
                     ) {
                         // Keeps the chosen tab while a page without the bar is open.
                         barState.SaveableStateProvider("bar") {
                             Column {
+                                echoOnHome?.let { song ->
+                                    EchoHomeCard(
+                                        song = song,
+                                        backdrop = backdrop.takeIf { isLiquidGlassEnabled == TRUE },
+                                        onClick = { navController.navigate(SettingsCategoryDestination(SettingsCategory.Alexa.id)) },
+                                        modifier = Modifier.padding(horizontal = 12.dp).padding(bottom = 8.dp),
+                                    )
+                                }
                                 if (isLiquidGlassEnabled == TRUE) {
                                     LiquidGlassAppBottomNavigationBar(
                                         navController = navController,
@@ -593,12 +623,28 @@ fun App(
                                     },
                                 )
                             }
+                            if (isTablet && !isInFullscreen) {
+                                echoOnHome?.let { song ->
+                                    EchoHomeCard(
+                                        song = song,
+                                        backdrop = backdrop.takeIf { isLiquidGlassEnabled == TRUE },
+                                        onClick = { navController.navigate(SettingsCategoryDestination(SettingsCategory.Alexa.id)) },
+                                        modifier =
+                                            Modifier
+                                                .align(Alignment.BottomCenter)
+                                                .padding(innerPadding)
+                                                .padding(bottom = if (isShowMiniPlayer) 64.dp else 8.dp)
+                                                .fillMaxWidth(0.8f)
+                                                .padding(horizontal = 12.dp),
+                                    )
+                                }
+                            }
                             this@Row.AnimatedVisibility(
                                 modifier =
                                     Modifier
                                         .padding(innerPadding)
                                         .align(Alignment.BottomCenter),
-                                visible = isShowMiniPlayer && isTablet && !isInFullscreen && !isOnFlightPage,
+                                visible = isShowMiniPlayer && isTablet && !isInFullscreen && !isBarLeftOut,
                                 // Rises from below rather than sliding in from the side. The bar
                                 // lives at the bottom of the screen, so entering from off-screen
                                 // bottom is the motion its position implies; a horizontal slide
@@ -671,7 +717,7 @@ fun App(
                                                 SonoraShapes.Container,
                                             ),
                                     ) {
-                                        ForceDarkContent {
+                                        ForceDarkContent(underSystemBars = false) {
                                             NowPlayingScreenContent(
                                                 navController = navController,
                                                 sharedViewModel = viewModel,

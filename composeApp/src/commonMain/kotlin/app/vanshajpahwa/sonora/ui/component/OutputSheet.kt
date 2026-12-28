@@ -60,6 +60,7 @@ import app.vanshajpahwa.sonora.resources.output_speaker
 import app.vanshajpahwa.sonora.resources.output_this_phone
 import app.vanshajpahwa.sonora.resources.output_wired
 import app.vanshajpahwa.sonora.ui.icon.DeviceMobile
+import app.vanshajpahwa.sonora.ui.icon.Bluetooth
 import app.vanshajpahwa.sonora.ui.icon.Cast
 import app.vanshajpahwa.sonora.ui.icon.DirectionsCar
 import app.vanshajpahwa.sonora.ui.icon.Headphones
@@ -75,8 +76,8 @@ import kotlin.math.roundToInt
 internal fun OutputKind.icon(): ImageVector =
     when (this) {
         OutputKind.Phone -> SonoraIcons.DeviceMobile
-        OutputKind.Wired -> SonoraIcons.Headphones
-        OutputKind.Bluetooth -> SonoraIcons.Headphones
+        OutputKind.Wired, OutputKind.Earbuds -> SonoraIcons.Headphones
+        OutputKind.Bluetooth -> SonoraIcons.Bluetooth
         OutputKind.BluetoothSpeaker, OutputKind.Speaker -> SonoraIcons.VolumeUp
         OutputKind.Cast -> SonoraIcons.Cast
         OutputKind.Car -> SonoraIcons.DirectionsCar
@@ -88,7 +89,7 @@ internal fun OutputKind.label(): String =
         when (this) {
             OutputKind.Phone -> Res.string.output_phone_speaker
             OutputKind.Wired -> Res.string.output_wired
-            OutputKind.Bluetooth, OutputKind.BluetoothSpeaker -> Res.string.output_bluetooth
+            OutputKind.Earbuds, OutputKind.Bluetooth, OutputKind.BluetoothSpeaker -> Res.string.output_bluetooth
             OutputKind.Speaker -> Res.string.output_speaker
             OutputKind.Cast -> Res.string.output_display
             OutputKind.Car -> Res.string.output_car

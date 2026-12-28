@@ -1,5 +1,8 @@
 package app.vanshajpahwa.sonora.ui.screen.library
 
+import app.vanshajpahwa.sonora.ui.component.DETAIL_FADE_SHARE
+import app.vanshajpahwa.sonora.ui.component.detailHeaderHeight
+import androidx.compose.runtime.State
 import app.vanshajpahwa.sonora.ui.component.quietButtonSurface
 import app.vanshajpahwa.sonora.ui.component.SonoraButtonSize
 import app.vanshajpahwa.sonora.ui.component.QuietButton
@@ -228,18 +231,6 @@ fun LocalPlaylistScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     val aiPainter = rememberVectorPainter(SonoraIcons.TipsAndUpdates)
-    val limit = 1.5f
-    val transition = rememberInfiniteTransition(label = "shimmer")
-    val progressAnimated by transition.animateFloat(
-        initialValue = -limit,
-        targetValue = limit,
-        animationSpec =
-            infiniteRepeatable(
-                animation = tween(5000, easing = LinearEasing),
-                repeatMode = RepeatMode.Reverse,
-            ),
-        label = "shimmer",
-    )
 
     val lazyState = rememberLazyListState()
     val headerState = remember(lazyState) { DetailHeaderState { lazyState.firstVisibleItemIndex > 0 } }
@@ -398,7 +389,7 @@ fun LocalPlaylistScreen(
     // Apple Music-inspired immersive treatment: gated to mobile portrait so tablets,
     // landscape orientation, and Desktop keep the existing layout.
     val screenInfo = getScreenSizeInfo()
-    val isMobilePortrait = getPlatform() == Platform.Android && screenInfo.wDP < screenInfo.hDP
+    val isMobilePortrait = getPlatform() == Platform.Android
     // Same as the album page: a tone from the artwork's palette, or black when there is none.
     val mutedPaletteBg = paletteState.palette.toImmersiveBackground()
     // uiState.id matches once this playlist has loaded, so a fresh page does not flash empty.
@@ -540,7 +531,7 @@ fun LocalPlaylistScreen(
                                                 if (isEmptyPlaylist) {
                                                     Modifier.wrapContentHeight()
                                                 } else {
-                                                    Modifier.height((screenInfo.hDP / 2).dp)
+                                                    Modifier.height(screenInfo.detailHeaderHeight())
                                                 },
                                             ),
                                 ) {
@@ -576,7 +567,7 @@ fun LocalPlaylistScreen(
                                             modifier =
                                                 Modifier
                                                     .fillMaxWidth()
-                                                    .height((screenInfo.hDP * 0.35f).dp)
+                                                    .height(screenInfo.detailHeaderHeight() * DETAIL_FADE_SHARE)
                                                     .align(Alignment.BottomCenter)
                                                     .then(if (glassOn) Modifier else Modifier.background(artworkScrimBrush(mutedPaletteBg))),
                                         )
@@ -645,6 +636,7 @@ fun LocalPlaylistScreen(
                                                         },
                                                         contentDescription = suggestLabel,
                                                     ) {
+                                                        val progress by suggestShimmer()
                                                         Box(
                                                             modifier =
                                                                 Modifier
@@ -654,7 +646,7 @@ fun LocalPlaylistScreen(
                                                                     }.drawWithContent {
                                                                         val width = size.width
                                                                         val height = size.height
-                                                                        val offsetDraw = width * progressAnimated
+                                                                        val offsetDraw = width * progress
                                                                         val brush =
                                                                             Brush.linearGradient(
                                                                                 colors =
@@ -812,6 +804,7 @@ fun LocalPlaylistScreen(
                                             Spacer(Modifier.weight(1f))
                                             Spacer(Modifier.size(5.dp))
                                             AnimatedVisibility(visible = shouldShowSuggestButton) {
+                                                val progress by suggestShimmer()
                                                 Box(
                                                     modifier =
                                                         Modifier
@@ -826,7 +819,7 @@ fun LocalPlaylistScreen(
                                                             }.drawWithContent {
                                                                 val width = size.width
                                                                 val height = size.height
-                                                                val offsetDraw = width * progressAnimated
+                                                                val offsetDraw = width * progress
                                                                 val gradientColors =
                                                                     listOf(
                                                                         seed,
@@ -1003,7 +996,7 @@ fun LocalPlaylistScreen(
                 // peek, not get: the list asks for keys well beyond the rows on screen, and get
                 // would tell paging each of those rows had been reached.
                 val item = trackPagingItems.peek(index)
-                (item?.first?.videoId ?: "") + "item_$index" + item?.second?.inPlaylist + item?.second?.position
+                item?.second?.let { "song${it.id}" } ?: "loading$index"
             }, contentType = { "song" }) { index ->
                 val item =
                     if (shownOrder != null) {
@@ -1326,3 +1319,13 @@ private fun PlaylistSongsHeader(
         }
     }
 }
+
+/** The colour running through the suggestions icon. Its clock runs only while the icon is there. */
+@Composable
+private fun suggestShimmer(): State<Float> =
+    rememberInfiniteTransition(label = "suggestions").animateFloat(
+        initialValue = -1.5f,
+        targetValue = 1.5f,
+        animationSpec = infiniteRepeatable(animation = tween(5000, easing = LinearEasing), repeatMode = RepeatMode.Reverse),
+        label = "suggestions",
+    )

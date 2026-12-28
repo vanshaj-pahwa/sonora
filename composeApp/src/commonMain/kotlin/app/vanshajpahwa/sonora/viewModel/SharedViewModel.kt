@@ -1850,7 +1850,7 @@ class SharedViewModel(
     /** Removes one song from the queue and offers Undo, which puts it back at the same place. */
     fun removeFromQueue(index: Int) {
         val track = mediaPlayerHandler.queueData.value?.data?.listTracks?.getOrNull(index) ?: return
-        if (index == mediaPlayerHandler.currentSongIndex()) return
+        if (index == mediaPlayerHandler.currentOrderIndex()) return
         mediaPlayerHandler.removeMediaItem(index)
         viewModelScope.launch {
             AppSnackbar.show(
@@ -1859,7 +1859,7 @@ class SharedViewModel(
                         // There is no insert-at-index, so it goes in as Play next and moves back.
                         mediaPlayerHandler.playNext(track)
                         val tracks = mediaPlayerHandler.queueData.value?.data?.listTracks.orEmpty()
-                        val current = mediaPlayerHandler.currentSongIndex()
+                        val current = mediaPlayerHandler.currentOrderIndex()
                         val inserted = tracks.indices.firstOrNull { it > current && tracks[it].videoId == track.videoId }
                         if (inserted != null && inserted != index && index in tracks.indices) {
                             mediaPlayerHandler.swap(inserted, index)
@@ -1873,7 +1873,7 @@ class SharedViewModel(
     /** Drops every song after the current one; Undo appends them again in the same order. */
     fun clearUpcoming() {
         val tracks = mediaPlayerHandler.queueData.value?.data?.listTracks ?: return
-        val current = mediaPlayerHandler.currentSongIndex()
+        val current = mediaPlayerHandler.currentOrderIndex()
         if (current < 0 || current >= tracks.lastIndex) return
         val removed = ArrayList(tracks.subList(current + 1, tracks.size))
         for (i in tracks.lastIndex downTo current + 1) mediaPlayerHandler.removeMediaItem(i)

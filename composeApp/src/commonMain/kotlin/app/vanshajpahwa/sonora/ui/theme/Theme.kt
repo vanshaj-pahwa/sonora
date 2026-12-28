@@ -9,9 +9,14 @@ import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import app.vanshajpahwa.sonora.ui.component.LocalTitleScrollingEnabled
 import app.vanshajpahwa.sonora.ui.component.RippleScaleIndication
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.IntState
+import androidx.compose.runtime.MutableIntState
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import com.materialkolor.PaletteStyle
@@ -61,6 +66,19 @@ val LocalIsDarkTheme = staticCompositionLocalOf { true }
  * Provided by [AppTheme], consumed by [ForceDarkContent]; null only outside of [AppTheme].
  */
 val LocalForcedDarkColorScheme = staticCompositionLocalOf<ColorScheme?> { null }
+
+/**
+ * How many pages that stay dark are on screen. While there is one, the clock and the system icons
+ * over it are light, whatever the theme.
+ */
+private val LocalDarkPages = staticCompositionLocalOf<MutableIntState?> { null }
+
+/** On its own, so a page coming or going does not recompose the theme. */
+@Composable
+private fun SystemBarIcons(
+    isDark: Boolean,
+    darkPages: IntState,
+) = SystemBarAppearanceEffect(isDark || darkPages.intValue > 0)
 
 /** Parses "RRGGBB" or "AARRGGBB" (optionally "#"-prefixed) into a [Color]; null if malformed. */
 fun parseThemeColorHex(hex: String): Color? {
@@ -172,11 +190,13 @@ fun AppTheme(
             seedColor == seed -> AccentFill(SonoraColors.Accent, SonoraColors.OnAccent)
             else -> AccentFill(forcedDarkScheme.primary, forcedDarkScheme.onPrimary)
         }
-    SystemBarAppearanceEffect(isDark)
+    val darkPages = remember { mutableIntStateOf(0) }
+    SystemBarIcons(isDark, darkPages)
     MaterialExpressiveTheme(
         colorScheme = colorScheme,
         content = {
             CompositionLocalProvider(
+                LocalDarkPages provides darkPages,
                 LocalContentColor provides colorScheme.onSurfaceVariant,
                 LocalAppColors provides if (isDark) DarkAppColors else LightAppColors,
                 LocalIsDarkTheme provides isDark,
@@ -202,10 +222,23 @@ fun AppTheme(
  * every other Material default read [LocalContentColor] and [MaterialTheme.colorScheme], which at
  * light theme resolve to dark-on-light and turn grey and unreadable over the artwork. Providing the
  * dark scheme here fixes the whole subtree in one place.
+ *
+ * @param underSystemBars false for dark content that does not reach the top of the window, which
+ * leaves the system icons to the page beside it.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun ForceDarkContent(content: @Composable () -> Unit) {
+fun ForceDarkContent(
+    underSystemBars: Boolean = true,
+    content: @Composable () -> Unit,
+) {
+    val darkPages = LocalDarkPages.current
+    if (underSystemBars && darkPages != null) {
+        DisposableEffect(darkPages) {
+            darkPages.intValue++
+            onDispose { darkPages.intValue-- }
+        }
+    }
     val darkScheme = LocalForcedDarkColorScheme.current ?: MaterialTheme.colorScheme
     MaterialExpressiveTheme(
         colorScheme = darkScheme,

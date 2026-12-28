@@ -9,6 +9,7 @@ import app.vanshajpahwa.data.mapping.toTrack
 import app.vanshajpahwa.domain.data.entities.NewFormatEntity
 import app.vanshajpahwa.domain.data.model.browse.album.Track
 import app.vanshajpahwa.domain.data.model.mediaService.SponsorSkipSegments
+import app.vanshajpahwa.domain.data.model.streams.AacStream
 import app.vanshajpahwa.domain.extension.isBefore
 import app.vanshajpahwa.domain.extension.now
 import app.vanshajpahwa.domain.extension.plusSeconds
@@ -16,6 +17,7 @@ import app.vanshajpahwa.domain.manager.DataStoreManager
 import app.vanshajpahwa.domain.repository.StreamRepository
 import app.vanshajpahwa.domain.utils.Resource
 import app.vanshajpahwa.kotlinytmusicscraper.YouTube
+import app.vanshajpahwa.kotlinytmusicscraper.extractor.BotCheckException
 import app.vanshajpahwa.kotlinytmusicscraper.models.MediaType
 import app.vanshajpahwa.kotlinytmusicscraper.models.response.PlayerResponse
 import app.vanshajpahwa.logger.Logger
@@ -27,6 +29,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
+
+/** 256, 128 and 48 kbps, the best first. */
+private val AAC_ITAGS = listOf(141, 140, 139)
+private val SIZE_IN_URL = Regex("[?&]clen=(\\d+)")
 
 internal class StreamRepositoryImpl(
     private val localDataSource: LocalDataSource,
@@ -383,6 +389,36 @@ internal class StreamRepositoryImpl(
         }.flowOn(Dispatchers.IO)
 
     override fun is403Url(url: String) = flow { emit(youTube.is403Url(url)) }.flowOn(Dispatchers.IO)
+
+    override suspend fun getAacStream(videoId: String): AacStream =
+        withContext(Dispatchers.IO) {
+            val quick = youTube.streamUrls(videoId)
+            if (quick.exceptionOrNull() is BotCheckException) return@withContext AacStream.BotCheck
+            quick.getOrNull()?.aac()?.let { return@withContext it }
+            // Slower, and it tells why there is nothing to play.
+            youTube.player(videoId).fold(
+                onSuccess = { (_, response, _) ->
+                    response.streamingData
+                        ?.adaptiveFormats
+                        .orEmpty()
+                        .map { it.itag to it.url.orEmpty() }
+                        .aac() ?: AacStream.Unavailable
+                },
+                onFailure = {
+                    Logger.w("Stream", "No AAC stream: ${it.message}")
+                    when {
+                        it is BotCheckException -> AacStream.BotCheck
+                        it.message == YouTube.NO_URL_FOUND -> AacStream.Unavailable
+                        else -> AacStream.Failed
+                    }
+                },
+            )
+        }
+
+    private fun List<Pair<Int, String>>.aac(): AacStream.Found? =
+        AAC_ITAGS
+            .firstNotNullOfOrNull { itag -> firstOrNull { it.first == itag && it.second.isNotEmpty() } }
+            ?.let { (_, url) -> AacStream.Found(url, SIZE_IN_URL.find(url)?.groupValues?.get(1)?.toLongOrNull()) }
 
     override suspend fun invalidateFormat(videoId: String) {
         withContext(Dispatchers.IO) {

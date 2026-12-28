@@ -8,3 +8,6 @@ import androidx.compose.runtime.Composable
  */
 @Composable
 actual fun rememberOutputDevice(): OutputDevice = OutputDevice(OutputKind.Speaker)
+
+@Composable
+actual fun rememberAndroidAutoRunning(): Boolean = false

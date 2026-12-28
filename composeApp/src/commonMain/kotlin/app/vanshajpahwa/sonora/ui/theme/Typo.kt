@@ -226,3 +226,11 @@ fun typo(
         )
     return typo
 }
+
+/** The song name in Big controls, read from an arm's length away. */
+@Composable
+fun bigTitleStyle(): TextStyle = typo().titleLarge.copy(fontSize = 32.sp, lineHeight = 38.sp)
+
+/** The line under [bigTitleStyle]. */
+@Composable
+fun bigTextStyle(): TextStyle = typo().bodyLarge.copy(fontSize = 20.sp, lineHeight = 28.sp)
