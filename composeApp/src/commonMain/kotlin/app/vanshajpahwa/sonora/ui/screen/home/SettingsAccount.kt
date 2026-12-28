@@ -2,12 +2,18 @@ package app.vanshajpahwa.sonora.ui.screen.home
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.vanshajpahwa.common.SUPPORTED_LANGUAGE
 import app.vanshajpahwa.common.SUPPORTED_LOCATION
 import app.vanshajpahwa.domain.utils.LocalResource
 import app.vanshajpahwa.sonora.resources.Res
+import app.vanshajpahwa.sonora.resources.account_sign_out
+import app.vanshajpahwa.sonora.resources.account_sign_out_keeps
+import app.vanshajpahwa.sonora.resources.account_sign_out_title
 import app.vanshajpahwa.sonora.resources.cancel
 import app.vanshajpahwa.sonora.resources.change
 import app.vanshajpahwa.sonora.resources.change_language_warning
@@ -17,6 +23,7 @@ import app.vanshajpahwa.sonora.resources.language
 import app.vanshajpahwa.sonora.resources.manage_your_youtube_accounts
 import app.vanshajpahwa.sonora.resources.warning
 import app.vanshajpahwa.sonora.resources.youtube_account
+import app.vanshajpahwa.sonora.ui.component.ConfirmDialog
 import app.vanshajpahwa.sonora.viewModel.SettingBasicAlertState
 import app.vanshajpahwa.sonora.viewModel.SettingsViewModel
 import app.vanshajpahwa.sonora.viewModel.SharedViewModel
@@ -44,6 +51,9 @@ internal fun SettingsAccountSection(
         } else {
             null
         }
+
+    val usedAccount = googleAccounts.data?.firstOrNull { it.isUsed }
+    var confirmSignOut by rememberSaveable { mutableStateOf(false) }
 
     val languageOptions =
         remember {
@@ -78,6 +88,12 @@ internal fun SettingsAccountSection(
                 onShowYouTubeAccounts()
             },
         )
+        if (usedAccount != null) {
+            SettingRow(
+                title = stringResource(Res.string.account_sign_out),
+                onClick = { confirmSignOut = true },
+            )
+        }
         SettingPickerRow(
             title = stringResource(Res.string.language),
             options = languageOptions,
@@ -107,6 +123,20 @@ internal fun SettingsAccountSection(
             selected = location.orEmpty(),
             value = location?.takeIf { it.isNotEmpty() }?.let { countryDisplayName(it) }.orNotSet(),
             onSelect = { viewModel.changeLocation(it) },
+        )
+    }
+
+    if (confirmSignOut && usedAccount != null) {
+        ConfirmDialog(
+            title = stringResource(Res.string.account_sign_out_title, usedAccount.name),
+            text = stringResource(Res.string.account_sign_out_keeps),
+            confirmText = stringResource(Res.string.account_sign_out),
+            onConfirm = {
+                confirmSignOut = false
+                viewModel.signOutAccount(usedAccount)
+            },
+            onDismiss = { confirmSignOut = false },
+            danger = true,
         )
     }
 }

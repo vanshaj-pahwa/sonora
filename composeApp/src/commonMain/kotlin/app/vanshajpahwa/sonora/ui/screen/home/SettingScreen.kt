@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.Icon
@@ -44,6 +45,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -654,7 +656,7 @@ private fun CustomColorSheet(
  * keeps what is typed, and gets null when the sheet goes away.
  */
 @Composable
-private fun SettingAlertSheet(
+internal fun SettingAlertSheet(
     alert: SettingAlertState,
     onChange: (SettingAlertState?) -> Unit,
 ) {
@@ -717,6 +719,7 @@ private fun SettingAlertSheet(
                         modifier = Modifier.padding(horizontal = SheetPadding, vertical = 6.dp),
                         label = field.label,
                         error = if (verify.first) null else verify.second.orEmpty(),
+                        keyboardOptions = if (field.isSecret) KeyboardOptions(keyboardType = KeyboardType.Password) else KeyboardOptions.Default,
                     )
                 }
             }

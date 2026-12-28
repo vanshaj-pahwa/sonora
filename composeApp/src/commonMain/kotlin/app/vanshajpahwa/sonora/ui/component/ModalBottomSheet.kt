@@ -165,6 +165,7 @@ import app.vanshajpahwa.sonora.ui.icon.Remove
 import app.vanshajpahwa.sonora.ui.icon.Sensors
 import app.vanshajpahwa.sonora.ui.icon.SwapVert
 import app.vanshajpahwa.sonora.ui.icon.Share
+import app.vanshajpahwa.sonora.ui.icon.HandTap
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
 import app.vanshajpahwa.sonora.ui.icon.Speed
 import app.vanshajpahwa.sonora.ui.icon.Sync
@@ -175,7 +176,6 @@ import app.vanshajpahwa.sonora.ui.icon.Update
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.AlbumDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.ArtistDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.LocalPlaylistDestination
-import app.vanshajpahwa.sonora.ui.theme.seed
 import app.vanshajpahwa.sonora.ui.theme.typo
 import app.vanshajpahwa.sonora.viewModel.NowPlayingBottomSheetUIEvent
 import app.vanshajpahwa.sonora.viewModel.NowPlayingBottomSheetViewModel
@@ -289,6 +289,7 @@ import app.vanshajpahwa.domain.mediaservice.SongFileSaver
 import app.vanshajpahwa.sonora.resources.save_to_device
 import org.koin.compose.getKoin
 import app.vanshajpahwa.sonora.resources.sleep_timer_remove
+import app.vanshajpahwa.sonora.ui.icon.FileAudio
 import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 
 /** What [SleepTimerBottomSheet] passes for "end of the current song" in place of a number of minutes. */
@@ -1859,7 +1860,7 @@ fun NowPlayingBottomSheet(
                                 isRunning -> stringResource(Res.string.sleep_timer_short, sleepTimerState.timeRemaining.toString())
                                 else -> stringResource(Res.string.menu_timer)
                             },
-                        tint = if (isRunning) seed else null,
+                        tint = if (isRunning) MaterialTheme.colorScheme.primary else null,
                     ) {
                         if (isRunning) sleepTimerWarning = true else sleepTimer = true
                     }
@@ -2122,7 +2123,7 @@ private fun SleepChoiceTile(
             modifier
                 .heightIn(min = 48.dp)
                 .clip(SonoraShapes.Container)
-                .background(if (selected) seed.copy(alpha = 0.22f) else colors.content.copy(alpha = 0.08f))
+                .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f) else colors.content.copy(alpha = 0.08f))
                 .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
                 .padding(horizontal = 4.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
@@ -2130,7 +2131,7 @@ private fun SleepChoiceTile(
         Text(
             text = label,
             style = typo().bodySmall,
-            color = if (selected) seed else colors.subtitle,
+            color = if (selected) MaterialTheme.colorScheme.primary else colors.subtitle,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             maxLines = 1,
         )
@@ -2512,7 +2513,13 @@ fun PlaylistBottomSheet(
             }
             val shareTitle = stringResource(Res.string.share)
             ActionButton(icon = SonoraIcons.Share, text = Res.string.share) {
-                val url = "https://music.youtube.com/playlist?list=${playlistId.replaceFirst("VL", "")}"
+                // An album is given by its page, which a playlist link does not open.
+                val url =
+                    if (playlistId.startsWith("MPREb")) {
+                        "https://music.youtube.com/browse/$playlistId"
+                    } else {
+                        "https://music.youtube.com/playlist?list=${playlistId.replaceFirst("VL", "")}"
+                    }
                 shareUrl(shareTitle, url)
             }
         }

@@ -9,6 +9,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.composable
 import app.vanshajpahwa.sonora.expect.ui.TabBackHandler
 import app.vanshajpahwa.sonora.ui.navigation.destination.home.HomeDestination

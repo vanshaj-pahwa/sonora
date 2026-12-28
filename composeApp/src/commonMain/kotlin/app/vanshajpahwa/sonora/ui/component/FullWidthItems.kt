@@ -1,5 +1,6 @@
 package app.vanshajpahwa.sonora.ui.component
 
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.ui.text.style.TextOverflow
@@ -203,9 +204,10 @@ fun SongFullWidthItems(
         modifier =
         modifier,
     ) {
-        Crossfade(
-            offsetX.value >= maxOffset / 2,
-        ) { shouldShowAddToQueue ->
+        // Read through derived state, and made only while the row is dragged: most rows never are.
+        val dragged by remember { derivedStateOf { offsetX.value > 0f } }
+        val farEnough by remember { derivedStateOf { offsetX.value >= maxOffset / 2 } }
+        if (dragged) Crossfade(farEnough) { shouldShowAddToQueue ->
             if (shouldShowAddToQueue) {
                 Box(
                     modifier =
@@ -254,7 +256,6 @@ fun SongFullWidthItems(
                                 else -> null
                             },
                     ).semantics { if (selectionActive) this.selected = selected }
-                    .animateContentSize()
                     .pointerInput(selectionActive) {
                         // Swipe to queue stands down during selection. A horizontal drag and a drag
                         // to extend a selection are the same gesture to a thumb, and the row is

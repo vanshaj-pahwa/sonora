@@ -91,6 +91,7 @@ fun GlassPageBody(
     modifier: Modifier = Modifier,
     contentAlignment: Alignment = Alignment.TopStart,
     glowBackdrop: PlatformBackdrop? = null,
+    glowColor: Color = ArtworkGlow.color,
     content: @Composable BoxScope.() -> Unit,
 ) {
     Box(
@@ -105,7 +106,7 @@ fun GlassPageBody(
     ) {
         if (glassTheme) {
             ArtworkGlowBackground(
-                ArtworkGlow.color,
+                glowColor,
                 Modifier
                     .matchParentSize()
                     .then(if (glowBackdrop != null) Modifier.layerBackdrop(glowBackdrop) else Modifier),

@@ -70,6 +70,11 @@ object SonoraColors {
 
     val PlayerBackdrop = Color(0xFF121212)
     val PlayerCard = Color(0xFF212121)
+
+    /** The panels of Big controls, and the largest one while nothing sounds. */
+    val BigPanel = Color(0xFF1A1D22)
+    val BigPanelIdle = Color(0xFF24272D)
+
     val DarkSheet = Color(0xFF242424)
     val DarkSheetHandle = Color(0xFF474545)
     val DarkSheetSubtitle = Color(0xFFB0B0A0)

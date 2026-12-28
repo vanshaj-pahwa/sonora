@@ -210,7 +210,7 @@ fun NoResultsState(
 
 /**
  * What a list shows when it has nothing in it: one line saying what goes here and, when
- * [actionLabel] and [onAction] are given, the one button that leads to it.
+ * [actionLabel] and [onAction] are given, the one button that leads to it. [title] goes above it.
  */
 @Composable
 fun EmptyListState(
@@ -220,12 +220,22 @@ fun EmptyListState(
     glass: Boolean = false,
     // The icon on the button, for an action that is not a search.
     actionIcon: ImageVector = SonoraIcons.Search,
+    title: String? = null,
     onAction: (() -> Unit)? = null,
 ) {
     Column(
         modifier = modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 64.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        if (title != null) {
+            Text(
+                text = title,
+                style = typo().titleMedium.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onBackground,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(6.dp))
+        }
         Text(
             text = message,
             style = typo().bodyMedium,

@@ -1,5 +1,7 @@
 package app.vanshajpahwa.sonora.ui.screen.other
 
+import app.vanshajpahwa.sonora.ui.component.DETAIL_FADE_SHARE
+import app.vanshajpahwa.sonora.ui.component.detailHeaderHeight
 import app.vanshajpahwa.sonora.ui.component.fadeOutBottom
 import app.vanshajpahwa.sonora.ui.component.SonoraButtonGap
 import app.vanshajpahwa.sonora.ui.component.QuietIconButton
@@ -187,7 +189,9 @@ fun ArtistScreen(
     // Apple Music-inspired immersive treatment: gated to mobile portrait so tablets,
     // foldable open state, landscape orientation, and Desktop keep the existing layout.
     val screenInfo = getScreenSizeInfo()
-    val isMobilePortrait = getPlatform() == Platform.Android && screenInfo.wDP < screenInfo.hDP
+    val isMobilePortrait = getPlatform() == Platform.Android
+    val isUpright = screenInfo.wDP < screenInfo.hDP
+    val headerHeight = if (isUpright) screenInfo.wDP.dp else screenInfo.detailHeaderHeight()
 
     // Palette extraction from the artist artwork (portrait Apple-style only).
     val paletteState = com.kmpalette.rememberPaletteState()
@@ -226,11 +230,7 @@ fun ArtistScreen(
                 DetailPageStateBox(glass = glassOn, onBack = { navController.navigateUp() }) {
                     SkeletonDetailPage(
                         artModifier =
-                            if (isMobilePortrait) {
-                                Modifier.fillMaxWidth().aspectRatio(1f)
-                            } else {
-                                Modifier.fillMaxWidth().height((screenInfo.hDP / 2).dp)
-                            },
+                            Modifier.fillMaxWidth().height(headerHeight),
                         // The artist page's action row rides up over the foot of the artwork.
                         actionsOverlap = 36.dp,
                     )
@@ -275,12 +275,12 @@ fun ArtistScreen(
                                         val headerHaze = rememberHazeState(blurEnabled = true)
                                         // Clamp the artist thumbnail URL to a square size (logic from
                                         // commit 5e596c5b) so it fills the square frame with FillWidth.
-                                        val headerImageUrl = state.data.imageUrl?.toSquareThumbnailUrl()
+                                        val headerImageUrl = if (isUpright) state.data.imageUrl?.toSquareThumbnailUrl() else state.data.imageUrl
                                         Box(
                                             modifier =
                                                 Modifier
                                                     .fillMaxWidth()
-                                                    .aspectRatio(1f),
+                                                    .height(headerHeight),
                                         ) {
                                             Box(modifier = Modifier.fillMaxSize().clipToBounds()) {
                                                 // Media layer (artwork + canvas) — Haze SOURCE for the bottom blur.
@@ -299,7 +299,7 @@ fun ArtistScreen(
                                                         placeholder = rememberHolderPainter(),
                                                         error = rememberHolderPainter(),
                                                         contentDescription = null,
-                                                        contentScale = ContentScale.FillWidth,
+                                                        contentScale = if (isUpright) ContentScale.FillWidth else ContentScale.Crop,
                                                         // Always decoded so the page background color can be extracted
                                                         // from the artwork palette, even when a canvas is playing.
                                                         onSuccess = {
@@ -352,7 +352,7 @@ fun ArtistScreen(
                                                     modifier =
                                                         Modifier
                                                             .fillMaxWidth()
-                                                            .height((screenInfo.wDP * 0.7f).dp)
+                                                            .height(headerHeight * DETAIL_FADE_SHARE)
                                                             .align(Alignment.BottomCenter)
                                                             .background(artworkScrimBrush(mutedPaletteBg)),
                                                 )

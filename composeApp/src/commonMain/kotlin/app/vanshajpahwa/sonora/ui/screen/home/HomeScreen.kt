@@ -139,7 +139,9 @@ import app.vanshajpahwa.sonora.ui.component.SpeedDialHeader
 import app.vanshajpahwa.sonora.ui.component.SpeedDialTile
 import app.vanshajpahwa.sonora.ui.component.Choice
 import app.vanshajpahwa.sonora.ui.component.ChoiceChipRow
+import app.vanshajpahwa.sonora.ui.component.EchoHomeCardSpace
 import app.vanshajpahwa.sonora.ui.component.EndOfPage
+import app.vanshajpahwa.sonora.ui.component.rememberEchoPlaying
 import app.vanshajpahwa.sonora.ui.component.HomeItem
 import app.vanshajpahwa.sonora.ui.component.HomeShimmer
 import app.vanshajpahwa.sonora.ui.component.ErrorState
@@ -265,6 +267,8 @@ import app.vanshajpahwa.common.CHART_SUPPORTED_COUNTRY
 import app.vanshajpahwa.sonora.resources.home_jump_back_in
 import app.vanshajpahwa.sonora.resources.home_listen_again_shelf
 import app.vanshajpahwa.sonora.resources.home_sign_in_prompt
+import app.vanshajpahwa.sonora.resources.sign_in_again
+import app.vanshajpahwa.sonora.resources.sign_in_expired
 import app.vanshajpahwa.sonora.resources.home_top_in_region
 import app.vanshajpahwa.sonora.resources.home_top_worldwide
 import app.vanshajpahwa.sonora.resources.mono
@@ -359,6 +363,8 @@ fun HomeScreen(
 
     val shouldShowLogInAlert by viewModel.showLogInAlert.collectAsStateWithLifecycle()
     val logInNoteDismissed by sharedViewModel.logInNoteDismissed.collectAsStateWithLifecycle()
+    val signInExpired by viewModel.signInExpired.collectAsStateWithLifecycle()
+    val signInNoteShown = (shouldShowLogInAlert || signInExpired) && !logInNoteDismissed
     val mostPlayed by viewModel.mostPlayed.collectAsStateWithLifecycle()
     val liked by viewModel.liked.collectAsStateWithLifecycle()
     val downloaded by viewModel.downloaded.collectAsStateWithLifecycle()
@@ -648,7 +654,7 @@ fun HomeScreen(
                         // Clears the floating bottom bar and the mini player above it. Without this
                         // the last section is permanently hidden behind them, which is only visible
                         // once you scroll to the end.
-                        contentPadding = PaddingValues(bottom = 160.dp),
+                        contentPadding = PaddingValues(bottom = if (rememberEchoPlaying() == null) 160.dp else 160.dp + EchoHomeCardSpace),
                     ) {
                         if (offline) {
                             item(key = "home_offline") {
@@ -692,13 +698,13 @@ fun HomeScreen(
                                     Spacer(Modifier.height(8.dp))
                                     // Home has one Main button. Sign in comes first, then the
                                     // retry of a feed that did not load, then these two.
-                                    val signInShown = shouldShowLogInAlert && !logInNoteDismissed
-                                    val anotherMain = signInShown || (homeData.isEmpty() && !loading)
+                                    val anotherMain = signInNoteShown || (homeData.isEmpty() && !loading)
                                     HomeUpdateSlot(sharedViewModel, glassBackdrop, quiet = anotherMain)
                                     HomeConnectionSlot()
-                                    if (shouldShowLogInAlert && !logInNoteDismissed) {
+                                    if (signInNoteShown) {
                                         Box(Modifier.padding(horizontal = HomeGutter)) {
                                             LogInRequiredNote(
+                                                expired = signInExpired,
                                                 backdrop = glassBackdrop,
                                                 onLogIn = { SignInIntro.open() },
                                                 onDismiss = { sharedViewModel.dismissLogInNote() },
@@ -1097,7 +1103,7 @@ fun HomeScreen(
                                 Column {
                                     ErrorState(
                                         onRetry = onRefresh,
-                                        quiet = shouldShowLogInAlert && !logInNoteDismissed,
+                                        quiet = signInNoteShown,
                                         // With nothing else on the page the message sits lower,
                                         // where it reads as the page and not as a stray footer.
                                         modifier = if (hasLocalContent) Modifier else Modifier.padding(top = 96.dp),
@@ -1492,6 +1498,7 @@ fun QuickPicks(
  */
 @Composable
 private fun LogInRequiredNote(
+    expired: Boolean,
     backdrop: PlatformBackdrop?,
     onLogIn: () -> Unit,
     onDismiss: () -> Unit,
@@ -1509,14 +1516,14 @@ private fun LogInRequiredNote(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = stringResource(Res.string.home_sign_in_prompt),
+            text = stringResource(if (expired) Res.string.sign_in_expired else Res.string.home_sign_in_prompt),
             style = typo().bodyMedium,
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),
         )
         Spacer(Modifier.width(10.dp))
         MainButton(
-            text = stringResource(Res.string.go_to_log_in_page),
+            text = stringResource(if (expired) Res.string.sign_in_again else Res.string.go_to_log_in_page),
             onClick = onLogIn,
             size = SonoraButtonSize.Card,
         )

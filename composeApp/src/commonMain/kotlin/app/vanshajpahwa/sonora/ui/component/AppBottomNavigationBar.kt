@@ -2,6 +2,7 @@ package app.vanshajpahwa.sonora.ui.component
 
 import androidx.compose.animation.animateColorAsState
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
+import app.vanshajpahwa.sonora.ui.navigation.currentTab
 import app.vanshajpahwa.sonora.ui.navigation.openTab
 import app.vanshajpahwa.sonora.ui.navigation.returnToTab
 import androidx.compose.animation.core.animateDpAsState
@@ -146,11 +147,7 @@ fun AppBottomNavigationBar(
             isInSearchDestination = current.hasRoute(SearchDestination::class)
             // Back from one tab can land on another without a tap, so the highlight follows the
             // destination. Screens opened inside a tab keep that tab highlighted.
-            when {
-                current.hasRoute(HomeDestination::class) -> selectedIndex = BottomNavScreen.Home.ordinal
-                current.hasRoute(SearchDestination::class) -> selectedIndex = BottomNavScreen.Search.ordinal
-                current.hasRoute(LibraryDestination::class) -> selectedIndex = BottomNavScreen.Library.ordinal
-            }
+            selectedIndex = navController.currentTab().ordinal
         }
     }
     var isExpanded by remember { mutableStateOf(true) }
@@ -392,6 +389,9 @@ fun AppNavigationRail(
                 else -> BottomNavScreen.Home.ordinal // Default to Home if not recognized
             },
         )
+    }
+    LaunchedEffect(currentBackStackEntry) {
+        if (currentBackStackEntry != null) selectedIndex = navController.currentTab().ordinal
     }
     NavigationRail {
         Spacer(Modifier.height(16.dp))

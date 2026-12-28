@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.vanshajpahwa.common.LibraryPlaylistFilter
@@ -133,7 +134,7 @@ fun LibraryNewPlaylistRow(
  *
  * [filter] is the chip being shown. It picks which of the row's items is drawn and what the row is
  * called. [collageCovers] are the song covers of a local playlist. With [onMenu] null the row has
- * no menu button.
+ * no menu button. [styledTitle] replaces the plain name, to stress a part of it.
  */
 @Composable
 fun LibraryPlaylistListRow(
@@ -143,6 +144,7 @@ fun LibraryPlaylistListRow(
     onClick: (PlaylistType) -> Unit,
     modifier: Modifier = Modifier,
     onMenu: ((PlaylistType) -> Unit)? = null,
+    styledTitle: AnnotatedString? = null,
 ) {
     val shown = row.shownAs(filter)
     val item = row.sources[shown] ?: return
@@ -185,7 +187,7 @@ fun LibraryPlaylistListRow(
             verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
         ) {
             Text(
-                text = title,
+                text = styledTitle ?: AnnotatedString(title),
                 style = typo().titleSmall,
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 2,

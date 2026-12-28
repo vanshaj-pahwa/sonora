@@ -994,6 +994,7 @@ Read this to learn how to log in on desktop:
     <string name="account_none">Use without an account</string>
     <string name="account_sign_out">Sign out</string>
     <string name="account_sign_out_title">Sign out of %1$s?</string>
+    <string name="account_sign_out_keeps">Your downloads, favourites and the playlists you made in Sonora stay on this phone. YouTube playlists and recommendations from this account go away until you sign in again.</string>
     <string name="account_sign_out_all">Sign out of all accounts</string>
     <string name="account_sign_out_all_title">Sign out of all accounts?</string>
     <string name="account_sign_out_all_text">You will need to sign in again to use any of them.</string>

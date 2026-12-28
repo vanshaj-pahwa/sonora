@@ -29,11 +29,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -60,6 +62,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -97,6 +100,8 @@ import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
 import app.vanshajpahwa.sonora.ui.component.EchoHomeCard
 import app.vanshajpahwa.sonora.ui.component.rememberEchoPlaying
 import app.vanshajpahwa.sonora.ui.navigation.destination.home.HomeDestination
+import app.vanshajpahwa.sonora.ui.navigation.destination.home.SettingsCategoryDestination
+import app.vanshajpahwa.sonora.ui.screen.home.SettingsCategory
 import app.vanshajpahwa.sonora.ui.navigation.destination.home.NotificationDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.library.LibraryDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.library.LibrarySearchDestination
@@ -489,7 +494,7 @@ fun App(
             bottomBar = {
                 if (!isTablet) {
                     AnimatedVisibility(
-                        isNavBarVisible && !isOnFlightPage,
+                        isNavBarVisible && !isBarLeftOut,
                         enter = fadeIn() + slideInHorizontally(),
                         exit = fadeOut(),
                     ) {
@@ -639,7 +644,7 @@ fun App(
                                     Modifier
                                         .padding(innerPadding)
                                         .align(Alignment.BottomCenter),
-                                visible = isShowMiniPlayer && isTablet && !isInFullscreen && !isOnFlightPage,
+                                visible = isShowMiniPlayer && isTablet && !isInFullscreen && !isBarLeftOut,
                                 // Rises from below rather than sliding in from the side. The bar
                                 // lives at the bottom of the screen, so entering from off-screen
                                 // bottom is the motion its position implies; a horizontal slide
@@ -712,7 +717,7 @@ fun App(
                                                 SonoraShapes.Container,
                                             ),
                                     ) {
-                                        ForceDarkContent {
+                                        ForceDarkContent(underSystemBars = false) {
                                             NowPlayingScreenContent(
                                                 navController = navController,
                                                 sharedViewModel = viewModel,

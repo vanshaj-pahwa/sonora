@@ -57,6 +57,7 @@ import app.vanshajpahwa.sonora.expect.ui.PlatformBackdrop
 import app.vanshajpahwa.sonora.ui.navigation.destination.home.HomeDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.library.LibraryDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.search.SearchDestination
+import app.vanshajpahwa.sonora.ui.navigation.currentTab
 import app.vanshajpahwa.sonora.ui.navigation.openTab
 import app.vanshajpahwa.sonora.ui.navigation.returnToTab
 import app.vanshajpahwa.sonora.ui.screen.MiniPlayer
@@ -176,11 +177,7 @@ actual fun LiquidGlassAppBottomNavigationBar(
             isInSearchDestination = current.hasRoute(SearchDestination::class)
             // Back from one tab can land on another without a tap, so the highlight follows the
             // destination. Screens opened inside a tab keep that tab highlighted.
-            when {
-                current.hasRoute(HomeDestination::class) -> selectedIndex = BottomNavScreen.Home.ordinal
-                current.hasRoute(SearchDestination::class) -> selectedIndex = BottomNavScreen.Search.ordinal
-                current.hasRoute(LibraryDestination::class) -> selectedIndex = BottomNavScreen.Library.ordinal
-            }
+            selectedIndex = navController.currentTab().ordinal
         }
     }
 

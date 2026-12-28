@@ -8,6 +8,7 @@ import app.vanshajpahwa.sonora.resources.added_to_queue
 import app.vanshajpahwa.sonora.resources.explicit_content_blocked
 import app.vanshajpahwa.sonora.resources.new_albums
 import app.vanshajpahwa.sonora.resources.new_singles
+import app.vanshajpahwa.sonora.resources.play
 import app.vanshajpahwa.sonora.resources.this_app_needs_to_access_your_notification
 import app.vanshajpahwa.sonora.resources.time_out_check_internet_connection_or_change_piped_instance_in_settings
 import app.vanshajpahwa.sonora.resources.update_done_text

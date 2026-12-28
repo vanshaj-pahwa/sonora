@@ -59,6 +59,7 @@ import app.vanshajpahwa.sonora.ui.icon.Palette
 import app.vanshajpahwa.sonora.ui.icon.Person
 import app.vanshajpahwa.sonora.ui.icon.PlayCircleOutlined
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
+import app.vanshajpahwa.sonora.ui.icon.Speaker
 import app.vanshajpahwa.sonora.ui.icon.Tune
 import app.vanshajpahwa.sonora.ui.icon.VolumeUp
 import app.vanshajpahwa.sonora.ui.theme.typo
