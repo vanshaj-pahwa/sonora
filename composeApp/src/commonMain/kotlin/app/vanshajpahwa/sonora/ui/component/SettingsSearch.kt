@@ -75,12 +75,10 @@ private val SYNONYMS: Map<String, List<String>> =
  * A token matches three ways, in descending order of confidence:
  *  1. it appears in the title or subtitle
  *  2. one of its synonyms appears there
- *  3. its letters appear in order somewhere in the text, which catches typos and abbreviations, so
- *     "trnslu" and "lqdglass" still find the right rows
+ *  3. it is a word of the text with letters left out, so "trnslu" still finds "translucent"
  *
- * The subsequence pass is deliberately restricted to tokens of three characters or more. On one or
- * two letters almost everything is a subsequence of almost everything, and the list would stop
- * filtering at exactly the moment the user has typed the least.
+ * The last one starts at the first letter, stays inside one word and needs four letters. Letters
+ * gathered from a whole sentence would match almost any row.
  */
 fun settingMatchesQuery(
     query: String,
@@ -93,7 +91,7 @@ fun settingMatchesQuery(
     return q.split(" ").filter { it.isNotEmpty() }.all { token ->
         haystack.contains(token) ||
             SYNONYMS[token]?.any { haystack.contains(it) } == true ||
-            (token.length >= 3 && isSubsequence(token, haystack))
+            (token.length >= 4 && haystack.split(" ").any { it.startsWith(token[0]) && isSubsequence(token, it) })
     }
 }
 

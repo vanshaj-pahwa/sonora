@@ -23,19 +23,38 @@ interface SearchRepository {
     /** YouTube's "Did you mean" correction for [query], or null. */
     fun getSearchCorrection(query: String): Flow<String?>
 
-    fun getSearchDataSong(query: String): Flow<Resource<ArrayList<SongsResult>>>
+    /** The song YouTube Music puts above all other results, or null. */
+    suspend fun getTopSong(query: String): SongsResult?
+
+    /** Each of the [morePages] after the first one takes a request of its own. */
+    fun getSearchDataSong(
+        query: String,
+        morePages: Int = 2,
+    ): Flow<Resource<ArrayList<SongsResult>>>
 
     fun getSearchDataVideo(query: String): Flow<Resource<ArrayList<VideosResult>>>
 
     fun getSearchDataPodcast(query: String): Flow<Resource<ArrayList<PlaylistsResult>>>
 
-    fun getSearchDataFeaturedPlaylist(query: String): Flow<Resource<ArrayList<PlaylistsResult>>>
+    fun getSearchDataFeaturedPlaylist(
+        query: String,
+        morePages: Int = 2,
+    ): Flow<Resource<ArrayList<PlaylistsResult>>>
 
-    fun getSearchDataArtist(query: String): Flow<Resource<ArrayList<ArtistsResult>>>
+    fun getSearchDataArtist(
+        query: String,
+        morePages: Int = 2,
+    ): Flow<Resource<ArrayList<ArtistsResult>>>
 
-    fun getSearchDataAlbum(query: String): Flow<Resource<ArrayList<AlbumsResult>>>
+    fun getSearchDataAlbum(
+        query: String,
+        morePages: Int = 2,
+    ): Flow<Resource<ArrayList<AlbumsResult>>>
 
-    fun getSearchDataPlaylist(query: String): Flow<Resource<ArrayList<PlaylistsResult>>>
+    fun getSearchDataPlaylist(
+        query: String,
+        morePages: Int = 2,
+    ): Flow<Resource<ArrayList<PlaylistsResult>>>
 
     fun getSuggestQuery(query: String): Flow<Resource<SearchSuggestions>>
 }

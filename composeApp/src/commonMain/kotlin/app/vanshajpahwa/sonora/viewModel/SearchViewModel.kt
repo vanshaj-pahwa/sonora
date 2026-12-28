@@ -200,7 +200,7 @@ class SearchViewModel(
         recentlyOpenedJob =
             viewModelScope.launch {
                 commonRepository.getAllRecentData().collectLatest { data ->
-                    _recentlyOpened.value = data.take(8)
+                    _recentlyOpened.value = data
                 }
             }
     }
@@ -305,6 +305,33 @@ class SearchViewModel(
                 }
             }
         }
+    }
+
+    /** Puts [query] in the Search tab and searches for it, for a page that leads there or comes back. */
+    fun openWith(
+        query: String,
+        type: SearchType = SearchType.ALL,
+        addToHistory: Boolean = true,
+    ) {
+        searchTextState.value = query
+        searchSubmittedState.value = true
+        searchExpandedState.value = false
+        searchUITypeState.value = SearchUIType.SEARCH_RESULTS
+        if (addToHistory) insertSearchHistory(query)
+        setSearchType(type)
+        SearchType.entries.forEach { markSearched(it, query) }
+        val found = lastFound?.takeIf { !addToHistory && it.first == query }?.second
+        if (found == null) {
+            searchAll(query)
+        } else {
+            _searchScreenState.value = found.copy(searchType = type)
+            _searchScreenUIState.value = SearchScreenUIState.Success
+        }
+    }
+
+    private companion object {
+        /** Outlives the view model, so a search that comes back after turning the phone needs no network. */
+        var lastFound: Pair<String, SearchScreenState>? = null
     }
 
     fun insertSearchHistory(query: String) {
@@ -478,7 +505,6 @@ class SearchViewModel(
 
                 _searchScreenState.update { state ->
                     state.copy(
-                        searchType = SearchType.ALL,
                         searchAllResult = temp,
                         searchSongsResult = song,
                         searchArtistsResult = artist,
@@ -489,6 +515,7 @@ class SearchViewModel(
                         searchPodcastsResult = podcast,
                     )
                 }
+                lastFound = query to _searchScreenState.value
                 _searchScreenUIState.value = SearchScreenUIState.Success
             } catch (e: Exception) {
                 e.printStackTrace()
@@ -926,7 +953,7 @@ class SearchViewModel(
 
     /**
      * Ids of the songs in Favourites, for the heart on a result row. Read in one query rather than
-     * one per row, and read again whenever a like may have changed, as the source emits once.
+     * one per row, and read again whenever a like may have changed.
      */
     private val _likedSongIds = MutableStateFlow<Set<String>>(emptySet())
     val likedSongIds: StateFlow<Set<String>> = _likedSongIds
@@ -1075,6 +1102,50 @@ class SearchViewModel(
     private val _savedCollectionId = MutableStateFlow<String?>(null)
     val savedCollectionId: StateFlow<String?> = _savedCollectionId
     private var savedCollectionJob: Job? = null
+
+    /** The browse id of the album or playlist top result and how many songs it holds. */
+    private val _collectionSongs = MutableStateFlow<Pair<String, Int>?>(null)
+    val collectionSongs: StateFlow<Pair<String, Int>?> = _collectionSongs
+    private var collectionSongsJob: Job? = null
+
+    /** Search results leave out how many songs an album has, and give the views of some playlists instead. */
+    fun loadCollectionSongs(result: SearchResultType) {
+        val (id, fetch) =
+            when (result) {
+                is AlbumsResult -> result.browseId to suspend { albumData(result.browseId)?.tracks?.size }
+                is PlaylistsResult -> {
+                    if (result.itemCount.trim().toIntOrNull() != null || result.itemCount.contains("song", ignoreCase = true)) return
+                    result.browseId to suspend { playlistData(result.browseId)?.first?.trackCount }
+                }
+                else -> return
+            }
+        if (_collectionSongs.value?.first == id) return
+        collectionSongsJob?.cancel()
+        collectionSongsJob =
+            viewModelScope.launch {
+                fetch()?.takeIf { it > 0 }?.let { _collectionSongs.value = id to it }
+            }
+    }
+
+    /** Calls [onLoaded] with the songs of an album or playlist, to add them to the queue. */
+    fun loadCollectionTracks(
+        result: SearchResultType,
+        onLoaded: (List<Track>) -> Unit,
+    ) {
+        viewModelScope.launch {
+            val tracks =
+                when (result) {
+                    is AlbumsResult -> albumData(result.browseId)?.tracks
+                    is PlaylistsResult -> playlistData(result.browseId)?.first?.tracks
+                    else -> null
+                }
+            when {
+                tracks == null -> makeToast(getString(Res.string.error))
+                tracks.isEmpty() -> makeToast(getString(Res.string.playlist_is_empty))
+                else -> onLoaded(tracks)
+            }
+        }
+    }
 
     fun loadCollectionSaved(result: SearchResultType) {
         savedCollectionJob?.cancel()

@@ -13,7 +13,9 @@ import app.vanshajpahwa.domain.data.model.searchResult.SearchSuggestions
 import app.vanshajpahwa.domain.data.model.searchResult.albums.AlbumsResult
 import app.vanshajpahwa.domain.data.model.searchResult.artists.ArtistsResult
 import app.vanshajpahwa.domain.data.model.searchResult.playlists.PlaylistsResult
+import app.vanshajpahwa.domain.data.model.searchResult.songs.Artist
 import app.vanshajpahwa.domain.data.model.searchResult.songs.SongsResult
+import app.vanshajpahwa.domain.data.model.searchResult.songs.Thumbnail
 import app.vanshajpahwa.domain.data.model.searchResult.videos.VideosResult
 import app.vanshajpahwa.domain.repository.SearchRepository
 import app.vanshajpahwa.domain.utils.Resource
@@ -52,7 +54,31 @@ internal class SearchRepositoryImpl(
     override fun getSearchCorrection(query: String): Flow<String?> =
         flow { emit(youTube.searchCorrection(query).getOrNull()) }.flowOn(Dispatchers.IO)
 
-    override fun getSearchDataSong(query: String): Flow<Resource<ArrayList<SongsResult>>> =
+    override suspend fun getTopSong(query: String): SongsResult? =
+        withContext(Dispatchers.IO) {
+            youTube.topSong(query).getOrNull()?.let { top ->
+                SongsResult(
+                    album = null,
+                    artists = top.artists.map { Artist(id = null, name = it) },
+                    category = null,
+                    duration = null,
+                    durationSeconds = top.seconds,
+                    feedbackTokens = null,
+                    isExplicit = null,
+                    resultType = "Song",
+                    thumbnails = top.cover?.let { listOf(Thumbnail(height = 0, url = it, width = 0)) },
+                    title = top.title,
+                    videoId = top.videoId,
+                    videoType = null,
+                    year = "",
+                )
+            }
+        }
+
+    override fun getSearchDataSong(
+        query: String,
+        morePages: Int,
+    ): Flow<Resource<ArrayList<SongsResult>>> =
         flow {
             runCatching {
                 youTube
@@ -64,7 +90,7 @@ internal class SearchRepositoryImpl(
                             listSongs.addAll(list)
                         }
                         var count = 0
-                        while (count < 2 && countinueParam != null) {
+                        while (count < morePages && countinueParam != null) {
                             youTube
                                 .searchContinuation(countinueParam)
                                 .onSuccess { values ->
@@ -161,7 +187,10 @@ internal class SearchRepositoryImpl(
             }
         }.flowOn(Dispatchers.IO)
 
-    override fun getSearchDataFeaturedPlaylist(query: String): Flow<Resource<ArrayList<PlaylistsResult>>> =
+    override fun getSearchDataFeaturedPlaylist(
+        query: String,
+        morePages: Int,
+    ): Flow<Resource<ArrayList<PlaylistsResult>>> =
         flow {
             runCatching {
                 youTube
@@ -173,7 +202,7 @@ internal class SearchRepositoryImpl(
                             listPlaylist.addAll(list)
                         }
                         var count = 0
-                        while (count < 2 && countinueParam != null) {
+                        while (count < morePages && countinueParam != null) {
                             youTube
                                 .searchContinuation(countinueParam)
                                 .onSuccess { values ->
@@ -196,7 +225,10 @@ internal class SearchRepositoryImpl(
             }
         }.flowOn(Dispatchers.IO)
 
-    override fun getSearchDataArtist(query: String): Flow<Resource<ArrayList<ArtistsResult>>> =
+    override fun getSearchDataArtist(
+        query: String,
+        morePages: Int,
+    ): Flow<Resource<ArrayList<ArtistsResult>>> =
         flow {
             runCatching {
                 youTube
@@ -208,7 +240,7 @@ internal class SearchRepositoryImpl(
                             listArtist.addAll(list)
                         }
                         var count = 0
-                        while (count < 2 && countinueParam != null) {
+                        while (count < morePages && countinueParam != null) {
                             youTube
                                 .searchContinuation(countinueParam)
                                 .onSuccess { values ->
@@ -231,7 +263,10 @@ internal class SearchRepositoryImpl(
             }
         }.flowOn(Dispatchers.IO)
 
-    override fun getSearchDataAlbum(query: String): Flow<Resource<ArrayList<AlbumsResult>>> =
+    override fun getSearchDataAlbum(
+        query: String,
+        morePages: Int,
+    ): Flow<Resource<ArrayList<AlbumsResult>>> =
         flow {
             runCatching {
                 youTube
@@ -243,7 +278,7 @@ internal class SearchRepositoryImpl(
                             listAlbum.addAll(list)
                         }
                         var count = 0
-                        while (count < 2 && countinueParam != null) {
+                        while (count < morePages && countinueParam != null) {
                             youTube
                                 .searchContinuation(countinueParam)
                                 .onSuccess { values ->
@@ -266,7 +301,10 @@ internal class SearchRepositoryImpl(
             }
         }.flowOn(Dispatchers.IO)
 
-    override fun getSearchDataPlaylist(query: String): Flow<Resource<ArrayList<PlaylistsResult>>> =
+    override fun getSearchDataPlaylist(
+        query: String,
+        morePages: Int,
+    ): Flow<Resource<ArrayList<PlaylistsResult>>> =
         flow {
             runCatching {
                 youTube
@@ -278,7 +316,7 @@ internal class SearchRepositoryImpl(
                             listPlaylist.addAll(list)
                         }
                         var count = 0
-                        while (count < 2 && countinueParam != null) {
+                        while (count < morePages && countinueParam != null) {
                             youTube
                                 .searchContinuation(countinueParam)
                                 .onSuccess { values ->

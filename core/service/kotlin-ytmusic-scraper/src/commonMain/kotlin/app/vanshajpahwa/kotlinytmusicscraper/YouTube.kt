@@ -3,6 +3,8 @@ package app.vanshajpahwa.kotlinytmusicscraper
 import com.eygraber.uri.toKmpUri
 import app.vanshajpahwa.kotlinytmusicscraper.YouTube.Companion.DEFAULT_VISITOR_DATA
 import app.vanshajpahwa.kotlinytmusicscraper.extension.toListFormat
+import app.vanshajpahwa.kotlinytmusicscraper.extractor.BotCheckException
+import app.vanshajpahwa.kotlinytmusicscraper.extractor.isBotCheck
 import app.vanshajpahwa.kotlinytmusicscraper.models.AccountInfo
 import app.vanshajpahwa.kotlinytmusicscraper.models.AlbumItem
 import app.vanshajpahwa.kotlinytmusicscraper.models.Artist
@@ -80,6 +82,7 @@ import app.vanshajpahwa.kotlinytmusicscraper.parser.getSuggestionSongItems
 import app.vanshajpahwa.kotlinytmusicscraper.parser.hasReloadParams
 import app.vanshajpahwa.logger.Logger
 import app.vanshajpahwa.logger.SpeedLog
+import app.vanshajpahwa.kotlinytmusicscraper.utils.parseTime
 import com.mohamedrejeb.ksoup.html.parser.KsoupHtmlHandler
 import com.mohamedrejeb.ksoup.html.parser.KsoupHtmlParser
 import io.ktor.client.call.body
@@ -250,6 +253,48 @@ class YouTube {
             "https://yapi.vyper.me",
             "https://pipedapi-libre.kavin.rocks",
         )
+
+    /** The card above all results, when it is a song or its official video. */
+    suspend fun topSong(query: String): Result<TopSong?> =
+        runCatching {
+            val card =
+                ytMusic
+                    .search(WEB_REMIX, query)
+                    .body<SearchResponse>()
+                    .contents
+                    ?.tabbedSearchResultsRenderer
+                    ?.tabs
+                    ?.firstOrNull()
+                    ?.tabRenderer
+                    ?.content
+                    ?.sectionListRenderer
+                    ?.contents
+                    ?.firstNotNullOfOrNull { it.musicCardShelfRenderer }
+            val title = card?.title?.runs?.firstOrNull()
+            val watch = title?.navigationEndpoint?.watchEndpoint
+            val videoId = watch?.videoId
+            val type = watch?.watchEndpointMusicSupportedConfigs?.watchEndpointMusicConfig?.musicVideoType
+            if (videoId == null || type !in TOP_SONG_TYPES) return@runCatching null
+            TopSong(
+                videoId = videoId,
+                title = title.text,
+                artists =
+                    card.subtitle.runs
+                        .orEmpty()
+                        .filter { it.navigationEndpoint?.browseEndpoint?.isArtistEndpoint == true }
+                        .map { it.text },
+                cover = card.thumbnail.musicThumbnailRenderer?.getThumbnailUrl(),
+                seconds = card.subtitle.runs?.firstNotNullOfOrNull { run -> run.text.takeIf { ":" in it }?.parseTime() },
+            )
+        }
+
+    data class TopSong(
+        val videoId: String,
+        val title: String,
+        val artists: List<String>,
+        val cover: String?,
+        val seconds: Int?,
+    )
 
     /**
      * Search for a song, album, artist, playlist, etc.
@@ -1232,6 +1277,7 @@ class YouTube {
         var sigResponse: PlayerResponse?
         Logger.d(TAG, "YouTube TempRes ${tempRes.playabilityStatus}")
         if (tempRes.playabilityStatus.status != "OK") {
+            if (isBotCheck(tempRes.playabilityStatus.reason)) throw BotCheckException()
             return null
         } else {
             sigResponse = tempRes
@@ -1433,7 +1479,7 @@ class YouTube {
             } else {
                 Logger.d(TAG, "YouTube Player no URL found")
             }
-            if (decodedSigResponse == null) throw RuntimeException("No URL found")
+            if (decodedSigResponse == null) throw RuntimeException(NO_URL_FOUND)
             val firstThumb =
                 decodedSigResponse.videoDetails
                     ?.thumbnail
@@ -2115,7 +2161,12 @@ class YouTube {
 
     suspend fun is403Url(url: String) = ytMusic.is403Url(url)
 
+    /** The addresses of a song's streams by itag, without the details that playing in the app needs. */
+    fun streamUrls(videoId: String): Result<List<Pair<Int, String>>> = runCatching { ytMusic.getNewPipePlayer(videoId) }
+
     companion object {
+        const val NO_URL_FOUND = "No URL found"
+
         const val MAX_GET_QUEUE_SIZE = 1000
 
         // Visitor data is a base64 protobuf: bytes 0x0a 0x0b (field 1, length 11) then an 11-char
@@ -2128,3 +2179,5 @@ class YouTube {
 
     }
 }
+
+private val TOP_SONG_TYPES = setOf("MUSIC_VIDEO_TYPE_ATV", "MUSIC_VIDEO_TYPE_OMV")

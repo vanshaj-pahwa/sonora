@@ -243,6 +243,7 @@ fun SearchTopResult(
     artistLocal: ArtistLocalInfo?,
     songLocal: SongEntity?,
     collectionSaved: Boolean,
+    collectionSongs: Int?,
     currentVideoId: String?,
     isPlaying: Boolean,
     onPlay: (Track, String) -> Unit,
@@ -262,6 +263,7 @@ fun SearchTopResult(
     onPlayCollection: (SearchResultType) -> Unit,
     onShuffleCollection: (SearchResultType) -> Unit,
     onToggleSaveCollection: (SearchResultType) -> Unit,
+    onMoreCollection: (SearchResultType) -> Unit,
     modifier: Modifier = Modifier,
     glass: Boolean = false,
 ) {
@@ -343,13 +345,13 @@ fun SearchTopResult(
                 label = stringResource(Res.string.album),
                 title = result.title,
                 subtitle = result.artists.joinToString { it.name },
-                stat = null,
+                stat = collectionSongs?.let { pluralStringResource(Res.plurals.n_song, it, it) },
                 statIsPlays = false,
                 duration = null,
                 thumbnail = result.thumbnails.lastOrNull()?.url,
                 wideArtwork = false,
                 onClick = { onOpenAlbum(result.browseId) },
-                onMore = null,
+                onMore = { onMoreCollection(result) },
                 glass = glass,
                 modifier = modifier,
             ) {
@@ -366,7 +368,7 @@ fun SearchTopResult(
             // YouTube sends the count as display text, and now and then as a bare number.
             val count = result.itemCount.trim()
             val songCount =
-                count.toIntOrNull()?.let { pluralStringResource(Res.plurals.n_song, it, it) }
+                (collectionSongs ?: count.toIntOrNull())?.let { pluralStringResource(Res.plurals.n_song, it, it) }
                     ?: count.takeIf { it.isNotEmpty() }
             MediaTopResult(
                 label = stringResource(Res.string.playlist),
@@ -378,7 +380,7 @@ fun SearchTopResult(
                 thumbnail = result.thumbnails.lastOrNull()?.url,
                 wideArtwork = false,
                 onClick = { onOpenPlaylist(result.browseId) },
-                onMore = null,
+                onMore = { onMoreCollection(result) },
                 glass = glass,
                 modifier = modifier,
             ) {
