@@ -54,6 +54,9 @@ interface SongRepository {
     /** Everything in the library, newest first, live. */
     fun getAllSongsAsFlow(limit: Int): Flow<List<SongEntity>>
 
+    /** Songs that were played, liked, downloaded or put in a local playlist, the most played first. */
+    fun getLibrarySongs(): Flow<List<SongEntity>>
+
     fun searchLocalSongs(
         query: String,
         limit: Int = 20,

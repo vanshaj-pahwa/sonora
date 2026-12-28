@@ -83,9 +83,10 @@ internal class LocalPlaylistTimeBasedPagingSource(
             val currentPage = params.key ?: 0L
             val timestamp =
                 if (currentPage == 0L && filter == FilterState.NewerFirst) {
-                    val newestPair =
-                        localDataSource.getNewestPlaylistPairSong(playlistId = playlistId)
-                    newestPair?.inPlaylist
+                    // Just past the newest time, as the query leaves out the time it is given.
+                    converter
+                        .dateToTimestamp(localDataSource.getNewestPlaylistPairSong(playlistId = playlistId)?.inPlaylist)
+                        ?.let { converter.fromTimestamp(it + 1) }
                 } else {
                     converter.fromTimestamp(currentPage)
                 }
@@ -95,17 +96,7 @@ internal class LocalPlaylistTimeBasedPagingSource(
                         playlistId = playlistId,
                         filterState = filter,
                         localDateTime = timestamp ?: throw Exception("Invalid timestamp"),
-                    ).let {
-                        if (currentPage == 0L && filter == FilterState.NewerFirst) {
-                            val newestPair =
-                                listOfNotNull(
-                                    localDataSource.getNewestPlaylistPairSong(playlistId = playlistId),
-                                )
-                            newestPair + (it ?: emptyList())
-                        } else {
-                            it
-                        }
-                    }
+                    )
             Logger.d("LocalPlaylistPagingSource", "load: $pairs")
             val songs =
                 localDataSource

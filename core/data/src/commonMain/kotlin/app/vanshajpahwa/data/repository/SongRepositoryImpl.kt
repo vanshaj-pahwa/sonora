@@ -92,13 +92,7 @@ internal class SongRepositoryImpl(
         localDataSource.getDownloadedVideoIdListFromListVideoIdAsFlow(listVideoId)
 
     override fun getLikedSongs(): Flow<List<SongEntity>> =
-        flow {
-            emit(
-                getFullDataFromDB { limit, offset ->
-                    localDataSource.getLikedSongs(limit, offset)
-                },
-            )
-        }.flowOn(Dispatchers.IO)
+        localDataSource.getLikedSongs().distinctUntilChanged().flowOn(Dispatchers.IO)
 
     override fun getCanvasSong(max: Int): Flow<List<SongEntity>> =
         flow {
@@ -119,6 +113,8 @@ internal class SongRepositoryImpl(
 
     override fun getAllSongsAsFlow(limit: Int): Flow<List<SongEntity>> =
         localDataSource.getAllSongsAsFlow(limit).flowOn(Dispatchers.IO)
+
+    override fun getLibrarySongs(): Flow<List<SongEntity>> = localDataSource.getLibrarySongs().flowOn(Dispatchers.IO)
 
     override fun searchLocalSongs(
         query: String,

@@ -1,6 +1,7 @@
 package app.vanshajpahwa.sonora.viewModel
 
 import androidx.lifecycle.viewModelScope
+import app.vanshajpahwa.common.Config
 import app.vanshajpahwa.domain.data.entities.AlbumEntity
 import app.vanshajpahwa.domain.data.entities.ArtistEntity
 import app.vanshajpahwa.domain.data.entities.SongEntity
@@ -251,7 +252,8 @@ class AnalyticsViewModel(
                         thumbnails = it.thumbnails?.lastOrNull()?.url,
                         followed = false,
                         followedAt = null,
-                        inLibrary = now(),
+                        // Stored for the photo, not opened by anyone.
+                        inLibrary = Config.REMOVED_SONG_DATE_TIME,
                     )
                 artistRepository.insertArtist(entity)
                 entity

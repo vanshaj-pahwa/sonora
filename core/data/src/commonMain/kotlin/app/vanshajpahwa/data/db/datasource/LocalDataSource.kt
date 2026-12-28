@@ -97,13 +97,7 @@ internal class LocalDataSource(
         offset,
     )
 
-    suspend fun getLikedSongs(
-        limit: Int,
-        offset: Int,
-    ) = databaseDao.getLikedSongs(
-        limit,
-        offset,
-    )
+    fun getLikedSongs() = databaseDao.getLikedSongs()
 
     suspend fun getSong(videoId: String) = databaseDao.getSong(videoId)
 
@@ -157,6 +151,8 @@ internal class LocalDataSource(
      * transaction has to wrap the whole batch and only a DAO method can be `@Transaction`.
      */
     suspend fun insertSongs(songs: List<SongEntity>) = databaseDao.insertSongs(songs)
+
+    fun getLibrarySongs() = databaseDao.getLibrarySongs()
 
     fun searchLocalSongs(
         query: String,

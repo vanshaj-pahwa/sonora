@@ -259,6 +259,16 @@ interface DatabaseDao {
         offset: Int,
     ): List<SongEntity>
 
+    /**
+     * Songs the user played, liked, downloaded or put in a playlist of their own. The table also
+     * holds every track of each album that was opened, and those are not theirs.
+     */
+    @Query(
+        "SELECT * FROM song WHERE totalPlayTime > 0 OR liked = 1 OR downloadState = 3 " +
+            "OR videoId IN (SELECT songId FROM pair_song_local_playlist) ORDER BY totalPlayTime DESC, inLibrary DESC",
+    )
+    fun getLibrarySongs(): Flow<List<SongEntity>>
+
     @Query("SELECT * FROM song ORDER BY inLibrary DESC LIMIT :limit OFFSET 0")
     suspend fun getAllSongs(limit: Int): List<SongEntity>
 
@@ -297,11 +307,8 @@ interface DatabaseDao {
     @Query("SELECT * FROM song WHERE totalPlayTime > 0 ORDER BY inLibrary DESC LIMIT :limit OFFSET 0")
     fun getRecentSongsAsFlow(limit: Int): Flow<List<SongEntity>>
 
-    @Query("SELECT * FROM song WHERE liked = 1 ORDER BY favoriteAt DESC LIMIT :limit OFFSET :offset")
-    suspend fun getLikedSongs(
-        limit: Int,
-        offset: Int,
-    ): List<SongEntity>
+    @Query("SELECT * FROM song WHERE liked = 1 ORDER BY favoriteAt DESC")
+    fun getLikedSongs(): Flow<List<SongEntity>>
 
     @Query("SELECT * FROM song WHERE videoId = :videoId")
     suspend fun getSong(videoId: String): SongEntity?
@@ -870,9 +877,11 @@ interface DatabaseDao {
         offset: Int,
     ): List<PairSongLocalPlaylist>
 
+    // Songs added together share a time, so a page runs on to the last song of its latest time.
     @Query(
-        "SELECT * FROM pair_song_local_playlist WHERE playlistId = :playlistId AND inPlaylist > :cutPoint ORDER BY position " +
-            "ASC LIMIT 50",
+        "SELECT * FROM pair_song_local_playlist WHERE playlistId = :playlistId AND inPlaylist > :cutPoint AND inPlaylist <= " +
+            "(SELECT MAX(inPlaylist) FROM (SELECT inPlaylist FROM pair_song_local_playlist WHERE playlistId = :playlistId " +
+            "AND inPlaylist > :cutPoint ORDER BY inPlaylist ASC LIMIT 50)) ORDER BY inPlaylist ASC, id ASC",
     )
     suspend fun getPlaylistPairSongByOlderFirst(
         playlistId: Long,
@@ -880,8 +889,9 @@ interface DatabaseDao {
     ): List<PairSongLocalPlaylist>
 
     @Query(
-        "SELECT * FROM pair_song_local_playlist WHERE playlistId = :playlistId AND inPlaylist < :cutPoint ORDER BY position " +
-            "DESC LIMIT 50",
+        "SELECT * FROM pair_song_local_playlist WHERE playlistId = :playlistId AND inPlaylist < :cutPoint AND inPlaylist >= " +
+            "(SELECT MIN(inPlaylist) FROM (SELECT inPlaylist FROM pair_song_local_playlist WHERE playlistId = :playlistId " +
+            "AND inPlaylist < :cutPoint ORDER BY inPlaylist DESC LIMIT 50)) ORDER BY inPlaylist DESC, id DESC",
     )
     suspend fun getPlaylistPairSongByNewerFirst(
         playlistId: Long,
@@ -889,7 +899,7 @@ interface DatabaseDao {
     ): List<PairSongLocalPlaylist>
 
     @Query(
-        "SELECT * FROM pair_song_local_playlist WHERE playlistId = :playlistId ORDER BY position DESC LIMIT 1",
+        "SELECT * FROM pair_song_local_playlist WHERE playlistId = :playlistId ORDER BY inPlaylist DESC, id DESC LIMIT 1",
     )
     suspend fun getNewestPlaylistPairSong(playlistId: Long): PairSongLocalPlaylist?
 

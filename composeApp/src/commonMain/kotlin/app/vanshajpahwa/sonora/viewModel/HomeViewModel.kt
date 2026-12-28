@@ -13,6 +13,7 @@ import app.vanshajpahwa.domain.data.model.home.HomeItem
 import app.vanshajpahwa.domain.data.model.mood.Mood
 import app.vanshajpahwa.domain.manager.DataStoreManager
 import app.vanshajpahwa.domain.manager.DataStoreManager.Values.TRUE
+import app.vanshajpahwa.domain.manager.YouTubeSession
 import app.vanshajpahwa.domain.mediaservice.handler.PlayerEvent
 import app.vanshajpahwa.domain.mediaservice.handler.PlaylistType
 import app.vanshajpahwa.domain.mediaservice.handler.QueueData
@@ -625,7 +626,8 @@ class HomeViewModel(
                 thumbnails = fetched?.thumbnails?.lastOrNull()?.url,
                 followed = stored.firstOrNull()?.followed ?: false,
                 followedAt = stored.firstOrNull()?.followedAt,
-                inLibrary = stored.firstOrNull()?.inLibrary ?: now(),
+                // Stored for the photo, not opened by anyone.
+                inLibrary = stored.firstOrNull()?.inLibrary ?: Config.REMOVED_SONG_DATE_TIME,
             )
         if (fetched != null) artistRepository.insertArtist(entity)
         return entity
@@ -723,6 +725,11 @@ class HomeViewModel(
     // For showing alert that should log in to YouTube
     private val _showLogInAlert: MutableStateFlow<Boolean> = MutableStateFlow(false)
     val showLogInAlert: StateFlow<Boolean> = _showLogInAlert
+
+    /** The account on this device is one YouTube no longer accepts. */
+    val signInExpired: StateFlow<Boolean> =
+        combine(dataStoreManager.loggedIn, YouTubeSession.expired) { loggedIn, expired -> loggedIn == TRUE && expired }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     val dataSyncId =
         dataStoreManager
