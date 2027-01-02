@@ -78,54 +78,55 @@ internal class LocalPlaylistTimeBasedPagingSource(
             }
         }
 
+    /** The time before the first song. The query leaves out the time it is given. */
+    private suspend fun start(): Long =
+        if (filter == FilterState.NewerFirst) {
+            converter.dateToTimestamp(localDataSource.getNewestPlaylistPairSong(playlistId)?.inPlaylist)?.plus(1) ?: 0L
+        } else {
+            0L
+        }
+
+    private suspend fun page(after: Long): List<PairSongLocalPlaylist> =
+        localDataSource
+            .getPlaylistPairSongByTime(
+                playlistId = playlistId,
+                filterState = filter,
+                localDateTime = converter.fromTimestamp(after) ?: throw Exception("Invalid timestamp"),
+            ).orEmpty()
+
+    private fun List<PairSongLocalPlaylist>.lastTime(): Long? = converter.dateToTimestamp(lastOrNull()?.inPlaylist)
+
+    private fun isAtOrPast(
+        time: Long,
+        place: Long,
+    ) = if (filter == FilterState.NewerFirst) time <= place else time >= place
+
     override suspend fun load(params: LoadParams<Long>): LoadResult<Long, Pair<SongEntity, PairSongLocalPlaylist>> {
         return try {
-            val currentPage = params.key ?: 0L
-            val timestamp =
-                if (currentPage == 0L && filter == FilterState.NewerFirst) {
-                    // Just past the newest time, as the query leaves out the time it is given.
-                    converter
-                        .dateToTimestamp(localDataSource.getNewestPlaylistPairSong(playlistId = playlistId)?.inPlaylist)
-                        ?.let { converter.fromTimestamp(it + 1) }
-                } else {
-                    converter.fromTimestamp(currentPage)
-                }
-            val pairs =
-                localDataSource
-                    .getPlaylistPairSongByTime(
-                        playlistId = playlistId,
-                        filterState = filter,
-                        localDateTime = timestamp ?: throw Exception("Invalid timestamp"),
-                    )
-            Logger.d("LocalPlaylistPagingSource", "load: $pairs")
-            val songs =
-                localDataSource
-                    .getSongByListVideoIdFull(
-                        pairs?.map { it.songId } ?: emptyList(),
-                    )
-            val idValue = songs.associateBy { it.videoId }
-            val sorted =
-                (pairs ?: mutableListOf<PairSongLocalPlaylist>()).mapNotNull {
-                    idValue[it.songId]?.let { songEntity ->
-                        Pair(songEntity, it)
-                    }
-                }
-            Logger.d("LocalPlaylistPagingSource", "load: $songs")
-            val nextKey =
-                pairs?.lastOrNull()?.inPlaylist.let {
-                    converter.dateToTimestamp(it)
-                }
+            val key = params.key
+            val pairs = mutableListOf<PairSongLocalPlaylist>()
+            if (params is LoadParams.Refresh || key == null) {
+                // A refresh loads everything down to the song on screen, so none above it is missing.
+                var after = start()
+                do {
+                    val page = page(after)
+                    pairs += page
+                    after = page.lastTime() ?: break
+                } while (key != null && !isAtOrPast(after, key))
+            } else {
+                pairs += page(key)
+            }
+            val idValue =
+                pairs
+                    .map { it.songId }
+                    .chunked(SONG_QUERY_LIMIT)
+                    .flatMap { localDataSource.getSongByListVideoIdFull(it) }
+                    .associateBy { it.videoId }
+            val nextKey = pairs.lastTime()
             return LoadResult.Page(
-                data = sorted,
+                data = pairs.mapNotNull { pair -> idValue[pair.songId]?.let { it to pair } },
                 prevKey = null,
-                nextKey =
-                    if (songs.isEmpty()) {
-                        null
-                    } else if (nextKey == currentPage) {
-                        null
-                    } else {
-                        nextKey
-                    },
+                nextKey = nextKey?.takeIf { it != key || params is LoadParams.Refresh },
             )
         } catch (e: Exception) {
             Logger.e("LocalPlaylistPagingSource", "load: ${e.printStackTrace()}")

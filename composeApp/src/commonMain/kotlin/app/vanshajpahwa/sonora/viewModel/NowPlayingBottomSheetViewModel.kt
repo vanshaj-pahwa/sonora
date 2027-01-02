@@ -399,7 +399,7 @@ class NowPlayingBottomSheetViewModel(
                             val data = res.data
                             when (res) {
                                 is Resource.Success if (data != null && data.first.isNotEmpty()) -> {
-                                    setQueueData(
+                                    val radio =
                                         QueueData.Data(
                                             listTracks = data.first,
                                             firstPlayedTrack = data.first.first(),
@@ -407,13 +407,15 @@ class NowPlayingBottomSheetViewModel(
                                             playlistName = ev.name,
                                             playlistType = PlaylistType.RADIO,
                                             continuation = data.second,
-                                        ),
-                                    )
-                                    loadMediaItem(
-                                        data.first.first(),
-                                        Config.PLAYLIST_CLICK,
-                                        0,
-                                    )
+                                        )
+                                    if (!mediaPlayerHandler.continueWith(radio)) {
+                                        setQueueData(radio)
+                                        loadMediaItem(
+                                            data.first.first(),
+                                            Config.PLAYLIST_CLICK,
+                                            0,
+                                        )
+                                    }
                                 }
 
                                 else -> {

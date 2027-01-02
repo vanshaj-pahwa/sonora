@@ -38,10 +38,13 @@ import app.vanshajpahwa.sonora.expect.ui.PlatformBackdrop
 import app.vanshajpahwa.sonora.ui.icon.QueueMusic
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
 import app.vanshajpahwa.sonora.ui.theme.typo
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import app.vanshajpahwa.sonora.resources.Res
+import app.vanshajpahwa.sonora.resources.n_song
 import app.vanshajpahwa.sonora.resources.queue
+import app.vanshajpahwa.sonora.resources.queue_last_song
 import app.vanshajpahwa.sonora.resources.up_next
 import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 
@@ -193,14 +196,14 @@ fun UpNextPeekBar(
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = stringResource(Res.string.queue),
+                    text = stringResource(Res.string.queue_last_song),
                     style = typo().titleSmall,
                     color = contentColor,
                     maxLines = 1,
                 )
                 Text(
                     // Reached only on the last track of a queue longer than one.
-                    text = "${tracks.size}",
+                    text = pluralStringResource(Res.plurals.n_song, tracks.size, tracks.size),
                     style = typo().bodySmall,
                     color = contentColor.copy(alpha = 0.6f),
                     maxLines = 1,

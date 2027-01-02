@@ -2,6 +2,8 @@ package app.vanshajpahwa.data.di
 
 import app.vanshajpahwa.common.Config.SERVICE_SCOPE
 import app.vanshajpahwa.data.io.fileDir
+import app.vanshajpahwa.data.io.fileSystem
+import app.vanshajpahwa.data.repository.AccountHistoryRepositoryImpl
 import app.vanshajpahwa.data.repository.AccountRepositoryImpl
 import app.vanshajpahwa.data.repository.AlbumRepositoryImpl
 import app.vanshajpahwa.data.repository.AnalyticsRepositoryImpl
@@ -17,6 +19,12 @@ import app.vanshajpahwa.data.repository.SearchRepositoryImpl
 import app.vanshajpahwa.data.repository.SongRepositoryImpl
 import app.vanshajpahwa.data.repository.StreamRepositoryImpl
 import app.vanshajpahwa.data.repository.UpdateRepositoryImpl
+import app.vanshajpahwa.data.spotify.RoomImportLibrary
+import app.vanshajpahwa.data.spotify.SpotifyAccess
+import app.vanshajpahwa.data.spotify.SpotifyExtras
+import app.vanshajpahwa.data.spotify.SpotifyLibraryImpl
+import app.vanshajpahwa.data.spotify.YouTubeSongLookup
+import app.vanshajpahwa.domain.repository.AccountHistoryRepository
 import app.vanshajpahwa.domain.repository.AccountRepository
 import app.vanshajpahwa.domain.repository.AlbumRepository
 import app.vanshajpahwa.domain.repository.AnalyticsRepository
@@ -32,6 +40,12 @@ import app.vanshajpahwa.domain.repository.SearchRepository
 import app.vanshajpahwa.domain.repository.SongRepository
 import app.vanshajpahwa.domain.repository.StreamRepository
 import app.vanshajpahwa.domain.repository.UpdateRepository
+import app.vanshajpahwa.domain.spotify.SpotifyImporter
+import app.vanshajpahwa.domain.spotify.SpotifyLibrary
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import okio.Path.Companion.toPath
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
 
@@ -39,6 +53,10 @@ val repositoryModule =
     module {
         single<AccountRepository>(createdAtStart = true) {
             AccountRepositoryImpl(get(), get())
+        }
+
+        single<AccountHistoryRepository> {
+            AccountHistoryRepositoryImpl(get(), get(), fileSystem(), "${fileDir()}/account_history.json".toPath())
         }
 
         single<AlbumRepository>(createdAtStart = true) {
@@ -69,6 +87,20 @@ val repositoryModule =
 
         single<LyricsCanvasRepository>(createdAtStart = true) {
             LyricsCanvasRepositoryImpl(get(), get(), get(), get(), get())
+        }
+
+        single { SpotifyAccess(get(), get()) }
+
+        single { SpotifyExtras(get(), get(), get(), fileSystem(), "${fileDir()}/spotify_no_canvas.json".toPath()) }
+
+        single<SpotifyLibrary> { SpotifyLibraryImpl(get(), get()) }
+
+        single {
+            SpotifyImporter(
+                lookup = YouTubeSongLookup(get(), get(), get(), get(), downloads = { get() }),
+                library = RoomImportLibrary(get(), fileSystem(), "${fileDir()}/spotify_import.json".toPath()),
+                scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+            )
         }
 
         single<PlaylistRepository>(createdAtStart = true) {

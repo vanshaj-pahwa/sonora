@@ -122,6 +122,12 @@ interface MediaPlayerHandler {
 
     fun loadPlaylistOrAlbum(index: Int? = null)
 
+    /**
+     * Makes [queue] the queue without restarting the song that is playing, which has to be its first.
+     * False when that is not possible and [queue] has to be started the usual way.
+     */
+    fun continueWith(queue: QueueData.Data): Boolean = false
+
     fun setCurrentSongIndex(index: Int)
 
     suspend fun playNext(track: Track)
@@ -380,6 +386,10 @@ sealed class ToastType(
     extra: String? = null,
 ) {
     data object ExplicitContent : ToastType()
+
+    data class SongSkipped(
+        val title: String,
+    ) : ToastType(title)
 
     data class PlayerError(
         val error: String,

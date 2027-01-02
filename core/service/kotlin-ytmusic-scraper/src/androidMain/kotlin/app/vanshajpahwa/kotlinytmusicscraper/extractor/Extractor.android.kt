@@ -31,7 +31,7 @@ actual class Extractor {
         ServiceList.YouTube.tokens = cookie ?: ""
     }
 
-    actual fun newPipePlayer(videoId: String): List<Pair<Int, String>> {
+    actual fun newPipePlayer(videoId: String): StreamUrls {
         val speedPipeStart = SpeedLog.now()
         var isBotChecked = false
         try {
@@ -61,7 +61,7 @@ actual class Extractor {
                 SpeedLog.mark("pipepipe", videoId) {
                     "info_ms=${speedInfoEnd - speedPipeStart} head_ms=${SpeedLog.now() - speedInfoEnd} result=ok"
                 }
-                return pipeResult
+                return StreamUrls(pipeResult, checked = true)
             }
         } catch (e: Throwable) {
             SpeedLog.mark("pipepipe", videoId) { "info_ms=${SpeedLog.now() - speedPipeStart} head_ms=0 result=throw" }
@@ -85,7 +85,7 @@ actual class Extractor {
                 SpeedLog.mark("bravepipe", videoId) {
                     "ms=${SpeedLog.now() - speedBraveStart} ok=${if (result.isNotEmpty()) 1 else 0}"
                 }
-            }
+            }.let { StreamUrls(it, checked = false) }
     }
 
     actual fun mergeAudioVideoDownload(filePath: String): DownloadProgress {

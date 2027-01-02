@@ -4,6 +4,7 @@ import com.eygraber.uri.toKmpUri
 import app.vanshajpahwa.kotlinytmusicscraper.YouTube.Companion.DEFAULT_VISITOR_DATA
 import app.vanshajpahwa.kotlinytmusicscraper.extension.toListFormat
 import app.vanshajpahwa.kotlinytmusicscraper.extractor.BotCheckException
+import app.vanshajpahwa.kotlinytmusicscraper.extractor.StreamUrls
 import app.vanshajpahwa.kotlinytmusicscraper.extractor.isBotCheck
 import app.vanshajpahwa.kotlinytmusicscraper.models.AccountInfo
 import app.vanshajpahwa.kotlinytmusicscraper.models.AlbumItem
@@ -91,8 +92,12 @@ import io.ktor.client.engine.http
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.URLBuilder
 import io.ktor.http.parseQueryString
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
@@ -131,6 +136,12 @@ private const val TAG = "YouTubeScraper"
 
 class YouTube {
     private val ytMusic = Ytmusic()
+
+    /**
+     * The address lookup blocks its thread and cannot be interrupted. Running it outside the
+     * caller's scope lets a refused song fail at once instead of waiting for the lookup to end.
+     */
+    private val lookupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val tidalTokenMutex = Mutex()
     private var tidalAccessToken: String? = null
@@ -300,14 +311,16 @@ class YouTube {
      * Search for a song, album, artist, playlist, etc.
      * @param query the search query
      * @param filter the search filter (see in [SearchFilter])
+     * @param withLogin false asks as a visitor. With a login YouTube may leave official songs out.
      * @return a [Result]<[SearchResult]> object
      */
     suspend fun search(
         query: String,
         filter: SearchFilter,
+        withLogin: Boolean = true,
     ): Result<SearchResult> =
         runCatching {
-            val response = ytMusic.search(WEB_REMIX, query, filter.value).body<SearchResponse>()
+            val response = ytMusic.search(WEB_REMIX, query, filter.value, withLogin = withLogin).body<SearchResponse>()
             SearchResult(
                 items =
                     response.contents
@@ -1268,9 +1281,18 @@ class YouTube {
         }
     }
 
-    suspend fun newPipePlayer(
+    private fun lookUpStreams(videoId: String): Deferred<StreamUrls> =
+        lookupScope.async {
+            val speedExtractStart = SpeedLog.now()
+            ytMusic.getNewPipePlayer(videoId).also { found ->
+                SpeedLog.mark("extract", videoId) { "ms=${SpeedLog.now() - speedExtractStart} urls=${found.urls.size}" }
+            }
+        }
+
+    private suspend fun newPipePlayer(
         videoId: String,
         tempRes: PlayerResponse,
+        lookup: Deferred<StreamUrls>,
     ): PlayerResponse? {
         val listUrlSig = mutableListOf<String>()
         var decodedSigResponse: PlayerResponse?
@@ -1282,9 +1304,8 @@ class YouTube {
         } else {
             sigResponse = tempRes
         }
-        val speedExtractStart = SpeedLog.now()
-        val streamsList = ytMusic.getNewPipePlayer(videoId)
-        SpeedLog.mark("extract", videoId) { "ms=${SpeedLog.now() - speedExtractStart} urls=${streamsList.size}" }
+        val streams = lookup.await()
+        val streamsList = streams.urls
         if (streamsList.isEmpty()) return null
 
         decodedSigResponse =
@@ -1365,7 +1386,7 @@ class YouTube {
         }
         val randomUrl = listUrlSig.randomOrNull() ?: return null
         val speedProbeStart = SpeedLog.now()
-        if (listUrlSig.isNotEmpty() && !is403Url(randomUrl)) {
+        if (streams.checked || !is403Url(randomUrl)) {
             SpeedLog.mark("url_probe", videoId) { "ms=${SpeedLog.now() - speedProbeStart} ok=1" }
             Logger.d(TAG, "YouTube NewPipe Found URL $randomUrl")
             return decodedSigResponse
@@ -1383,8 +1404,9 @@ class YouTube {
         videoId: String,
         playlistId: String? = null,
         noLogIn: Boolean = false,
-    ): Result<Triple<String?, PlayerResponse, MediaType>> =
-        runCatching {
+    ): Result<Triple<String?, PlayerResponse, MediaType>> {
+        val lookup = lookUpStreams(videoId)
+        return runCatching {
             val cpn =
                 (1..16)
                     .map {
@@ -1472,7 +1494,7 @@ class YouTube {
                 "ms=${SpeedLog.now() - speedStart} status=${tempRes.playabilityStatus.status}"
             }
 
-            val response = newPipePlayer(videoId, tempRes)
+            val response = newPipePlayer(videoId, tempRes, lookup)
             if (response != null) {
                 decodedSigResponse = response
                 Logger.d(TAG, "YouTube Player found URL")
@@ -1495,7 +1517,8 @@ class YouTube {
                 ),
                 thumbnails,
             )
-        }
+        }.also { lookup.cancel() }
+    }
 
     suspend fun updateWatchTime(
         watchtimeUrl: String,
@@ -2162,7 +2185,7 @@ class YouTube {
     suspend fun is403Url(url: String) = ytMusic.is403Url(url)
 
     /** The addresses of a song's streams by itag, without the details that playing in the app needs. */
-    fun streamUrls(videoId: String): Result<List<Pair<Int, String>>> = runCatching { ytMusic.getNewPipePlayer(videoId) }
+    fun streamUrls(videoId: String): Result<List<Pair<Int, String>>> = runCatching { ytMusic.getNewPipePlayer(videoId).urls }
 
     companion object {
         const val NO_URL_FOUND = "No URL found"

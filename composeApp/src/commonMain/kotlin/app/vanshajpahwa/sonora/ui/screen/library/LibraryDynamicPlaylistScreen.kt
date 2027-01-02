@@ -1,5 +1,7 @@
 package app.vanshajpahwa.sonora.ui.screen.library
 
+import app.vanshajpahwa.sonora.ui.component.LocalSideBarInset
+import app.vanshajpahwa.sonora.ui.component.underSideBar
 import app.vanshajpahwa.sonora.resources.offline_nothing_saved
 import app.vanshajpahwa.sonora.resources.flight_played_songs
 import app.vanshajpahwa.sonora.resources.recently_played
@@ -921,9 +923,10 @@ fun LibraryDynamicPlaylistScreen(
                             Modifier
                         } else {
                             Modifier
+                                .underSideBar()
                                 .hazeEffect(hazeState, style = HazeMaterials.ultraThin()) {
                                     blurEnabled = true
-                                }
+                                }.padding(start = LocalSideBarInset.current)
                         },
                 )
             }

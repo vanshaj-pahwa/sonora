@@ -61,6 +61,7 @@ import app.vanshajpahwa.sonora.resources.explicit_content_blocked
 import app.vanshajpahwa.sonora.resources.open_app
 import app.vanshajpahwa.sonora.resources.open_miniplayer
 import app.vanshajpahwa.sonora.resources.quit_app
+import app.vanshajpahwa.sonora.resources.song_skipped
 import app.vanshajpahwa.sonora.resources.time_out_check_internet_connection_or_change_piped_instance_in_settings
 
 /**
@@ -189,6 +190,10 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
             when (type) {
                 ToastType.ExplicitContent -> {
                     runBlocking { getString(Res.string.explicit_content_blocked) }
+                }
+
+                is ToastType.SongSkipped -> {
+                    runBlocking { getString(Res.string.song_skipped, type.title) }
                 }
 
                 is ToastType.PlayerError -> {

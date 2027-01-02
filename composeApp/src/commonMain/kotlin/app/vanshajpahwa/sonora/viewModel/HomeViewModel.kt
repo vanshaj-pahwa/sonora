@@ -17,10 +17,12 @@ import app.vanshajpahwa.domain.manager.YouTubeSession
 import app.vanshajpahwa.domain.mediaservice.handler.PlayerEvent
 import app.vanshajpahwa.domain.mediaservice.handler.PlaylistType
 import app.vanshajpahwa.domain.mediaservice.handler.QueueData
+import app.vanshajpahwa.domain.repository.AccountHistoryRepository
 import app.vanshajpahwa.domain.repository.ArtistRepository
 import app.vanshajpahwa.domain.repository.HomeRepository
 import app.vanshajpahwa.domain.repository.PlaylistRepository
 import app.vanshajpahwa.domain.repository.SongRepository
+import app.vanshajpahwa.domain.utils.fillSpeedDial
 import app.vanshajpahwa.domain.utils.toArrayListTrack
 import app.vanshajpahwa.domain.utils.toTrack
 import app.vanshajpahwa.domain.utils.Resource
@@ -78,6 +80,8 @@ private const val SHELF_ROTATION_MS = 10_000L
 /** Three pages of the 3x3 Speed dial grid. */
 private const val SPEED_DIAL_COUNT = 27
 
+private const val ACCOUNT_HISTORY_WAIT_MS = 1_500L
+
 private const val TOP_ARTIST_LIMIT = 10
 
 // Share of a play credited to a featured (not first listed) artist.
@@ -104,6 +108,7 @@ class HomeViewModel(
     private val artistRepository: ArtistRepository,
     private val moodArtworkStore: MoodArtworkStore,
     private val remoteFeedHealth: RemoteFeedHealth,
+    private val accountHistory: AccountHistoryRepository,
 ) : BaseViewModel() {
     // Same store Search uses, so the mood and genre tiles here are already warm if Search was open.
     val moodArtwork: StateFlow<Map<String, String>> get() = moodArtworkStore.artwork
@@ -132,12 +137,28 @@ class HomeViewModel(
      * The order is fixed once chosen and only re-picked when a song drops out of the pool or the pool
      * grows into an unfilled slot. Play time ticks while a song plays, so ordering live by it would
      * shuffle tiles under the user's finger mid-listen.
+     *
+     * Places this phone's songs leave empty hold songs from the account's listening history.
      */
     private val _speedDial: MutableStateFlow<List<SongEntity>> = MutableStateFlow(emptyList())
     val speedDial: StateFlow<List<SongEntity>> = _speedDial
     private var speedDialIds: List<String> = emptyList()
 
-    private fun refreshSpeedDial(pool: List<SongEntity>) {
+    // Speed dial songs that come from this phone. The rest of Home goes by these alone.
+    private val ownSpeedDialCount = MutableStateFlow(0)
+    val hasOwnSpeedDial: StateFlow<Boolean> =
+        ownSpeedDialCount
+            .map { it >= SPEED_DIAL_MIN_SONGS }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    /** The account's songs on Speed dial. They show without a connection too. */
+    private val _accountSpeedDialIds = MutableStateFlow<Set<String>>(emptySet())
+    val accountSpeedDialIds: StateFlow<Set<String>> = _accountSpeedDialIds
+
+    private fun refreshSpeedDial(
+        pool: List<SongEntity>,
+        account: List<Track>,
+    ) {
         val unique = pool.distinctBy { it.videoId }
         // The count is part of the validity test, not just whether the ids still resolve. The source
         // flows start empty and fill one by one, and a pick taken from an early, short pool would
@@ -148,7 +169,25 @@ class HomeViewModel(
         if (!stillValid) {
             speedDialIds = unique.take(wanted).map { it.videoId }
         }
-        _speedDial.value = speedDialIds.mapNotNull { id -> unique.firstOrNull { it.videoId == id } }
+        val own = speedDialIds.mapNotNull { id -> unique.firstOrNull { it.videoId == id } }
+        val filled = fillSpeedDial(own, account, SPEED_DIAL_COUNT)
+        ownSpeedDialCount.value = own.size
+        _accountSpeedDialIds.value = filled.drop(own.size).mapTo(mutableSetOf()) { it.videoId }
+        _speedDial.value = filled
+    }
+
+    private var accountHistoryJob: Job? = null
+
+    /** Reads the account's history when this phone's songs leave places on Speed dial empty. */
+    private fun loadAccountHistory() {
+        accountHistoryJob?.cancel()
+        accountHistoryJob =
+            viewModelScope.launch {
+                // Starting the app and signing in each ask for Home several times in a row.
+                delay(ACCOUNT_HISTORY_WAIT_MS)
+                historyAnswered.first { it == HISTORY_ALL }
+                if (ownSpeedDialCount.value < SPEED_DIAL_COUNT) accountHistory.refresh()
+            }
     }
 
     private val _liked: MutableStateFlow<List<SongEntity>> = MutableStateFlow(emptyList())
@@ -537,13 +576,14 @@ class HomeViewModel(
         viewModelScope.launch {
             // Waits for real content before asking YouTube for anything: on a fresh install both
             // lists are empty and there is nothing to be "more like".
-            combine(_mostPlayed, _recent, _liked, historyAnswered) { played, recent, liked, answered ->
+            combine(_mostPlayed, _recent, _liked, historyAnswered, accountHistory.songs) { played, recent, liked, answered, account ->
                 // Alternating keeps both the long term favourites and what was on yesterday near the
                 // top. Liked songs top it up on a fresh install where little has been played yet.
-                (interleave(played, recent) + liked) to (answered == HISTORY_ALL)
-            }.collect { (pool, answered) ->
-                refreshSpeedDial(pool)
-                _lowHistory.value = answered && _speedDial.value.size < SPEED_DIAL_MIN_SONGS
+                Triple(interleave(played, recent) + liked, answered == HISTORY_ALL, account)
+            }.collect { (pool, answered, account) ->
+                // Not before the phone's own songs are known, which would move the tiles around.
+                refreshSpeedDial(pool, if (answered) account else emptyList())
+                _lowHistory.value = answered && ownSpeedDialCount.value < SPEED_DIAL_MIN_SONGS
             }
         }
         viewModelScope.launch {
@@ -769,6 +809,10 @@ class HomeViewModel(
         }
         homeJob = Job()
         observeLocalLibrary()
+        // Two channels of one Google account share a cookie, so a switch between them shows only here.
+        viewModelScope.launch {
+            dataStoreManager.pageId.distinctUntilChanged().collect { loadAccountHistory() }
+        }
         // Retry from the app wide offline bar, which sits outside this screen's composition.
         viewModelScope.launch {
             remoteFeedHealth.retries.collect { getHomeItemList(params.value) }
@@ -885,6 +929,7 @@ class HomeViewModel(
 
     fun showWaitingFeed() {
         val feed = waitingFeed ?: return
+        loadAccountHistory()
         waitingFeed = null
         _feedWaiting.value = false
         feedReadAt = Clock.System.now()
@@ -896,6 +941,7 @@ class HomeViewModel(
     }
 
     fun getHomeItemList(params: String? = null) {
+        loadAccountHistory()
         loading.value = true
         _homeListState.value = ListState.LOADING
         staleRefreshJob?.cancel()

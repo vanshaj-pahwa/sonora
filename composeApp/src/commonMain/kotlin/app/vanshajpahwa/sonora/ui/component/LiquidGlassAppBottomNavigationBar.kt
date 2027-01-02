@@ -75,3 +75,12 @@ sealed class BottomNavScreen(
         },
     )
 }
+
+/** The tabs in one upright glass capsule, in the material of [LiquidGlassAppBottomNavigationBar]. */
+@Composable
+internal expect fun LiquidGlassSideTabs(
+    tabs: List<BottomNavScreen>,
+    selectedTab: Int,
+    backdrop: PlatformBackdrop,
+    onTabSelected: (Int) -> Unit,
+)

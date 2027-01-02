@@ -1779,6 +1779,10 @@ internal class DataStoreManagerImpl(
         val SPOTIFY_CLIENT_TOKEN_EXPIRES = longPreferencesKey("spotify_client_token_expires")
         val SPOTIFY_PERSONAL_TOKEN = stringPreferencesKey("spotify_personal_token")
         val SPOTIFY_PERSONAL_TOKEN_EXPIRES = longPreferencesKey("spotify_personal_token_expires")
+
+        /** Everything that could open the listener's Spotify account. */
+        val SPOTIFY_LOGIN_KEYS =
+            listOf(SPDC, SPOTIFY_CLIENT_TOKEN, SPOTIFY_CLIENT_TOKEN_EXPIRES, SPOTIFY_PERSONAL_TOKEN, SPOTIFY_PERSONAL_TOKEN_EXPIRES)
         val TIDAL_CLIENT_ID = stringPreferencesKey("tidal_client_id")
         val TIDAL_CLIENT_SECRET = stringPreferencesKey("tidal_client_secret")
         val HOME_LIMIT = intPreferencesKey("home_limit")

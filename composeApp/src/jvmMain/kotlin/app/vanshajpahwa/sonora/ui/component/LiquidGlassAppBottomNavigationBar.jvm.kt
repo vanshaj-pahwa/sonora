@@ -17,3 +17,12 @@ actual fun LiquidGlassAppBottomNavigationBar(
     reloadDestinationIfNeeded: (KClass<*>) -> Unit
 ) {
 }
+
+@Composable
+internal actual fun LiquidGlassSideTabs(
+    tabs: List<BottomNavScreen>,
+    selectedTab: Int,
+    backdrop: PlatformBackdrop,
+    onTabSelected: (Int) -> Unit,
+) {
+}

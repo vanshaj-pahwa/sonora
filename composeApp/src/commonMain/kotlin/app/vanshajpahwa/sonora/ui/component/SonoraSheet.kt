@@ -24,6 +24,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
@@ -52,6 +53,7 @@ import app.vanshajpahwa.sonora.ui.icon.Check
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
 import app.vanshajpahwa.sonora.ui.theme.LocalIsDarkTheme
 import app.vanshajpahwa.sonora.ui.theme.LocalForceDarkText
+import app.vanshajpahwa.sonora.ui.screen.flight.TwoButtons
 import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import app.vanshajpahwa.sonora.ui.theme.typo
@@ -59,6 +61,8 @@ import kotlinx.coroutines.launch
 
 /** The space between the edge of a sheet and what is on it. */
 val SheetPadding = 16.dp
+
+private val SheetBoxWidth = 480.dp
 
 private const val DISABLED_ALPHA = 0.4f
 
@@ -89,6 +93,9 @@ class SheetControl internal constructor(
  * @param title left out when [header] says what the sheet is about, for example with a cover.
  * @param scrolls false when [content] holds a lazy list, which scrolls by itself.
  * @param fullHeight whether the sheet fills the screen from the start.
+ * @param box on a wide window, a narrow sheet centred over the page beside the side bar, with its
+ * buttons next to each other.
+ * @param solid whether nothing of the page behind shows through on the glass theme.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -101,6 +108,8 @@ fun SonoraSheet(
     quietButton: SheetButton? = null,
     scrolls: Boolean = true,
     fullHeight: Boolean = false,
+    solid: Boolean = false,
+    box: Boolean = false,
     content: @Composable ColumnScope.(sheet: SheetControl) -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -124,8 +133,12 @@ fun SonoraSheet(
             }
         }
     val colors = rememberSurfaceDarkColors()
+    val beside = LocalSideBarInset.current
+    val isBox = box && beside > 0.dp
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        modifier = if (isBox) Modifier.padding(start = beside) else Modifier,
+        sheetMaxWidth = if (isBox) SheetBoxWidth else BottomSheetDefaults.SheetMaxWidth,
         sheetState = sheetState,
         containerColor = Color.Transparent,
         contentColor = colors.content,
@@ -136,6 +149,7 @@ fun SonoraSheet(
         Box(contentAlignment = Alignment.BottomCenter) {
             GlassSheetCard(
                 modifier = modifier.fillMaxWidth().then(if (fullHeight) Modifier.fillMaxHeight() else Modifier),
+                solid = solid,
             ) {
                 Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding()) {
                     SheetHandle(Modifier.align(Alignment.CenterHorizontally))
@@ -161,7 +175,7 @@ fun SonoraSheet(
                         content(control)
                     }
                     if (mainButton != null || quietButton != null) {
-                        SheetButtons(mainButton, quietButton, control)
+                        SheetButtons(mainButton, quietButton, control, sideBySide = isBox)
                     } else {
                         Spacer(Modifier.height(12.dp))
                     }
@@ -178,8 +192,19 @@ private fun SheetButtons(
     main: SheetButton?,
     quiet: SheetButton?,
     sheet: SheetControl,
+    sideBySide: Boolean = false,
 ) {
     fun press(button: SheetButton) = if (button.closes) sheet.close(button.onClick) else button.onClick()
+    if (sideBySide && main != null && quiet != null) {
+        Box(Modifier.padding(SheetPadding)) {
+            TwoButtons(
+                labels = listOf(quiet.text, main.text),
+                first = { QuietButton(text = quiet.text, onClick = { press(quiet) }, enabled = quiet.enabled, modifier = it) },
+                second = { MainButton(text = main.text, onClick = { press(main) }, enabled = main.enabled, modifier = it) },
+            )
+        }
+        return
+    }
     Column(Modifier.fillMaxWidth().padding(horizontal = SheetPadding).padding(top = 16.dp, bottom = 16.dp)) {
         if (main != null) {
             MainButton(text = main.text, onClick = { press(main) }, enabled = main.enabled, modifier = Modifier.fillMaxWidth())

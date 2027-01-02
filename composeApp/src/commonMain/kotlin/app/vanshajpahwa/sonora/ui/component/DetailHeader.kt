@@ -200,6 +200,7 @@ fun DetailHeader(
                 modifier =
                     Modifier
                         .matchParentSize()
+                        .underSideBar()
                         // The tail hangs below the header, outside its bounds, so what the page
                         // lays out under the header starts at the bar and not under the fade.
                         .layout { measurable, constraints ->

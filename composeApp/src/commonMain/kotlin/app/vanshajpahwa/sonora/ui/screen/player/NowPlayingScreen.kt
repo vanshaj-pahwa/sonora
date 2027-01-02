@@ -2,6 +2,7 @@
 
 package app.vanshajpahwa.sonora.ui.screen.player
 
+import app.vanshajpahwa.sonora.resources.translate
 import app.vanshajpahwa.sonora.ui.component.SonoraButtonSize
 import app.vanshajpahwa.sonora.ui.component.QuietIconButton
 import app.vanshajpahwa.sonora.ui.component.QuietButton
@@ -17,6 +18,9 @@ import app.vanshajpahwa.sonora.ui.component.LocalSheetBlurHost
 import app.vanshajpahwa.sonora.ui.component.SheetBlurHost
 import app.vanshajpahwa.sonora.ui.component.blurredUnderSheets
 import androidx.compose.runtime.SideEffect
+import app.vanshajpahwa.sonora.ui.navigation.destination.home.SettingsCategoryDestination
+import app.vanshajpahwa.sonora.ui.screen.home.SettingsCategory
+import app.vanshajpahwa.sonora.ui.screen.home.languageDisplayName
 import app.vanshajpahwa.sonora.ui.theme.LocalReduceMotion
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.animation.Animatable
@@ -233,6 +237,7 @@ import app.vanshajpahwa.sonora.resources.lyrics_provider_lrc
 import app.vanshajpahwa.sonora.resources.lyrics_provider_sonora
 import app.vanshajpahwa.sonora.resources.lyrics_provider_youtube
 import app.vanshajpahwa.sonora.resources.lyrics_full_screen
+import app.vanshajpahwa.sonora.resources.lyrics_edited
 import app.vanshajpahwa.sonora.resources.offline_mode
 import app.vanshajpahwa.sonora.resources.published_at
 import app.vanshajpahwa.sonora.resources.rate_lyrics
@@ -433,6 +438,10 @@ fun NowPlayingScreenContent(
         (screenDataState.isVideo && shouldShowVideo) || screenDataState.canvasData?.isVideo == true
     SideEffect { sheetBlurHost?.hasUnblurredSurface = showsVideoSurface }
     val translatedVoteState by sharedViewModel.translatedVoteState.collectAsStateWithLifecycle()
+    val lyricsTranslation by sharedViewModel.lyricsTranslation.collectAsStateWithLifecycle()
+    val translationStatus by sharedViewModel.translationStatus.collectAsStateWithLifecycle()
+    var showTranslateSheet by remember { mutableStateOf(false) }
+    var showEditLyrics by remember { mutableStateOf(false) }
     val lyricsVoteState by sharedViewModel.lyricsVoteState.collectAsStateWithLifecycle()
 
     // Artwork Pager state — Spotify-style horizontal swipe between queue tracks.
@@ -817,6 +826,7 @@ fun NowPlayingScreenContent(
             setSleepTimerEnable = true,
             changeMainLyricsProviderEnable = true,
             onBigControls = openBigControls,
+            onEditLyrics = { showEditLyrics = true },
         )
     }
 
@@ -882,6 +892,26 @@ fun NowPlayingScreenContent(
     }
 
     // Vote Dialog
+    if (showEditLyrics) {
+        val shown = screenDataState.lyricsData
+        EditLyricsSheet(
+            lyrics = shown?.lyrics,
+            edited = shown?.lyricsProvider == LyricsProvider.EDITED,
+            onSave = sharedViewModel::saveEditedLyrics,
+            onUseOriginal = sharedViewModel::useOriginalLyrics,
+            onDismiss = { showEditLyrics = false },
+        )
+    }
+
+    if (showTranslateSheet) {
+        TranslateLyricsSheet(
+            lines = screenDataState.lyricsData?.lyrics?.lines.orEmpty().map { it.words },
+            selected = lyricsTranslation,
+            onSelect = { sharedViewModel.translateLyrics(it) },
+            onDismiss = { showTranslateSheet = false },
+        )
+    }
+
     if (showVoteDialog) {
         val canVoteLyrics =
             screenDataState.lyricsData?.lyricsProvider == LyricsProvider.SONORA &&
@@ -2197,6 +2227,17 @@ fun NowPlayingScreenContent(
                                         }
                                         CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
                                             TextLink(
+                                                text = lyricsTranslation?.let { languageDisplayName(it) } ?: stringResource(Res.string.translate),
+                                                onClick = { showTranslateSheet = true },
+                                                contentPadding = PaddingValues(0.dp),
+                                                modifier =
+                                                    Modifier
+                                                        .heightIn(min = 20.dp)
+                                                        .wrapContentWidth(),
+                                                color = SonoraColors.OnArtwork,
+                                            )
+                                            Spacer(modifier = Modifier.width(16.dp))
+                                            TextLink(
                                                 text = stringResource(Res.string.lyrics_full_screen),
                                                 onClick = {
                                                     showFullscreenLyrics = true
@@ -2210,6 +2251,13 @@ fun NowPlayingScreenContent(
                                             )
                                         }
                                     }
+                                    TranslationStatusLine(
+                                        status = translationStatus,
+                                        onAddKey = {
+                                            onDismiss()
+                                            navController.navigate(SettingsCategoryDestination(SettingsCategory.Advanced.id))
+                                        },
+                                    )
                                     // Lyrics Layout
                                     Spacer(modifier = Modifier.height(18.dp))
                                     Box(
@@ -2265,6 +2313,10 @@ fun NowPlayingScreenContent(
 
                                                     LyricsProvider.OFFLINE -> {
                                                         stringResource(Res.string.offline_mode)
+                                                    }
+
+                                                    LyricsProvider.EDITED -> {
+                                                        stringResource(Res.string.lyrics_edited)
                                                     }
 
                                                     LyricsProvider.BETTER_LYRICS -> {

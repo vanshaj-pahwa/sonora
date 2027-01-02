@@ -51,6 +51,7 @@ fun AppNavigationGraph(
     showNavBar: (shouldShowNowPlayingSheet: Boolean) -> Unit = { },
     showNowPlayingSheet: () -> Unit = {},
     onScrolling: (onTop: Boolean) -> Unit = {},
+    onHomeTitle: (shown: Boolean) -> Unit = {},
 ) {
     val reduceMotion = LocalReduceMotion.current
     val shiftPx = with(LocalDensity.current) { PageShift.roundToPx() }
@@ -64,20 +65,21 @@ fun AppNavigationGraph(
         popExitTransition = { transitions.popExit(this) },
     ) {
         // Bottom bar destinations
-        composable<HomeDestination> {
+        page<HomeDestination> {
             HomeScreen(
                 onScrolling = onScrolling,
+                onTitleShown = onHomeTitle,
                 navController = navController,
             )
         }
-        composable<SearchDestination> {
+        page<SearchDestination> {
             BackToHomeTab(navController)
             SearchScreen(
                 navController = navController,
                 onScrolling = onScrolling,
             )
         }
-        composable<LibraryDestination> {
+        page<LibraryDestination> {
             BackToHomeTab(navController)
             LibraryScreen(
                 innerPadding = innerPadding,

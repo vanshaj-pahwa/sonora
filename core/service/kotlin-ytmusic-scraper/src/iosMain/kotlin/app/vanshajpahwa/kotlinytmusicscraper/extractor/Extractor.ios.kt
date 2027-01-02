@@ -9,7 +9,7 @@ actual class Extractor {
 
     actual fun logIn(cookie: String?) {}
 
-    actual fun newPipePlayer(videoId: String): List<Pair<Int, String>> = emptyList()
+    actual fun newPipePlayer(videoId: String): StreamUrls = StreamUrls(emptyList(), checked = false)
 
     actual fun mergeAudioVideoDownload(filePath: String): DownloadProgress = DownloadProgress.failed("Not supported on iOS")
 

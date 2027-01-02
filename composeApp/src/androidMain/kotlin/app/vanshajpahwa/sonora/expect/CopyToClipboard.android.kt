@@ -14,3 +14,9 @@ actual fun copyToClipboard(
     val clip = ClipData.newPlainText(label, text)
     clipboardManager.setPrimaryClip(clip)
 }
+
+actual fun textFromClipboard(): String? {
+    val context: Context = getKoin().get()
+    val clipboardManager = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    return clipboardManager.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()
+}

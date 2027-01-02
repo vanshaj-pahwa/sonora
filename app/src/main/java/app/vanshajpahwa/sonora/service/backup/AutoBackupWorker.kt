@@ -1,5 +1,6 @@
 package app.vanshajpahwa.sonora.service.backup
 
+import app.vanshajpahwa.data.io.settingsForBackup
 import android.content.ContentValues
 import android.content.Context
 import android.os.Build
@@ -89,9 +90,7 @@ class AutoBackupWorker(
                 val dataStoreFile = File(context.filesDir, "datastore/$SETTINGS_FILENAME.preferences_pb")
                 if (dataStoreFile.exists()) {
                     zipOutputStream.putNextEntry(ZipEntry("$SETTINGS_FILENAME.preferences_pb"))
-                    dataStoreFile.inputStream().buffered().use { inputStream ->
-                        inputStream.copyTo(zipOutputStream)
-                    }
+                    zipOutputStream.write(settingsForBackup(dataStoreFile))
                     zipOutputStream.closeEntry()
                 }
 

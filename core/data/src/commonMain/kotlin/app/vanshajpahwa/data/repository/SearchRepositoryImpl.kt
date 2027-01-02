@@ -78,11 +78,12 @@ internal class SearchRepositoryImpl(
     override fun getSearchDataSong(
         query: String,
         morePages: Int,
+        withLogin: Boolean,
     ): Flow<Resource<ArrayList<SongsResult>>> =
         flow {
             runCatching {
                 youTube
-                    .search(query, YouTube.SearchFilter.FILTER_SONG)
+                    .search(query, YouTube.SearchFilter.FILTER_SONG, withLogin)
                     .onSuccess { result ->
                         val listSongs: ArrayList<SongsResult> = arrayListOf()
                         var countinueParam = result.continuation

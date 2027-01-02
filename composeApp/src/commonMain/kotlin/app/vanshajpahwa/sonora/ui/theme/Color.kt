@@ -68,6 +68,9 @@ object SonoraColors {
     val OnAccent = Color(0xFF06263F)
     val Ink = Color(0xFF0B0D10)
 
+    /** The glow of a glass page that has no artwork of its own. */
+    val PageGlow = Color(0xFF1476B2)
+
     val PlayerBackdrop = Color(0xFF121212)
     val PlayerCard = Color(0xFF212121)
 

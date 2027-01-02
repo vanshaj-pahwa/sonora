@@ -1,5 +1,7 @@
 package app.vanshajpahwa.sonora.viewModel
 
+import app.vanshajpahwa.domain.spotify.SPOTIFY_CANVAS_WIFI_ONLY
+import app.vanshajpahwa.domain.utils.DOWNLOAD_SAVED_ALBUMS
 import app.vanshajpahwa.domain.mediaservice.handler.OfflineMusic
 import androidx.lifecycle.viewModelScope
 import coil3.PlatformContext
@@ -412,6 +414,16 @@ class SettingsViewModel(
         viewModelScope.launch { dataStoreManager.setDownloadWifiOnly(wifiOnly) }
     }
 
+    val downloadSavedAlbums: StateFlow<Boolean> =
+        dataStoreManager
+            .getString(DOWNLOAD_SAVED_ALBUMS)
+            .map { it == DataStoreManager.TRUE }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    fun setDownloadSavedAlbums(on: Boolean) {
+        viewModelScope.launch { dataStoreManager.putString(DOWNLOAD_SAVED_ALBUMS, if (on) DataStoreManager.TRUE else DataStoreManager.FALSE) }
+    }
+
     /** How many songs only play offline because they were kept after playing: the ones Home lists. */
     val playedOfflineSongs: StateFlow<Int> =
         combine(songRepository.getRecentSongsAsFlow(5_000), inject<OfflineMusic>().value.ids) { songs, ids ->
@@ -788,7 +800,6 @@ class SettingsViewModel(
             dataStoreManager.aiApiKey.collect { aiApiKey ->
                 if (aiApiKey.isNotEmpty()) {
                     _isHasApiKey.value = true
-                    log("getAIApiKey: $aiApiKey")
                 } else {
                     _isHasApiKey.value = false
                 }
@@ -1634,6 +1645,16 @@ class SettingsViewModel(
             }
             getSpotifyLogIn()
         }
+    }
+
+    val spotifyCanvasWifiOnly: StateFlow<Boolean> =
+        dataStoreManager
+            .getString(SPOTIFY_CANVAS_WIFI_ONLY)
+            .map { it == DataStoreManager.TRUE }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    fun setSpotifyCanvasWifiOnly(on: Boolean) {
+        viewModelScope.launch { dataStoreManager.putString(SPOTIFY_CANVAS_WIFI_ONLY, if (on) DataStoreManager.TRUE else DataStoreManager.FALSE) }
     }
 
     private var _spotifyLyrics: MutableStateFlow<Boolean> = MutableStateFlow(false)

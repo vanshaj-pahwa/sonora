@@ -25,7 +25,7 @@ actual class Extractor {
         ServiceList.YouTube.tokens = cookie ?: ""
     }
 
-    actual fun newPipePlayer(videoId: String): List<Pair<Int, String>> {
+    actual fun newPipePlayer(videoId: String): StreamUrls {
         try {
             val streamInfo =
                 StreamInfo.getInfo(ServiceList.YouTube, "https://music.youtube.com/watch?v=$videoId")
@@ -49,7 +49,7 @@ actual class Extractor {
                     "PipePipe stream URL HEAD check failed (non 2xx) for $videoId, falling back to BravePipe",
                 )
             } else {
-                return pipeResult
+                return StreamUrls(pipeResult, checked = true)
             }
         } catch (e: Throwable) {
             Logger.w(TAG, "PipePipe extractor failed for $videoId: ${e.message}, falling back to BravePipe")
@@ -70,6 +70,7 @@ actual class Extractor {
         }.onFailure {
             Logger.w(TAG, "BravePipe extractor failed for $videoId: ${it.message}")
         }.getOrElse { emptyList() }
+            .let { StreamUrls(it, checked = false) }
     }
 
     actual fun mergeAudioVideoDownload(filePath: String): DownloadProgress = DownloadProgress.failed("Not supported on JVM")

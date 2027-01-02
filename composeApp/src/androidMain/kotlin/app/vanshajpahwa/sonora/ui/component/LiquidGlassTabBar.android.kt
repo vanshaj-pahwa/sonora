@@ -76,6 +76,7 @@ import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 private val CapsuleShape = SonoraShapes.Capsule
 private val BarHeight = 64.dp
 private val BlobHeight = 56.dp
+private val SideTabHeight = 70.dp
 private val BlobInset = 4.dp
 
 /** How far the active pill is lifted above the bar it sits on: a white veil over the bar's own. */
@@ -97,6 +98,7 @@ private const val ACTIVE_PILL_LIFT = 0.22f
  *
  * @param layer shared graphics layer the capsule records into for luminance sampling.
  * @param luminance current sampled luminance (0..1) driving the glass brightness.
+ * @param vertical stacks the tabs for the side of a wide window. Everything then moves up and down.
  * @param onTabSelected fired when the user taps a tab or drag-snaps the blob.
  */
 @Composable
@@ -107,6 +109,7 @@ fun LiquidGlassTabBar(
     layer: GraphicsLayer,
     luminance: Float,
     modifier: Modifier = Modifier,
+    vertical: Boolean = false,
     onTabSelected: (Int) -> Unit,
 ) {
     val tabsCount = tabs.size
@@ -120,19 +123,25 @@ fun LiquidGlassTabBar(
     BoxWithConstraints(
         modifier =
             modifier
-                .height(BarHeight)
-                .fillMaxWidth()
+                .then(
+                    if (vertical) {
+                        Modifier.width(SideBarWidth).height(SideTabHeight * tabsCount)
+                    } else {
+                        Modifier.height(BarHeight).fillMaxWidth()
+                    },
+                )
                 // Press detection for the whole capsule lives on the outer Box — it's the common
                 // ancestor of the glass, blob and tab Row, so it sees the touch on the Initial pass
                 // before the children. The capsule glass sits underneath the Row and would never get
                 // the event on its own; it only reads barInteraction to draw the scale + glow.
                 .pointerInput(barInteraction) { barInteraction.detectPress(this) },
-        contentAlignment = Alignment.CenterStart,
+        contentAlignment = if (vertical) Alignment.TopStart else Alignment.CenterStart,
     ) {
-        val tabWidth = maxWidth / tabsCount
-        val tabWidthPx = constraints.maxWidth.toFloat() / tabsCount
-        // The drag handler is remembered across width changes, so it reads the width through this.
-        val latestTabWidthPx by rememberUpdatedState(tabWidthPx)
+        // The space one tab has along the bar.
+        val tabLength = (if (vertical) maxHeight else maxWidth) / tabsCount
+        val tabLengthPx = (if (vertical) constraints.maxHeight else constraints.maxWidth).toFloat() / tabsCount
+        // The drag handler is remembered across size changes, so it reads the length through this.
+        val latestTabLengthPx by rememberUpdatedState(tabLengthPx)
 
         var currentIndex by remember { mutableIntStateOf(selectedTab.coerceAtLeast(0)) }
         // [0] = a real drag happened (vs a pure tap) — keeps the blob from snapping back
@@ -161,11 +170,12 @@ fun LiquidGlassTabBar(
                         }
                     },
                     onDrag = { _, dragAmount ->
-                        if (dragAmount.x != 0f) draggedFlag[0] = true
-                        val widthPx = latestTabWidthPx
-                        if (widthPx > 0f) {
+                        val moved = if (vertical) dragAmount.y else dragAmount.x
+                        if (moved != 0f) draggedFlag[0] = true
+                        val lengthPx = latestTabLengthPx
+                        if (lengthPx > 0f) {
                             updateValue(
-                                (targetValue + dragAmount.x / widthPx * if (isLtr) 1f else -1f)
+                                (targetValue + moved / lengthPx * if (vertical || isLtr) 1f else -1f)
                                     .coerceIn(0f, (tabsCount - 1).toFloat()),
                             )
                         }
@@ -214,9 +224,14 @@ fun LiquidGlassTabBar(
                 .graphicsLayer {
                     // Per-tab slot start + a symmetric inset, so the pill keeps equal padding on
                     // both the first and last tab.
-                    translationX =
-                        (if (isLtr) dampedDrag.value else (tabsCount - 1) - dampedDrag.value) * tabWidthPx +
-                        BlobInset.toPx()
+                    if (vertical) {
+                        translationX = BlobInset.toPx() * if (isLtr) 1f else -1f
+                        translationY = dampedDrag.value * tabLengthPx + BlobInset.toPx()
+                    } else {
+                        translationX =
+                            (if (isLtr) dampedDrag.value else (tabsCount - 1) - dampedDrag.value) * tabLengthPx +
+                            BlobInset.toPx()
+                    }
                 }.drawBackdrop(
                     backdrop = backdrop,
                     shape = { CapsuleShape },
@@ -245,8 +260,15 @@ fun LiquidGlassTabBar(
                         scaleX = dampedDrag.scaleX
                         scaleY = dampedDrag.scaleY
                         val velocity = dampedDrag.velocity / 10f
-                        scaleX /= 1f - (velocity * 0.75f).fastCoerceIn(-0.2f, 0.2f)
-                        scaleY *= 1f - (velocity * 0.25f).fastCoerceIn(-0.2f, 0.2f)
+                        val stretch = 1f - (velocity * 0.75f).fastCoerceIn(-0.2f, 0.2f)
+                        val squash = 1f - (velocity * 0.25f).fastCoerceIn(-0.2f, 0.2f)
+                        if (vertical) {
+                            scaleY /= stretch
+                            scaleX *= squash
+                        } else {
+                            scaleX /= stretch
+                            scaleY *= squash
+                        }
                     },
                     onDrawSurface = {
                         if (isDark) {
@@ -262,24 +284,21 @@ fun LiquidGlassTabBar(
                             drawRect(SonoraColors.GlassShade.copy(alpha = lerp(0.06f, 0.14f, lumNorm)))
                         }
                     },
-                ).width((tabWidth - BlobInset * 2).coerceAtLeast(0.dp))
-                .height(BlobHeight),
+                ).then(
+                    if (vertical) {
+                        Modifier.width(SideBarWidth - BlobInset * 2).height((tabLength - BlobInset * 2).coerceAtLeast(0.dp))
+                    } else {
+                        Modifier.width((tabLength - BlobInset * 2).coerceAtLeast(0.dp)).height(BlobHeight)
+                    },
+                ),
         )
 
         // 3) Crisp icons + labels on top, carrying the blob drag gesture.
-        Row(
-            // No horizontal padding here: the tabs share the full width equally, so each icon's
-            // centre lines up with the blob's per-tab slot.
-            Modifier
-                .matchParentSize()
-                .then(dampedDrag.modifier),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            tabs.forEachIndexed { position, screen ->
+        val tab: @Composable (Int, Modifier) -> Unit = { position, tabModifier ->
                 LiquidGlassTab(
-                    screen = screen,
+                    screen = tabs[position],
                     selected = currentIndex == position,
-                    modifier = Modifier.weight(1f),
+                    modifier = tabModifier,
                 ) {
                     if (position == currentIndex) {
                         // Re-tapping the active tab: snapshotFlow won't fire (state unchanged),
@@ -293,6 +312,16 @@ fun LiquidGlassTabBar(
                         onTabSelected(position)
                     }
                 }
+        }
+        // No padding here: the tabs share the full length equally, so each icon's centre lines up
+        // with the blob's per-tab slot.
+        if (vertical) {
+            Column(Modifier.matchParentSize().then(dampedDrag.modifier)) {
+                tabs.indices.forEach { tab(it, Modifier.weight(1f).fillMaxWidth()) }
+            }
+        } else {
+            Row(Modifier.matchParentSize().then(dampedDrag.modifier), verticalAlignment = Alignment.CenterVertically) {
+                tabs.indices.forEach { tab(it, Modifier.weight(1f)) }
             }
         }
     }

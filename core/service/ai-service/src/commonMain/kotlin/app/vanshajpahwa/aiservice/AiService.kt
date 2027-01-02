@@ -62,9 +62,9 @@ class AiService(
             ModelId(customModelId)
         } else {
             when (aiHost) {
-                AIHost.GEMINI -> ModelId("gemini-2.0-flash")
-                AIHost.OPENAI -> ModelId("gpt-4o")
-                AIHost.CUSTOM_OPENAI -> ModelId("gpt-4o")
+                AIHost.GEMINI -> ModelId("gemini-flash-latest")
+                AIHost.OPENAI -> ModelId("gpt-6-luna")
+                AIHost.CUSTOM_OPENAI -> ModelId("gpt-6-luna")
             }
         }
     }
@@ -101,8 +101,8 @@ class AiService(
                             "\n" +
                             "TASK:\n" +
                             "- You will receive a JSON object where keys are line indices and values are lyrics text.\n" +
-                            "- FIRST, detect the dominant language of the input lyrics.\n" +
-                            "- If the detected language is the SAME as the target language code, return an EMPTY \"translations\" object. Do NOT translate. Do NOT paraphrase.\n" +
+                            "- FIRST, detect the dominant language and script of the input lyrics.\n" +
+                            "- If BOTH the language and the script are the SAME as the target, return an EMPTY \"translations\" object. Do NOT translate. Do NOT paraphrase.\n" +
                             "- Otherwise, translate ONLY the values to the target language.\n" +
                             "- When translating: keep ALL keys exactly the same, output MUST have the EXACT same number of entries as the input, do NOT merge/split/add/remove any entries, and preserve the song's meaning, tone, and emotion.\n" +
                             "\n" +
@@ -111,7 +111,7 @@ class AiService(
                     }
                     user {
                         content {
-                            text("Target language: $targetLanguage")
+                            text("Target language: ${describeTarget(targetLanguage)}")
                         }
                         content {
                             text("Input lyrics: $inputJson")
@@ -170,6 +170,18 @@ class AiService(
     }
 
     companion object {
+        /** Names the script too, since Hindi and Hinglish are one language in two alphabets. */
+        private fun describeTarget(code: String): String =
+            when (code) {
+                "hi" -> "Hindi, written in Devanagari script"
+                "pa" -> "Punjabi, written in Gurmukhi script"
+                "en" -> "English"
+                "hi-Latn" ->
+                    "Hinglish, meaning everyday spoken Hindi written in the English alphabet. " +
+                        "If the lyrics are Hindi in Devanagari, keep the same words and only change the letters."
+                else -> code
+            }
+
         private val translationJsonSchema: JsonObject =
             buildJsonObject {
                 put("type", "object")

@@ -1,5 +1,7 @@
 package app.vanshajpahwa.sonora.ui.screen.other
 
+import app.vanshajpahwa.sonora.ui.component.LocalSideBarInset
+import app.vanshajpahwa.sonora.ui.component.underSideBar
 import app.vanshajpahwa.sonora.ui.component.DETAIL_FADE_SHARE
 import app.vanshajpahwa.sonora.ui.component.detailHeaderHeight
 import app.vanshajpahwa.sonora.ui.component.rowKeys
@@ -410,6 +412,7 @@ fun PlaylistScreen(
                     LazyColumn(
                         modifier =
                             Modifier
+                                .underSideBar()
                                 .fillMaxWidth()
                                 .background(
                                     when {
@@ -420,6 +423,7 @@ fun PlaylistScreen(
                                 )
                                 .hazeSource(hazeState),
                         state = lazyState,
+                        contentPadding = PaddingValues(start = LocalSideBarInset.current),
                     ) {
                         if (!showSearchBar) {
                             item(contentType = "header") {
@@ -495,7 +499,7 @@ fun PlaylistScreen(
                                                             .height(screenInfo.detailHeaderHeight()),
                                                 ) {
                                                     // Inner Box — backdrop SOURCE (artwork + overlays only, NO glass)
-                                                    Box(modifier = Modifier.fillMaxSize().layerBackdrop(artworkBackdrop)) {
+                                                    Box(modifier = Modifier.fillMaxSize().underSideBar().layerBackdrop(artworkBackdrop)) {
                                                         AsyncImage(
                                                             model =
                                                                 ImageRequest
@@ -538,6 +542,7 @@ fun PlaylistScreen(
                                                                 Modifier
                                                                     .align(Alignment.BottomCenter)
                                                                     .fillMaxWidth()
+                                                                    .padding(start = LocalSideBarInset.current)
                                                                     .padding(horizontal = 16.dp)
                                                                     .padding(bottom = 16.dp),
                                                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -579,10 +584,12 @@ fun PlaylistScreen(
                                                             Modifier
                                                                 .align(Alignment.TopCenter)
                                                                 .fillMaxWidth()
+                                                                .underSideBar()
                                                                 // Keeps the clock and the buttons legible on bright artwork.
                                                                 .background(
                                                                     Brush.verticalGradient(listOf(SonoraColors.Shade.copy(alpha = 0.45f), Color.Transparent)),
-                                                                ).padding(horizontal = 12.dp, vertical = 4.dp)
+                                                                ).padding(start = LocalSideBarInset.current)
+                                                                .padding(horizontal = 12.dp, vertical = 4.dp)
                                                                 .windowInsetsPadding(WindowInsets.statusBars),
                                                         verticalAlignment = Alignment.CenterVertically,
                                                     ) {
@@ -902,6 +909,7 @@ fun PlaylistScreen(
                     Box(
                         Modifier
                             .fillMaxWidth()
+                            .underSideBar()
                             .onGloballyPositioned { searchBarHeightPx = it.size.height }
                             .then(
                                 if (glassOn) {
@@ -916,7 +924,7 @@ fun PlaylistScreen(
                                 } else {
                                     Modifier.background(SonoraColors.Shade)
                                 },
-                            ),
+                            ).padding(start = LocalSideBarInset.current),
                     ) {
                         Row(
                             modifier =

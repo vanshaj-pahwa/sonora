@@ -137,7 +137,8 @@ fun Modifier.pinnedBarBackground(
                 Modifier.fadeOutBottom(PinnedBarFade).background(fallbackColor)
             }
         }
-    return this.fadingPinnedBar(surface)
+    // The fill runs behind the side bar, and what the bar holds stays beside it.
+    return this.underSideBar().fadingPinnedBar(surface).padding(start = LocalSideBarInset.current)
 }
 
 /**

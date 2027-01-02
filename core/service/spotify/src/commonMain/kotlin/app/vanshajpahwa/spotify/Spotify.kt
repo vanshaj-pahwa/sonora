@@ -3,12 +3,28 @@ package app.vanshajpahwa.spotify
 import app.vanshajpahwa.spotify.auth.SpotifyAuth
 import app.vanshajpahwa.spotify.model.response.spotify.CanvasResponse
 import app.vanshajpahwa.spotify.model.response.spotify.ClientTokenResponse
-import app.vanshajpahwa.spotify.model.response.spotify.PersonalTokenResponse
 import app.vanshajpahwa.spotify.model.response.spotify.SpotifyLyricsResponse
 import app.vanshajpahwa.spotify.model.response.spotify.search.SpotifySearchResponse
 import io.ktor.client.call.body
 import io.ktor.client.engine.ProxyBuilder
 import io.ktor.client.engine.http
+import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpHeaders
+import io.ktor.http.isSuccess
+import kotlinx.serialization.json.JsonObject
+
+/** Spotify answered, but not with what was asked for. */
+class SpotifyRefused(
+    val status: Int,
+    /** How many seconds it asks to be left alone, when it says so. */
+    val retryAfter: Int? = null,
+) : Exception("Spotify answered $status")
+
+private fun HttpResponse.orRefuse(): HttpResponse {
+    if (!status.isSuccess()) throw SpotifyRefused(status.value, headers[HttpHeaders.RetryAfter]?.toIntOrNull())
+    return this
+}
 
 class Spotify {
     private val spotifyClient = SpotifyClient()
@@ -44,24 +60,14 @@ class Spotify {
         }
     }
 
-    /**
-     * Get personal token using the standard method
-     */
-    suspend fun getPersonalToken(spdc: String) =
-        runCatching {
-            spotifyClient.getSpotifyLyricsToken(spdc).body<PersonalTokenResponse>()
-        }
-
-    /**
-     * Get personal token using the more reliable TOTP-based method
-     * This should be used when the standard method fails
-     */
+    /** Fails with [SpotifyLoginExpired] when Spotify no longer accepts the login. */
     suspend fun getPersonalTokenWithTotp(spdc: String) = spotifyAuth.refreshToken(spdc)
 
     suspend fun getClientToken() =
         runCatching {
             spotifyClient
                 .getSpotifyClientToken()
+                .orRefuse()
                 .body<ClientTokenResponse>()
         }
 
@@ -72,6 +78,7 @@ class Spotify {
     ) = runCatching {
         spotifyClient
             .searchSpotifyTrack(query, authToken, clientToken)
+            .orRefuse()
             .body<SpotifySearchResponse>()
     }
 
@@ -85,7 +92,8 @@ class Spotify {
                 token = token,
                 clientToken = clientToken,
                 trackId,
-            ).body<SpotifyLyricsResponse>()
+            ).orRefuse()
+            .body<SpotifyLyricsResponse>()
     }
 
     suspend fun getSpotifyCanvas(
@@ -93,6 +101,21 @@ class Spotify {
         token: String,
         clientToken: String,
     ) = runCatching {
-        spotifyClient.getSpotifyCanvas(trackId, token, clientToken).body<CanvasResponse>()
+        spotifyClient.getSpotifyCanvas(trackId, token, clientToken).orRefuse().body<CanvasResponse>()
     }
+
+    suspend fun askWebPlayer(
+        operation: String,
+        hash: String,
+        variables: JsonObject,
+        token: String,
+        clientToken: String,
+    ) = runCatching { spotifyClient.askWebPlayer(operation, hash, variables, token, clientToken).orRefuse().bodyAsText() }
+
+    /** What a short link points at: its new address, or the page that holds it. */
+    suspend fun getShortLinkTarget(address: String) =
+        runCatching {
+            val response = spotifyClient.getShortLink(address)
+            response.headers[HttpHeaders.Location] ?: response.orRefuse().bodyAsText()
+        }
 }

@@ -33,7 +33,6 @@ interface LyricsCanvasRepository {
     ): Flow<Resource<Pair<Lyrics, Lyrics?>>>
 
     fun getCanvas(
-        dataStoreManager: DataStoreManager,
         videoId: String,
         duration: Int,
     ): Flow<Resource<CanvasResult>>
@@ -49,8 +48,8 @@ interface LyricsCanvasRepository {
     )
 
     fun getSpotifyLyrics(
-        dataStoreManager: DataStoreManager,
-        query: String,
+        title: String,
+        artists: List<String>,
         duration: Int?,
     ): Flow<Resource<Lyrics>>
 

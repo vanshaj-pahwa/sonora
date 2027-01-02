@@ -1,5 +1,7 @@
 package app.vanshajpahwa.sonora.ui.navigation.graph
 
+import app.vanshajpahwa.sonora.ui.navigation.destination.library.SpotifyImportDestination
+import app.vanshajpahwa.sonora.ui.screen.spotify.SpotifyImportScreen
 import app.vanshajpahwa.sonora.ui.screen.flight.FlightScreen
 import app.vanshajpahwa.sonora.ui.navigation.destination.library.FlightDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.library.LibrarySearchDestination
@@ -8,7 +10,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
-import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import app.vanshajpahwa.sonora.ui.navigation.destination.library.LibraryDynamicPlaylistDestination
 import app.vanshajpahwa.sonora.ui.screen.library.LibraryDynamicPlaylistScreen
@@ -18,7 +19,7 @@ fun NavGraphBuilder.libraryScreenGraph(
     innerPadding: PaddingValues,
     navController: NavController,
 ) {
-    composable<LibraryDynamicPlaylistDestination> { entry ->
+    page<LibraryDynamicPlaylistDestination> { entry ->
         val data = entry.toRoute<LibraryDynamicPlaylistDestination>()
         LibraryDynamicPlaylistScreen(
             innerPadding = innerPadding,
@@ -26,10 +27,13 @@ fun NavGraphBuilder.libraryScreenGraph(
             type = data.type,
         )
     }
-    composable<LibrarySearchDestination> {
+    page<LibrarySearchDestination> {
         LibrarySearchScreen(innerPadding = innerPadding, navController = navController)
     }
-    composable<FlightDestination> {
+    page<SpotifyImportDestination> { entry ->
+        SpotifyImportScreen(navController = navController, link = entry.toRoute<SpotifyImportDestination>().link)
+    }
+    page<FlightDestination> {
         FlightScreen(navController = navController)
     }
 }

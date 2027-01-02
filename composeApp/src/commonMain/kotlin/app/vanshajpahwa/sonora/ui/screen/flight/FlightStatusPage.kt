@@ -204,7 +204,7 @@ internal fun FlightStatusPage(
 }
 
 @Composable
-private fun TwoButtons(
+internal fun TwoButtons(
     labels: List<String>,
     first: @Composable (Modifier) -> Unit,
     second: @Composable (Modifier) -> Unit,

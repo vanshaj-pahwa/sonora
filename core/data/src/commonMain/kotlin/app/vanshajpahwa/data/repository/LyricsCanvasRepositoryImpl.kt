@@ -1,10 +1,8 @@
-@file:OptIn(ExperimentalTime::class)
-
 package app.vanshajpahwa.data.repository
 
 import app.vanshajpahwa.data.db.datasource.LocalDataSource
-import app.vanshajpahwa.data.mapping.toCanvasResult
 import app.vanshajpahwa.data.mapping.toLyrics
+import app.vanshajpahwa.data.spotify.SpotifyExtras
 import app.vanshajpahwa.domain.data.entities.LyricsEntity
 import app.vanshajpahwa.domain.data.entities.TranslatedLyricsEntity
 import app.vanshajpahwa.domain.data.model.browse.album.Track
@@ -12,7 +10,6 @@ import app.vanshajpahwa.domain.data.model.browse.artist.ArtistLogo
 import app.vanshajpahwa.domain.data.model.canvas.CanvasResult
 import app.vanshajpahwa.domain.data.model.metadata.Lyrics
 import app.vanshajpahwa.domain.data.model.metadata.SonoraLyrics
-import app.vanshajpahwa.domain.extension.now
 import app.vanshajpahwa.domain.manager.DataStoreManager
 import app.vanshajpahwa.domain.repository.LyricsCanvasRepository
 import app.vanshajpahwa.domain.utils.Resource
@@ -24,14 +21,14 @@ import app.vanshajpahwa.domain.utils.toSyncedLrcString
 import app.vanshajpahwa.domain.utils.toSyncedLyrics
 import app.vanshajpahwa.kotlinytmusicscraper.YouTube
 import app.vanshajpahwa.logger.Logger
-import app.vanshajpahwa.spotify.Spotify
+import app.vanshajpahwa.domain.spotify.Recording
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import app.vanshajpahwa.aiservice.AiClient
 import app.vanshajpahwa.lyrics.SonoraLyricsClient
@@ -39,14 +36,11 @@ import app.vanshajpahwa.lyrics.am.toImageUrl
 import app.vanshajpahwa.lyrics.models.request.LyricsBody
 import app.vanshajpahwa.lyrics.models.request.TranslatedLyricsBody
 import app.vanshajpahwa.lyrics.parser.parseTtmlLyrics
-import kotlin.math.abs
-import kotlin.time.Clock
-import kotlin.time.ExperimentalTime
 
 internal class LyricsCanvasRepositoryImpl(
     private val localDataSource: LocalDataSource,
     private val youTube: YouTube,
-    private val spotify: Spotify,
+    private val spotifyExtras: SpotifyExtras,
     private val sonoraLyrics: SonoraLyricsClient,
     private val aiClient: AiClient,
 ) : LyricsCanvasRepository {
@@ -96,137 +90,24 @@ internal class LyricsCanvasRepositoryImpl(
         }.flowOn(Dispatchers.IO)
 
     override fun getCanvas(
-        dataStoreManager: DataStoreManager,
         videoId: String,
         duration: Int,
     ): Flow<Resource<CanvasResult>> =
-        flow {
-            runCatching {
-                localDataSource.getSong(videoId).let { song ->
-                    val q =
-                        "${song?.title} ${song?.artistName?.firstOrNull() ?: ""}"
-                            .replace(
-                                Regex("\\((feat\\.|ft.|cùng với|con|mukana|com|avec|合作音乐人: ) "),
-                                " ",
-                            ).replace(
-                                Regex("( và | & | и | e | und |, |和| dan)"),
-                                " ",
-                            ).replace("  ", " ")
-                            .replace(Regex("([()])"), "")
-                            .replace(".", " ")
-                            .replace("  ", " ")
-                    var spotifyPersonalToken = ""
-                    var spotifyClientToken = ""
-                    Logger.w("Lyrics", "getSpotifyLyrics: ${dataStoreManager.spotifyPersonalTokenExpires.first()}")
-                    Logger.w("Lyrics", "getSpotifyLyrics ${dataStoreManager.spotifyClientTokenExpires.first()}")
-                    Logger.w("Lyrics", "getSpotifyLyrics now: ${now()}")
-                    if (dataStoreManager.spotifyPersonalToken
-                            .first()
-                            .isNotEmpty() &&
-                        dataStoreManager.spotifyClientToken.first().isNotEmpty() &&
-                        dataStoreManager.spotifyPersonalTokenExpires.first() > Clock.System.now().toEpochMilliseconds() &&
-                        dataStoreManager.spotifyPersonalTokenExpires.first() != 0L &&
-                        dataStoreManager.spotifyClientTokenExpires.first() > Clock.System.now().toEpochMilliseconds() &&
-                        dataStoreManager.spotifyClientTokenExpires.first() != 0L
-                    ) {
-                        spotifyPersonalToken = dataStoreManager.spotifyPersonalToken.first()
-                        spotifyClientToken = dataStoreManager.spotifyClientToken.first()
-                        Logger.d("Canvas", "spotifyPersonalToken: $spotifyPersonalToken")
-                        Logger.d("Canvas", "spotifyClientToken: $spotifyClientToken")
-                    } else if (dataStoreManager.spdc.first().isNotEmpty()) {
-                        spotify
-                            .getClientToken()
-                            .onSuccess {
-                                Logger.d("Canvas", "Request clientToken: ${it.grantedToken.token}")
-                                dataStoreManager.setSpotifyClientTokenExpires(
-                                    (it.grantedToken.expiresAfterSeconds * 1000L) + Clock.System.now().toEpochMilliseconds(),
-                                )
-                                dataStoreManager.setSpotifyClientToken(it.grantedToken.token)
-                                spotifyClientToken = it.grantedToken.token
-                            }.onFailure {
-                                it.printStackTrace()
-                                emit(Resource.Error<CanvasResult>(it.message ?: "Not found"))
-                            }
-                        spotify
-                            .getPersonalTokenWithTotp(dataStoreManager.spdc.first())
-                            .onSuccess {
-                                spotifyPersonalToken = it.accessToken
-                                dataStoreManager.setSpotifyPersonalToken(spotifyPersonalToken)
-                                dataStoreManager.setSpotifyPersonalTokenExpires(
-                                    it.accessTokenExpirationTimestampMs,
-                                )
-                                Logger.d("Canvas", "Request spotifyPersonalToken: $spotifyPersonalToken")
-                            }.onFailure {
-                                it.printStackTrace()
-                                emit(Resource.Error<CanvasResult>(it.message ?: "Not found"))
-                            }
-                    }
-                    if (spotifyPersonalToken.isNotEmpty() && spotifyClientToken.isNotEmpty()) {
-                        val authToken = spotifyPersonalToken
-                        spotify
-                            .searchSpotifyTrack(q, authToken, spotifyClientToken)
-                            .onSuccess { searchResponse ->
-                                Logger.w("Canvas", "searchSpotifyResponse: $searchResponse")
-                                val track =
-                                    if (duration != 0) {
-                                        searchResponse.data?.searchV2?.tracksV2?.items?.find {
-                                            abs(
-                                                (
-                                                    (
-                                                        (
-                                                            it.item
-                                                                ?.data
-                                                                ?.duration
-                                                                ?.totalMilliseconds ?: (0 / 1000)
-                                                        ) - duration
-                                                    )
-                                                ),
-                                            ) < 1
-                                        }
-                                            ?: searchResponse.data
-                                                ?.searchV2
-                                                ?.tracksV2
-                                                ?.items
-                                                ?.firstOrNull()
-                                    } else {
-                                        searchResponse.data
-                                            ?.searchV2
-                                            ?.tracksV2
-                                            ?.items
-                                            ?.firstOrNull()
-                                    }
-                                if (track != null) {
-                                    Logger.w("Canvas", "track: $track")
-                                    spotify
-                                        .getSpotifyCanvas(
-                                            track.item?.data?.id ?: "",
-                                            spotifyPersonalToken,
-                                            spotifyClientToken,
-                                        ).onSuccess {
-                                            Logger.w("Canvas", "canvas: $it")
-                                            it.toCanvasResult()?.let {
-                                                emit(Resource.Success(it))
-                                            } ?: run {
-                                                emit(Resource.Error<CanvasResult>("Not found"))
-                                            }
-                                        }.onFailure {
-                                            Logger.e("Canvas", "Error: ${it.message}")
-                                            it.printStackTrace()
-                                            emit(Resource.Error<CanvasResult>(it.message ?: "Not found"))
-                                        }
-                                } else {
-                                    emit(Resource.Error<CanvasResult>("Not found"))
-                                }
-                            }.onFailure { throwable ->
-                                throwable.printStackTrace()
-                                emit(Resource.Error<CanvasResult>(throwable.message ?: "Not found"))
-                            }
-                    } else {
-                        emit(Resource.Error<CanvasResult>("Not found"))
-                    }
-                }
-            }
-        }.flowOn(Dispatchers.IO)
+        flow { emit(answer("Canvas") { spotifyExtras.canvas(videoId, duration) }) }.flowOn(Dispatchers.IO)
+
+    /** The kind of failure is all that is logged. A message may hold the address that was asked, and with it a token. */
+    private suspend fun <T : Any> answer(
+        what: String,
+        ask: suspend () -> T?,
+    ): Resource<T> =
+        try {
+            ask()?.let { Resource.Success(it) } ?: Resource.Error("Not found")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logger.w("Spotify", "$what failed: ${e::class.simpleName}")
+            Resource.Error("Not found")
+        }
 
     override suspend fun updateCanvasUrl(
         videoId: String,
@@ -243,126 +124,11 @@ internal class LyricsCanvasRepositoryImpl(
     }
 
     override fun getSpotifyLyrics(
-        dataStoreManager: DataStoreManager,
-        query: String,
+        title: String,
+        artists: List<String>,
         duration: Int?,
     ): Flow<Resource<Lyrics>> =
-        flow {
-            runCatching {
-                val q =
-                    query
-                        .replace(
-                            Regex("\\((feat\\.|ft.|cùng với|con|mukana|com|avec|合作音乐人: ) "),
-                            " ",
-                        ).replace(
-                            Regex("( và | & | и | e | und |, |和| dan)"),
-                            " ",
-                        ).replace("  ", " ")
-                        .replace(Regex("([()])"), "")
-                        .replace(".", " ")
-                        .replace("  ", " ")
-                Logger.d("Lyrics", "query: $q")
-                var spotifyPersonalToken = ""
-                var spotifyClientToken = ""
-                Logger.w("Lyrics", "getSpotifyLyrics: ${dataStoreManager.spotifyPersonalTokenExpires.first()}")
-                if (dataStoreManager.spotifyPersonalToken
-                        .first()
-                        .isNotEmpty() &&
-                    dataStoreManager.spotifyPersonalTokenExpires.first() > Clock.System.now().toEpochMilliseconds() &&
-                    dataStoreManager.spotifyPersonalTokenExpires.first() != 0L &&
-                    dataStoreManager.spotifyClientTokenExpires.first() > Clock.System.now().toEpochMilliseconds() &&
-                    dataStoreManager.spotifyClientTokenExpires.first() != 0L
-                ) {
-                    spotifyPersonalToken = dataStoreManager.spotifyPersonalToken.first()
-                    spotifyClientToken = dataStoreManager.spotifyClientToken.first()
-                    Logger.d("Lyrics", "spotifyPersonalToken: $spotifyPersonalToken")
-                    Logger.d("Lyrics", "spotifyClientToken: $spotifyClientToken")
-                } else if (dataStoreManager.spdc.first().isNotEmpty()) {
-                    runBlocking {
-                        spotify
-                            .getClientToken()
-                            .onSuccess {
-                                Logger.d("Canvas", "Request clientToken: ${it.grantedToken.token}")
-                                dataStoreManager.setSpotifyClientTokenExpires(
-                                    (it.grantedToken.expiresAfterSeconds * 1000L) + Clock.System.now().toEpochMilliseconds(),
-                                )
-                                dataStoreManager.setSpotifyClientToken(it.grantedToken.token)
-                                spotifyClientToken = it.grantedToken.token
-                            }.onFailure {
-                                it.printStackTrace()
-                                emit(Resource.Error<Lyrics>("Not found"))
-                            }
-                    }
-                    runBlocking {
-                        spotify
-                            .getPersonalTokenWithTotp(dataStoreManager.spdc.first())
-                            .onSuccess {
-                                spotifyPersonalToken = it.accessToken
-                                dataStoreManager.setSpotifyPersonalToken(spotifyPersonalToken)
-                                dataStoreManager.setSpotifyPersonalTokenExpires(
-                                    it.accessTokenExpirationTimestampMs,
-                                )
-                                Logger.d("Lyrics", "REQUEST spotifyPersonalToken: $spotifyPersonalToken")
-                            }.onFailure {
-                                it.printStackTrace()
-                                emit(Resource.Error<Lyrics>("Not found"))
-                            }
-                    }
-                }
-                if (spotifyPersonalToken.isNotEmpty() && spotifyClientToken.isNotEmpty()) {
-                    val authToken = spotifyPersonalToken
-                    Logger.d("Lyrics", "authToken: $authToken")
-                    spotify
-                        .searchSpotifyTrack(q, authToken, spotifyClientToken)
-                        .onSuccess { searchResponse ->
-                            val track =
-                                if (duration != 0 && duration != null) {
-                                    searchResponse.data?.searchV2?.tracksV2?.items?.find {
-                                        abs(
-                                            (
-                                                (
-                                                    (
-                                                        it.item
-                                                            ?.data
-                                                            ?.duration
-                                                            ?.totalMilliseconds ?: (0 / 1000)
-                                                    ) - duration
-                                                )
-                                            ),
-                                        ) < 1
-                                    }
-                                        ?: searchResponse.data
-                                            ?.searchV2
-                                            ?.tracksV2
-                                            ?.items
-                                            ?.firstOrNull()
-                                } else {
-                                    searchResponse.data
-                                        ?.searchV2
-                                        ?.tracksV2
-                                        ?.items
-                                        ?.firstOrNull()
-                                }
-                            Logger.d("Lyrics", "track: $track")
-                            if (track != null) {
-                                spotify
-                                    .getSpotifyLyrics(track.item?.data?.id ?: "", spotifyPersonalToken, spotifyClientToken)
-                                    .onSuccess {
-                                        emit(Resource.Success<Lyrics>(it.toLyrics()))
-                                    }.onFailure {
-                                        it.printStackTrace()
-                                        emit(Resource.Error<Lyrics>("Not found"))
-                                    }
-                            } else {
-                                emit(Resource.Error<Lyrics>("Not found"))
-                            }
-                        }.onFailure { throwable ->
-                            throwable.printStackTrace()
-                            emit(Resource.Error<Lyrics>("Not found"))
-                        }
-                }
-            }
-        }
+        flow { emit(answer("Lyrics") { spotifyExtras.lyrics(Recording(title, artists, duration ?: 0)) }) }.flowOn(Dispatchers.IO)
 
     override fun getLrclibLyricsData(
         sartist: String,

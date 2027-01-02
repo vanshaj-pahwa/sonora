@@ -1,6 +1,7 @@
 package app.vanshajpahwa.media3.alexa
 
 import android.net.Uri
+import android.os.SystemClock
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DataSourceUtil
@@ -97,9 +98,14 @@ internal class YouTubeBytes private constructor(
     private val http: OkHttpClient,
     private var url: String,
     override val size: Long,
+    private val clock: () -> Long,
     private val renew: suspend () -> AacStream,
 ) : SongBytes {
     private val renewing = Mutex()
+    private var renewedAt = 0L
+
+    /** New addresses in a row that were refused as well. */
+    @Volatile
     private var renewals = 0
 
     override suspend fun read(
@@ -111,12 +117,16 @@ internal class YouTubeBytes private constructor(
         while (true) {
             val usedUrl = url
             try {
-                return http.piece(usedUrl, start, length).bytes
+                return http.piece(usedUrl, start, length).bytes.also { if (usedUrl == url) renewals = 0 }
             } catch (e: RefusedException) {
                 // Several pieces are refused at the same time, and only the first one gets a new address.
                 renewing.withLock {
                     if (usedUrl == url) {
-                        if (renewals++ == MAX_RENEWALS) throw SongFailure(FailureReason.Unavailable)
+                        if (clock() - renewedAt >= REST_MS) renewals = 0
+                        if (renewals >= MAX_RENEWALS) throw SongFailure(FailureReason.Unavailable)
+                        Logger.w(TAG, "address refused, getting a new one: ${e.message}")
+                        renewals++
+                        renewedAt = clock()
                         val fresh = renew().urlOrThrow()
                         if (fresh.size != null && fresh.size != size) throw SongFailure(FailureReason.Failed)
                         url = fresh.url
@@ -134,21 +144,29 @@ internal class YouTubeBytes private constructor(
 
     companion object {
         private const val MAX_RENEWALS = 2
+
+        /** How long a song that was given up is left alone. */
+        private const val REST_MS = 30_000L
         private const val FIRST_WAIT_MS = 500L
         private const val MAX_WAIT_MS = 20_000L
 
         suspend fun of(
             http: OkHttpClient,
+            clock: () -> Long = SystemClock::elapsedRealtime,
             address: suspend () -> AacStream,
         ): YouTubeBytes {
-            val found = address().urlOrThrow()
-            val size =
-                found.size ?: try {
-                    http.piece(found.url, 0, 1).total
+            repeat(MAX_RENEWALS + 1) {
+                val found = address().urlOrThrow()
+                try {
+                    val size = found.size ?: http.piece(found.url, 0, 1).total
+                    return YouTubeBytes(http, found.url, size, clock, address)
+                } catch (e: RefusedException) {
+                    Logger.w(TAG, "address refused before the start: ${e.message}")
                 } catch (e: IOException) {
                     throw SongFailure(FailureReason.Failed)
                 }
-            return YouTubeBytes(http, found.url, size, address)
+            }
+            throw SongFailure(FailureReason.Unavailable)
         }
     }
 }

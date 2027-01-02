@@ -1,5 +1,6 @@
 package app.vanshajpahwa.sonora.viewModel
 
+import app.vanshajpahwa.domain.utils.downloadsSavedAlbums
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.viewModelScope
 import app.vanshajpahwa.common.Config
@@ -8,6 +9,7 @@ import app.vanshajpahwa.domain.data.model.browse.album.Track
 import app.vanshajpahwa.domain.data.model.browse.artist.ResultAlbum
 import app.vanshajpahwa.domain.data.model.searchResult.songs.Artist
 import app.vanshajpahwa.domain.extension.now
+import app.vanshajpahwa.domain.manager.DataStoreManager
 import app.vanshajpahwa.domain.mediaservice.handler.DownloadHandler
 import app.vanshajpahwa.domain.mediaservice.handler.PlaylistType
 import app.vanshajpahwa.domain.mediaservice.handler.QueueData
@@ -48,6 +50,7 @@ class AlbumViewModel(
     private val artistRepository: ArtistRepository,
 ) : BaseViewModel() {
     private val downloadUtils: DownloadHandler by inject<DownloadHandler>()
+    private val dataStoreManager: DataStoreManager by inject()
     private val _uiState: MutableStateFlow<AlbumUIState> = MutableStateFlow(AlbumUIState.initial())
     val uiState: StateFlow<AlbumUIState> = _uiState
 
@@ -202,6 +205,7 @@ class AlbumViewModel(
 
     fun setAlbumLike() {
         viewModelScope.launch {
+            if (!uiState.value.liked && dataStoreManager.downloadsSavedAlbums()) downloadFullAlbum()
             albumRepository.updateAlbumLiked(uiState.value.browseId, if (!uiState.value.liked) 1 else 0)
             _uiState.update {
                 it.copy(

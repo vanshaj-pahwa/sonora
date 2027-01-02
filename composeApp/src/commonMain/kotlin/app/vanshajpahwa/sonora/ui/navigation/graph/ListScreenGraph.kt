@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
-import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.CatalogDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.list.MoreLikeDestination
@@ -31,14 +30,14 @@ fun NavGraphBuilder.listScreenGraph(
     innerPadding: PaddingValues,
     navController: NavController,
 ) {
-    composable<CatalogDestination> { entry ->
+    page<CatalogDestination> { entry ->
         CatalogScreen(
             navController = navController,
             innerPadding = innerPadding,
             type = entry.toRoute<CatalogDestination>().type,
         )
     }
-    composable<MoreLikeDestination> { entry ->
+    page<MoreLikeDestination> { entry ->
         val args = entry.toRoute<MoreLikeDestination>()
         MoreLikeScreen(
             navController = navController,
@@ -48,7 +47,7 @@ fun NavGraphBuilder.listScreenGraph(
             seedChannelId = args.seedChannelId,
         )
     }
-    composable<AlbumDestination> { entry ->
+    page<AlbumDestination> { entry ->
         val data = entry.toRoute<AlbumDestination>()
         ForceDarkContent {
             AlbumScreen(
@@ -57,7 +56,7 @@ fun NavGraphBuilder.listScreenGraph(
             )
         }
     }
-    composable<ArtistDestination> { entry ->
+    page<ArtistDestination> { entry ->
         val data = entry.toRoute<ArtistDestination>()
         ForceDarkContent {
             ArtistScreen(
@@ -66,7 +65,7 @@ fun NavGraphBuilder.listScreenGraph(
             )
         }
     }
-    composable<LocalPlaylistDestination> { entry ->
+    page<LocalPlaylistDestination> { entry ->
         val data = entry.toRoute<LocalPlaylistDestination>()
         ForceDarkContent {
             LocalPlaylistScreen(
@@ -75,7 +74,7 @@ fun NavGraphBuilder.listScreenGraph(
             )
         }
     }
-    composable<MoreAlbumsDestination> { entry ->
+    page<MoreAlbumsDestination> { entry ->
         val data = entry.toRoute<MoreAlbumsDestination>()
         MoreAlbumsScreen(
             innerPadding = innerPadding,
@@ -84,7 +83,7 @@ fun NavGraphBuilder.listScreenGraph(
             id = data.id,
         )
     }
-    composable<PlaylistDestination> { entry ->
+    page<PlaylistDestination> { entry ->
         val data = entry.toRoute<PlaylistDestination>()
         ForceDarkContent {
             PlaylistScreen(
@@ -94,7 +93,7 @@ fun NavGraphBuilder.listScreenGraph(
             )
         }
     }
-    composable<PodcastDestination> { entry ->
+    page<PodcastDestination> { entry ->
         val data = entry.toRoute<PodcastDestination>()
         ForceDarkContent {
             PodcastScreen(

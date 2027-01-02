@@ -1,5 +1,6 @@
 package app.vanshajpahwa.sonora.ui.screen.other
 
+import app.vanshajpahwa.sonora.ui.component.underSideBar
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.MarqueeAnimationMode
 import app.vanshajpahwa.sonora.ui.component.pinnedBarBackground
@@ -64,7 +65,7 @@ fun CreditScreen(
     val hazeState = rememberHazeState()
     val glassTheme = rememberGlassTheme()
     if (glassTheme) {
-        ArtworkGlowBackground(ArtworkGlow.color, Modifier.fillMaxSize())
+        ArtworkGlowBackground(ArtworkGlow.color, Modifier.fillMaxSize().underSideBar())
     }
     Column(
         modifier =

@@ -57,12 +57,15 @@ import app.vanshajpahwa.sonora.ui.theme.LocalReduceMotion
 import app.vanshajpahwa.sonora.ui.theme.typo
 import org.jetbrains.compose.resources.stringResource
 import kotlin.reflect.KClass
-import androidx.compose.foundation.Image
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
-import app.vanshajpahwa.sonora.extension.greyScale
-import org.jetbrains.compose.resources.painterResource
+import app.vanshajpahwa.sonora.expect.ui.PlatformBackdrop
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import app.vanshajpahwa.sonora.resources.*
 import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 
@@ -351,6 +354,7 @@ private fun NavCapsuleItem(
                     interactionSource = interaction,
                     indication = null,
                 ).padding(vertical = 8.dp),
+        verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         // BottomNavScreen.icon is a pre-baked composable with no tint parameter, so the colour has
@@ -367,87 +371,112 @@ private fun NavCapsuleItem(
     }
 }
 
+private val SideTabHeight = 64.dp
+private val SideTabPadding = 4.dp
+
+/** From this window height there is room for the logo above the bar. */
+private val LogoFrom = 400.dp
+
+/** The side bar is narrow, so its labels stop growing before they are cut off. */
+private const val SIDE_BAR_FONT_SCALE = 1.5f
+
+/**
+ * The tabs of a wide window: the capsule of the bottom bar turned upright, floating over the page,
+ * with the logo above it.
+ *
+ * @param backdrop the page under the bar for the glass theme, which must not hold the bar itself.
+ * Null draws the plain capsule.
+ * @param showsLogo false while the page says the name of the app in the same place.
+ */
 @Composable
-fun AppNavigationRail(
-    startDestination: Any = HomeDestination,
+fun AppSideBar(
     navController: NavController,
+    backdrop: PlatformBackdrop?,
+    isTranslucentBackground: Boolean,
+    showsLogo: Boolean,
+    modifier: Modifier = Modifier,
     reloadDestinationIfNeeded: (KClass<*>) -> Unit = { _ -> },
 ) {
     val currentBackStackEntry by navController.currentBackStackEntryAsState()
-    val bottomNavScreens =
-        listOf(
-            BottomNavScreen.Home,
-            BottomNavScreen.Search,
-            BottomNavScreen.Library,
-        )
-    var selectedIndex by rememberSaveable {
-        mutableIntStateOf(
-            when (startDestination) {
-                is HomeDestination -> BottomNavScreen.Home.ordinal
-                is SearchDestination -> BottomNavScreen.Search.ordinal
-                is LibraryDestination -> BottomNavScreen.Library.ordinal
-                else -> BottomNavScreen.Home.ordinal // Default to Home if not recognized
-            },
-        )
-    }
+    val tabs = listOf(BottomNavScreen.Home, BottomNavScreen.Search, BottomNavScreen.Library)
+    var selectedIndex by rememberSaveable { mutableIntStateOf(BottomNavScreen.Home.ordinal) }
     LaunchedEffect(currentBackStackEntry) {
         if (currentBackStackEntry != null) selectedIndex = navController.currentTab().ordinal
     }
-    NavigationRail {
-        Spacer(Modifier.height(16.dp))
-        Box(Modifier.padding(horizontal = 16.dp)) {
-            Box(
-                Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-                contentAlignment = Alignment.Center,
+    val select = { index: Int ->
+        val screen = tabs[index]
+        if (selectedIndex != index) {
+            selectedIndex = index
+            navController.openTab(screen.destination)
+        } else if (currentBackStackEntry?.destination?.hierarchy?.any { it.hasRoute(screen.destination::class) } == true) {
+            reloadDestinationIfNeeded(screen.destination::class)
+        } else {
+            navController.returnToTab(screen.destination)
+        }
+    }
+    val density = LocalDensity.current
+    BoxWithConstraints(modifier.fillMaxHeight().padding(start = sideBarEdge() + SideBarMargin).width(SideBarWidth)) {
+        if (maxHeight >= LogoFrom) {
+            AnimatedVisibility(
+                visible = showsLogo,
+                enter = fadeIn(tween(300)),
+                exit = fadeOut(tween(300)),
+                modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding(),
             ) {
-                Image(
-                    painter = painterResource(Res.drawable.mono),
-                    contentDescription = null,
-                    modifier =
-                        Modifier
-                            .height(32.dp)
-                            .clip(CircleShape),
+                Box(Modifier.height(64.dp), contentAlignment = Alignment.Center) { LogoMark(Modifier.width(30.dp)) }
+            }
+        }
+        CompositionLocalProvider(
+            LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(SIDE_BAR_FONT_SCALE)),
+        ) {
+            Box(Modifier.align(Alignment.Center)) {
+                if (backdrop != null) {
+                    LiquidGlassSideTabs(tabs, selectedIndex, backdrop, select)
+                } else {
+                    PlainSideTabs(tabs, selectedIndex, isTranslucentBackground, select)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlainSideTabs(
+    tabs: List<BottomNavScreen>,
+    selectedIndex: Int,
+    isTranslucentBackground: Boolean,
+    onSelect: (Int) -> Unit,
+) {
+    val pillOffset by animateDpAsState(
+        targetValue = SideTabHeight * selectedIndex,
+        animationSpec = if (LocalReduceMotion.current) snap() else tween(PILL_SLIDE_MILLIS),
+        label = "sidePillOffset",
+    )
+    Box(
+        Modifier
+            .width(SideBarWidth)
+            .shadow(elevation = 8.dp, shape = SonoraShapes.Capsule)
+            .clip(SonoraShapes.Capsule)
+            .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = if (isTranslucentBackground) TRANSLUCENT_BAR_ALPHA else 1f))
+            .padding(SideTabPadding),
+    ) {
+        Box(
+            Modifier
+                .offset(y = pillOffset)
+                .fillMaxWidth()
+                .height(SideTabHeight)
+                .clip(SonoraShapes.Capsule)
+                .background(MaterialTheme.colorScheme.primary),
+        )
+        Column {
+            tabs.forEach { screen ->
+                NavCapsuleItem(
+                    screen = screen,
+                    selected = selectedIndex == screen.ordinal,
+                    onClick = { onSelect(screen.ordinal) },
+                    modifier = Modifier.fillMaxWidth().height(SideTabHeight),
                 )
             }
         }
-        Spacer(Modifier.weight(1f))
-        bottomNavScreens.forEachIndexed { index, screen ->
-            NavigationRailItem(
-                icon = { screen.icon(selectedIndex == screen.ordinal) },
-                label = {
-                    Text(
-                        stringResource(screen.title),
-                        style =
-                            if (selectedIndex == screen.ordinal) {
-                                typo().bodySmall
-                            } else {
-                                typo().bodySmall.greyScale()
-                            },
-                    )
-                },
-                selected = selectedIndex == index,
-                onClick = {
-                    if (selectedIndex == screen.ordinal) {
-                        if (currentBackStackEntry?.destination?.hierarchy?.any {
-                                it.hasRoute(screen.destination::class)
-                            } == true
-                        ) {
-                            reloadDestinationIfNeeded(
-                                screen.destination::class,
-                            )
-                        } else {
-                            navController.returnToTab(screen.destination)
-                        }
-                    } else {
-                        selectedIndex = screen.ordinal
-                        navController.openTab(screen.destination)
-                    }
-                },
-            )
-        }
-        Spacer(Modifier.height(32.dp))
     }
 }

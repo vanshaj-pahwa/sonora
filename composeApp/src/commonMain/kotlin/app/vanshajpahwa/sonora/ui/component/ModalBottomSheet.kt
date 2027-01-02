@@ -189,6 +189,7 @@ import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.big_controls
+import app.vanshajpahwa.sonora.resources.lyrics_edit
 import app.vanshajpahwa.sonora.resources.add_to_a_playlist
 import app.vanshajpahwa.sonora.resources.cancel_download
 import app.vanshajpahwa.sonora.resources.remove_download
@@ -1548,6 +1549,7 @@ fun NowPlayingBottomSheet(
     // Opens straight on the playlist picker and closes with it, for a dedicated Save button.
     startInAddToPlaylist: Boolean = false,
     onBigControls: (() -> Unit)? = null,
+    onEditLyrics: (() -> Unit)? = null,
     dataStoreManager: DataStoreManager = koinInject<DataStoreManager>(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -1704,6 +1706,14 @@ fun NowPlayingBottomSheet(
                     text = Res.string.big_controls,
                 ) {
                     onBigControls()
+                }
+            }
+            if (onEditLyrics != null) {
+                ActionButton(
+                    icon = SonoraIcons.Edit,
+                    text = Res.string.lyrics_edit,
+                ) {
+                    sheet.close(onEditLyrics)
                 }
             }
             if (onDelete != null) {

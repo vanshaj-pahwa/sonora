@@ -1,5 +1,7 @@
 package app.vanshajpahwa.sonora.ui.screen.home
 
+import app.vanshajpahwa.sonora.ui.component.underSideBar
+import app.vanshajpahwa.sonora.ui.component.LocalSideBarInset
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
@@ -62,12 +64,9 @@ import app.vanshajpahwa.domain.mediaservice.alexa.EchoChoice
 import app.vanshajpahwa.domain.mediaservice.alexa.EchoPlaying
 import app.vanshajpahwa.domain.mediaservice.alexa.EchoTurn
 import app.vanshajpahwa.sonora.expect.ui.rememberBackdrop
-import app.vanshajpahwa.sonora.expect.ui.toImageBitmap
 import app.vanshajpahwa.sonora.extension.artworkScrimBrush
 import app.vanshajpahwa.sonora.extension.formatDuration
-import app.vanshajpahwa.sonora.extension.getColorFromPalette
 import app.vanshajpahwa.sonora.extension.getScreenSizeInfo
-import app.vanshajpahwa.sonora.extension.toImmersiveBackground
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.alexa_mode
 import app.vanshajpahwa.sonora.resources.alexa_paused
@@ -89,6 +88,7 @@ import app.vanshajpahwa.sonora.resources.alexa_say_while_playing
 import app.vanshajpahwa.sonora.ui.component.ArtworkGlow
 import app.vanshajpahwa.sonora.ui.component.DETAIL_FADE_SHARE
 import app.vanshajpahwa.sonora.ui.component.DetailHeader
+import app.vanshajpahwa.sonora.ui.component.rememberCoverColors
 import app.vanshajpahwa.sonora.ui.component.DetailHeaderState
 import app.vanshajpahwa.sonora.ui.component.EchoBrowseSheet
 import app.vanshajpahwa.sonora.ui.component.EchoCover
@@ -126,12 +126,7 @@ import app.vanshajpahwa.sonora.ui.theme.bigTitleStyle
 import app.vanshajpahwa.sonora.ui.theme.typo
 import app.vanshajpahwa.sonora.viewModel.EchoBrowseViewModel
 import app.vanshajpahwa.sonora.viewModel.SettingsViewModel
-import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
-import coil3.compose.LocalPlatformContext
-import coil3.request.ImageRequest
-import coil3.request.SuccessResult
-import com.kmpalette.rememberPaletteState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
@@ -239,9 +234,10 @@ private fun AlexaPage(
         ) {
             LazyColumn(
                 state = listState,
-                contentPadding = PaddingValues(bottom = innerPadding.calculateBottomPadding()),
+                contentPadding = PaddingValues(start = LocalSideBarInset.current, bottom = innerPadding.calculateBottomPadding()),
                 modifier =
                     Modifier
+                        .underSideBar()
                         .fillMaxSize()
                         .then(if (glass) Modifier else Modifier.background(pageColor))
                         .reorderGestures(reorder.state),
@@ -334,7 +330,7 @@ private fun SongOnEcho(
             Crossfade(
                 targetState = cover,
                 animationSpec = if (LocalReduceMotion.current) snap() else tween(COLOR_MILLIS),
-                modifier = Modifier.fillMaxSize().then(if (glass) Modifier.fadeOutBottom(0.3f) else Modifier),
+                modifier = Modifier.fillMaxSize().underSideBar().then(if (glass) Modifier.fadeOutBottom(0.3f) else Modifier),
             ) { url ->
                 AsyncImage(
                     model = url,
@@ -350,6 +346,7 @@ private fun SongOnEcho(
             Box(
                 Modifier
                     .fillMaxWidth()
+                    .underSideBar()
                     .height(96.dp)
                     .background(Brush.verticalGradient(listOf(SonoraColors.Shade.copy(alpha = 0.45f), Color.Transparent))),
             )
@@ -520,37 +517,5 @@ private fun WhatToSay(
     Spacer(Modifier.height(16.dp))
 }
 
-private class CoverColors(
-    val page: Color,
-    val glow: Color,
-)
-
-/** The colours of the last cover stay until those of the new one are known. */
-@Composable
-private fun rememberCoverColors(url: String?): CoverColors? {
-    val context = LocalPlatformContext.current
-    val palette = rememberPaletteState()
-    var colors by remember { mutableStateOf<CoverColors?>(null) }
-    LaunchedEffect(url) {
-        if (url == null) {
-            colors = null
-            return@LaunchedEffect
-        }
-        val request =
-            ImageRequest
-                .Builder(context)
-                .data(url)
-                .diskCacheKey(url)
-                .size(COVER_PX)
-                .build()
-        (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.let {
-            palette.generate(it.image.toImageBitmap())
-            colors = CoverColors(palette.palette.toImmersiveBackground(), palette.palette.getColorFromPalette())
-        }
-    }
-    return colors
-}
-
-private const val COVER_PX = 256
 private const val COLOR_MILLIS = 600
 private const val ENDING_MILLIS = 3_000L

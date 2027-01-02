@@ -61,6 +61,7 @@ import app.vanshajpahwa.sonora.ui.component.SonoraButtonSize
 import app.vanshajpahwa.sonora.ui.component.SpeedDialTile
 import app.vanshajpahwa.sonora.ui.component.TileCard
 import app.vanshajpahwa.sonora.ui.component.TileText
+import app.vanshajpahwa.sonora.ui.component.playOrExplain
 import app.vanshajpahwa.sonora.ui.component.pressScale
 import app.vanshajpahwa.sonora.ui.navigation.destination.home.LocalFilesDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.library.LibraryDynamicPlaylistDestination
@@ -87,6 +88,7 @@ internal fun HomeOffline(
     navController: NavController,
     glass: Boolean,
     speedDial: List<SongEntity>,
+    accountSongs: Set<String>,
     nowPlayingVideoId: String,
     onPlaySpeedDial: (SongEntity) -> Unit,
     onSongMenu: (SongEntity) -> Unit,
@@ -180,7 +182,7 @@ internal fun HomeOffline(
             }
             Spacer(Modifier.height(SectionGap - 6.dp))
         }
-        val dial = speedDial.filter { current.ids.canPlay(it.videoId) }.take(SPEED_DIAL_SHOWN)
+        val dial = speedDial.filter { current.ids.canPlay(it.videoId) || it.videoId in accountSongs }.take(SPEED_DIAL_SHOWN)
         if (dial.isNotEmpty()) {
             HomeSectionHeader(title = stringResource(Res.string.speed_dial))
             Spacer(Modifier.height(12.dp))
@@ -191,7 +193,7 @@ internal fun HomeOffline(
                             title = song.title,
                             thumbnail = song.thumbnails,
                             isPlaying = song.videoId == nowPlayingVideoId,
-                            onClick = { onPlaySpeedDial(song) },
+                            onClick = playOrExplain(current.ids.canPlay(song.videoId)) { onPlaySpeedDial(song) },
                             onLongClick = { onSongMenu(song) },
                         )
                     }

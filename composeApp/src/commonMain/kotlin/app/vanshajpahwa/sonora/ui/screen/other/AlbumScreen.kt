@@ -1,5 +1,8 @@
 package app.vanshajpahwa.sonora.ui.screen.other
 
+import androidx.compose.foundation.layout.PaddingValues
+import app.vanshajpahwa.sonora.ui.component.LocalSideBarInset
+import app.vanshajpahwa.sonora.ui.component.underSideBar
 import app.vanshajpahwa.sonora.ui.component.DETAIL_FADE_SHARE
 import app.vanshajpahwa.sonora.ui.component.detailHeaderHeight
 import app.vanshajpahwa.sonora.ui.component.rowKeys
@@ -265,6 +268,7 @@ fun AlbumScreen(
                     LazyColumn(
                         modifier =
                             Modifier
+                                .underSideBar()
                                 .fillMaxWidth()
                                 .background(
                                     when {
@@ -275,6 +279,7 @@ fun AlbumScreen(
                                 )
                                 .hazeSource(hazeState),
                         state = lazyState,
+                        contentPadding = PaddingValues(start = LocalSideBarInset.current),
                     ) {
                         item(contentType = "header") {
                             Box(
@@ -333,7 +338,7 @@ fun AlbumScreen(
                                                         .height(screenInfo.detailHeaderHeight()),
                                             ) {
                                                 // Inner Box — backdrop SOURCE (artwork + overlays only, NO glass)
-                                                Box(modifier = Modifier.fillMaxSize().layerBackdrop(artworkBackdrop)) {
+                                                Box(modifier = Modifier.fillMaxSize().underSideBar().layerBackdrop(artworkBackdrop)) {
                                                     AsyncImage(
                                                         model =
                                                             ImageRequest
@@ -379,6 +384,7 @@ fun AlbumScreen(
                                                             Modifier
                                                                 .align(Alignment.BottomCenter)
                                                                 .fillMaxWidth()
+                                                                .padding(start = LocalSideBarInset.current)
                                                                 .padding(horizontal = 16.dp)
                                                                 .padding(bottom = 16.dp),
                                                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -419,6 +425,7 @@ fun AlbumScreen(
                                                         Modifier
                                                             .align(Alignment.TopStart)
                                                             .fillMaxWidth()
+                                                            .underSideBar()
                                                             .then(
                                                                 // One shared floor for Back, the actions and the
                                                                 // status bar, so white glyphs and the clock stay
@@ -428,7 +435,8 @@ fun AlbumScreen(
                                                                         listOf(SonoraColors.Shade.copy(alpha = 0.45f), Color.Transparent),
                                                                     ),
                                                                 ),
-                                                            ).padding(horizontal = 12.dp, vertical = 4.dp)
+                                                            ).padding(start = LocalSideBarInset.current)
+                                                            .padding(horizontal = 12.dp, vertical = 4.dp)
                                                             .windowInsetsPadding(WindowInsets.statusBars),
                                                     verticalAlignment = Alignment.CenterVertically,
                                                 ) {
@@ -636,6 +644,7 @@ fun AlbumScreen(
                     Box(
                         Modifier
                             .fillMaxWidth()
+                            .underSideBar()
                             .then(
                                 if (glassOn) {
                                     Modifier.glassPanelBackground(pageBackdrop, RectangleShape, SonoraColors.Shade)
@@ -649,7 +658,7 @@ fun AlbumScreen(
                                 } else {
                                     Modifier.background(SonoraColors.Shade)
                                 },
-                            ),
+                            ).padding(start = LocalSideBarInset.current),
                     ) {
                         Row(
                             modifier =

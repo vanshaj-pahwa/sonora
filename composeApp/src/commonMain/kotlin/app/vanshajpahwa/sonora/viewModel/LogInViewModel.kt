@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -25,16 +26,18 @@ class LogInViewModel(
 
     fun saveSpotifySpdc(cookie: String) {
         viewModelScope.launch {
-            cookie
-                .split("; ")
-                .filter { it.isNotEmpty() }
-                .associate {
-                    val (key, value) = it.split("=")
-                    key to value
-                }.let {
-                    dataStoreManager.setSpdc(it["sp_dc"] ?: "")
-                    _spotifyStatus.value = true
-                }
+            val login =
+                cookie
+                    .split(";")
+                    .map { it.trim() }
+                    .firstOrNull { it.startsWith("sp_dc=") }
+                    ?.substringAfter('=')
+                    .orEmpty()
+            if (login.isEmpty()) return@launch
+            // Lyrics are what most log in for. Logging in again leaves the choice as it was.
+            if (dataStoreManager.spdc.first().isEmpty()) dataStoreManager.setSpotifyLyrics(true)
+            dataStoreManager.setSpdc(login)
+            _spotifyStatus.value = true
         }
     }
 

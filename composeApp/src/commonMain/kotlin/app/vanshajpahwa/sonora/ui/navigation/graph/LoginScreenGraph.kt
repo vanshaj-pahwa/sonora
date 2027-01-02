@@ -3,7 +3,6 @@ package app.vanshajpahwa.sonora.ui.navigation.graph
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
-import androidx.navigation.compose.composable
 import app.vanshajpahwa.sonora.ui.navigation.destination.login.DiscordLoginDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.login.LoginDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.login.SpotifyLoginDestination
@@ -17,7 +16,7 @@ fun NavGraphBuilder.loginScreenGraph(
     hideBottomBar: () -> Unit,
     showBottomBar: () -> Unit,
 ) {
-    composable<LoginDestination> {
+    page<LoginDestination> {
         LoginScreen(
             innerPadding = innerPadding,
             navController = navController,
@@ -26,7 +25,7 @@ fun NavGraphBuilder.loginScreenGraph(
         )
     }
 
-    composable<SpotifyLoginDestination> {
+    page<SpotifyLoginDestination> {
         SpotifyLoginScreen(
             innerPadding = innerPadding,
             navController = navController,
@@ -35,7 +34,7 @@ fun NavGraphBuilder.loginScreenGraph(
         )
     }
 
-    composable<DiscordLoginDestination> {
+    page<DiscordLoginDestination> {
         DiscordLoginScreen(
             innerPadding = innerPadding,
             navController = navController,

@@ -1,5 +1,6 @@
 package app.vanshajpahwa.sonora.ui.screen.other
 
+import app.vanshajpahwa.sonora.ui.component.underSideBar
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -140,7 +141,7 @@ fun CatalogScreen(
     val glassTheme = rememberGlassTheme()
     Box(Modifier.fillMaxSize()) {
         if (glassTheme) {
-            ArtworkGlowBackground(ArtworkGlow.color, Modifier.matchParentSize())
+            ArtworkGlowBackground(ArtworkGlow.color, Modifier.matchParentSize().underSideBar())
         }
         Column(
             modifier =

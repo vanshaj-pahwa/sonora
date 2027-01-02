@@ -39,6 +39,7 @@ import app.vanshajpahwa.media3.extension.toMediaItem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -49,6 +50,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.guava.future
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.atomic.AtomicInteger
 
 private const val TAG = "AndroidAuto"
 
@@ -147,6 +149,14 @@ internal class SimpleMediaSessionCallback(
                 .distinctUntilChanged()
                 .drop(1)
                 .collect { childrenChanged(CarMediaIds.FAVORITE) }
+        }
+        scope.launch(Dispatchers.IO) {
+            songRepository
+                .getDownloadedSongs()
+                .map { songs -> songs.orEmpty().map { it.videoId } }
+                .distinctUntilChanged()
+                .drop(1)
+                .collect { childrenChanged(CarMediaIds.DOWNLOADED) }
         }
     }
 
@@ -313,14 +323,21 @@ internal class SimpleMediaSessionCallback(
         return Futures.immediateFuture(LibraryResult.ofVoid())
     }
 
+    private val searchTurn = AtomicInteger()
+
     /** Searches online, and in the saved library when that finds nothing or cannot be reached. */
     override fun onSearch(
         session: MediaLibrarySession,
         browser: MediaSession.ControllerInfo,
         query: String,
         params: MediaLibraryService.LibraryParams?,
-    ): ListenableFuture<LibraryResult<Void>> =
-        scope.future(Dispatchers.IO) {
+    ): ListenableFuture<LibraryResult<Void>> {
+        // The car asks again for every letter typed. Only the text left standing is searched for,
+        // and an answer that arrives after a newer question is dropped.
+        val turn = searchTurn.incrementAndGet()
+        return scope.future(Dispatchers.IO) {
+            delay(TYPING_PAUSE_MS)
+            if (turn != searchTurn.get()) return@future LibraryResult.ofVoid()
             val online =
                 try {
                     withTimeoutOrNull(SEARCH_WAIT_MS) { searchRepository.getSearchDataSong(query).lastOrNull() }
@@ -335,10 +352,13 @@ internal class SimpleMediaSessionCallback(
             val results =
                 online?.takeIf { it.isNotEmpty() }
                     ?: songRepository.searchLocalSongs(query, SAVED_RESULTS).first().map { it.toTrack() }
-            library.searchResults = results
-            session.notifySearchResultChanged(browser, query, results.size, params)
+            if (turn == searchTurn.get()) {
+                library.searchResults = results
+                session.notifySearchResultChanged(browser, query, results.size, params)
+            }
             LibraryResult.ofVoid()
         }
+    }
 
     @UnstableApi
     override fun onGetSearchResult(
@@ -482,6 +502,7 @@ internal class SimpleMediaSessionCallback(
 
     companion object {
         private const val SEARCH_WAIT_MS = 4_000L
+        private const val TYPING_PAUSE_MS = 500L
         private const val RESTORE_WAIT_MS = 2_500L
         private const val ITEM_WAIT_MS = 2_000L
         private const val SAVED_RESULTS = 20
