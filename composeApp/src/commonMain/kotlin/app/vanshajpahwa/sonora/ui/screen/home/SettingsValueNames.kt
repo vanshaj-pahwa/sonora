@@ -1,6 +1,7 @@
 package app.vanshajpahwa.sonora.ui.screen.home
 
 import androidx.compose.runtime.Composable
+import app.vanshajpahwa.domain.utils.LyricsLanguage
 import app.vanshajpahwa.sonora.resources.Res
 import app.vanshajpahwa.sonora.resources.settings_value_not_set
 import org.jetbrains.compose.resources.stringResource
@@ -18,6 +19,9 @@ internal fun countryDisplayName(code: String): String {
 
 /** The name of the language a stored language code stands for, with the same fallback. */
 internal fun languageDisplayName(code: String): String {
+    // The platform calls this one plain Hindi.
+    if (code == LyricsLanguage.HINGLISH.code) return "Hinglish"
+    if (code == LyricsLanguage.ENGLISH_LETTERS.code) return "English letters"
     val name = runCatching { Locale.forLanguageTag(code).displayLanguage }.getOrNull()
     return name?.takeIf { it.isNotBlank() } ?: code
 }

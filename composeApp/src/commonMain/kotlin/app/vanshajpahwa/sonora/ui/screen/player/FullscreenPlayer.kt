@@ -1,6 +1,9 @@
 package app.vanshajpahwa.sonora.ui.screen.player
 
 import androidx.compose.animation.Crossfade
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import app.vanshajpahwa.sonora.resources.seek_bar_style
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import androidx.compose.foundation.MarqueeAnimationMode
 import app.vanshajpahwa.sonora.ui.component.titleMarquee
@@ -577,6 +580,7 @@ fun FullscreenPlayer(
                                         }
                                     }
                                 }
+                                val seekBarLabel = stringResource(Res.string.seek_bar_style)
                                 CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
                                     SonoraSlider(
                                         // Fraction, not 0..100 — see the note in NowPlayingScreen:
@@ -599,7 +603,7 @@ fun FullscreenPlayer(
                                                 .padding(top = 3.dp)
                                                 .align(
                                                     Alignment.TopCenter,
-                                                ),
+                                                ).semantics { contentDescription = seekBarLabel },
                                         track = { sliderState ->
                                             SliderDefaults.Track(
                                                 modifier =

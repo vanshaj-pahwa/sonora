@@ -1,6 +1,9 @@
 package app.vanshajpahwa.sonora.ui.component
 
 import androidx.compose.animation.Animatable
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import app.vanshajpahwa.sonora.resources.seek_bar_style
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -123,6 +126,7 @@ import app.vanshajpahwa.sonora.resources.lyrics_provider_betterlyrics
 import app.vanshajpahwa.sonora.resources.lyrics_provider_lrc
 import app.vanshajpahwa.sonora.resources.lyrics_provider_sonora
 import app.vanshajpahwa.sonora.resources.lyrics_provider_youtube
+import app.vanshajpahwa.sonora.resources.lyrics_edited
 import app.vanshajpahwa.sonora.resources.offline_mode
 import app.vanshajpahwa.sonora.resources.spotify_lyrics_provider
 import app.vanshajpahwa.sonora.resources.unavailable
@@ -1046,6 +1050,7 @@ fun FullscreenLyricsSheet(
                                 }
                             }
                         }
+                        val seekBarLabel = stringResource(Res.string.seek_bar_style)
                         CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
                             SonoraSlider(
                                 // Fraction, not 0..100 — see the note in NowPlayingScreen:
@@ -1063,7 +1068,7 @@ fun FullscreenLyricsSheet(
                                         .padding(top = 3.dp)
                                         .align(
                                             Alignment.TopCenter,
-                                        ),
+                                        ).semantics { contentDescription = seekBarLabel },
                                 // Waves or a line, by the seek bar setting, as on the player.
                                 track = { sliderState ->
                                     if (useLineSeekBar) {
@@ -1226,6 +1231,7 @@ fun FullscreenLyricsSheet(
                                             LyricsProvider.YOUTUBE -> stringResource(Res.string.lyrics_provider_youtube)
                                             LyricsProvider.SPOTIFY -> stringResource(Res.string.spotify_lyrics_provider)
                                             LyricsProvider.OFFLINE -> stringResource(Res.string.offline_mode)
+                                            LyricsProvider.EDITED -> stringResource(Res.string.lyrics_edited)
                                             LyricsProvider.BETTER_LYRICS -> stringResource(Res.string.lyrics_provider_betterlyrics)
                                             else -> ""
                                         }
