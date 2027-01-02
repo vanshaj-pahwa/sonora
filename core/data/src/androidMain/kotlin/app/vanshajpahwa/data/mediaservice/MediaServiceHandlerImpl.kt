@@ -2100,6 +2100,20 @@ internal class MediaServiceHandlerImpl(
             }
     }
 
+    override fun continueWith(queue: QueueData.Data): Boolean {
+        val playing = player.currentMediaItem?.mediaId?.removePrefix(MERGING_DATA_TYPE.VIDEO)
+        val possible =
+            playing != null && playing == queue.listTracks.firstOrNull()?.videoId &&
+                controlState.value.isPlaying && !controlState.value.isCrossfading && !_castState.value.isRemote
+        if (!possible) return false
+        loadJob?.cancel()
+        player.keepOnlyCurrentItem()
+        _currentSongIndex.value = 0
+        setQueueData(queue)
+        loadPlaylistOrAlbum(0)
+        return true
+    }
+
     override fun currentOrderIndex(): Int =
         if (player.shuffleModeEnabled) {
             queueData.value.data.listTracks.indexOfLast {
@@ -3023,6 +3037,10 @@ internal class MediaServiceHandlerImpl(
                 player.pause()
             }
         }
+    }
+
+    override fun onSongSkipped(mediaItem: GenericMediaItem) {
+        if (isAppInForeground()) showToast(ToastType.SongSkipped(mediaItem.metadata.title.orEmpty()))
     }
 
     override fun shouldOpenOrCloseEqualizerIntent(shouldOpen: Boolean) {

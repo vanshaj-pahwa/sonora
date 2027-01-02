@@ -310,6 +310,10 @@ class MainActivity : AppCompatActivity() {
                             ComposeResUtils.getResString(ComposeResUtils.StringType.EXPLICIT_CONTENT_BLOCKED)
                         }
 
+                        is ToastType.SongSkipped -> {
+                            ComposeResUtils.getResString(ComposeResUtils.StringType.SONG_SKIPPED, type.title)
+                        }
+
                         is ToastType.PlayerError -> {
                             ComposeResUtils.getResString(ComposeResUtils.StringType.TIME_OUT_ERROR, type.error)
                         }

@@ -29,6 +29,9 @@ interface MediaPlayerListener {
 
     fun onPlayerError(error: PlayerError) {}
 
+    /** [mediaItem] could not be played and the queue went on without it. */
+    fun onSongSkipped(mediaItem: GenericMediaItem) {}
+
     fun shouldOpenOrCloseEqualizerIntent(shouldOpen: Boolean) {}
 
     fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean, list: List<GenericMediaItem>) {}

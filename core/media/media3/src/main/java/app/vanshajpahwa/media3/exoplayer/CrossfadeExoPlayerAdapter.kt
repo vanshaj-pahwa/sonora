@@ -404,6 +404,7 @@ internal class CrossfadeExoPlayerAdapter(
     private var retryCount = 0
     private var retryVideoId: String? = null
     private val maxRetryCount = 2
+    private val failedSongs = FailedSongs()
 
     // ========== AutoMix Metadata Cache ==========
     // videoId -> audio analysis data from Tidal (populated externally when 320kbps stream is fetched)
@@ -1069,6 +1070,22 @@ internal class CrossfadeExoPlayerAdapter(
         }
     }
 
+    override fun keepOnlyCurrentItem() {
+        coroutineScope.launch {
+            val current = playlist.getOrNull(localCurrentMediaItemIndex) ?: return@launch
+            playlist.clear()
+            playlist.add(current)
+            localCurrentMediaItemIndex = 0
+            if (internalShuffleModeEnabled) {
+                shuffleOrder.clear()
+                shuffleOrder.add(0)
+                rebuildShuffleIndices()
+            }
+            clearPrecacheExceptCurrentInternal()
+            notifyTimelineChanged("TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED")
+        }
+    }
+
     override fun clearMediaItems() {
         coroutineScope.launch {
             playlist.clear()
@@ -1416,6 +1433,20 @@ internal class CrossfadeExoPlayerAdapter(
      * State transition helper - mirrors GstreamerPlayerAdapter.transitionToState()
      */
     private fun propagatePlayerError(error: PlaybackException) {
+        val skip =
+            failedSongs.shouldSkip(
+                wantsToPlay = internalPlayWhenReady,
+                hasNext = hasNextMediaItem(),
+                repeatsOne = internalRepeatMode == PlayerConstants.REPEAT_MODE_ONE,
+                connectionLost =
+                    error.errorCode == PlaybackException.ERROR_CODE_TIMEOUT || ConnectionRetryPolicy.isConnectionLost(error),
+            )
+        if (skip) {
+            Logger.w(TAG, "Skipping a song that cannot be played: ${error.errorCodeName}")
+            currentMediaItem?.let { failed -> listeners.forEach { it.onSongSkipped(failed) } }
+            seekToNext()
+            return
+        }
         val genericError =
             PlayerError(
                 errorCode =
@@ -1554,7 +1585,7 @@ internal class CrossfadeExoPlayerAdapter(
 
                     // Use precached player if available
                     val speedBuildStart = SpeedLog.now()
-                    val cachedPlayerEntry = precachedPlayers.remove(videoId)
+                    val cachedPlayerEntry = takePrecachedInternal(videoId)
                     val player: ExoPlayer
                     val playerFilter: CrossfadeFilterAudioProcessor?
                     if (cachedPlayerEntry?.player != null) {
@@ -1720,6 +1751,7 @@ internal class CrossfadeExoPlayerAdapter(
                             // Reset retry counter on successful playback
                             retryCount = 0
                             retryVideoId = null
+                            failedSongs.onPlayed()
                         }
 
                         Player.STATE_BUFFERING -> {
@@ -2047,7 +2079,7 @@ internal class CrossfadeExoPlayerAdapter(
                 Logger.d(TAG, "Starting crossfade to track $nextIndex")
 
                 // Get or create secondary player
-                val cachedPlayerEntry = precachedPlayers.remove(nextVideoId)
+                val cachedPlayerEntry = takePrecachedInternal(nextVideoId)
                 val nextPlayer: ExoPlayer
                 val nextFilter: CrossfadeFilterAudioProcessor?
                 if (cachedPlayerEntry?.player != null) {
@@ -2807,6 +2839,12 @@ internal class CrossfadeExoPlayerAdapter(
         // MediaSession to guarantee the notification shows the correct track info.
         forwardingPlayer.notifyMediaItemChanged()
 
+        // An error during the fade is ignored, because the song was not the current one yet.
+        if (nextPlayer.playerError != null) {
+            loadAndPlayTrackInternal(localCurrentMediaItemIndex, 0, internalPlayWhenReady)
+            return
+        }
+
         // Start position tracking
         startPositionUpdates()
 
@@ -2964,6 +3002,18 @@ internal class CrossfadeExoPlayerAdapter(
     private fun cancelPrecaching() {
         precacheJob?.cancel()
         precacheJob = null
+    }
+
+    /**
+     * The player prepared for [videoId], or null. One that already failed is dropped: its error came
+     * before anyone listened, so the song would stand still. Loading again tells the error anew.
+     */
+    private fun takePrecachedInternal(videoId: String): PrecachedPlayer? {
+        val cached = precachedPlayers.remove(videoId) ?: return null
+        if (cached.player.playerError == null) return cached
+        Logger.w(TAG, "The player prepared for $videoId had failed, loading again")
+        cleanupPlayerInternal(cached.player)
+        return null
     }
 
     private fun clearPrecacheExceptCurrentInternal() {

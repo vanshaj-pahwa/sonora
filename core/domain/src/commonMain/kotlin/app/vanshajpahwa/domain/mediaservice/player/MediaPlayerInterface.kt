@@ -72,6 +72,13 @@ interface MediaPlayerInterface {
 
     fun clearMediaItems()
 
+    /** Empties the queue around the current song, which plays on. */
+    fun keepOnlyCurrentItem() {
+        for (index in mediaItemCount - 1 downTo 0) {
+            if (index != currentMediaItemIndex) removeMediaItem(index)
+        }
+    }
+
     fun replaceMediaItem(
         index: Int,
         mediaItem: GenericMediaItem,
