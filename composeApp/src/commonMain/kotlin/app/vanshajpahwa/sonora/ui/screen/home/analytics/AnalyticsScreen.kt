@@ -1,5 +1,7 @@
 package app.vanshajpahwa.sonora.ui.screen.home.analytics
 
+import app.vanshajpahwa.sonora.ui.component.underSideBar
+import app.vanshajpahwa.sonora.ui.component.LocalSideBarInset
 import androidx.compose.foundation.background
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import androidx.compose.foundation.layout.Arrangement
@@ -209,8 +211,10 @@ fun AnalyticsScreen(
     Box(modifier = Modifier.fillMaxSize()) {
         GlassPageBody(glassTheme, pageBackdrop, Modifier.fillMaxSize(), glowBackdrop = glowBackdrop) {
             LazyColumn(
+                contentPadding = PaddingValues(start = LocalSideBarInset.current),
                 modifier =
                     Modifier
+                        .underSideBar()
                         .fillMaxSize(),
             ) {
                 // Header item
@@ -240,6 +244,7 @@ fun AnalyticsScreen(
                                         Modifier
                                             .align(Alignment.Center)
                                             .fillMaxSize()
+                                            .underSideBar()
                                             // With glass on the artwork fades into the glow itself,
                                             // in place of the scrim below.
                                             .then(if (glassTheme) Modifier.fadeOutBottom(0.5f) else Modifier),
@@ -247,6 +252,7 @@ fun AnalyticsScreen(
                                 Box(
                                     Modifier
                                         .fillMaxSize()
+                                        .underSideBar()
                                         .then(
                                             if (glassTheme) {
                                                 Modifier

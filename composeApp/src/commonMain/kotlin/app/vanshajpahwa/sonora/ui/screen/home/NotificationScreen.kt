@@ -1,5 +1,6 @@
 package app.vanshajpahwa.sonora.ui.screen.home
 
+import app.vanshajpahwa.sonora.ui.component.underSideBar
 import app.vanshajpahwa.sonora.resources.look_classic_action
 import app.vanshajpahwa.sonora.resources.look_classic_text
 import app.vanshajpahwa.sonora.resources.look_classic_title
@@ -161,7 +162,7 @@ fun NotificationScreen(
     val glassTheme = rememberGlassTheme()
     Box(Modifier.fillMaxSize()) {
         if (glassTheme) {
-            ArtworkGlowBackground(ArtworkGlow.color, Modifier.matchParentSize())
+            ArtworkGlowBackground(ArtworkGlow.color, Modifier.matchParentSize().underSideBar())
         }
         Column {
             SonoraTopBar(

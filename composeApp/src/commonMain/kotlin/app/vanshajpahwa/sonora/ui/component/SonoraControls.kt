@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
@@ -240,9 +241,9 @@ fun SonoraProgressBar(
 }
 
 @Composable
-private fun fieldColors(): TextFieldColors {
+private fun fieldColors(container: Color? = null): TextFieldColors {
     val colors = rememberSurfaceDarkColors()
-    val fill = colors.content.copy(alpha = 0.08f)
+    val fill = container ?: colors.content.copy(alpha = 0.08f)
     return TextFieldDefaults.colors(
         focusedContainerColor = fill,
         unfocusedContainerColor = fill,
@@ -263,7 +264,12 @@ private fun fieldColors(): TextFieldColors {
     )
 }
 
-/** Where something is typed, on a sheet or in a page. [error] replaces [help] under the field. */
+/**
+ * Where something is typed, on a sheet or in a page. [error] replaces [help] under the field.
+ *
+ * @param textStyle the size of what is typed and of the [placeholder], where the usual one is too large.
+ * @param container the fill, for a field that stands between cards of a page.
+ */
 @Composable
 fun SonoraTextField(
     value: String,
@@ -284,15 +290,20 @@ fun SonoraTextField(
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
+    textStyle: TextStyle? = null,
+    container: Color? = null,
 ) {
     TextField(
         value = value,
         onValueChange = onValueChange,
         modifier = modifier.fillMaxWidth(),
         enabled = enabled,
-        textStyle = typo().labelMedium,
+        textStyle = textStyle ?: typo().labelMedium,
         label = label?.let { { Text(it) } },
-        placeholder = placeholder?.let { { Text(it) } },
+        placeholder =
+            placeholder?.let {
+                { if (textStyle == null) Text(it) else Text(it, style = textStyle, color = rememberSurfaceDarkColors().subtitle) }
+            },
         prefix = prefix?.let { { Text(it) } },
         suffix = suffix?.let { { Text(it) } },
         leadingIcon = leading,
@@ -305,7 +316,7 @@ fun SonoraTextField(
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,
         shape = SonoraShapes.Container,
-        colors = fieldColors(),
+        colors = fieldColors(container),
     )
 }
 

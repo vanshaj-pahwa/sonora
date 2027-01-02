@@ -1,5 +1,7 @@
 package app.vanshajpahwa.sonora.ui.component
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.layout.padding
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -96,13 +98,13 @@ fun GlassPageBody(
 ) {
     Box(
         modifier =
-            modifier.then(
+            modifier.underSideBar().then(
                 // The backdrop draws its source twice, once to the screen and once into its own
                 // layer. The graphics layer after it makes both a replay of one recording, so the
                 // list is not drawn again for every backdrop it sits in.
                 if (glassTheme) Modifier.layerBackdrop(backdrop).graphicsLayer() else Modifier,
             ),
-        contentAlignment = contentAlignment,
+        propagateMinConstraints = true,
     ) {
         if (glassTheme) {
             ArtworkGlowBackground(
@@ -112,7 +114,7 @@ fun GlassPageBody(
                     .then(if (glowBackdrop != null) Modifier.layerBackdrop(glowBackdrop) else Modifier),
             )
         }
-        content()
+        Box(Modifier.padding(start = LocalSideBarInset.current), contentAlignment = contentAlignment, content = content)
     }
 }
 
@@ -281,10 +283,12 @@ fun GlassPinnedBar(
     if (backdrop == null) return
     AnimatedVisibility(
         visible = visible(),
-        modifier = modifier,
+        modifier = modifier.underSideBar(),
         enter = fadeIn(tween(200)),
         exit = fadeOut(tween(200)),
     ) {
-        GlassTopBarSurface(backdrop = backdrop, modifier = Modifier.fillMaxSize()) {}
+        CompositionLocalProvider(LocalSideBarInset provides 0.dp) {
+            GlassTopBarSurface(backdrop = backdrop, modifier = Modifier.fillMaxSize()) {}
+        }
     }
 }

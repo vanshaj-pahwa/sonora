@@ -1,5 +1,6 @@
 package app.vanshajpahwa.sonora.ui.screen.home
 
+import app.vanshajpahwa.sonora.ui.component.underSideBar
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,7 +45,7 @@ fun MoodScreen(
     val glassTheme = rememberGlassTheme()
     Box(Modifier.fillMaxSize()) {
         if (glassTheme) {
-            ArtworkGlowBackground(ArtworkGlow.color, Modifier.matchParentSize())
+            ArtworkGlowBackground(ArtworkGlow.color, Modifier.matchParentSize().underSideBar())
         }
         Column {
             SonoraTopBar(

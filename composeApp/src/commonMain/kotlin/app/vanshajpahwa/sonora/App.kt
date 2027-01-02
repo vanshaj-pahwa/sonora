@@ -1,5 +1,7 @@
 package app.vanshajpahwa.sonora
 
+import app.vanshajpahwa.domain.spotify.SpotifyLink
+import app.vanshajpahwa.sonora.ui.navigation.destination.library.SpotifyImportDestination
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import app.vanshajpahwa.sonora.ui.component.rememberOfflineIds
 import app.vanshajpahwa.sonora.ui.component.LocalOfflineIds
@@ -93,7 +95,9 @@ import app.vanshajpahwa.sonora.ui.component.AppBottomNavigationBar
 import app.vanshajpahwa.sonora.ui.component.AppSnackbar
 import app.vanshajpahwa.sonora.ui.component.AppSnackbarHost
 import app.vanshajpahwa.sonora.ui.component.SignInIntroHost
-import app.vanshajpahwa.sonora.ui.component.AppNavigationRail
+import app.vanshajpahwa.sonora.ui.component.AppSideBar
+import app.vanshajpahwa.sonora.ui.component.LocalSideBarInset
+import app.vanshajpahwa.sonora.ui.component.sideBarInset
 import app.vanshajpahwa.sonora.ui.component.LiquidGlassAppBottomNavigationBar
 import app.vanshajpahwa.sonora.ui.icon.ArrowForwardIos
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
@@ -284,7 +288,14 @@ fun App(
         val data = intent.data
         Logger.d("MainActivity", "onCreate: $data")
         if (data != null) {
-            if (data == "sonora://notification".toUri()) {
+            // Shared from the Spotify app, which may put words around the link.
+            val spotifyLink = SpotifyLink.find(data.toString())
+            if (spotifyLink != null) {
+                navController.currentBackStackEntryFlow.first()
+                viewModel.setIntent(null)
+                viewModel.setNowPlayingOpen(false)
+                navController.navigate(SpotifyImportDestination(data.toString()))
+            } else if (data == "sonora://notification".toUri()) {
                 viewModel.setIntent(null)
                 navController.navigate(
                     NotificationDestination,
@@ -333,6 +344,12 @@ fun App(
                     "flight" -> {
                         viewModel.setNowPlayingOpen(false)
                         navController.navigate(FlightDestination) { launchSingleTop = true }
+                    }
+
+                    // The notification of an import from Spotify.
+                    "spotify" -> {
+                        viewModel.setNowPlayingOpen(false)
+                        navController.navigate(SpotifyImportDestination()) { launchSingleTop = true }
                     }
 
                     "album" -> {
@@ -426,7 +443,8 @@ fun App(
     val isKeyboardOpen by remember(density) { derivedStateOf { keyboard.getBottom(density) > 0 } }
     val isBarLeftOut =
         isOnBigControls || (isOnLibrarySearch && isKeyboardOpen) ||
-            navBackStackEntry?.destination?.hasRoute(FlightDestination::class) == true
+            navBackStackEntry?.destination?.hasRoute(FlightDestination::class) == true ||
+            navBackStackEntry?.destination?.hasRoute(SpotifyImportDestination::class) == true
     val echoOnHome = rememberEchoPlaying().takeIf { navBackStackEntry?.destination?.hasRoute(HomeDestination::class) == true }
     // Turning the phone rebuilds the activity and with it the view model, which would close the
     // player, and the full screen video turns the phone both on the way in and on the way out.
@@ -462,6 +480,7 @@ fun App(
     // bar, so a collapsed state from the tab just left does not follow the user onto a page that
     // will never report.
     LaunchedEffect(navBackStackEntry?.destination?.route) { isScrolledToTop = true }
+    var isHomeTitleShown by rememberSaveable { mutableStateOf(true) }
     val titleScrolling by viewModel.getTitleScrolling().collectAsStateWithLifecycle(TRUE)
     val isTablet = windowSize.isWidthAtLeastBreakpoint(WIDTH_DP_MEDIUM_LOWER_BOUND)
     val isTabletLandscape = isTablet && currentOrientation() == Orientation.LANDSCAPE
@@ -569,59 +588,61 @@ fun App(
                 }
             },
             content = { innerPadding ->
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .then(
-                            if (isLiquidGlassEnabled == TRUE && !isTablet) {
-                                Modifier.layerBackdrop(backdrop)
-                            } else {
-                                Modifier
-                            },
-                        ),
-                ) {
+                Box(Modifier.fillMaxSize()) {
+                    val besideBar = if (isTablet) sideBarInset() else 0.dp
                     Row(
                         Modifier.fillMaxSize(),
                     ) {
-                        if (isTablet && !isInFullscreen) {
-                            AppNavigationRail(
-                                navController = navController,
-                            ) { klass ->
-                                viewModel.reloadDestination(klass)
-                            }
-                        }
                         Box(
                             Modifier
                                 .fillMaxSize()
                                 .weight(1f),
                         ) {
+                            // Only the page is ever sampled, on every size. A mini player still leaving
+                            // after a fold would otherwise be inside the layer it samples.
                             Box(
                                 Modifier
                                     .fillMaxSize()
                                     .then(
-                                        if (isLiquidGlassEnabled == TRUE && isTablet && !isInFullscreen) {
+                                        if (isLiquidGlassEnabled == TRUE && !(isTablet && isInFullscreen)) {
                                             Modifier.layerBackdrop(backdrop)
                                         } else {
                                             Modifier
                                         },
                                     ).hazeSource(hazeState),
                             ) {
-                                AppNavigationGraph(
-                                    innerPadding = innerPadding,
+                                CompositionLocalProvider(LocalSideBarInset provides besideBar) {
+                                    AppNavigationGraph(
+                                        innerPadding = innerPadding,
+                                        navController = navController,
+                                        hideNavBar = {
+                                            isNavBarVisible = false
+                                        },
+                                        showNavBar = {
+                                            isNavBarVisible = true
+                                        },
+                                        showNowPlayingSheet = {
+                                            viewModel.setNowPlayingOpen(true)
+                                        },
+                                        onScrolling = {
+                                            isScrolledToTop = it
+                                        },
+                                        onHomeTitle = { isHomeTitleShown = it },
+                                    )
+                                }
+                            }
+                            // Beside the page in this Box and never in it: glass inside the layer it
+                            // samples is a render feedback loop.
+                            if (isTablet && !isInFullscreen) {
+                                val isHome = navBackStackEntry?.destination?.hasRoute(HomeDestination::class) != false
+                                AppSideBar(
                                     navController = navController,
-                                    hideNavBar = {
-                                        isNavBarVisible = false
-                                    },
-                                    showNavBar = {
-                                        isNavBarVisible = true
-                                    },
-                                    showNowPlayingSheet = {
-                                        viewModel.setNowPlayingOpen(true)
-                                    },
-                                    onScrolling = {
-                                        isScrolledToTop = it
-                                    },
-                                )
+                                    backdrop = backdrop.takeIf { isLiquidGlassEnabled == TRUE },
+                                    isTranslucentBackground = isTranslucentBottomBar == TRUE,
+                                    showsLogo = !isHome || !isHomeTitleShown,
+                                ) { klass ->
+                                    viewModel.reloadDestination(klass)
+                                }
                             }
                             if (isTablet && !isInFullscreen) {
                                 echoOnHome?.let { song ->
@@ -633,6 +654,7 @@ fun App(
                                             Modifier
                                                 .align(Alignment.BottomCenter)
                                                 .padding(innerPadding)
+                                                .padding(start = besideBar)
                                                 .padding(bottom = if (isShowMiniPlayer) 64.dp else 8.dp)
                                                 .fillMaxWidth(0.8f)
                                                 .padding(horizontal = 12.dp),
@@ -643,6 +665,7 @@ fun App(
                                 modifier =
                                     Modifier
                                         .padding(innerPadding)
+                                        .padding(start = besideBar)
                                         .align(Alignment.BottomCenter),
                                 visible = isShowMiniPlayer && isTablet && !isInFullscreen && !isBarLeftOut,
                                 // Rises from below rather than sliding in from the side. The bar

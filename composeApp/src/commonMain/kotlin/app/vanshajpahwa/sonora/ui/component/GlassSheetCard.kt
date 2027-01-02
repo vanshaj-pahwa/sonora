@@ -58,6 +58,7 @@ private const val SHEET_RIM_ALPHA = 0.35f
  * @param solidColor the colour the sheet has with the glass theme off.
  * @param glass whether to draw the glass style. Defaults to the theme setting.
  * @param blurredBehind whether everything behind the sheet is drawn blurred.
+ * @param solid whether the glass hides everything behind it and leaves out the wash of the artwork.
  */
 @Composable
 fun Modifier.glassSheetBackground(
@@ -65,6 +66,7 @@ fun Modifier.glassSheetBackground(
     solidColor: Color,
     glass: Boolean = rememberGlassTheme(),
     blurredBehind: Boolean = false,
+    solid: Boolean = false,
 ): Modifier {
     if (!glass) return this.clip(shape).background(solidColor)
 
@@ -72,13 +74,13 @@ fun Modifier.glassSheetBackground(
     val light = solidColor.luminance() > 0.5f
     // The same veil the glass surfaces use: darker glass on a dark sheet, whiter on a light one.
     val veil = if (light) SonoraColors.GlassLight else SonoraColors.GlassShade
-    val fill = lerp(solidColor, veil, strength.tintAlpha).copy(alpha = strength.sheetOpacity(blurredBehind))
+    val fill = lerp(solidColor, veil, strength.tintAlpha).copy(alpha = if (solid) 1f else strength.sheetOpacity(blurredBehind))
     val artwork = ArtworkGlow.color
     // Unspecified cannot be animated to, so no artwork is the fill at zero alpha, which draws as
     // nothing. On a light sheet the colour is pulled toward white to stay a tint.
     val glowTarget =
         when {
-            artwork.isUnspecified -> fill.copy(alpha = 0f)
+            artwork.isUnspecified || solid -> fill.copy(alpha = 0f)
             light -> lerp(artwork, SonoraColors.GlassLight, 0.6f)
             else -> artwork
         }
@@ -127,6 +129,7 @@ fun GlassSheetCard(
     modifier: Modifier = Modifier,
     shape: Shape = SonoraShapes.SheetTop,
     solidColor: Color = rememberSurfaceDarkColors().container,
+    solid: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val glass = rememberGlassTheme()
@@ -141,6 +144,7 @@ fun GlassSheetCard(
                     solidColor = solidColor,
                     glass = glass,
                     blurredBehind = blurHost != null && !blurHost.hasUnblurredSurface,
+                    solid = solid,
                 ),
             content = content,
         )

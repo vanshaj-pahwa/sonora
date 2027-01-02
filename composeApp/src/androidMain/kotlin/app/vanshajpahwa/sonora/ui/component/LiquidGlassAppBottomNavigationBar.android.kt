@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.layout.onSizeChanged
@@ -92,44 +93,7 @@ actual fun LiquidGlassAppBottomNavigationBar(
     val glassStrength = LocalGlassStrength.current
     val toolbarInteraction = rememberGlassInteraction()
     val searchFabInteraction = rememberGlassInteraction()
-    val luminanceAnimation = remember { Animatable(0f) }
-
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-
-    LaunchedEffect(layer, lifecycle) {
-        val buffer = IntBuffer.allocate(25)
-        // Only while the app is on screen: nobody sees the bar otherwise.
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            while (isActive) {
-                try {
-                    // On the main thread: a layer whose recording was dropped, as with the screen off,
-                    // draws the page again here, and Compose crashes when that runs on another thread.
-                    val imageBitmap = layer.toImageBitmap()
-                    withContext(Dispatchers.IO) {
-                        val thumbnail =
-                            imageBitmap
-                                .asAndroidBitmap()
-                                .scale(5, 5, false)
-                                .copy(Bitmap.Config.ARGB_8888, false)
-                        buffer.rewind()
-                        thumbnail.copyPixelsToBuffer(buffer)
-                    }
-                } catch (e: Exception) {
-                    Logger.e(TAG, "Error getting pixels from layer: ${e.localizedMessage}")
-                }
-                val averageLuminance =
-                    (0 until 25).sumOf { index ->
-                        val color = buffer.get(index)
-                        val r = (color shr 16 and 0xFF) / 255f
-                        val g = (color shr 8 and 0xFF) / 255f
-                        val b = (color and 0xFF) / 255f
-                        0.2126 * r + 0.7152 * g + 0.0722 * b
-                    } / 25
-                luminanceAnimation.followLuminance(averageLuminance.toFloat())
-                delay(1.seconds)
-            }
-        }
-    }
+    val luminance = rememberGlassLuminance(layer)
 
     val nowPlayingData by viewModel.nowPlayingState.collectAsStateWithLifecycle()
     // MiniPlayer visibility logic
@@ -261,7 +225,7 @@ actual fun LiquidGlassAppBottomNavigationBar(
                     selectedTab = barTabs.indexOfFirst { it.ordinal == selectedIndex },
                     backdrop = backdrop,
                     layer = layer,
-                    luminance = luminanceAnimation.value,
+                    luminance = luminance,
                     onTabSelected = { position -> selectTab(barTabs[position].ordinal) },
                 )
                 // The separate Search FAB was retired when Search became a real tab. Keeping both
@@ -287,7 +251,7 @@ actual fun LiquidGlassAppBottomNavigationBar(
                                 LocalIsDarkTheme.current,
                                 backdrop,
                                 layer,
-                                luminanceAnimation.value,
+                                luminance,
                                 CircleShape,
                                 toolbarInteraction,
                                 strength = glassStrength,
@@ -366,3 +330,66 @@ private fun decoupledConstraints(
                 }
         }
     }
+
+@Composable
+internal actual fun LiquidGlassSideTabs(
+    tabs: List<BottomNavScreen>,
+    selectedTab: Int,
+    backdrop: PlatformBackdrop,
+    onTabSelected: (Int) -> Unit,
+) {
+    val layer = rememberGraphicsLayer()
+    LiquidGlassTabBar(
+        tabs = tabs,
+        selectedTab = selectedTab,
+        backdrop = backdrop,
+        layer = layer,
+        luminance = rememberGlassLuminance(layer),
+        vertical = true,
+        onTabSelected = onTabSelected,
+    )
+}
+
+/** How bright the page under a glass bar is, from 0 to 1. The bar records what it covers in [layer]. */
+@Composable
+private fun rememberGlassLuminance(layer: GraphicsLayer): Float {
+    val luminanceAnimation = remember { Animatable(0f) }
+
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+
+    LaunchedEffect(layer, lifecycle) {
+        val buffer = IntBuffer.allocate(25)
+        // Only while the app is on screen: nobody sees the bar otherwise.
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (isActive) {
+                try {
+                    // On the main thread: a layer whose recording was dropped, as with the screen off,
+                    // draws the page again here, and Compose crashes when that runs on another thread.
+                    val imageBitmap = layer.toImageBitmap()
+                    withContext(Dispatchers.IO) {
+                        val thumbnail =
+                            imageBitmap
+                                .asAndroidBitmap()
+                                .scale(5, 5, false)
+                                .copy(Bitmap.Config.ARGB_8888, false)
+                        buffer.rewind()
+                        thumbnail.copyPixelsToBuffer(buffer)
+                    }
+                } catch (e: Exception) {
+                    Logger.e(TAG, "Error getting pixels from layer: ${e.localizedMessage}")
+                }
+                val averageLuminance =
+                    (0 until 25).sumOf { index ->
+                        val color = buffer.get(index)
+                        val r = (color shr 16 and 0xFF) / 255f
+                        val g = (color shr 8 and 0xFF) / 255f
+                        val b = (color and 0xFF) / 255f
+                        0.2126 * r + 0.7152 * g + 0.0722 * b
+                    } / 25
+                luminanceAnimation.followLuminance(averageLuminance.toFloat())
+                delay(1.seconds)
+            }
+        }
+    }
+    return luminanceAnimation.value
+}

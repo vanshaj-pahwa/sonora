@@ -1,5 +1,6 @@
 package app.vanshajpahwa.sonora.ui.screen.other
 
+import app.vanshajpahwa.sonora.ui.component.underSideBar
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.MarqueeAnimationMode
 import app.vanshajpahwa.sonora.ui.component.pinnedBarBackground
@@ -177,7 +178,7 @@ fun MoreAlbumsScreen(
 
             MoreAlbumsUIState.Error -> {
                 if (glassTheme) {
-                    ArtworkGlowBackground(ArtworkGlow.color, Modifier.fillMaxSize())
+                    ArtworkGlowBackground(ArtworkGlow.color, Modifier.fillMaxSize().underSideBar())
                 }
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     ErrorState(onRetry = load)
@@ -187,7 +188,7 @@ fun MoreAlbumsScreen(
 
             MoreAlbumsUIState.Loading -> {
                 if (glassTheme) {
-                    ArtworkGlowBackground(ArtworkGlow.color, Modifier.fillMaxSize())
+                    ArtworkGlowBackground(ArtworkGlow.color, Modifier.fillMaxSize().underSideBar())
                 }
                 CenterLoadingBox(
                     modifier =

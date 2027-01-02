@@ -1,5 +1,8 @@
 package app.vanshajpahwa.sonora.ui.screen.home
 
+import androidx.compose.runtime.CompositionLocalProvider
+import app.vanshajpahwa.sonora.ui.component.LocalSideBarInset
+import app.vanshajpahwa.sonora.ui.component.underSideBar
 import app.vanshajpahwa.sonora.ui.component.rememberIsOffline
 import androidx.compose.foundation.layout.BoxScope
 import app.vanshajpahwa.sonora.ui.component.pinnedBarBackground
@@ -85,6 +88,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -277,7 +281,6 @@ import app.vanshajpahwa.sonora.ui.component.AccountSettingsButton
 import app.vanshajpahwa.sonora.ui.component.HomeJumpTile
 import app.vanshajpahwa.sonora.ui.icon.Download
 import app.vanshajpahwa.sonora.ui.icon.Notifications
-import app.vanshajpahwa.sonora.viewModel.SPEED_DIAL_MIN_SONGS
 import app.vanshajpahwa.sonora.ui.navigation.destination.home.ChartsDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.home.NotificationDestination
 import app.vanshajpahwa.sonora.viewModel.ChartsViewModel
@@ -339,6 +342,7 @@ private val FeedKeys = setOf("discover_header", "quick_picks")
 @Composable
 fun HomeScreen(
     onScrolling: (onTop: Boolean) -> Unit = {},
+    onTitleShown: (Boolean) -> Unit = {},
     viewModel: HomeViewModel =
         koinViewModel(),
     sharedViewModel: SharedViewModel =
@@ -427,7 +431,8 @@ fun HomeScreen(
     // new release shelves sit under the local block instead of closing the page. While the history
     // is still being read neither form is settled, so neither is drawn.
     val lowHistory by viewModel.lowHistory.collectAsStateWithLifecycle()
-    val fullLayout = speedDial.size >= SPEED_DIAL_MIN_SONGS
+    val fullLayout by viewModel.hasOwnSpeedDial.collectAsStateWithLifecycle()
+    val accountSpeedDialIds by viewModel.accountSpeedDialIds.collectAsStateWithLifecycle()
     val starterLayout = lowHistory && !fullLayout
     val topChart by viewModel.topChart.collectAsStateWithLifecycle()
     // The artists picked on first run. They fill the top of the page for as long as the starter
@@ -504,6 +509,7 @@ fun HomeScreen(
             scrollState.firstVisibleItemIndex > 0 || scrollState.firstVisibleItemScrollOffset > 0
         }
     }
+    LaunchedEffect(headerCollapsed) { onTitleShown(!headerCollapsed) }
     val headerHeight =
         WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + HomeHeaderExpandedHeight
 
@@ -600,6 +606,7 @@ fun HomeScreen(
         PullToRefreshBox(
             modifier =
                 Modifier
+                    .underSideBar()
                     .hazeSource(hazeState)
                     // The backdrop draws its source twice. The graphics layer after it makes both a
                     // replay of one recording, so the list is not drawn a second time.
@@ -620,7 +627,7 @@ fun HomeScreen(
                     modifier =
                         Modifier
                             .align(Alignment.TopCenter)
-                            .padding(top = headerHeight),
+                            .padding(start = LocalSideBarInset.current, top = headerHeight),
                     containerColor = PullToRefreshDefaults.indicatorContainerColor,
                     color = PullToRefreshDefaults.indicatorColor,
                     maxDistance = PullToRefreshDefaults.PositionalThreshold,
@@ -654,7 +661,7 @@ fun HomeScreen(
                         // Clears the floating bottom bar and the mini player above it. Without this
                         // the last section is permanently hidden behind them, which is only visible
                         // once you scroll to the end.
-                        contentPadding = PaddingValues(bottom = if (rememberEchoPlaying() == null) 160.dp else 160.dp + EchoHomeCardSpace),
+                        contentPadding = PaddingValues(start = LocalSideBarInset.current, bottom = if (rememberEchoPlaying() == null) 160.dp else 160.dp + EchoHomeCardSpace),
                     ) {
                         if (offline) {
                             item(key = "home_offline") {
@@ -668,6 +675,7 @@ fun HomeScreen(
                                             navController = navController,
                                             glass = useGlass,
                                             speedDial = speedDial,
+                                            accountSongs = accountSpeedDialIds,
                                             nowPlayingVideoId = nowPlayingVideoId,
                                             onPlaySpeedDial = {
                                                 viewModel.playLocal(it.videoId, HomeLocalSection.SpeedDial)
@@ -1153,7 +1161,7 @@ fun HomeScreen(
                         }
                     }
                 } else {
-                    Column {
+                    Column(Modifier.padding(start = LocalSideBarInset.current)) {
                         Spacer(Modifier.height(headerHeight))
                         HomeShimmer()
                     }
@@ -1174,19 +1182,21 @@ fun HomeScreen(
             // clear over the artwork wash.
             AnimatedVisibility(
                 visible = headerCollapsed,
-                modifier = Modifier.matchParentSize(),
+                modifier = Modifier.matchParentSize().underSideBar(),
                 enter = fadeIn(tween(300)),
                 exit = fadeOut(tween(300)),
             ) {
-                if (useGlass) {
-                    GlassTopBarSurface(backdrop = pageBackdrop, modifier = Modifier.fillMaxSize()) {}
-                } else {
-                    Box(
-                        modifier =
-                            Modifier
-                                .fillMaxSize()
-                                .pinnedBarBackground(null, hazeState),
-                    )
+                CompositionLocalProvider(LocalSideBarInset provides 0.dp) {
+                    if (useGlass) {
+                        GlassTopBarSurface(backdrop = pageBackdrop, modifier = Modifier.fillMaxSize()) {}
+                    } else {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .fillMaxSize()
+                                    .pinnedBarBackground(null, hazeState),
+                        )
+                    }
                 }
             }
             HomeTopAppBar(
@@ -1308,7 +1318,10 @@ fun HomeTopAppBar(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.CenterStart,
             ) {
-                if (isCollapsed) {
+                // The side bar shows the logo itself.
+                if (isCollapsed && LocalSideBarInset.current > 0.dp) {
+                    Unit
+                } else if (isCollapsed) {
                     // The bars fill a little over half of the drawable's width, so this inset puts
                     // their left edge on the line the wordmark starts from.
                     Icon(
@@ -1449,7 +1462,8 @@ fun QuickPicks(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 5.dp),
+                    .padding(vertical = 5.dp)
+                    .semantics { heading() },
         )
         LazyHorizontalGrid(
             rows = GridCells.Fixed(4),
@@ -1633,7 +1647,7 @@ private fun BoxScope.HomeWash(
     color: Color,
     background: Color,
 ) {
-    Box(Modifier.matchParentSize().clipToBounds()) {
+    Box(Modifier.matchParentSize().underSideBar().clipToBounds()) {
         Box(Modifier.fillMaxWidth().height(300.dp).angledGradientBackground(listOf(color, background), 25f)) {
             Box(
                 Modifier

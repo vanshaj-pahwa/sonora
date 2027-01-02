@@ -1,5 +1,12 @@
 package app.vanshajpahwa.sonora.ui.component
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import app.vanshajpahwa.sonora.ui.theme.SonoraColors
 import kotlin.math.PI
 import kotlin.math.cos
 
@@ -34,5 +41,24 @@ internal object LogoBars {
     ): Float {
         val fall = 0.5f - 0.5f * cos(PI.toFloat() * (millis / moves[index] + offsets[index]))
         return 1f - (1f - SHORTEST) * fall * (millis / SETTLE).coerceAtMost(1f)
+    }
+}
+
+/** The logo alone: its five bars, still, with nothing behind them. */
+@Composable
+internal fun LogoMark(modifier: Modifier = Modifier) {
+    Canvas(modifier.aspectRatio(LogoBars.WIDTH / LogoBars.HEIGHT)) {
+        val unit = size.width / LogoBars.WIDTH
+        LogoBars.lengths.forEachIndexed { index, length ->
+            val x = (LogoBars.STROKE / 2 + index * LogoBars.STEP) * unit
+            val half = length * unit / 2
+            drawLine(
+                color = SonoraColors.Logo,
+                start = Offset(x, center.y - half),
+                end = Offset(x, center.y + half),
+                strokeWidth = LogoBars.STROKE * unit,
+                cap = StrokeCap.Round,
+            )
+        }
     }
 }

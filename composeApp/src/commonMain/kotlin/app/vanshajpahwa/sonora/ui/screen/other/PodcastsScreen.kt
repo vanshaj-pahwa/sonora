@@ -1,5 +1,8 @@
 package app.vanshajpahwa.sonora.ui.screen.other
 
+import androidx.compose.foundation.layout.PaddingValues
+import app.vanshajpahwa.sonora.ui.component.LocalSideBarInset
+import app.vanshajpahwa.sonora.ui.component.underSideBar
 import app.vanshajpahwa.sonora.ui.component.rowKeys
 import androidx.compose.animation.AnimatedVisibility
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
@@ -172,9 +175,11 @@ fun PodcastScreen(
                     LazyColumn(
                         modifier =
                             Modifier
+                                .underSideBar()
                                 .fillMaxWidth()
                                 .background(if (glassTheme) Color.Transparent else SonoraColors.Shade),
                         state = lazyState,
+                        contentPadding = PaddingValues(start = LocalSideBarInset.current),
                     ) {
                         item(contentType = "header") {
                             Box(

@@ -1,5 +1,6 @@
 package app.vanshajpahwa.sonora.ui.screen.other
 
+import app.vanshajpahwa.sonora.ui.component.underSideBar
 import androidx.compose.foundation.background
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import androidx.compose.foundation.clickable
@@ -76,7 +77,7 @@ fun MoreLikeScreen(
     val glassTheme = rememberGlassTheme()
     Box(Modifier.fillMaxSize()) {
         if (glassTheme) {
-            ArtworkGlowBackground(ArtworkGlow.color, Modifier.matchParentSize())
+            ArtworkGlowBackground(ArtworkGlow.color, Modifier.matchParentSize().underSideBar())
         }
         Column(
             modifier =

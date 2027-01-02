@@ -1,6 +1,7 @@
 package app.vanshajpahwa.sonora.ui.component
 
 import androidx.compose.animation.Crossfade
+import androidx.compose.ui.semantics.heading
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -97,6 +98,7 @@ fun HomeSectionHeader(
             modifier =
                 Modifier
                     .weight(1f, fill = false)
+                    .semantics { heading() }
                     .drawBehind {
                         val result = layout ?: return@drawBehind
                         val mark = underline?.takeIf { it.isNotBlank() } ?: return@drawBehind
@@ -302,6 +304,7 @@ fun SpeedDialHeader(
             modifier
                 .fillMaxWidth()
                 .clickable(onClick = onOpen)
+                .semantics { heading() }
                 .padding(horizontal = HomeGutter, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

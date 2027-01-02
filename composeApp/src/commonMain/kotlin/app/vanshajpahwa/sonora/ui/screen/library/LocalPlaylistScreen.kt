@@ -1,5 +1,10 @@
 package app.vanshajpahwa.sonora.ui.screen.library
 
+import app.vanshajpahwa.sonora.ui.component.LocalSideBarInset
+import app.vanshajpahwa.sonora.ui.component.underSideBar
+import androidx.compose.ui.semantics.heading
+import app.vanshajpahwa.sonora.resources.change_order
+import app.vanshajpahwa.sonora.resources.change_order_done
 import app.vanshajpahwa.sonora.ui.component.DETAIL_FADE_SHARE
 import app.vanshajpahwa.sonora.ui.component.detailHeaderHeight
 import androidx.compose.runtime.State
@@ -462,6 +467,7 @@ fun LocalPlaylistScreen(
         LazyColumn(
             modifier =
                 Modifier
+                    .underSideBar()
                     .fillMaxWidth()
                     .background(
                         when {
@@ -473,6 +479,7 @@ fun LocalPlaylistScreen(
                     .hazeSource(hazeState)
                     .reorderGestures(reorderState, enabled = reordering && liveOrder != null),
             state = lazyState,
+            contentPadding = PaddingValues(start = LocalSideBarInset.current),
         ) {
             item(contentType = "header") {
                 Box(
@@ -548,7 +555,7 @@ fun LocalPlaylistScreen(
                                         )
                                     } else {
                                     // Inner Box — backdrop SOURCE (artwork + overlays only, NO glass)
-                                    Box(modifier = Modifier.fillMaxSize().layerBackdrop(artworkBackdrop)) {
+                                    Box(modifier = Modifier.fillMaxSize().underSideBar().layerBackdrop(artworkBackdrop)) {
                                         PlaylistCollageArtwork(
                                             customCover = uiState.thumbnail,
                                             covers = uiState.coverThumbnails,
@@ -576,6 +583,7 @@ fun LocalPlaylistScreen(
                                                 Modifier
                                                     .align(Alignment.BottomCenter)
                                                     .fillMaxWidth()
+                                                    .padding(start = LocalSideBarInset.current)
                                                     .padding(horizontal = 16.dp)
                                                     .padding(bottom = 16.dp),
                                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -604,11 +612,13 @@ fun LocalPlaylistScreen(
                                             Modifier
                                                 .align(Alignment.TopCenter)
                                                 .fillMaxWidth()
+                                                .underSideBar()
                                                 // A scrim under the clock and the buttons keeps both legible on bright
                                                 // artwork, glass or not.
                                                 .background(
                                                     Brush.verticalGradient(listOf(SonoraColors.Shade.copy(alpha = 0.45f), Color.Transparent)),
-                                                ).padding(horizontal = 12.dp, vertical = 4.dp)
+                                                ).padding(start = LocalSideBarInset.current)
+                                                .padding(horizontal = 12.dp, vertical = 4.dp)
                                                 .windowInsetsPadding(WindowInsets.statusBars),
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
@@ -974,7 +984,7 @@ fun LocalPlaylistScreen(
                                                 exit = fadeOut(),
                                             ) {
                                                 TextLink(
-                                                    text = if (changingOrder) "Done" else "Change order",
+                                                    text = stringResource(if (changingOrder) Res.string.change_order_done else Res.string.change_order),
                                                     onClick = { changingOrder = !changingOrder },
                                                     color = SonoraColors.OnArtworkFaint,
                                                 )
@@ -1295,12 +1305,12 @@ private fun PlaylistSongsHeader(
             text = stringResource(Res.string.songs),
             style = typo().titleMedium,
             color = SonoraColors.OnArtwork,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).semantics { heading() },
         )
         if (showSort) {
             if (filterState == FilterState.CustomOrder) {
                 TextLink(
-                    text = if (changingOrder) "Done" else "Change order",
+                    text = stringResource(if (changingOrder) Res.string.change_order_done else Res.string.change_order),
                     onClick = onChangeOrder,
                     color = SonoraColors.OnArtwork,
                 )

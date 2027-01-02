@@ -3,9 +3,11 @@ package app.vanshajpahwa.sonora.ui.component
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import app.vanshajpahwa.sonora.extension.formatSecondsLabel
 import app.vanshajpahwa.sonora.extension.normalizeDurationLabel
+import app.vanshajpahwa.sonora.resources.queue_section_now_playing
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
@@ -168,6 +170,7 @@ fun SongFullWidthItems(
             isPlaying -> MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
             else -> Color.Transparent
         }
+    val nowPlaying = stringResource(Res.string.queue_section_now_playing)
     val rowVideoId = track?.videoId ?: songEntity?.videoId ?: ""
     val playable = canPlayNow(rowVideoId)
     val onPlay = playOrExplain(playable) { onClickListener?.invoke(rowVideoId) }
@@ -255,8 +258,10 @@ fun SongFullWidthItems(
                                 }
                                 else -> null
                             },
-                    ).semantics { if (selectionActive) this.selected = selected }
-                    .pointerInput(selectionActive) {
+                    ).semantics {
+                        if (selectionActive) this.selected = selected
+                        if (isPlaying) stateDescription = nowPlaying
+                    }.pointerInput(selectionActive) {
                         // Swipe to queue stands down during selection. A horizontal drag and a drag
                         // to extend a selection are the same gesture to a thumb, and the row is
                         // already carrying a long press.

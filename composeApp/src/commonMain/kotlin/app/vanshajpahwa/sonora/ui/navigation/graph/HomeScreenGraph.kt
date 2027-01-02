@@ -3,7 +3,6 @@ package app.vanshajpahwa.sonora.ui.navigation.graph
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
-import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import app.vanshajpahwa.sonora.ui.navigation.destination.home.AnalyticsDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.home.ChartsDestination
@@ -32,49 +31,49 @@ fun NavGraphBuilder.homeScreenGraph(
     innerPadding: PaddingValues,
     navController: NavController,
 ) {
-    composable<CreditDestination> {
+    page<CreditDestination> {
         CreditScreen(
             paddingValues = innerPadding,
             navController = navController,
         )
     }
-    composable<MoodDestination> { entry ->
+    page<MoodDestination> { entry ->
         val params = entry.toRoute<MoodDestination>().params
         MoodScreen(
             navController = navController,
             params = params,
         )
     }
-    composable<ChartsDestination> {
+    page<ChartsDestination> {
         ChartsScreen(innerPadding = innerPadding, navController = navController)
     }
-    composable<MoodsGenresDestination> {
+    page<MoodsGenresDestination> {
         MoodsGenresScreen(innerPadding = innerPadding, navController = navController)
     }
-    composable<NotificationDestination> {
+    page<NotificationDestination> {
         NotificationScreen(
             navController = navController,
         )
     }
-    composable<LocalFilesDestination> {
+    page<LocalFilesDestination> {
         LocalFilesScreen(
             navController = navController,
             innerPadding = innerPadding,
         )
     }
-    composable<RecentlySongsDestination> {
+    page<RecentlySongsDestination> {
         RecentlySongsScreen(
             navController = navController,
             innerPadding = innerPadding,
         )
     }
-    composable<SettingsDestination> {
+    page<SettingsDestination> {
         SettingScreen(
             navController = navController,
             innerPadding = innerPadding,
         )
     }
-    composable<SettingsCategoryDestination> { entry ->
+    page<SettingsCategoryDestination> { entry ->
         val category = SettingsCategory.fromId(entry.toRoute<SettingsCategoryDestination>().category)
         val alexaMode = rememberAlexaMode()
         if (category == SettingsCategory.Alexa && alexaMode != null) {
@@ -83,7 +82,7 @@ fun NavGraphBuilder.homeScreenGraph(
             SettingScreen(navController = navController, innerPadding = innerPadding, category = category)
         }
     }
-    composable<AnalyticsDestination> {
+    page<AnalyticsDestination> {
         AnalyticsScreen(
             navController = navController,
             innerPadding = innerPadding,

@@ -1,5 +1,8 @@
 package app.vanshajpahwa.sonora.ui.screen.other
 
+import androidx.compose.foundation.layout.PaddingValues
+import app.vanshajpahwa.sonora.ui.component.LocalSideBarInset
+import app.vanshajpahwa.sonora.ui.component.underSideBar
 import app.vanshajpahwa.sonora.ui.component.DETAIL_FADE_SHARE
 import app.vanshajpahwa.sonora.ui.component.detailHeaderHeight
 import app.vanshajpahwa.sonora.ui.component.fadeOutBottom
@@ -259,9 +262,11 @@ fun ArtistScreen(
                             LazyColumn(
                                 modifier =
                                     Modifier
+                                        .underSideBar()
                                         .fillMaxWidth()
                                         .background(if (glassOn) Color.Transparent else mutedPaletteBg),
                                 state = lazyState,
+                                contentPadding = PaddingValues(start = LocalSideBarInset.current),
                             ) {
                                 item(contentType = "header") {
                                     Column(
@@ -282,7 +287,7 @@ fun ArtistScreen(
                                                     .fillMaxWidth()
                                                     .height(headerHeight),
                                         ) {
-                                            Box(modifier = Modifier.fillMaxSize().clipToBounds()) {
+                                            Box(modifier = Modifier.fillMaxSize().underSideBar().clipToBounds()) {
                                                 // Media layer (artwork + canvas) — Haze SOURCE for the bottom blur.
                                                 Box(modifier = Modifier.fillMaxSize().then(if (glassOn) Modifier.fadeOutBottom(0.5f) else Modifier).hazeSource(headerHaze)) {
                                                     AsyncImage(
@@ -364,6 +369,7 @@ fun ArtistScreen(
                                                             // Lift the name + subtitle together with the action row.
                                                             .offset(y = (-36).dp)
                                                             .fillMaxWidth()
+                                                            .padding(start = LocalSideBarInset.current)
                                                             .padding(horizontal = 16.dp)
                                                             .padding(bottom = 16.dp),
                                                     horizontalAlignment = Alignment.CenterHorizontally,

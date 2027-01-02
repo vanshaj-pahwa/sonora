@@ -141,6 +141,7 @@ fun CollapsingToolbarParallaxEffect(
     }
 
     Box(modifier = modifier) {
+        Box(Modifier.matchParentSize().underSideBar().background(SonoraColors.Shade))
         Header(
             scroll = scroll,
             headerHeightPx = headerHeightPx,
@@ -148,6 +149,7 @@ fun CollapsingToolbarParallaxEffect(
             backgroundColor = color,
             modifier =
                 Modifier
+                    .underSideBar()
                     .fillMaxWidth()
                     .height(headerHeight),
         ) { bm ->

@@ -1,5 +1,6 @@
 package app.vanshajpahwa.sonora.ui.screen.home
 
+import app.vanshajpahwa.sonora.ui.component.underSideBar
 import androidx.compose.foundation.background
 import app.vanshajpahwa.sonora.ui.theme.SonoraShapes
 import androidx.compose.foundation.clickable
@@ -84,7 +85,7 @@ fun LocalFilesScreen(
     val glassTheme = rememberGlassTheme()
     Box(Modifier.fillMaxSize()) {
         if (glassTheme) {
-            ArtworkGlowBackground(ArtworkGlow.color, Modifier.matchParentSize())
+            ArtworkGlowBackground(ArtworkGlow.color, Modifier.matchParentSize().underSideBar())
         }
         Column(
             modifier =
