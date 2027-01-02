@@ -1,5 +1,8 @@
 package app.vanshajpahwa.sonora.ui.screen.login
 
+import androidx.compose.runtime.CompositionLocalProvider
+import app.vanshajpahwa.sonora.ui.component.LocalSideBarInset
+import app.vanshajpahwa.sonora.ui.component.underSideBar
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -158,8 +161,7 @@ fun SpotifyLoginScreen(
                 }?.let { cookie ->
                     val cookies =
                         cookie.split("; ").map {
-                            val (key, value) = it.split("=")
-                            key to value
+                            it.substringBefore('=') to it.substringAfter('=', "")
                         }
                     viewModel.setFullSpotifyCookies(cookies)
                 }
@@ -187,9 +189,10 @@ fun SpotifyLoginScreen(
             modifier =
                 Modifier
                     .align(Alignment.TopCenter)
+                    .underSideBar()
                     .hazeEffect(state = hazeState, style = HazeMaterials.ultraThin()) {
                         blurEnabled = true
-                    },
+                    }.padding(start = LocalSideBarInset.current),
             actions = {
                 PlainIconButton(
                     onClick = {

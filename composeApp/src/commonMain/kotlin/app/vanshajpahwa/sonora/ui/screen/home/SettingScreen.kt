@@ -1,5 +1,9 @@
 package app.vanshajpahwa.sonora.ui.screen.home
 
+import app.vanshajpahwa.sonora.ui.navigation.destination.login.SpotifyLoginDestination
+import app.vanshajpahwa.sonora.ui.navigation.destination.library.SpotifyImportDestination
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import app.vanshajpahwa.sonora.ui.navigation.destination.library.FlightDestination
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
@@ -369,6 +373,14 @@ fun SettingScreen(
                     sharedViewModel = sharedViewModel,
                     translucentCards = settingsGlass,
                     onShowYouTubeAccounts = { showYouTubeAccountDialog = true },
+                )
+            }
+            item(key = "spotify") {
+                SettingsSpotifySection(
+                    viewModel = viewModel,
+                    translucentCards = settingsGlass,
+                    onLogIn = { navController.navigate(SpotifyLoginDestination) { launchSingleTop = true } },
+                    onImport = { navController.navigate(SpotifyImportDestination()) { launchSingleTop = true } },
                 )
             }
         }
@@ -859,10 +871,12 @@ internal fun SettingSectionHeader(
         // vanished the moment any caller passed a modifier of its own, which is a silent way to
         // lose the spacing on exactly one section and not notice.
         modifier =
-            modifier.padding(
-                top = SECTION_HEADER_TOP_PADDING,
-                bottom = SECTION_HEADER_BOTTOM_PADDING,
-            ),
+            modifier
+                .semantics { heading() }
+                .padding(
+                    top = SECTION_HEADER_TOP_PADDING,
+                    bottom = SECTION_HEADER_BOTTOM_PADDING,
+                ),
     )
 }
 

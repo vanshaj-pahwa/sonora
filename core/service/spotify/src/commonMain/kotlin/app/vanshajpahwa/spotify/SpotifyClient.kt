@@ -1,6 +1,8 @@
 package app.vanshajpahwa.spotify
 
-import app.vanshajpahwa.ktorext.curl.CurlLogger
+import io.ktor.http.content.TextContent
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.putJsonObject
 import app.vanshajpahwa.ktorext.encoding.brotli
 import app.vanshajpahwa.ktorext.getEngine
 import app.vanshajpahwa.spotify.model.body.CanvasBody
@@ -14,10 +16,6 @@ import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.cookies.AcceptAllCookiesStorage
 import io.ktor.client.plugins.cookies.HttpCookies
 import io.ktor.client.plugins.defaultRequest
-import io.ktor.client.plugins.logging.DEFAULT
-import io.ktor.client.plugins.logging.LogLevel
-import io.ktor.client.plugins.logging.Logger
-import io.ktor.client.plugins.logging.Logging
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.headers
@@ -33,6 +31,8 @@ import io.ktor.serialization.kotlinx.json.json
 import io.ktor.serialization.kotlinx.protobuf.protobuf
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import kotlinx.serialization.protobuf.ProtoBuf
 import kotlin.random.Random
 
@@ -42,6 +42,7 @@ class SpotifyClient {
         createSpotifyClient(
             onlyJson = true,
         )
+    private var linkClient = createSpotifyClient(follow = false)
 
     var proxy: ProxyConfig? = null
         set(value) {
@@ -57,24 +58,22 @@ class SpotifyClient {
             field = value
             spotifyClient.close()
             spotifyClient = createSpotifyClient()
+            jsonClient.close()
+            jsonClient = createSpotifyClient(onlyJson = true)
+            linkClient.close()
+            linkClient = createSpotifyClient(follow = false)
         }
 
     @OptIn(ExperimentalSerializationApi::class)
-    private fun createSpotifyClient(onlyJson: Boolean = false) =
+    private fun createSpotifyClient(
+        onlyJson: Boolean = false,
+        follow: Boolean = true,
+    ) =
         HttpClient(getEngine()) {
-            followRedirects = true
+            followRedirects = follow
             expectSuccess = false
             install(HttpCache)
-            install(Logging) {
-                logger =
-                    object : Logger {
-                        override fun log(message: String) = app.vanshajpahwa.logger.Logger.d("Spotify", message)
-                    }
-                level = LogLevel.ALL
-            }
-            install(CurlLogger) {
-                logger = { app.vanshajpahwa.logger.Logger.d("Spotify", it) }
-            }
+            // Requests are never logged: each one carries the listener's login or a token made from it.
             install(HttpSend) {
                 maxSendCount = 100
             }
@@ -174,13 +173,6 @@ class SpotifyClient {
         header("Referer", "https://open.spotify.com/")
     }
 
-    suspend fun getSpotifyLyricsToken(spdc: String) =
-        spotifyClient.get("https://open.spotify.com/get_access_token?reason=transport&productType=web_player") {
-            userAgent(USER_AGENT)
-            contentType(ContentType.Application.Json)
-            header("Cookie", "sp_dc=$spdc")
-        }
-
     suspend fun getSpotifyLyrics(
         token: String,
         clientToken: String,
@@ -208,7 +200,14 @@ class SpotifyClient {
             "gzip, deflate, br",
         )
         val variable =
-            "{\"searchTerm\":\"${q}\",\"offset\":0,\"limit\":3,\"numberOfTopResults\":3,\"includeAudiobooks\":true,\"includePreReleases\":false}"
+            buildJsonObject {
+                put("searchTerm", q)
+                put("offset", 0)
+                put("limit", SEARCH_RESULTS)
+                put("numberOfTopResults", SEARCH_RESULTS)
+                put("includeAudiobooks", true)
+                put("includePreReleases", false)
+            }.toString()
         val sha = "bc1ca2fcd0ba1013a0fc88e6cc4f190af501851e3dafd3e1ef85840297694428"
         parameter(
             "variables",
@@ -219,8 +218,39 @@ class SpotifyClient {
             "{\"persistedQuery\":{\"version\":1,\"sha256Hash\":\"${sha}\"}}",
         )
     }
-    // {"searchTerm":"trình+hieuthuhai","offset":0,"limit":20,"numberOfTopResults":20,"includeAudiobooks":true,"includePreReleases":false}
-    // {"persistedQuery":{"version":1,"sha256Hash":"e4ed1f91a2cc5415befedb85acf8671dc1a4bf3ca1a5b945a6386101a22e28a6"}}
+
+    /** Asks one of the stored questions of Spotify's web player. [hash] names the exact question. */
+    suspend fun askWebPlayer(
+        operation: String,
+        hash: String,
+        variables: JsonObject,
+        authToken: String,
+        clientToken: String,
+    ) = spotifyClient.post("https://api-partner.spotify.com/pathfinder/v2/query") {
+        userAgent(USER_AGENT)
+        header("Accept", "application/json")
+        header("Authorization", "Bearer $authToken")
+        header("Client-Token", clientToken)
+        header("App-Platform", "WebPlayer")
+        val question =
+            buildJsonObject {
+                put("variables", variables)
+                put("operationName", operation)
+                putJsonObject("extensions") {
+                    putJsonObject("persistedQuery") {
+                        put("version", 1)
+                        put("sha256Hash", hash)
+                    }
+                }
+            }
+        setBody(TextContent(question.toString(), ContentType.Application.Json))
+    }
+
+    /** Asks where a short link leads, without going there. */
+    suspend fun getShortLink(address: String) =
+        linkClient.get(address) {
+            userAgent(USER_AGENT)
+        }
 
     suspend fun getSpotifyCanvas(
         trackId: String,
@@ -279,6 +309,7 @@ class SpotifyClient {
     }
 
     companion object {
+        private const val SEARCH_RESULTS = 10
         const val USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/74.0.3729.157 Safari/537.36"
     }
 }

@@ -1,9 +1,6 @@
 package app.vanshajpahwa.sonora.ui.component
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,7 +13,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,9 +35,7 @@ import app.vanshajpahwa.sonora.resources.library_playlist_type_and_count
 import app.vanshajpahwa.sonora.resources.library_playlists_mine
 import app.vanshajpahwa.sonora.resources.library_playlists_youtube
 import app.vanshajpahwa.sonora.resources.n_song
-import app.vanshajpahwa.sonora.resources.new_playlist
 import app.vanshajpahwa.sonora.resources.saved
-import app.vanshajpahwa.sonora.ui.icon.Add
 import app.vanshajpahwa.sonora.ui.icon.CheckCircle
 import app.vanshajpahwa.sonora.ui.icon.MoreVert
 import app.vanshajpahwa.sonora.ui.icon.SonoraIcons
@@ -76,58 +70,6 @@ private fun PlaylistType.libraryRowThumbnail(): String? =
         is PlaylistsResult -> thumbnails.lastOrNull()?.url
         else -> null
     }
-
-/** The first row of the Library playlists list: a plus tile and its label. */
-@Composable
-fun LibraryNewPlaylistRow(
-    glass: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    Row(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .clickable(
-                    interactionSource = interactionSource,
-                    indication = pageCardIndication(glass),
-                    role = Role.Button,
-                    onClick = onClick,
-                ).padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier =
-                Modifier
-                    .size(CoverSize)
-                    .clip(SonoraShapes.Media)
-                    .then(
-                        if (glass) {
-                            Modifier.glassPageCardBackground(interactionSource)
-                        } else {
-                            Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                        },
-                    ),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = SonoraIcons.Add,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(24.dp),
-            )
-        }
-        Text(
-            text = stringResource(Res.string.new_playlist),
-            style = typo().titleSmall,
-            color = MaterialTheme.colorScheme.onBackground,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f).padding(start = 12.dp),
-        )
-    }
-}
 
 /**
  * One playlist of the Library playlists list: cover, name, then its type and song count.

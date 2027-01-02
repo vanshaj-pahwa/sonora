@@ -1,5 +1,6 @@
 package app.vanshajpahwa.sonora.ui.screen.library
 
+import app.vanshajpahwa.sonora.ui.navigation.destination.library.SpotifyImportDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.library.LibraryDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.library.LibrarySearchDestination
 import androidx.compose.animation.AnimatedVisibility
@@ -70,7 +71,7 @@ import app.vanshajpahwa.sonora.ui.component.CenterLoadingBox
 import app.vanshajpahwa.sonora.ui.component.Choice
 import app.vanshajpahwa.sonora.ui.component.ChoiceChipRow
 import app.vanshajpahwa.sonora.ui.component.EndOfPage
-import app.vanshajpahwa.sonora.ui.component.LibraryNewPlaylistRow
+import app.vanshajpahwa.sonora.ui.component.LibraryPlaylistActions
 import app.vanshajpahwa.sonora.ui.component.LibraryPlaylistListRow
 import app.vanshajpahwa.sonora.ui.component.LibraryPlaylistsNotice
 import app.vanshajpahwa.sonora.ui.component.LoadingDialog
@@ -84,6 +85,8 @@ import app.vanshajpahwa.sonora.ui.component.LibraryItemState
 import app.vanshajpahwa.sonora.ui.component.LibraryItemType
 import app.vanshajpahwa.sonora.expect.ui.rememberBackdrop
 import app.vanshajpahwa.sonora.ui.component.GlassPageBody
+import app.vanshajpahwa.sonora.ui.component.LocalSideBarInset
+import app.vanshajpahwa.sonora.ui.component.underSideBar
 import app.vanshajpahwa.sonora.ui.component.GlassPinnedBar
 import app.vanshajpahwa.sonora.ui.component.rememberGlassTheme
 import androidx.compose.runtime.snapshotFlow
@@ -261,8 +264,10 @@ fun LibraryScreen(
                         snapshotFlow { state.canScrollBackward }.collect { contentUnderBar = it }
                     }
                     LazyColumn(
+                        modifier = Modifier.underSideBar(),
                         contentPadding =
                             innerPadding.copy(
+                                start = LocalSideBarInset.current,
                                 top = topAppBarHeight,
                             ),
                         state = state,
@@ -276,6 +281,7 @@ fun LibraryScreen(
                                         modifier =
                                             Modifier
                                                 .matchParentSize()
+                                                .underSideBar()
                                                 .background(
                                                     Brush.verticalGradient(
                                                         listOf(
@@ -429,12 +435,13 @@ fun LibraryScreen(
                             // Only the lists a new playlist would join offer to make one.
                             if (shownFilter == LibraryPlaylistFilter.ALL || shownFilter == LibraryPlaylistFilter.MINE) {
                                 item(key = "new_playlist") {
-                                    LibraryNewPlaylistRow(
-                                        glass = libraryGlass,
-                                        onClick = {
+                                    LibraryPlaylistActions(
+                                        onNewPlaylist = {
                                             viewModel.loadNewPlaylistSources()
                                             showAddSheet = true
                                         },
+                                        onImport = { navController.navigate(SpotifyImportDestination()) { launchSingleTop = true } },
+                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                                     )
                                 }
                             }

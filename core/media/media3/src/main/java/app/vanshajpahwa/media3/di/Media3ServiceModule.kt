@@ -1,5 +1,6 @@
 package app.vanshajpahwa.media3.di
 
+import app.vanshajpahwa.media3.service.download.SpotifyImportRunner
 import app.vanshajpahwa.domain.mediaservice.handler.NetworkKind
 import app.vanshajpahwa.media3.utils.SongCacheEvictor
 import app.vanshajpahwa.media3.utils.OfflineMusicImpl
@@ -199,6 +200,8 @@ private val mediaServiceModule =
                 network = get(),
             )
         }
+        // Main, so that it first runs once the app has started and WorkManager is ready.
+        single(createdAtStart = true) { SpotifyImportRunner(androidContext(), get(), CoroutineScope(Dispatchers.Main + SupervisorJob())) }
         single<OfflineMusic>(createdAtStart = true) {
             OfflineMusicImpl(
                 playerCache = get(named(PLAYER_CACHE)),

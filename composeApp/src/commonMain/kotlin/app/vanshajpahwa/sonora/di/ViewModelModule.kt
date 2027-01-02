@@ -1,5 +1,6 @@
 package app.vanshajpahwa.sonora.di
 
+import app.vanshajpahwa.sonora.viewModel.SpotifyImportViewModel
 import app.vanshajpahwa.sonora.viewModel.BigControlsViewModel
 import app.vanshajpahwa.sonora.viewModel.OfflineHomeViewModel
 import app.vanshajpahwa.sonora.viewModel.FlightViewModel
@@ -40,6 +41,7 @@ val viewModelModule =
     module {
         single {
             SharedViewModel(
+                get(),
                 get(),
                 get(),
                 get(),
@@ -120,6 +122,7 @@ val viewModelModule =
                 get(),
             )
         }
+        viewModel { SpotifyImportViewModel(get(), get()) }
         viewModel {
             ImportViewModel(
                 get(),
@@ -153,6 +156,7 @@ val viewModelModule =
         }
         viewModel {
             HomeViewModel(
+                get(),
                 get(),
                 get(),
                 get(),

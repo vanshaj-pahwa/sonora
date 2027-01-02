@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
@@ -28,6 +29,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -61,6 +63,9 @@ enum class SonoraButtonSize(
 
 /** The space between two buttons that sit side by side. */
 val SonoraButtonGap = 10.dp
+
+/** The space above and below text that wraps inside a button. */
+private val WrappedTextPadding = 8.dp
 
 private const val DISABLED_ALPHA = 0.4f
 
@@ -170,6 +175,7 @@ fun MainButton(
  * Null on a card, a sheet or any other glass. The button must never sit inside the element that
  * carries this backdrop.
  * @param contentColor for the red words of a button that deletes something.
+ * @param keepText keeps the text at any width. Text too long for one line wraps and the button grows.
  */
 @Composable
 fun QuietButton(
@@ -181,6 +187,8 @@ fun QuietButton(
     size: SonoraButtonSize = SonoraButtonSize.Page,
     backdrop: PlatformBackdrop? = null,
     contentColor: Color? = null,
+    horizontalPadding: Dp = size.horizontalPadding,
+    keepText: Boolean = false,
 ) {
     val content = contentColor ?: quietButtonContentColor()
     val source = remember { MutableInteractionSource() }
@@ -189,7 +197,7 @@ fun QuietButton(
             Modifier
                 .pressScale(source)
                 .then(modifier)
-                .height(size.height)
+                .then(if (keepText) Modifier.heightIn(min = size.height) else Modifier.height(size.height))
                 .alpha(if (enabled) 1f else DISABLED_ALPHA)
                 .quietButtonSurface(backdrop)
                 .clickable(
@@ -211,19 +219,20 @@ fun QuietButton(
                     text = text,
                     color = content,
                     style = typo().labelLarge,
-                    maxLines = 1,
+                    textAlign = TextAlign.Center,
+                    maxLines = if (keepText) Int.MAX_VALUE else 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             },
             modifier = Modifier.clearAndSetSemantics { contentDescription = text },
         ) { measurables, constraints ->
             val height = size.height.roundToPx()
-            val padding = size.horizontalPadding.roundToPx()
+            val padding = horizontalPadding.roundToPx()
             val iconPlaceable = if (icon != null) measurables.first().measure(Constraints()) else null
             val textMeasurable = measurables.last()
             val iconSpace = if (iconPlaceable != null) iconPlaceable.width + size.iconGap.roundToPx() else 0
             val wanted = 2 * padding + iconSpace + textMeasurable.maxIntrinsicWidth(height)
-            if (iconPlaceable != null && constraints.hasBoundedWidth && wanted > constraints.maxWidth) {
+            if (!keepText && iconPlaceable != null && constraints.hasBoundedWidth && wanted > constraints.maxWidth) {
                 val width = height.coerceIn(constraints.minWidth, maxOf(constraints.minWidth, constraints.maxWidth))
                 layout(width, height) {
                     iconPlaceable.place((width - iconPlaceable.width) / 2, (height - iconPlaceable.height) / 2)
@@ -238,10 +247,11 @@ fun QuietButton(
                 val textPlaceable = textMeasurable.measure(Constraints(maxWidth = textMax))
                 val group = iconSpace + textPlaceable.width
                 val width = (2 * padding + group).coerceIn(constraints.minWidth, maxOf(constraints.minWidth, constraints.maxWidth))
-                layout(width, height) {
+                val fullHeight = if (keepText) maxOf(height, textPlaceable.height + 2 * WrappedTextPadding.roundToPx()) else height
+                layout(width, fullHeight) {
                     val start = (width - group) / 2
-                    iconPlaceable?.place(start, (height - iconPlaceable.height) / 2)
-                    textPlaceable.place(start + iconSpace, (height - textPlaceable.height) / 2)
+                    iconPlaceable?.place(start, (fullHeight - iconPlaceable.height) / 2)
+                    textPlaceable.place(start + iconSpace, (fullHeight - textPlaceable.height) / 2)
                 }
             }
         }

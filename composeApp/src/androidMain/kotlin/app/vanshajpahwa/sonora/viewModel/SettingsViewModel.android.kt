@@ -1,5 +1,6 @@
 package app.vanshajpahwa.sonora.viewModel
 
+import app.vanshajpahwa.data.io.settingsForBackup
 import android.app.usage.StorageStatsManager
 import android.content.Context
 import android.content.Intent
@@ -288,13 +289,8 @@ actual suspend fun backupNative(
     val application: Context = getKoin().get()
     application.applicationContext.contentResolver.openOutputStream(uri.toAndroidUri())?.use {
         it.buffered().zipOutputStream().use { outputStream ->
-            (application.filesDir / "datastore" / "$SETTINGS_FILENAME.preferences_pb")
-                .inputStream()
-                .buffered()
-                .use { inputStream ->
-                    outputStream.putNextEntry(ZipEntry("$SETTINGS_FILENAME.preferences_pb"))
-                    inputStream.copyTo(outputStream)
-                }
+            outputStream.putNextEntry(ZipEntry("$SETTINGS_FILENAME.preferences_pb"))
+            outputStream.write(settingsForBackup(application.filesDir / "datastore" / "$SETTINGS_FILENAME.preferences_pb"))
             runBlocking(Dispatchers.IO) {
                 commonRepository.databaseDaoCheckpoint()
             }
