@@ -26,10 +26,14 @@ interface SearchRepository {
     /** The song YouTube Music puts above all other results, or null. */
     suspend fun getTopSong(query: String): SongsResult?
 
-    /** Each of the [morePages] after the first one takes a request of its own. */
+    /**
+     * Each of the [morePages] after the first one takes a request of its own.
+     * With a login YouTube may leave official songs out; [withLogin] false asks as a visitor.
+     */
     fun getSearchDataSong(
         query: String,
         morePages: Int = 2,
+        withLogin: Boolean = true,
     ): Flow<Resource<ArrayList<SongsResult>>>
 
     fun getSearchDataVideo(query: String): Flow<Resource<ArrayList<VideosResult>>>

@@ -1,5 +1,7 @@
 package app.vanshajpahwa.sonora.viewModel
 
+import app.vanshajpahwa.domain.utils.downloadMissing
+import app.vanshajpahwa.domain.utils.downloadsSavedAlbums
 import app.vanshajpahwa.sonora.ui.screen.other.SearchUIType
 import androidx.compose.runtime.mutableStateOf
 import app.vanshajpahwa.domain.repository.ArtistRepository
@@ -28,7 +30,9 @@ import app.vanshajpahwa.domain.data.model.searchResult.songs.SongsResult
 import app.vanshajpahwa.domain.data.model.mood.Mood
 import app.vanshajpahwa.domain.data.model.searchResult.videos.VideosResult
 import app.vanshajpahwa.domain.data.type.SearchResultType
+import app.vanshajpahwa.domain.data.entities.DownloadState
 import app.vanshajpahwa.domain.manager.DataStoreManager
+import app.vanshajpahwa.domain.mediaservice.handler.DownloadHandler
 import app.vanshajpahwa.domain.repository.CommonRepository
 import app.vanshajpahwa.domain.data.type.RecentlyType
 import app.vanshajpahwa.domain.repository.HomeRepository
@@ -84,6 +88,9 @@ import app.vanshajpahwa.sonora.resources.playlist
 import app.vanshajpahwa.sonora.resources.playlist_is_empty
 import app.vanshajpahwa.sonora.ui.component.AppSnackbar
 import app.vanshajpahwa.sonora.ui.component.AppSnackbarMessage
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.firstOrNull
 
 // State cho tìm kiếm
@@ -99,7 +106,34 @@ data class SearchScreenState(
     val searchPodcastsResult: List<PlaylistsResult> = emptyList(),
     val suggestQueries: List<String> = emptyList(),
     val suggestYTItems: List<SearchResultType> = emptyList(),
-)
+    // False while sections of an All search are still on their way.
+    val isComplete: Boolean = true,
+) {
+    fun hasResults(): Boolean =
+        searchSongsResult.isNotEmpty() || searchVideosResult.isNotEmpty() || searchAlbumsResult.isNotEmpty() ||
+            searchArtistsResult.isNotEmpty() || searchPlaylistsResult.isNotEmpty() ||
+            searchFeaturedPlaylistsResult.isNotEmpty() || searchPodcastsResult.isNotEmpty()
+
+    /** This state showing what [found] holds, with the chosen filter and the suggestions kept. */
+    fun withResultsOf(
+        found: SearchScreenState,
+        isComplete: Boolean,
+    ): SearchScreenState =
+        copy(
+            searchAllResult =
+                found.searchArtistsResult.take(3) + found.searchSongsResult + found.searchVideosResult +
+                    found.searchAlbumsResult + found.searchPlaylistsResult + found.searchFeaturedPlaylistsResult +
+                    found.searchPodcastsResult,
+            searchSongsResult = found.searchSongsResult,
+            searchArtistsResult = found.searchArtistsResult,
+            searchAlbumsResult = found.searchAlbumsResult,
+            searchPlaylistsResult = found.searchPlaylistsResult,
+            searchVideosResult = found.searchVideosResult,
+            searchFeaturedPlaylistsResult = found.searchFeaturedPlaylistsResult,
+            searchPodcastsResult = found.searchPodcastsResult,
+            isComplete = isComplete,
+        )
+}
 
 // Loại tìm kiếm
 enum class SearchType {
@@ -384,6 +418,7 @@ class SearchViewModel(
     private val _correction = MutableStateFlow<String?>(null)
     val correction: StateFlow<String?> get() = _correction.asStateFlow()
     private var correctionJob: Job? = null
+    private var searchAllJob: Job? = null
 
     fun searchAll(query: String) {
         _searchScreenUIState.value = SearchScreenUIState.Loading
@@ -393,135 +428,58 @@ class SearchViewModel(
             viewModelScope.launch {
                 searchRepository.getSearchCorrection(query).collect { _correction.value = it }
             }
-        viewModelScope.launch {
-            var song = ArrayList<SongsResult>()
-            val video = ArrayList<VideosResult>()
-            var album = ArrayList<AlbumsResult>()
-            var artist = ArrayList<ArtistsResult>()
-            var playlist = ArrayList<PlaylistsResult>()
-            var featuredPlaylist = ArrayList<PlaylistsResult>()
-            var podcast = ArrayList<PlaylistsResult>()
-            val temp: ArrayList<SearchResultType> = ArrayList()
-            var failures = 0
+        searchAllJob?.cancel()
+        searchAllJob =
+            viewModelScope.launch {
+                var found = SearchScreenState()
+                var failures = 0
+                val waiting = mutableSetOf(SearchType.SONGS, SearchType.ARTISTS)
 
-            val job1 =
-                launch {
-                    searchRepository.getSearchDataSong(query).collect { values ->
-                        when (values) {
-                            is Resource.Success -> values.data?.let { song = it }
-                            is Resource.Error -> failures++
-                        }
-                    }
+                // Songs and artists decide the card on top, so the page opens once both are in. The
+                // other sections come in under them as they arrive.
+                fun publish(isComplete: Boolean = false) {
+                    if (waiting.isNotEmpty() && !isComplete) return
+                    if (!isComplete && !found.hasResults()) return
+                    _searchScreenState.update { it.withResultsOf(found, isComplete) }
+                    _searchScreenUIState.value = SearchScreenUIState.Success
                 }
-            val job2 =
-                launch {
-                    searchRepository.getSearchDataArtist(query).collect { values ->
-                        when (values) {
-                            is Resource.Success -> values.data?.let { artist = it }
-                            is Resource.Error -> failures++
-                        }
-                    }
-                }
-            val job3 =
-                launch {
-                    searchRepository
-                        .getSearchDataAlbum(query)
-                        .collect { values ->
+
+                fun <T> CoroutineScope.look(
+                    type: SearchType,
+                    results: Flow<Resource<ArrayList<T>>>,
+                    add: SearchScreenState.(List<T>) -> SearchScreenState,
+                ) = launch {
+                    try {
+                        results.collect { values ->
                             when (values) {
-                                is Resource.Success -> values.data?.let { album = it }
+                                is Resource.Success -> values.data?.let { found = found.add(it) }
                                 is Resource.Error -> failures++
                             }
                         }
-                }
-            val job4 =
-                launch {
-                    searchRepository.getSearchDataPlaylist(query).collect { values ->
-                        when (values) {
-                            is Resource.Success -> values.data?.let { playlist = it }
-                            is Resource.Error -> failures++
-                        }
+                    } finally {
+                        waiting -= type
                     }
+                    publish()
                 }
-            val job5 =
-                launch {
-                    searchRepository.getSearchDataVideo(query).collect { values ->
-                        when (values) {
-                            is Resource.Success -> values.data?.let { video.addAll(it) }
-                            is Resource.Error -> failures++
-                        }
+                coroutineScope {
+                    look(SearchType.SONGS, searchRepository.getSearchDataSong(query)) { copy(searchSongsResult = it) }
+                    look(SearchType.ARTISTS, searchRepository.getSearchDataArtist(query)) { copy(searchArtistsResult = it) }
+                    look(SearchType.ALBUMS, searchRepository.getSearchDataAlbum(query)) { copy(searchAlbumsResult = it) }
+                    look(SearchType.PLAYLISTS, searchRepository.getSearchDataPlaylist(query)) { copy(searchPlaylistsResult = it) }
+                    look(SearchType.VIDEOS, searchRepository.getSearchDataVideo(query)) { copy(searchVideosResult = it) }
+                    look(SearchType.FEATURED_PLAYLISTS, searchRepository.getSearchDataFeaturedPlaylist(query)) {
+                        copy(searchFeaturedPlaylistsResult = it)
                     }
+                    look(SearchType.PODCASTS, searchRepository.getSearchDataPodcast(query)) { copy(searchPodcastsResult = it) }
                 }
-            val job6 =
-                launch {
-                    searchRepository.getSearchDataFeaturedPlaylist(query).collect { values ->
-                        when (values) {
-                            is Resource.Success -> values.data?.let { featuredPlaylist = it }
-                            is Resource.Error -> failures++
-                        }
-                    }
+                // Every category failing means no connection, not an empty result.
+                if (failures == 7) {
+                    _searchScreenUIState.value = SearchScreenUIState.Error
+                    return@launch
                 }
-            val job7 =
-                launch {
-                    searchRepository.getSearchDataPodcast(query).collect { values ->
-                        when (values) {
-                            is Resource.Success -> values.data?.let { podcast = it }
-                            is Resource.Error -> failures++
-                        }
-                    }
-                }
-            job1.join()
-            job2.join()
-            job3.join()
-            job4.join()
-            job5.join()
-            job6.join()
-            job7.join()
-            // Every category failing means no connection, not an empty result.
-            if (failures == 7) {
-                _searchScreenUIState.value = SearchScreenUIState.Error
-                return@launch
-            }
-
-            try {
-                if (artist.size >= 3) {
-                    for (i in 0..2) {
-                        temp += artist[i]
-                    }
-                    temp.addAll(song)
-                    temp.addAll(video)
-                    temp.addAll(album)
-                    temp.addAll(playlist)
-                    temp.addAll(featuredPlaylist)
-                    temp.addAll(podcast)
-                } else {
-                    temp.addAll(artist)
-                    temp.addAll(song)
-                    temp.addAll(video)
-                    temp.addAll(album)
-                    temp.addAll(playlist)
-                    temp.addAll(featuredPlaylist)
-                    temp.addAll(podcast)
-                }
-
-                _searchScreenState.update { state ->
-                    state.copy(
-                        searchAllResult = temp,
-                        searchSongsResult = song,
-                        searchArtistsResult = artist,
-                        searchAlbumsResult = album,
-                        searchPlaylistsResult = playlist,
-                        searchVideosResult = video,
-                        searchFeaturedPlaylistsResult = featuredPlaylist,
-                        searchPodcastsResult = podcast,
-                    )
-                }
+                publish(isComplete = true)
                 lastFound = query to _searchScreenState.value
-                _searchScreenUIState.value = SearchScreenUIState.Success
-            } catch (e: Exception) {
-                e.printStackTrace()
-                _searchScreenUIState.value = SearchScreenUIState.Error
             }
-        }
     }
 
     private var suggestJob: Job? = null
@@ -1005,6 +963,7 @@ class SearchViewModel(
     }
 
     private val albumRepository: AlbumRepository by inject()
+    private val downloads: DownloadHandler by inject()
 
     // The last album and playlist fetched for a card, so Play, Shuffle and Save share one request.
     private var heldAlbum: Pair<String, AlbumBrowse>? = null
@@ -1188,6 +1147,7 @@ class SearchViewModel(
                     }
                     val save = stored?.liked != true
                     albumRepository.updateAlbumLiked(id, if (save) 1 else 0)
+                    if (save && dataStoreManager.downloadsSavedAlbums()) downloadAlbum(id)
                     _savedCollectionId.value = if (save) id else null
                 }
 
@@ -1215,6 +1175,13 @@ class SearchViewModel(
                 else -> Unit
             }
         }
+    }
+
+    private suspend fun downloadAlbum(browseId: String) {
+        val tracks = storedAlbum(browseId)?.tracks.orEmpty()
+        if (tracks.isEmpty()) return
+        albumRepository.updateAlbumDownloadState(browseId, DownloadState.STATE_DOWNLOADING)
+        downloads.downloadMissing(tracks, songRepository)
     }
 
     // A saved album or playlist lists its tracks from the song table, and a like is an update,

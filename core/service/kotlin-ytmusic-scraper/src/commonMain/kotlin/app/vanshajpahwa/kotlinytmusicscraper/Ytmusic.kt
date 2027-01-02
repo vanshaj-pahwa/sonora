@@ -2,6 +2,7 @@ package app.vanshajpahwa.kotlinytmusicscraper
 
 import app.vanshajpahwa.domain.extension.now
 import app.vanshajpahwa.kotlinytmusicscraper.extractor.Extractor
+import app.vanshajpahwa.kotlinytmusicscraper.extractor.StreamUrls
 import app.vanshajpahwa.kotlinytmusicscraper.models.Context
 import app.vanshajpahwa.kotlinytmusicscraper.models.SongItem
 import app.vanshajpahwa.kotlinytmusicscraper.models.WatchEndpoint
@@ -260,7 +261,7 @@ class Ytmusic {
             "SAPISIDHASH ${currentTime}_$sapisidHash"
         }
 
-    fun getNewPipePlayer(videoId: String): List<Pair<Int, String>> = extractor.newPipePlayer(videoId)
+    fun getNewPipePlayer(videoId: String): StreamUrls = extractor.newPipePlayer(videoId)
 
     fun mergeAudioVideoDownload(filePath: String): DownloadProgress = extractor.mergeAudioVideoDownload(filePath)
 
@@ -274,11 +275,13 @@ class Ytmusic {
         query: String? = null,
         params: String? = null,
         continuation: String? = null,
+        withLogin: Boolean = true,
     ) = httpClient.post("search") {
-        ytClient(client, true)
+        ytClient(client, withLogin)
+        if (!withLogin) headers.remove("X-Goog-Pageid")
         setBody(
             SearchBody(
-                context = client.toContext(locale, visitorData),
+                context = client.toContext(locale, visitorData.takeIf { withLogin }),
                 query = query,
                 params = params,
             ),

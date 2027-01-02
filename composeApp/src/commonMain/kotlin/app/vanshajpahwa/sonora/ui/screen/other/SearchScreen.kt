@@ -1,5 +1,7 @@
 package app.vanshajpahwa.sonora.ui.screen.other
 
+import app.vanshajpahwa.domain.spotify.SpotifyLink
+import app.vanshajpahwa.sonora.ui.navigation.destination.library.SpotifyImportDestination
 import app.vanshajpahwa.sonora.ui.navigation.destination.search.SearchDestination
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -1154,8 +1156,9 @@ fun SearchScreen(
                                                 // Library matches show while typing, and the card arrives above them
                                                 // with the remote results. The list keeps its place on the rows it
                                                 // was showing, which left a fresh search opened halfway down.
-                                                LaunchedEffect(searchScreenState.searchAllResult) {
-                                                    resultsState.scrollToItem(0)
+                                                // Later sections come in below, so only a new card moves the list.
+                                                LaunchedEffect(topResult) {
+                                                    if (resultsState.firstVisibleItemIndex <= 2) resultsState.scrollToItem(0)
                                                 }
                                                 // Songs already under the artist card as Top songs, kept out of the Songs section below.
                                                 val spotlightIds =
@@ -1377,8 +1380,12 @@ fun SearchScreen(
                                                             // Space at bottom to account for bottom navigation and mini player
                                                             item { Spacer(modifier = Modifier.height(150.dp)) }
                                                         }
-                                                    } else {
+                                                    } else if (searchScreenState.isComplete) {
                                                         noResults()
+                                                    } else {
+                                                        LazyColumn(contentPadding = PaddingValues(top = searchBarHeight, bottom = 10.dp)) {
+                                                            items(10) { ShimmerSearchItem() }
+                                                        }
                                                     }
                                                 }
                                             }
@@ -1456,7 +1463,12 @@ fun SearchScreen(
                         ).padding(vertical = 10.dp),
             ) {
         val submitSearch: (String) -> Unit = { query ->
-            if (query.isNotEmpty()) {
+            if (SpotifyLink.find(query) != null) {
+                focusManager.clearFocus()
+                keyboardController?.hide()
+                searchText = ""
+                navController.navigate(SpotifyImportDestination(query))
+            } else if (query.isNotEmpty()) {
                 isSearchSubmitted = true
                 focusManager.clearFocus()
                 keyboardController?.hide()
