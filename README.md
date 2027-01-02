@@ -71,6 +71,7 @@ classic, light or dark.
 - Reorder the queue by dragging, or save it as a playlist.
 - Your song, place and queue are still there when you reopen the app.
 - When the signal drops, the song waits and goes on from the same spot by itself.
+- A song that cannot be played is skipped, and Sonora tells you.
 - Big controls: a black screen with a few very large buttons, for the gym, the kitchen or while driving.
 
 **Sound**
@@ -87,6 +88,8 @@ classic, light or dark.
 - Synced lyrics, full screen or inside the player, word by word where available.
 - Several sources: Sonora Lyrics, LRCLIB, BetterLyrics, YouTube, and Spotify if you log in.
 - Translate lyrics with your own OpenAI or Gemini key.
+- Read Hindi and Punjabi lyrics in English letters. This needs no key.
+- Correct lyrics yourself, or write them when a song has none.
 
 **Find music**
 
@@ -98,7 +101,8 @@ classic, light or dark.
 
 **Your library**
 
-- Download songs, albums and playlists, and play them without internet.
+- Download songs, albums and playlists, and play them without internet. Albums you save can download
+  by themselves.
 - Get ready for a flight: pick several lists at once, see how much space they need, and download
   them together. It carries on if you close the app or restart the phone.
 - Songs you have played in full are kept too, and play offline without downloading them.
@@ -106,7 +110,9 @@ classic, light or dark.
 - With no internet, Home shows only the music you can play.
 - Downloads wait for Wi-Fi unless you allow mobile data.
 - Play music files that are already on your phone.
-- Make your own playlists, or import them from Spotify and other apps with a converted file.
+- Make your own playlists, or bring playlists, albums and Liked Songs over from Spotify: log in and
+  paste or share a link, or use your Spotify data file without a login. Playlists from other apps
+  can be imported with a converted file.
 - See your most played songs, artists and albums, and your listening time.
 - Back up and restore everything, by hand or automatically.
 
@@ -194,8 +200,10 @@ version. You can also download the new APK and install it over the old one. Your
 
 **Why do some features ask me to log in to Spotify or add an API key?**
 
-Spotify lyrics and Canvas need a Spotify login. AI lyric translation needs your own OpenAI or
-Gemini key. Both are optional and off by default.
+Spotify lyrics, Canvas and importing from Spotify links or Liked Songs need a Spotify login. Spotify
+does not support using it this way, so use it at your own risk. AI lyric translation needs your own
+OpenAI or Gemini key. The login and the key are both optional, and nothing uses them until you add
+them.
 
 </details>
 
