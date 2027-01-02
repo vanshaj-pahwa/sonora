@@ -2,6 +2,8 @@ package app.vanshajpahwa.sonora.ui.screen.home
 
 import app.vanshajpahwa.sonora.resources.flight_tile_text
 import app.vanshajpahwa.sonora.resources.flight_title
+import app.vanshajpahwa.sonora.resources.download_saved_albums
+import app.vanshajpahwa.sonora.resources.download_saved_albums_text
 import app.vanshajpahwa.sonora.resources.download_wifi_only
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
@@ -27,6 +29,7 @@ internal fun SettingsStreamingSection(
     onOpenFlight: () -> Unit,
 ) {
     val wifiOnly by viewModel.downloadWifiOnly.collectAsStateWithLifecycle()
+    val downloadSavedAlbums by viewModel.downloadSavedAlbums.collectAsStateWithLifecycle()
     val quality by viewModel.quality.collectAsStateWithLifecycle()
     val downloadQuality by viewModel.downloadQuality.collectAsStateWithLifecycle()
     val videoDownloadQuality by viewModel.videoDownloadQuality.collectAsStateWithLifecycle()
@@ -76,6 +79,12 @@ internal fun SettingsStreamingSection(
                 title = stringResource(Res.string.download_wifi_only),
                 checked = wifiOnly,
                 onCheckedChange = viewModel::setDownloadWifiOnly,
+            )
+            SettingRow(
+                title = stringResource(Res.string.download_saved_albums),
+                description = stringResource(Res.string.download_saved_albums_text),
+                checked = downloadSavedAlbums,
+                onCheckedChange = viewModel::setDownloadSavedAlbums,
             )
             SettingRow(
                 title = stringResource(Res.string.flight_title),
